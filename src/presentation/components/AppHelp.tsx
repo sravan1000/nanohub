@@ -13,7 +13,7 @@ export default function AppHelp({ app }: Props) {
   return (
     <>
       <button
-        className="info-btn info-btn-soft"
+        className="info-btn"
         onClick={() => setOpen(true)}
         title={`About ${app.title}`}
         aria-label={`About ${app.title}`}
@@ -27,17 +27,17 @@ export default function AppHelp({ app }: Props) {
               <span className="app-icon small-icon">{app.icon}</span>
               <div className="flex-1">
                 <h3>{app.title}</h3>
-                <p className="muted small">{friendlyTag} • made for you</p>
+                <p className="muted small">{friendlyTag} • private notebook</p>
               </div>
               <button className="btn btn-icon" onClick={() => setOpen(false)} aria-label="Close">×</button>
             </div>
             <div className="modal-body">
               <p className="modal-lead">{app.desc}</p>
-              {app.why && <p className="muted">{app.why}</p>}
+              <p className="muted">Add a title, a link, or a few lines. Save once. Later ask Nano — “what did I save about links?” — and it answers from your notes only.</p>
               <ul className="help-list-simple">
-                <li>quiet & private — stays on your device</li>
-                <li>remembers what you wrote, so you don’t have to</li>
-                <li>takes seconds, not setup</li>
+                <li>keeps links + text together per note</li>
+                <li>asks Google Nano on this device, no cloud</li>
+                <li>search + export stays plain and fast</li>
               </ul>
             </div>
           </div>

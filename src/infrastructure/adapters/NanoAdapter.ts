@@ -106,13 +106,13 @@ export class NanoAdapter implements INanoService {
         console.warn('Summarizer failed, fallback to LanguageModel', e)
       }
     }
-    return this.prompt(`Summarize this journal entry in 2-3 short bullet points, keeping emotions and key facts:\n\n${text}`)
+    return this.prompt(`Summarize this note in 2-3 short bullet points, keeping key facts:\n\n${text}`)
   }
 
   async askMemory(question: string, memories: JournalEntry[]): Promise<AskResult> {
     const context = memories
       .slice(-10)
-      .map((m) => `- ${m.title} (${m.date}): ${m.summary || m.content.slice(0, 300)}`)
+      .map((m) => `- ${m.title}${m.link ? ` [link: ${m.link}]` : ''} (${m.date}): ${m.summary || m.content.slice(0, 300)}`)
       .join('\n')
 
     const status = await this.checkStatus()
@@ -122,7 +122,7 @@ export class NanoAdapter implements INanoService {
     }
 
     try {
-      const prompt = `User asks: "${question}"\n\nAnswer ONLY using these past journal memories (do not make up facts beyond them). If not found, say "Not in memory" and give closest relevant memory.\n\nMEMORIES:\n${context}\n\nAnswer concisely in plain English.`
+      const prompt = `User asks: "${question}"\n\nAnswer ONLY using these notes/links below (do not invent). If not found, say "Not in your notebook" and give closest.\n\nNOTEBOOK:\n${context}\n\nAnswer concisely, friendly, and cite the note title or link when relevant.`
       const answer = await this.prompt(prompt)
       return { answer, fallback: false, status }
     } catch (e: unknown) {
@@ -135,7 +135,7 @@ export class NanoAdapter implements INanoService {
     const qLower = question.toLowerCase()
     const scored = memories
       .map((m) => {
-        const combined = `${m.title} ${m.content} ${m.summary}`.toLowerCase()
+        const combined = `${m.title} ${m.content} ${m.summary} ${m.link ?? ''}`.toLowerCase()
         const score = qLower
           .split(/\s+/)
           .filter((w) => w.length > 2 && combined.includes(w)).length
@@ -147,13 +147,14 @@ export class NanoAdapter implements INanoService {
     if (scored.length === 0) {
       const last = memories[memories.length - 1]
       return {
-        answer: `No strong match in memory for "${question}". Closest memory:\n\n${last?.title || 'No memories yet'} - ${(last?.summary || last?.content || '').slice(0, 200)}`,
+        answer: `No strong match in your notebook for "${question}". Closest note:\n\n${last?.title || 'No notes yet'} - ${(last?.summary || last?.content || '').slice(0, 200)}`,
         fallback: true,
       }
     }
     const best = scored[0]!.m
+    const linkLine = best.link ? `\nLink: ${best.link}` : ''
     return {
-      answer: `Based on "${best.title}" (${best.date}):\n${best.summary || best.content.slice(0, 400)}`,
+      answer: `Based on "${best.title}" (${best.date})${linkLine}:\n${best.summary || best.content.slice(0, 400)}`,
       fallback: true,
     }
   }

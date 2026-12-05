@@ -1,6 +1,9 @@
 import type { IJournalRepository } from '../ports/IJournalRepository'
 import type { INanoService } from '../ports/INanoService'
-import type { CreateJournalEntryInput, JournalEntry } from '../entities/JournalEntry'
+import type { CreateJournalEntryInput, JournalEntry, JournalEntry as JE } from '../entities/JournalEntry'
+
+export type { JE }
+
 
 export interface JournalStats {
   total: number
@@ -22,7 +25,7 @@ export class JournalService {
     if (!query.trim()) return entries
     const q = query.toLowerCase()
     return entries.filter((e) =>
-      `${e.title} ${e.content} ${e.summary} ${e.mood}`.toLowerCase().includes(q),
+      `${e.title} ${e.content} ${e.summary} ${e.link ?? ''} ${e.mood}`.toLowerCase().includes(q),
     )
   }
 

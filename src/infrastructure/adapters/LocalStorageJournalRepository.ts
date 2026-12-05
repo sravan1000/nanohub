@@ -37,8 +37,9 @@ export class LocalStorageJournalRepository implements IJournalRepository {
     const now = new Date().toISOString()
     const record: JournalEntry = {
       id,
-      title: input.title?.trim() || `Journal ${new Date().toLocaleDateString()}`,
+      title: input.title?.trim() || `Note ${new Date().toLocaleDateString()}`,
       content: input.content.trim(),
+      link: input.link?.trim() || undefined,
       mood: input.mood || 'neutral',
       summary: input.summary || '',
       date: input.date || now.slice(0, 10),

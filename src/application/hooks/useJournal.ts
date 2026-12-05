@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { JournalEntry, Mood } from '../../domain/entities/JournalEntry'
+import type { JournalEntry } from '../../domain/entities/JournalEntry'
 import { getContainer } from '../container'
 import { STORAGE_KEYS } from '../../infrastructure/persistence/keys'
 
@@ -9,7 +9,7 @@ export function useJournal() {
   })
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [mood, setMood] = useState<Mood>('neutral')
+  const [link, setLink] = useState('')
   const [summary, setSummary] = useState('')
   const [summarizing, setSummarizing] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -41,42 +41,45 @@ export function useJournal() {
   }, [entries])
 
   const handleSummarize = useCallback(async () => {
-    if (!content.trim()) return
+    const text = [link.trim(), content.trim()].filter(Boolean).join('\n\n')
+    if (!text) return
     setSummarizing(true)
     try {
       const { journalService } = getContainer()
-      const s = await journalService.summarizeContent(content)
+      const s = await journalService.summarizeContent(text)
       setSummary(s)
     } catch (e: unknown) {
       setSummary(`[Local fallback] ${content.slice(0, 180)}... (Nano summarize failed: ${e instanceof Error ? e.message : String(e)})`)
     } finally {
       setSummarizing(false)
     }
-  }, [content])
+  }, [content, link])
 
   const handleSave = useCallback(async () => {
-    if (!content.trim()) {
-      setSaveError('Write something first')
+    const text = [content.trim(), link.trim()].filter(Boolean).join(' ')
+    if (!text) {
+      setSaveError('Add a link or some text first')
       return
     }
     const { journalService } = getContainer()
     const { entries: updated, ok, error } = await journalService.createEntry({
-      title: title.trim() || `Journal ${new Date().toLocaleDateString()}`,
-      content: content.trim(),
-      mood,
+      title: title.trim() || `Note ${new Date().toLocaleDateString()}`,
+      content: content.trim() || link.trim(),
+      link: link.trim() || undefined,
       summary,
     })
     if (!ok) {
-      setSaveError(`Failed to save: ${error} - storage full or blocked.`)
+      setSaveError(`Couldn't save: ${error}`)
       return
     }
     setEntries(updated)
     setTitle('')
     setContent('')
+    setLink('')
     setSummary('')
     setSaveError('')
     textareaRef.current?.focus()
-  }, [title, content, mood, summary])
+  }, [title, content, link, summary])
 
   const handleAsk = useCallback(async () => {
     if (!question.trim() || entries.length === 0) return
@@ -108,13 +111,13 @@ export function useJournal() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `nano-journal-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `notebook-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     URL.revokeObjectURL(url)
   }, [entries])
 
   const handleClearAll = useCallback(() => {
-    if (confirm('Clear all memories?')) {
+    if (confirm('Clear all notes?')) {
       const { journalRepo } = getContainer()
       journalRepo.clearAll()
       setEntries([])
@@ -122,7 +125,7 @@ export function useJournal() {
   }, [])
 
   return {
-    entries, setEntries, title, setTitle, content, setContent, mood, setMood,
+    entries, setEntries, title, setTitle, content, setContent, link, setLink,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
     handleSave, handleDelete, handleExport, handleClearAll, textareaRef,

@@ -4,6 +4,7 @@ export interface JournalEntry {
   id: string
   title: string
   content: string
+  link?: string // optional URL the user saved with the note
   mood: Mood
   summary: string
   date: string // YYYY-MM-DD
@@ -14,6 +15,7 @@ export interface JournalEntry {
 export interface CreateJournalEntryInput {
   title?: string
   content: string
+  link?: string
   mood?: Mood
   summary?: string
   date?: string
@@ -30,8 +32,9 @@ export function toJournalEntry(input: CreateJournalEntryInput): JournalEntry {
   const now = new Date().toISOString()
   return {
     id,
-    title: input.title?.trim() || `Journal ${new Date().toLocaleDateString()}`,
+    title: input.title?.trim() || `Note ${new Date().toLocaleDateString()}`,
     content: input.content.trim(),
+    link: input.link?.trim() || undefined,
     mood: input.mood || 'neutral',
     summary: input.summary || '',
     date: input.date || now.slice(0, 10),

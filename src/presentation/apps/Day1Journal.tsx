@@ -1,4 +1,3 @@
-import { MOODS } from '../../domain/entities/JournalEntry'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import { useJournal } from '../../application/hooks/useJournal'
@@ -24,114 +23,140 @@ export default function Day1Journal({ onBack, onExplore }: Props) {
     return () => window.removeEventListener('keydown', handler)
   }, [j.handleSave])
 
+  const canSave = j.title.trim() || j.content.trim() || j.link.trim()
+
   return (
-    <div className="day1">
-      <div className="day1-head">
+    <div className="notebook">
+      <div className="notebook-head">
         <div className="day1-head-left">
-          <button className="btn btn-ghost" onClick={onBack}>← nano hub</button>
-          <button className="btn btn-ghost" onClick={onExplore}>all apps →</button>
+          <button className="btn btn-ghost btn-pill" onClick={onBack}>← nano hub</button>
+          <button className="btn btn-ghost btn-pill" onClick={onExplore}>all apps</button>
         </div>
-        <div style={{ flex: 1 }} />
         <AppHelp app={appInfo} />
       </div>
 
-      <div className="title-area">
-        <span className="tag">Day 01 • Live • Gemini Nano on-device</span>
-        <h1>Memory Journal</h1>
-        <p className="muted lead-small">Write daily. Nano summarizes locally and remembers — ask your past sel anything.</p>
-        <div className="stats stats-inline">
-          <span><strong>{j.stats.total}</strong> entries</span>
-          <span className="meta-dot">•</span>
-          <span><strong>{j.stats.words.toLocaleString()}</strong> words</span>
-          <span className="meta-dot">•</span>
-          <span><strong>{j.stats.distinctDays}</strong> days</span>
-        </div>
+      <div className="notebook-title">
+        <span className="eyebrow-soft">today</span>
+        <h1>Local Notebook LLM</h1>
+        <p>drop a link or a note. then ask Gemini Nano about it — right here, on this device.</p>
       </div>
 
-      <div className="day1-grid">
-        <div className="panel write-panel">
-          <h2>today's write</h2>
+      <div className="notebook-grid">
+        {/* LEFT — Clip / write */}
+        <div className="card clean-card">
+          <div className="card-head">
+            <strong>clip</strong>
+            <span className="muted small">link or text — either one works</span>
+          </div>
+
           {j.saveError && <div className="alert error">{j.saveError}</div>}
-          <label>title</label>
-          <input value={j.title} onChange={(e) => j.setTitle(e.target.value)} placeholder="e.g. what I learned about focus today" className="input" />
-          <div className="row">
-            <label className="flex-1">mood</label>
-            <span className="muted small">{j.content.trim().split(/\s+/).filter(Boolean).length} words • ⌘S to save</span>
-          </div>
-          <div className="moods">
-            {MOODS.map((m) => (
-              <button key={m} onClick={() => j.setMood(m)} className={`chip ${j.mood === m ? 'chip-active' : ''}`}>{m}</button>
-            ))}
-          </div>
-          <textarea ref={j.textareaRef} rows={9} value={j.content} onChange={(e) => j.setContent(e.target.value)} placeholder="write today... what happened? what did you think? what should you remember?" className="textarea" />
-          <div className="summary-box">
-            <div className="row">
-              <strong>auto-summary (Nano)</strong>
-              <button className="btn btn-small btn-secondary" onClick={() => void j.handleSummarize()} disabled={!j.content.trim() || j.summarizing}>
-                {j.summarizing ? 'summarizing…' : 'summarize with Nano'}
-              </button>
+
+          <label className="label">title</label>
+          <input
+            value={j.title}
+            onChange={(e) => j.setTitle(e.target.value)}
+            placeholder="give it a name (optional)"
+            className="input input-clean"
+          />
+
+          <label className="label">link</label>
+          <input
+            value={j.link}
+            onChange={(e) => j.setLink(e.target.value)}
+            placeholder="https://…"
+            inputMode="url"
+            className="input input-clean mono"
+            onKeyDown={(e) => e.key === 'Enter' && void j.handleSave()}
+          />
+
+          <label className="label">note</label>
+          <textarea
+            ref={j.textareaRef}
+            rows={6}
+            value={j.content}
+            onChange={(e) => j.setContent(e.target.value)}
+            placeholder="paste text, an idea, or what this link is about…"
+            className="textarea input-clean"
+          />
+
+          {j.summary && (
+            <div className="summary-plain">
+              <strong>summary</strong>
+              <p>{j.summary}</p>
             </div>
-            {j.summary ? <p className="summary-text">{j.summary}</p> : <p className="muted small">Summary appears here. Nano runs locally — no cloud.</p>}
+          )}
+
+          <div className="actions-clean">
+            <button className="btn btn-primary btn-pill" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && !j.link.trim())}>
+              {j.summarizing ? 'summarizing…' : 'summarize'}
+            </button>
+            <button className="btn btn-primary btn-pill btn-dark" onClick={() => void j.handleSave()} disabled={!canSave}>
+              save note
+            </button>
+            <button className="btn btn-ghost btn-pill" onClick={() => { j.setTitle(''); j.setContent(''); j.setLink(''); j.setSummary('') }}>
+              clear
+            </button>
+            <span className="muted tiny">⌘S to save</span>
           </div>
-          <div className="actions">
-            <button className="btn btn-primary btn-lg" onClick={() => void j.handleSave()}>save to memory</button>
-            <button className="btn btn-ghost" onClick={() => { j.setTitle(''); j.setContent(''); j.setSummary('') }}>clear</button>
-          </div>
-          <p className="muted small">Saved to localStorage on this device. Export anytime →</p>
         </div>
 
-        <div className="right-col">
-          <div className="panel ask-panel">
-            <h2>ask your memory</h2>
-            <p className="muted small">Ask anything from past journals. Nano answers from on-device memory.</p>
-            <div className="ask-row">
-              <input value={j.question} onChange={(e) => j.setQuestion(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()} placeholder="what did I think about automations?" className="input flex-1" />
-              <button className="btn btn-primary" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
+        {/* RIGHT — ask + list */}
+        <div className="stack">
+          <div className="card clean-card ask-card">
+            <div className="card-head">
+              <strong>ask your notebook</strong>
+              <span className="muted small">{j.entries.length} saved • answers from those only</span>
+            </div>
+
+            <div className="ask-row-dense">
+              <input
+                value={j.question}
+                onChange={(e) => j.setQuestion(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
+                placeholder="what did I save about … ?"
+                className="input input-clean flex-1"
+              />
+              <button className="btn btn-primary btn-pill" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
                 {j.asking ? 'asking…' : 'ask Nano'}
               </button>
             </div>
-            <div className="quick-asks">
-              <button className="chip" onClick={() => j.setQuestion('What did I think about automations?')}>automations?</button>
-              <button className="chip" onClick={() => j.setQuestion('Summarize my week')}>summarize week</button>
-              <button className="chip" onClick={() => j.setQuestion('What excited me recently?')}>what excited me?</button>
-            </div>
+
             {j.answer && (
-              <div className="answer-box">
-                <div className="answer-label">{j.answer.fallback ? 'Local retrieval' : 'Nano on-device'} • {j.entries.length} memories searched</div>
-                <p className="answer-text">{j.answer.answer}</p>
+              <div className="answer-plain">
+                <div className="muted tiny">{j.answer.fallback ? 'from your notes' : 'from Gemini Nano • on-device'}</div>
+                <p>{j.answer.answer}</p>
               </div>
             )}
+            {!j.answer && <p className="muted small muted-empty">ask examples: “what links did I save?”, “summarize my notebook”, “what about Nano?”</p>}
           </div>
 
-          <div className="panel list-panel">
-            <div className="row">
-              <h2>memories ({j.filtered.length})</h2>
+          <div className="card clean-card">
+            <div className="card-head spread">
+              <strong>notes ({j.filtered.length})</strong>
               <div className="row gap">
-                <input value={j.filter} onChange={(e) => j.setFilter(e.target.value)} placeholder="search…" className="input input-sm" style={{ width: 140 }} />
-                <button className="btn btn-small btn-ghost" onClick={j.handleExport}>export JSON</button>
+                <input value={j.filter} onChange={(e) => j.setFilter(e.target.value)} placeholder="search" className="input input-clean input-sm" style={{ width: 130 }} />
+                <button className="btn btn-ghost btn-pill btn-small" onClick={j.handleExport}>export</button>
               </div>
             </div>
-            <div className="entries">
-              {j.filtered.length === 0 && <p className="muted">No entries yet. Write your first today.</p>}
+
+            <div className="notes-list">
+              {j.filtered.length === 0 && <p className="muted small">no notes yet — clip your first link or line.</p>}
               {j.filtered.map((e) => (
-                <article key={e.id} className="entry">
-                  <div className="entry-head">
-                    <div>
-                      <h3>{e.title}</h3>
-                      <span className="muted small">{e.date} • {e.mood} • {e.content.trim().split(/\s+/).filter(Boolean).length} words</span>
-                    </div>
-                    <button className="btn btn-icon" onClick={() => j.handleDelete(e.id)} title="Delete">×</button>
+                <article key={e.id} className="note-row">
+                  <div className="note-row-head">
+                    <strong>{e.title}</strong>
+                    <button className="mini-x" onClick={() => j.handleDelete(e.id)} aria-label="Delete">×</button>
                   </div>
-                  <p className="entry-summary"><strong>Summary:</strong> {e.summary || e.content.slice(0, 160)}</p>
-                  <p className="entry-content">{e.content.length > 400 ? e.content.slice(0, 400) + '…' : e.content}</p>
+                  <div className="note-meta">{e.date}{e.link ? <> • <a href={e.link} target="_blank" rel="noreferrer">{new URL(e.link).hostname}{e.link.replace(/https?:\/\//, '').length > 28 ? '…' : ''}</a></> : null}</div>
+                  {e.summary && <p className="note-summary">{e.summary}</p>}
+                  <p className="note-body">{e.content}</p>
                 </article>
               ))}
             </div>
             {j.entries.length > 0 && (
-              <p className="muted small" style={{ marginTop: 8 }}>
-                Storage: localStorage • {JSON.stringify(j.entries).length} bytes used • <button className="link" onClick={j.handleClearAll}>clear all</button>
-              </p>
+              <button className="link link-danger" onClick={j.handleClearAll}>clear all notes</button>
             )}
+            <p className="muted tiny tiny-center">stored only on this browser — localStorage.</p>
           </div>
         </div>
       </div>
