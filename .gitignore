@@ -1,8 +1,6 @@
 # Logs
 logs
 *.log
-bun.lockb
-bun.lock
 
 node_modules
 dist
@@ -26,3 +24,4 @@ dist-ssr
 
 # Bun
 .bun
+bun.lockb
