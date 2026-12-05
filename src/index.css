@@ -162,3 +162,32 @@ input, textarea, select { font-family: inherit; }
 .link { background:none; border:none; color: var(--accent-2); text-decoration:underline; padding:0; font-size:inherit; }
 .ok { color: var(--ok); font-weight:600; font-size:13px; }
 code { background:#f5f5f4; padding:2px 6px; border-radius:6px; font-family: var(--mono); font-size:12px; }
+
+/* — Rebrand: user perspective — */
+.topbar-minimal { background: transparent; border-bottom: none; padding: 20px 0 12px; margin-bottom: 0; backdrop-filter: none; }
+.brand-mark-round { border-radius: 999px; }
+.top-nav-simple button { border-radius: 999px; padding: 8px 16px; }
+.home-minimal { max-width: 760px; margin: 0 auto; }
+.hero-minimal { grid-template-columns: 1fr; margin-top: 6vh; }
+.hero-simple { grid-column: 1 / -1; background: white; border: 1px solid var(--border); border-radius: 28px; padding: 64px 28px 48px; text-align: center; display: flex; flex-direction: column; align-items: center; box-shadow: 0 12px 32px rgba(0,0,0,0.04); }
+@media (max-width: 640px) { .hero-simple { padding: 48px 20px 36px; } }
+.logo-mark { width: 56px; height: 56px; background: var(--text); color: white; border-radius: 18px; display: grid; place-items: center; font-size: 28px; margin-bottom: 18px; }
+.hero-simple h1 { font-size: 56px; letter-spacing: -0.035em; font-weight: 800; margin: 0; line-height: 1; text-transform: lowercase; }
+@media (max-width: 640px) { .hero-simple h1 { font-size: 44px; } }
+.hero-tag { font-size: 22px; line-height: 1.35; color: var(--text); max-width: 560px; margin: 14px 0 0; font-weight: 600; letter-spacing: -0.015em; }
+.hero-sub { font-size: 16px; line-height: 1.5; color: var(--text-2); max-width: 480px; margin: 12px 0 0; }
+.hero-cta { margin-top: 32px; }
+.btn-pill { border-radius: 999px; }
+.btn-xl { padding: 16px 36px; font-size: 16px; }
+.hero-note { margin-top: 16px; font-size: 13px; color: var(--text-3); }
+.home-benefits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+@media (max-width: 720px) { .home-benefits { grid-template-columns: 1fr; } }
+.benefit { background: white; border: 1px solid var(--border); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px; text-align: center; align-items: center; }
+.benefit-icon { width: 40px; height: 40px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
+.benefit strong { font-size: 15px; }
+.benefit span:last-child { font-size: 13px; color: var(--text-3); line-height: 1.4; }
+.info-btn-soft { border-radius: 999px; }
+.modal-card-simple { max-width: 480px; }
+.modal-lead { font-size: 16px; line-height: 1.5; margin: 0 0 8px; }
+.help-list-simple { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.help-list-simple li { padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; color: var(--text-2); line-height: 1.4; }
