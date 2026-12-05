@@ -1,0 +1,99 @@
+import { createJournalEntryId, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
+import type { IJournalRepository, SaveResult, StorageResult } from '../../domain/ports/IJournalRepository'
+import { STORAGE_KEYS } from '../persistence/keys'
+import { sampleEntries } from '../persistence/seed'
+
+function safeParse<T>(raw: string | null, fallback: T): T {
+  if (!raw) return fallback
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
+export class LocalStorageJournalRepository implements IJournalRepository {
+  loadEntries(): JournalEntry[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.ENTRIES)
+      return safeParse<JournalEntry[]>(raw, [])
+    } catch {
+      return []
+    }
+  }
+
+  saveEntries(entries: JournalEntry[]): StorageResult {
+    try {
+      localStorage.setItem(STORAGE_KEYS.ENTRIES, JSON.stringify(entries))
+      return { ok: true }
+    } catch (e: unknown) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
+    }
+  }
+
+  addEntry(input: CreateJournalEntryInput): SaveResult<JournalEntry> {
+    const entries = this.loadEntries()
+    const id = createJournalEntryId()
+    const now = new Date().toISOString()
+    const record: JournalEntry = {
+      id,
+      title: input.title?.trim() || `Journal ${new Date().toLocaleDateString()}`,
+      content: input.content.trim(),
+      mood: input.mood || 'neutral',
+      summary: input.summary || '',
+      date: input.date || now.slice(0, 10),
+      createdAt: now,
+    }
+    const updated = [record, ...entries]
+    const result = this.saveEntries(updated)
+    return { data: record, entries: updated, result }
+  }
+
+  deleteEntry(id: string): SaveResult<void> {
+    const entries = this.loadEntries().filter((e) => e.id !== id)
+    const result = this.saveEntries(entries)
+    return { entries, result }
+  }
+
+  updateEntry(id: string, patch: Partial<JournalEntry>): SaveResult<void> {
+    const entries = this.loadEntries().map((e) =>
+      e.id === id ? { ...e, ...patch, updatedAt: new Date().toISOString() } : e,
+    )
+    const result = this.saveEntries(entries)
+    return { entries, result }
+  }
+
+  clearAll(): void {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.ENTRIES)
+      localStorage.removeItem(STORAGE_KEYS.META)
+    } catch {
+      // noop
+    }
+  }
+
+  seedSampleData(): JournalEntry[] {
+    if (this.loadEntries().length > 0) return this.loadEntries()
+    const samples = sampleEntries()
+    this.saveEntries(samples)
+    return this.loadEntries()
+  }
+
+  loadMeta(): Record<string, unknown> {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.META)
+      return safeParse<Record<string, unknown>>(raw, {})
+    } catch {
+      return {}
+    }
+  }
+
+  saveMeta(meta: Record<string, unknown>): StorageResult {
+    try {
+      localStorage.setItem(STORAGE_KEYS.META, JSON.stringify(meta))
+      return { ok: true }
+    } catch (e: unknown) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
+    }
+  }
+}

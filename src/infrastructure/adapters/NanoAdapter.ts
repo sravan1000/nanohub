@@ -1,0 +1,160 @@
+import type { INanoService } from '../../domain/ports/INanoService'
+import type { JournalEntry } from '../../domain/entities/JournalEntry'
+import type { AskResult, NanoSessionLike, NanoStatus, SummarizeOptions } from '../../domain/entities/NanoTypes'
+
+function isBrowser(): boolean {
+  return typeof window !== 'undefined'
+}
+
+export class NanoAdapter implements INanoService {
+  async checkStatus(): Promise<NanoStatus> {
+    if (!isBrowser()) return { state: 'unsupported', message: 'SSR', api: 'none' }
+
+    if (window.LanguageModel) {
+      try {
+        const availability = await window.LanguageModel.availability()
+        if (availability === 'available')
+          return { state: 'available', message: 'Gemini Nano is available on this device (Chrome)', api: 'LanguageModel' }
+        if (availability === 'downloadable')
+          return { state: 'downloadable', message: 'Nano is downloadable - create a session to trigger download', api: 'LanguageModel' }
+        if (availability === 'downloading')
+          return { state: 'downloading', message: 'Nano model is downloading...', api: 'LanguageModel' }
+        return { state: 'unavailable', message: 'Nano not available on this Chrome/build', api: 'LanguageModel' }
+      } catch (e: unknown) {
+        return { state: 'error', message: e instanceof Error ? e.message : String(e), api: 'LanguageModel' }
+      }
+    }
+
+    if (window.ai?.canCreateTextSession) {
+      try {
+        const status = await window.ai.canCreateTextSession()
+        if (status === 'readily') return { state: 'available', message: 'Nano available via window.ai', api: 'window.ai' }
+        if (status === 'after-download') return { state: 'downloadable', message: 'Nano downloadable via window.ai', api: 'window.ai' }
+        return { state: 'unavailable', message: `window.ai status: ${status}`, api: 'window.ai' }
+      } catch (e: unknown) {
+        return { state: 'error', message: e instanceof Error ? e.message : String(e), api: 'window.ai' }
+      }
+    }
+
+    if (window.Summarizer?.availability) {
+      try {
+        const s = await window.Summarizer.availability()
+        if (s === 'available' || s === 'downloadable') return { state: 'available', message: 'Summarizer API available', api: 'Summarizer' }
+      } catch {
+        // ignore
+      }
+    }
+
+    return {
+      state: 'unsupported',
+      message: 'Chrome Built-in AI not found. Use Chrome 127+ with Gemini Nano enabled: chrome://flags/#optimization-guide-on-device-model',
+      api: 'none',
+    }
+  }
+
+  async createSession(): Promise<NanoSessionLike> {
+    if (window.LanguageModel) {
+      return window.LanguageModel.create({
+        systemPrompt:
+          'You are Nano, a helpful on-device assistant for a personal daily journal and automation hub. Be concise, friendly, memory-aware. Use context provided by user. Keep answers under 120 words unless asked longer.',
+        expectedInputs: [{ type: 'text', languages: ['en'] }],
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+      })
+    }
+    if (window.ai?.createTextSession) {
+      return window.ai.createTextSession({
+        systemPrompt: 'You are Nano, a helpful on-device assistant for a journal.',
+      })
+    }
+    throw new Error('No Nano session API found. Nano may not be enabled.')
+  }
+
+  async prompt(prompt: string, _opts?: { systemPrompt?: string }): Promise<string> {
+    const session = await this.createSession()
+    try {
+      let result = ''
+      if (session.promptStreaming) {
+        const stream = session.promptStreaming(prompt)
+        for await (const chunk of stream) {
+          result += chunk
+        }
+      } else if (session.prompt) {
+        result = String((await session.prompt(prompt)) || '')
+      } else {
+        throw new Error('Unknown session API shape')
+      }
+      return result.trim()
+    } finally {
+      if (session.destroy) {
+        try { session.destroy() } catch { /* noop */ }
+      }
+    }
+  }
+
+  async summarize(text: string, opts: SummarizeOptions = {}): Promise<string> {
+    if (window.Summarizer?.create) {
+      try {
+        const summarizer = await window.Summarizer.create({
+          type: opts.type || 'key-points',
+          format: opts.format || 'plain-text',
+          length: opts.length || 'short',
+        })
+        const summary = await summarizer.summarize(text)
+        if (summarizer.destroy) summarizer.destroy()
+        return summary
+      } catch (e) {
+        console.warn('Summarizer failed, fallback to LanguageModel', e)
+      }
+    }
+    return this.prompt(`Summarize this journal entry in 2-3 short bullet points, keeping emotions and key facts:\n\n${text}`)
+  }
+
+  async askMemory(question: string, memories: JournalEntry[]): Promise<AskResult> {
+    const context = memories
+      .slice(-10)
+      .map((m) => `- ${m.title} (${m.date}): ${m.summary || m.content.slice(0, 300)}`)
+      .join('\n')
+
+    const status = await this.checkStatus()
+    if (status.state === 'unsupported' || status.state === 'unavailable') {
+      const fallback = this.keywordSearch(question, memories)
+      return { ...fallback, status }
+    }
+
+    try {
+      const prompt = `User asks: "${question}"\n\nAnswer ONLY using these past journal memories (do not make up facts beyond them). If not found, say "Not in memory" and give closest relevant memory.\n\nMEMORIES:\n${context}\n\nAnswer concisely in plain English.`
+      const answer = await this.prompt(prompt)
+      return { answer, fallback: false, status }
+    } catch (e: unknown) {
+      const fallback = this.keywordSearch(question, memories)
+      return { ...fallback, status, error: e instanceof Error ? e.message : String(e) }
+    }
+  }
+
+  private keywordSearch(question: string, memories: JournalEntry[]): { answer: string; fallback: boolean } {
+    const qLower = question.toLowerCase()
+    const scored = memories
+      .map((m) => {
+        const combined = `${m.title} ${m.content} ${m.summary}`.toLowerCase()
+        const score = qLower
+          .split(/\s+/)
+          .filter((w) => w.length > 2 && combined.includes(w)).length
+        return { m, score }
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+
+    if (scored.length === 0) {
+      const last = memories[memories.length - 1]
+      return {
+        answer: `No strong match in memory for "${question}". Closest memory:\n\n${last?.title || 'No memories yet'} - ${(last?.summary || last?.content || '').slice(0, 200)}`,
+        fallback: true,
+      }
+    }
+    const best = scored[0]!.m
+    return {
+      answer: `Based on "${best.title}" (${best.date}):\n${best.summary || best.content.slice(0, 400)}`,
+      fallback: true,
+    }
+  }
+}
