@@ -85,17 +85,21 @@ export default function App() {
     if (location.hash !== viewToHash('day1')) location.hash = viewToHash('day1')
   }, [])
 
+  const isHubView = view === 'home' || view === 'apps'
+
   return (
     <div className="app-shell">
-      <header className="topbar topbar-minimal">
-        <button className="brand" onClick={goHome}>
-          <span className="brand-mark brand-mark-round">◈</span> nano hub
-        </button>
-        <nav className="top-nav top-nav-simple">
-          <button className={view === 'home' ? 'nav-active' : ''} onClick={goHome}>home</button>
-          <button className={view === 'apps' ? 'nav-active' : ''} onClick={goExplore}>apps</button>
-        </nav>
-      </header>
+      {isHubView && (
+        <header className="topbar topbar-minimal">
+          <button className="brand" onClick={goHome}>
+            <span className="brand-mark brand-mark-round">◈</span> nano hub
+          </button>
+          <nav className="top-nav top-nav-simple">
+            <button className={view === 'home' ? 'nav-active' : ''} onClick={goHome}>home</button>
+            <button className={view === 'apps' ? 'nav-active' : ''} onClick={goExplore}>apps</button>
+          </nav>
+        </header>
+      )}
       {view === 'home' && <Home onExplore={goExplore} />}
       {view === 'apps' && <ExploreApps onBack={goHome} onOpenDay1={openDay1} />}
       {view === 'day1' && <Day1Journal onBack={goHome} onExplore={goExplore} />}

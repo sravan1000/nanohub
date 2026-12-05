@@ -5,10 +5,10 @@ import { useEffect } from 'react'
 
 interface Props {
   onBack: () => void
-  onExplore: () => void
+  onExplore?: () => void
 }
 
-export default function Day1Journal({ onBack, onExplore }: Props) {
+export default function Day1Journal({ onBack }: Props) {
   const j = useJournal()
   const appInfo = APPS.find((a) => a.id === 'journal')!
 
@@ -27,18 +27,18 @@ export default function Day1Journal({ onBack, onExplore }: Props) {
 
   return (
     <div className="notebook">
-      <div className="notebook-head">
-        <div className="day1-head-left">
-          <button className="btn btn-ghost btn-pill" onClick={onBack}>← nano hub</button>
-          <button className="btn btn-ghost btn-pill" onClick={onExplore}>all apps</button>
+      <div className="notebook-appbar">
+        <button className="app-back" onClick={onBack} aria-label="Back to hub">←</button>
+        <div className="appbrand">
+          <span className="appbrand-mark">▣</span>
+          <span className="appbrand-text">Local Notebook LLM</span>
         </div>
         <AppHelp app={appInfo} />
       </div>
 
       <div className="notebook-title">
-        <span className="eyebrow-soft">today</span>
-        <h1>Local Notebook LLM</h1>
-        <p>drop a link or a note. then ask Gemini Nano about it — right here, on this device.</p>
+        <h1>clip anything. ask later.</h1>
+        <p>save a link or a few lines, then ask “what did I keep?” — answers only from what you saved, on this device.</p>
       </div>
 
       <div className="notebook-grid">

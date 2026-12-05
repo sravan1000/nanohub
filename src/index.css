@@ -241,3 +241,11 @@ code { background:#f5f5f4; padding:2px 6px; border-radius:6px; font-family: var(
 .mini-x { width:26px; height:26px; border-radius:999px; border:1px solid var(--border); background:var(--bg); display:grid; place-items:center; flex-shrink:0; }
 .link-danger { color:#991b1b; margin-top:10px; }
 .tiny-center { margin-top:10px; text-align:center; }
+
+/* — app standalone branding — */
+.notebook-appbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0 14px; }
+.appbrand { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-0.02em; font-size:17px; }
+.appbrand-mark { width:32px; height:32px; background:var(--text); color:white; border-radius:9px; display:grid; place-items:center; font-size:15px; }
+.app-back { width:36px; height:36px; border-radius:999px; border:1px solid var(--border); background:white; display:grid; place-items:center; font-size:18px; }
+.app-back:hover { background:var(--text); color:white; border-color:var(--text); }
+.notebook-title { padding:18px 0 20px; }
