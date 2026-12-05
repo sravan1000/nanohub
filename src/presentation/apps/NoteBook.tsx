@@ -5,12 +5,11 @@ import { useEffect, useRef } from 'react'
 
 interface Props {
   onBack: () => void
-  onExplore?: () => void
 }
 
-export default function Day1Journal({ onBack }: Props) {
+export default function NoteBook({ onBack }: Props) {
   const j = useJournal()
-  const appInfo = APPS.find((a) => a.id === 'journal')!
+  const appInfo = APPS.find((a) => a.id === 'notebook')!
   const linkRef = useRef<HTMLInputElement | null>(null)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -39,7 +38,6 @@ export default function Day1Journal({ onBack }: Props) {
 
   return (
     <div className="g-notebook">
-      {/* Centered title — app only, no hub chrome inside */}
       <div className="g-appbar g-appbar-centered">
         <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
         <div className="g-title-center">Nano NoteBook</div>
@@ -48,7 +46,6 @@ export default function Day1Journal({ onBack }: Props) {
         </div>
       </div>
 
-      {/* Google-style hero search — ask first, like a query */}
       <div className="g-hero">
         <h1>What’s on your mind?</h1>
         <p>Add a link or a note on the left, then ask anything. Answers come only from what you saved.</p>
@@ -81,7 +78,6 @@ export default function Day1Journal({ onBack }: Props) {
       </div>
 
       <div className="g-grid">
-        {/* Left — Add sources (Google panels) */}
         <div className="g-panel">
           <div className="g-panel-head">
             <h2>Add something</h2>
@@ -152,7 +148,6 @@ export default function Day1Journal({ onBack }: Props) {
           </div>
         </div>
 
-        {/* Right — Sources count */}
         <div className="g-panel g-sources">
           <div className="g-panel-head spread">
             <h2>Sources ({j.filtered.length})</h2>

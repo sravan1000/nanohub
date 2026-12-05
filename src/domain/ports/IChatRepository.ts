@@ -1,4 +1,4 @@
-import type { ChatMessage } from '../entities/Chat'
+import type { ChatMessage, ChatSession } from '../entities/Chat'
 
 export interface ChatStorageResult {
   ok: boolean
@@ -6,7 +6,13 @@ export interface ChatStorageResult {
 }
 
 export interface IChatRepository {
-  loadMessages(): ChatMessage[]
-  saveMessages(messages: ChatMessage[]): ChatStorageResult
-  clearMessages(): ChatStorageResult
+  loadSessions(): ChatSession[]
+  saveSessions(sessions: ChatSession[]): ChatStorageResult
+  getSession(id: string): ChatSession | undefined
+  createSession(title?: string): ChatSession
+  deleteSession(id: string): ChatStorageResult
+  clearAll(): ChatStorageResult
+  // legacy single-chat compat (migrates to sessions on load)
+  loadLegacyMessages(): ChatMessage[]
+  clearLegacy(): ChatStorageResult
 }

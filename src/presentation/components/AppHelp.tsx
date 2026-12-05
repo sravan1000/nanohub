@@ -7,7 +7,7 @@ interface Props {
 
 export default function AppHelp({ app }: Props) {
   const [open, setOpen] = useState(false)
-  const tag = app.day === 1 ? 'today' : `day ${app.day}`
+  const tag = app.tag === 'today' ? 'today' : (app.tag || 'soon')
 
   return (
     <>

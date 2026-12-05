@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import Day1Journal from './apps/Day1Journal'
-import Day2Chat from './apps/Day2Chat'
+import NoteBook from './apps/NoteBook'
+import NanoChat from './apps/NanoChat'
 import { APPS } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
 
@@ -23,12 +23,12 @@ function Home({ onExplore }: { onExplore: () => void }) {
 
 function ExploreApps({
   onBack,
-  onOpenDay1,
-  onOpenDay2,
+  onOpenNoteBook,
+  onOpenChat,
 }: {
   onBack: () => void
-  onOpenDay1: () => void
-  onOpenDay2: () => void
+  onOpenNoteBook: () => void
+  onOpenChat: () => void
 }) {
   return (
     <div className="home">
@@ -42,7 +42,7 @@ function ExploreApps({
         </div>
         <div className="apps-grid">
           {APPS.map((app) => {
-            const onClick = app.day === 1 ? onOpenDay1 : app.day === 2 ? onOpenDay2 : undefined
+            const onClick = app.id === 'notebook' ? onOpenNoteBook : app.id === 'chat' ? onOpenChat : undefined
             return (
               <article
                 key={app.id}
@@ -51,7 +51,7 @@ function ExploreApps({
               >
                 <div className="app-top">
                   <span className="app-icon">{app.icon}</span>
-                  <span className="tag">{app.status === 'live' ? (app.day <= 2 ? 'today' : `day ${app.day}`) : 'soon'}</span>
+                  <span className="tag">{app.tag}</span>
                 </div>
                 <h3>{app.title}</h3>
                 <p>{app.desc}</p>
@@ -92,14 +92,14 @@ export default function App() {
     if (location.hash !== viewToHash('apps')) location.hash = viewToHash('apps')
   }, [])
 
-  const openDay1 = useCallback(() => {
-    setView('day1')
-    if (location.hash !== viewToHash('day1')) location.hash = viewToHash('day1')
+  const openNoteBook = useCallback(() => {
+    setView('notebook')
+    if (location.hash !== viewToHash('notebook')) location.hash = viewToHash('notebook')
   }, [])
 
-  const openDay2 = useCallback(() => {
-    setView('day2')
-    if (location.hash !== viewToHash('day2')) location.hash = viewToHash('day2')
+  const openChat = useCallback(() => {
+    setView('chat')
+    if (location.hash !== viewToHash('chat')) location.hash = viewToHash('chat')
   }, [])
 
   const isHubView = view === 'home' || view === 'apps'
@@ -118,9 +118,9 @@ export default function App() {
         </header>
       )}
       {view === 'home' && <Home onExplore={goExplore} />}
-      {view === 'apps' && <ExploreApps onBack={goHome} onOpenDay1={openDay1} onOpenDay2={openDay2} />}
-      {view === 'day1' && <Day1Journal onBack={goHome} />}
-      {view === 'day2' && <Day2Chat onBack={goHome} />}
+      {view === 'apps' && <ExploreApps onBack={goHome} onOpenNoteBook={openNoteBook} onOpenChat={openChat} />}
+      {view === 'notebook' && <NoteBook onBack={goHome} />}
+      {view === 'chat' && <NanoChat onBack={goHome} />}
     </div>
   )
 }

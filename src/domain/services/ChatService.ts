@@ -1,59 +1,63 @@
 import type { IChatRepository } from '../ports/IChatRepository'
 import type { INanoService } from '../ports/INanoService'
-import type { ChatMessage } from '../entities/Chat'
+import type { ChatMessage, ChatSession } from '../entities/Chat'
 import type { JournalEntry } from '../entities/JournalEntry'
-import { createAssistantMessage, createUserMessage } from '../entities/Chat'
+import { createAssistantMessage, createUserMessage, makeSessionTitle } from '../entities/Chat'
 
 export class ChatService {
   constructor(
-    private readonly chatRepo: IChatRepository,
+    private readonly repo: IChatRepository,
     private readonly nano: INanoService,
   ) {}
 
-  loadMessages(): ChatMessage[] {
-    return this.chatRepo.loadMessages()
+  loadSessions(): ChatSession[] { return this.repo.loadSessions() }
+  getSession(id: string): ChatSession | undefined { return this.repo.getSession(id) }
+  createSession(title = 'New chat'): ChatSession { return this.repo.createSession(title) }
+  deleteSession(id: string) { return this.repo.deleteSession(id) }
+  clearAll() { return this.repo.clearAll() }
+
+  ensureFirstSession(): ChatSession {
+    const sessions = this.loadSessions()
+    if (sessions.length) return sessions[0]!
+    return this.repo.createSession('New chat')
   }
 
-  saveMessages(messages: ChatMessage[]): ChatMessage[] {
-    const r = this.chatRepo.saveMessages(messages)
-    if (!r.ok) throw new Error(r.error || 'Save failed')
-    return messages
-  }
-
-  clear(): void {
-    this.chatRepo.clearMessages()
-  }
-
-  async send(userText: string, notebook: JournalEntry[]): Promise<{ userMsg: ChatMessage; assistantMsg: ChatMessage; messages: ChatMessage[]; fallback: boolean }> {
+  async sendInSession(sessionId: string, userText: string, notebook: JournalEntry[]): Promise<{ session: ChatSession; userMsg: ChatMessage; assistantMsg: ChatMessage; fallback: boolean }> {
+    const sessions = this.loadSessions()
+    const idx = sessions.findIndex((s) => s.id === sessionId)
+    if (idx === -1) throw new Error('Session not found')
+    const session = sessions[idx]!
     const userMsg = createUserMessage(userText)
-    const history = [...this.loadMessages(), userMsg]
+    const history = [...session.messages, userMsg]
 
     const promptContext = this.buildContext(history, notebook)
     let assistantText = ''
     let fallback = false
     try {
-      const res = await this.nano.prompt(promptContext)
-      assistantText = res
+      assistantText = await this.nano.prompt(promptContext)
     } catch {
-      // Fallback to simple echo — helps when Nano is not downloaded yet
-      const last = history[history.length - 1]
-      assistantText = `On this device, Nano isn't downloaded yet — so I'm just mirroring: "${last.content.slice(0, 140)}". Enable Gemini Nano at chrome://flags for real answers, or your notebook (Sources) will be used once Nano is ready.`
+      assistantText = `On-device Nano isn't downloaded yet — I'm mirroring your message: "${userText.slice(0, 140)}". Enable Gemini Nano at chrome://flags for real answers, or your notebook will be used once Nano is ready.`
       fallback = true
     }
     const assistantMsg = createAssistantMessage(assistantText)
-    const updated = [...history, assistantMsg]
-    this.saveMessages(updated)
-    return { userMsg, assistantMsg, messages: updated, fallback }
+    const nextMessages = [...history, assistantMsg]
+    const isFirstUser = session.messages.length === 0
+    const nextTitle = isFirstUser ? makeSessionTitle(userText) : session.title
+    const updated: ChatSession = {
+      ...session,
+      title: nextTitle,
+      messages: nextMessages,
+      updatedAt: new Date().toISOString(),
+    }
+    const nextAll = sessions.map((s) => (s.id === sessionId ? updated : s))
+    const r = this.repo.saveSessions(nextAll)
+    if (!r.ok) throw new Error(r.error || 'Save failed')
+    return { session: updated, userMsg, assistantMsg, fallback }
   }
 
   private buildContext(history: ChatMessage[], notebook: JournalEntry[]): string {
     const last6 = history.slice(-6).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n')
-
-    const nbContext = notebook
-      .slice(-8)
-      .map((n) => `- ${n.title}${n.link ? ` [${n.link}]` : ''}: ${n.summary || n.content.slice(0, 240)}`)
-      .join('\n')
-
-    return `You are Nano Chat — friendly, concise, direct, like a helpful companion. Answer in plain language, keep under 120 words unless asked longer. Use notebook context below if relevant, but don't hallucinate beyond it.\n\nNOTEBOOK CONTEXT (only if relevant):\n${nbContext || 'No notes saved yet.'}\n\nCHAT:\n${last6}\n\nAssistant:`
+    const nb = notebook.slice(-8).map((n) => `- ${n.title}${n.link ? ` [${n.link}]` : ''}: ${n.summary || n.content.slice(0, 240)}`).join('\n')
+    return `You are Nano Chat — friendly, concise, direct, like a helpful companion. Answer in plain language, keep under 120 words unless asked longer. Use notebook context below if relevant, but don't hallucinate beyond it.\n\nNOTEBOOK:\n${nb || 'No notes saved yet.'}\n\nCHAT:\n${last6}\n\nAssistant:`
   }
 }

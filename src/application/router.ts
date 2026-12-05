@@ -1,16 +1,18 @@
-export type AppView = 'home' | 'apps' | 'day1' | 'day2'
+export type AppView = 'home' | 'apps' | 'notebook' | 'chat'
 
 export function resolveViewFromHash(hash: string): AppView {
-  if (hash === '#/day1') return 'day1'
-  if (hash === '#/day2') return 'day2'
-  if (hash === '#/chat') return 'day2'
+  if (hash === '#/notebook') return 'notebook'
+  if (hash === '#/chat') return 'chat'
   if (hash === '#/apps') return 'apps'
+  // legacy hashes — silent redirect to new nice names
+  if (hash === '#/day1') return 'notebook'
+  if (hash === '#/day2') return 'chat'
   return 'home'
 }
 
 export function viewToHash(view: AppView): string {
-  if (view === 'day1') return '#/day1'
-  if (view === 'day2') return '#/day2'
+  if (view === 'notebook') return '#/notebook'
+  if (view === 'chat') return '#/chat'
   if (view === 'apps') return '#/apps'
   return ''
 }
