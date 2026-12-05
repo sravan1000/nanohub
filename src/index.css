@@ -325,3 +325,8 @@ code { background:#f5f5f4; padding:2px 6px; border-radius:6px; font-family: var(
 .g-row-body { font-size:14px; line-height:1.5; color:#3c4043; margin:0; white-space:pre-wrap; }
 .g-row-meta { font-size:11px; color:#9aa0a6; margin-top:8px; }
 .center { text-align:center; }
+
+/* — centered Nano NoteBook title, private inside i — */
+.g-appbar-centered { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; }
+.g-title-center { text-align:center; font-weight:800; letter-spacing:-0.03em; font-size:22px; line-height:1; }
+@media (max-width: 640px) { .g-title-center { font-size:18px; } }

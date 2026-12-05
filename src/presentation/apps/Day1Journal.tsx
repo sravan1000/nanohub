@@ -39,20 +39,11 @@ export default function Day1Journal({ onBack }: Props) {
 
   return (
     <div className="g-notebook">
-      {/* Google-style app bar — only this app's brand */}
-      <div className="g-appbar">
-        <div className="g-left">
-          <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
-          <div className="g-brand">
-            <span className="g-mark">⊞</span>
-            <div>
-              <div className="g-brand-name">Nano NoteBook</div>
-              <div className="g-brand-sub">private • on this device</div>
-            </div>
-          </div>
-        </div>
+      {/* Centered title — app only, no hub chrome inside */}
+      <div className="g-appbar g-appbar-centered">
+        <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
+        <div className="g-title-center">Nano NoteBook</div>
         <div className="g-right">
-          <span className="pill pill-soft">{j.entries.length} sources</span>
           <AppHelp app={appInfo} />
         </div>
       </div>
