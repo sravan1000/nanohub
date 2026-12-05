@@ -1,13 +1,17 @@
 import { MOODS } from '../../domain/entities/JournalEntry'
+import { APPS } from '../../domain/entities/AppConfig'
+import AppHelp from '../components/AppHelp'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useEffect } from 'react'
 
 interface Props {
   onBack: () => void
+  onExplore: () => void
 }
 
-export default function Day1Journal({ onBack }: Props) {
+export default function Day1Journal({ onBack, onExplore }: Props) {
   const j = useJournal()
+  const appInfo = APPS.find((a) => a.id === 'journal')!
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -23,59 +27,67 @@ export default function Day1Journal({ onBack }: Props) {
   return (
     <div className="day1">
       <div className="day1-head">
-        <button className="btn btn-ghost" onClick={onBack}>← Back Home</button>
-        <div>
-          <span className="tag">Day 01 • Live</span>
-          <h1>Memory Journal</h1>
-          <p className="muted">Write daily. Nano summarizes on-device and remembers. Ask your memory like a second brain.</p>
+        <div className="day1-head-left">
+          <button className="btn btn-ghost" onClick={onBack}>← nano hub</button>
+          <button className="btn btn-ghost" onClick={onExplore}>all apps →</button>
         </div>
-        <div className="stats">
-          <div><strong>{j.stats.total}</strong><span>entries</span></div>
-          <div><strong>{j.stats.words.toLocaleString()}</strong><span>words</span></div>
-          <div><strong>{j.stats.distinctDays}</strong><span>days</span></div>
+        <div style={{ flex: 1 }} />
+        <AppHelp app={appInfo} />
+      </div>
+
+      <div className="title-area">
+        <span className="tag">Day 01 • Live • Gemini Nano on-device</span>
+        <h1>Memory Journal</h1>
+        <p className="muted lead-small">Write daily. Nano summarizes locally and remembers — ask your past sel anything.</p>
+        <div className="stats stats-inline">
+          <span><strong>{j.stats.total}</strong> entries</span>
+          <span className="meta-dot">•</span>
+          <span><strong>{j.stats.words.toLocaleString()}</strong> words</span>
+          <span className="meta-dot">•</span>
+          <span><strong>{j.stats.distinctDays}</strong> days</span>
         </div>
       </div>
 
       <div className="day1-grid">
         <div className="panel write-panel">
-          <h2>Today's write</h2>
+          <h2>today's write</h2>
           {j.saveError && <div className="alert error">{j.saveError}</div>}
-          <label>Title</label>
-          <input value={j.title} onChange={(e) => j.setTitle(e.target.value)} placeholder="e.g. What I learned about focus today" className="input" />
+          <label>title</label>
+          <input value={j.title} onChange={(e) => j.setTitle(e.target.value)} placeholder="e.g. what I learned about focus today" className="input" />
           <div className="row">
-            <label className="flex-1">Mood</label>
-            <span className="muted small">{j.content.trim().split(/\s+/).filter(Boolean).length} words • Cmd+S to save</span>
+            <label className="flex-1">mood</label>
+            <span className="muted small">{j.content.trim().split(/\s+/).filter(Boolean).length} words • ⌘S to save</span>
           </div>
           <div className="moods">
             {MOODS.map((m) => (
               <button key={m} onClick={() => j.setMood(m)} className={`chip ${j.mood === m ? 'chip-active' : ''}`}>{m}</button>
             ))}
           </div>
-          <textarea ref={j.textareaRef} rows={9} value={j.content} onChange={(e) => j.setContent(e.target.value)} placeholder="Write today... What happened? What did you think? What should you remember? (Use real language - Nano will summarize)" className="textarea" />
+          <textarea ref={j.textareaRef} rows={9} value={j.content} onChange={(e) => j.setContent(e.target.value)} placeholder="write today... what happened? what did you think? what should you remember?" className="textarea" />
           <div className="summary-box">
             <div className="row">
-              <strong>Auto-summary (Nano)</strong>
+              <strong>auto-summary (Nano)</strong>
               <button className="btn btn-small btn-secondary" onClick={() => void j.handleSummarize()} disabled={!j.content.trim() || j.summarizing}>
-                {j.summarizing ? 'Summarizing...' : 'Summarize with Nano'}
+                {j.summarizing ? 'summarizing…' : 'summarize with Nano'}
               </button>
             </div>
-            {j.summary ? <p className="summary-text">{j.summary}</p> : <p className="muted small">Summary will appear here. Nano runs locally - no cloud.</p>}
+            {j.summary ? <p className="summary-text">{j.summary}</p> : <p className="muted small">Summary appears here. Nano runs locally — no cloud.</p>}
           </div>
           <div className="actions">
-            <button className="btn btn-primary btn-lg" onClick={() => void j.handleSave()}>Save to Memory</button>
-            <button className="btn btn-ghost" onClick={() => { j.setTitle(''); j.setContent(''); j.setSummary('') }}>Clear</button>
+            <button className="btn btn-primary btn-lg" onClick={() => void j.handleSave()}>save to memory</button>
+            <button className="btn btn-ghost" onClick={() => { j.setTitle(''); j.setContent(''); j.setSummary('') }}>clear</button>
           </div>
-          <p className="muted small">Saved to localStorage on this browser/device. Export anytime →</p>
+          <p className="muted small">Saved to localStorage on this device. Export anytime →</p>
         </div>
 
         <div className="right-col">
           <div className="panel ask-panel">
-            <h2>Ask your memory</h2>
-            <p className="muted small">Ask anything from past journals. Nano will answer using on-device memory.</p>
+            <h2>ask your memory</h2>
+            <p className="muted small">Ask anything from past journals. Nano answers from on-device memory.</p>
             <div className="ask-row">
-              <input value={j.question} onChange={(e) => j.setQuestion(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()} placeholder="What did I think about automations?" className="input flex-1" />
+              <input value={j.question} onChange={(e) => j.setQuestion(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()} placeholder="what did I think about automations?" className="input flex-1" />
               <button className="btn btn-primary" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
-                {j.asking ? 'Asking...' : 'Ask Nano'}
+                {j.asking ? 'asking…' : 'ask Nano'}
               </button>
             </div>
             <div className="quick-asks">
@@ -93,10 +105,10 @@ export default function Day1Journal({ onBack }: Props) {
 
           <div className="panel list-panel">
             <div className="row">
-              <h2>Memories ({j.filtered.length})</h2>
+              <h2>memories ({j.filtered.length})</h2>
               <div className="row gap">
-                <input value={j.filter} onChange={(e) => j.setFilter(e.target.value)} placeholder="Search..." className="input input-sm" style={{ width: 140 }} />
-                <button className="btn btn-small btn-ghost" onClick={j.handleExport}>Export JSON</button>
+                <input value={j.filter} onChange={(e) => j.setFilter(e.target.value)} placeholder="search…" className="input input-sm" style={{ width: 140 }} />
+                <button className="btn btn-small btn-ghost" onClick={j.handleExport}>export JSON</button>
               </div>
             </div>
             <div className="entries">
@@ -111,7 +123,7 @@ export default function Day1Journal({ onBack }: Props) {
                     <button className="btn btn-icon" onClick={() => j.handleDelete(e.id)} title="Delete">×</button>
                   </div>
                   <p className="entry-summary"><strong>Summary:</strong> {e.summary || e.content.slice(0, 160)}</p>
-                  <p className="entry-content">{e.content.length > 400 ? e.content.slice(0, 400) + '...' : e.content}</p>
+                  <p className="entry-content">{e.content.length > 400 ? e.content.slice(0, 400) + '…' : e.content}</p>
                 </article>
               ))}
             </div>
