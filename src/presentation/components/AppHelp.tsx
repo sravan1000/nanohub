@@ -7,17 +7,11 @@ interface Props {
 
 export default function AppHelp({ app }: Props) {
   const [open, setOpen] = useState(false)
-
-  const friendlyTag = app.day === 1 ? 'today' : `day ${app.day}`
+  const tag = app.day === 1 ? 'today' : `day ${app.day}`
 
   return (
     <>
-      <button
-        className="info-btn"
-        onClick={() => setOpen(true)}
-        title={`About ${app.title}`}
-        aria-label={`About ${app.title}`}
-      >
+      <button className="g-info" onClick={() => setOpen(true)} title={`About ${app.title}`} aria-label={`About ${app.title}`}>
         i
       </button>
       {open && (
@@ -27,17 +21,17 @@ export default function AppHelp({ app }: Props) {
               <span className="app-icon small-icon">{app.icon}</span>
               <div className="flex-1">
                 <h3>{app.title}</h3>
-                <p className="muted small">{friendlyTag} • private notebook</p>
+                <p className="muted small">{tag} • made for you</p>
               </div>
               <button className="btn btn-icon" onClick={() => setOpen(false)} aria-label="Close">×</button>
             </div>
             <div className="modal-body">
               <p className="modal-lead">{app.desc}</p>
-              <p className="muted">Add a title, a link, or a few lines. Save once. Later ask Nano — “what did I save about links?” — and it answers from your notes only.</p>
+              <p className="muted">Add links or notes here, then ask Nano — it answers only from what you saved, on this device.</p>
               <ul className="help-list-simple">
-                <li>keeps links + text together per note</li>
+                <li>keeps links + text together per source</li>
                 <li>asks Google Nano on this device, no cloud</li>
-                <li>search + export stays plain and fast</li>
+                <li>quick-add link or note, search, export</li>
               </ul>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import { useJournal } from '../../application/hooks/useJournal'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 interface Props {
   onBack: () => void
@@ -11,6 +11,8 @@ interface Props {
 export default function Day1Journal({ onBack }: Props) {
   const j = useJournal()
   const appInfo = APPS.find((a) => a.id === 'journal')!
+  const linkRef = useRef<HTMLInputElement | null>(null)
+  const noteRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -25,139 +27,176 @@ export default function Day1Journal({ onBack }: Props) {
 
   const canSave = j.title.trim() || j.content.trim() || j.link.trim()
 
+  const quickAddLink = () => {
+    linkRef.current?.focus()
+    linkRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  const quickAddNote = () => {
+    noteRef.current?.focus()
+    noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
   return (
-    <div className="notebook">
-      <div className="notebook-appbar">
-        <button className="app-back" onClick={onBack} aria-label="Back to hub">←</button>
-        <div className="appbrand">
-          <span className="appbrand-mark">▣</span>
-          <span className="appbrand-text">Local Notebook LLM</span>
+    <div className="g-notebook">
+      {/* Google-style app bar — only this app's brand */}
+      <div className="g-appbar">
+        <div className="g-left">
+          <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
+          <div className="g-brand">
+            <span className="g-mark">⊞</span>
+            <div>
+              <div className="g-brand-name">Nano NoteBook</div>
+              <div className="g-brand-sub">private • on this device</div>
+            </div>
+          </div>
         </div>
-        <AppHelp app={appInfo} />
+        <div className="g-right">
+          <span className="pill pill-soft">{j.entries.length} sources</span>
+          <AppHelp app={appInfo} />
+        </div>
       </div>
 
-      <div className="notebook-title">
-        <h1>clip anything. ask later.</h1>
-        <p>save a link or a few lines, then ask “what did I keep?” — answers only from what you saved, on this device.</p>
+      {/* Google-style hero search — ask first, like a query */}
+      <div className="g-hero">
+        <h1>What’s on your mind?</h1>
+        <p>Add a link or a note on the left, then ask anything. Answers come only from what you saved.</p>
+
+        <div className="g-askbar">
+          <input
+            value={j.question}
+            onChange={(e) => j.setQuestion(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
+            placeholder="Ask Nano about your notebook… try “what links did I save?”"
+            className="g-ask-input"
+          />
+          <button className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
+            {j.asking ? 'Asking…' : 'Ask Nano'}
+          </button>
+        </div>
+
+        <div className="g-chips">
+          <button className="g-chip" onClick={() => j.setQuestion('what links did I save?')}>what links did I save?</button>
+          <button className="g-chip" onClick={() => j.setQuestion('summarize my notebook')}>summarize my notebook</button>
+          <button className="g-chip" onClick={() => j.setQuestion('what are the key ideas?')}>key ideas?</button>
+        </div>
+
+        {j.answer && (
+          <div className="g-answer">
+            <div className="g-answer-label">{j.answer.fallback ? 'From your notes' : 'From Nano • on-device'}</div>
+            <p>{j.answer.answer}</p>
+          </div>
+        )}
       </div>
 
-      <div className="notebook-grid">
-        {/* LEFT — Clip / write */}
-        <div className="card clean-card">
-          <div className="card-head">
-            <strong>clip</strong>
-            <span className="muted small">link or text — either one works</span>
+      <div className="g-grid">
+        {/* Left — Add sources (Google panels) */}
+        <div className="g-panel">
+          <div className="g-panel-head">
+            <h2>Add something</h2>
+            <span>link or text — either works</span>
           </div>
 
-          {j.saveError && <div className="alert error">{j.saveError}</div>}
+          <div className="g-quick">
+            <button className="g-quick-btn" onClick={quickAddLink}>
+              <span className="g-quick-ico">↗</span>
+              <span>
+                <strong>Add link</strong>
+                <span className="muted tiny">paste a URL</span>
+              </span>
+            </button>
+            <button className="g-quick-btn" onClick={quickAddNote}>
+              <span className="g-quick-ico">✎</span>
+              <span>
+                <strong>Add note</strong>
+                <span className="muted tiny">write a thought</span>
+              </span>
+            </button>
+          </div>
 
-          <label className="label">title</label>
-          <input
-            value={j.title}
-            onChange={(e) => j.setTitle(e.target.value)}
-            placeholder="give it a name (optional)"
-            className="input input-clean"
-          />
+          {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
 
-          <label className="label">link</label>
-          <input
-            value={j.link}
-            onChange={(e) => j.setLink(e.target.value)}
-            placeholder="https://…"
-            inputMode="url"
-            className="input input-clean mono"
-            onKeyDown={(e) => e.key === 'Enter' && void j.handleSave()}
-          />
+          <label className="g-label">title <span className="muted">(optional)</span></label>
+          <input value={j.title} onChange={(e) => j.setTitle(e.target.value)} placeholder="e.g. web.dev on Gemini Nano" className="g-input" />
 
-          <label className="label">note</label>
+          <label className="g-label">link</label>
+          <div className="g-link-row">
+            <span className="g-link-ico">🔗</span>
+            <input
+              ref={linkRef}
+              value={j.link}
+              onChange={(e) => j.setLink(e.target.value)}
+              placeholder="https://…"
+              inputMode="url"
+              className="g-input mono"
+              onKeyDown={(e) => e.key === 'Enter' && void j.handleSave()}
+            />
+          </div>
+
+          <label className="g-label">note</label>
           <textarea
-            ref={j.textareaRef}
-            rows={6}
+            ref={noteRef}
+            rows={5}
             value={j.content}
             onChange={(e) => j.setContent(e.target.value)}
-            placeholder="paste text, an idea, or what this link is about…"
-            className="textarea input-clean"
+            placeholder="paste text or what this link is about…"
+            className="g-input g-textarea"
           />
 
           {j.summary && (
-            <div className="summary-plain">
-              <strong>summary</strong>
+            <div className="g-summary">
+              <strong>Summary</strong>
               <p>{j.summary}</p>
             </div>
           )}
 
-          <div className="actions-clean">
-            <button className="btn btn-primary btn-pill" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && !j.link.trim())}>
-              {j.summarizing ? 'summarizing…' : 'summarize'}
+          <div className="g-actions">
+            <button className="g-btn g-btn-light" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && !j.link.trim())}>
+              {j.summarizing ? 'Summarizing…' : 'Summarize'}
             </button>
-            <button className="btn btn-primary btn-pill btn-dark" onClick={() => void j.handleSave()} disabled={!canSave}>
-              save note
+            <button className="g-btn g-btn-dark" onClick={() => void j.handleSave()} disabled={!canSave}>
+              Save <kbd>⌘S</kbd>
             </button>
-            <button className="btn btn-ghost btn-pill" onClick={() => { j.setTitle(''); j.setContent(''); j.setLink(''); j.setSummary('') }}>
-              clear
-            </button>
-            <span className="muted tiny">⌘S to save</span>
+            <button className="g-btn g-btn-text" onClick={() => { j.setTitle(''); j.setContent(''); j.setLink(''); j.setSummary('') }}>Clear</button>
           </div>
         </div>
 
-        {/* RIGHT — ask + list */}
-        <div className="stack">
-          <div className="card clean-card ask-card">
-            <div className="card-head">
-              <strong>ask your notebook</strong>
-              <span className="muted small">{j.entries.length} saved • answers from those only</span>
-            </div>
-
-            <div className="ask-row-dense">
+        {/* Right — Sources count */}
+        <div className="g-panel g-sources">
+          <div className="g-panel-head spread">
+            <h2>Sources ({j.filtered.length})</h2>
+            <div className="g-sources-tools">
               <input
-                value={j.question}
-                onChange={(e) => j.setQuestion(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
-                placeholder="what did I save about … ?"
-                className="input input-clean flex-1"
+                value={j.filter}
+                onChange={(e) => j.setFilter(e.target.value)}
+                placeholder="Search sources"
+                className="g-input g-input-sm"
+                style={{ width: 150 }}
               />
-              <button className="btn btn-primary btn-pill" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
-                {j.asking ? 'asking…' : 'ask Nano'}
-              </button>
+              <button className="g-btn g-btn-light g-btn-small" onClick={j.handleExport}>Export</button>
             </div>
-
-            {j.answer && (
-              <div className="answer-plain">
-                <div className="muted tiny">{j.answer.fallback ? 'from your notes' : 'from Gemini Nano • on-device'}</div>
-                <p>{j.answer.answer}</p>
-              </div>
-            )}
-            {!j.answer && <p className="muted small muted-empty">ask examples: “what links did I save?”, “summarize my notebook”, “what about Nano?”</p>}
           </div>
 
-          <div className="card clean-card">
-            <div className="card-head spread">
-              <strong>notes ({j.filtered.length})</strong>
-              <div className="row gap">
-                <input value={j.filter} onChange={(e) => j.setFilter(e.target.value)} placeholder="search" className="input input-clean input-sm" style={{ width: 130 }} />
-                <button className="btn btn-ghost btn-pill btn-small" onClick={j.handleExport}>export</button>
-              </div>
-            </div>
-
-            <div className="notes-list">
-              {j.filtered.length === 0 && <p className="muted small">no notes yet — clip your first link or line.</p>}
-              {j.filtered.map((e) => (
-                <article key={e.id} className="note-row">
-                  <div className="note-row-head">
-                    <strong>{e.title}</strong>
-                    <button className="mini-x" onClick={() => j.handleDelete(e.id)} aria-label="Delete">×</button>
-                  </div>
-                  <div className="note-meta">{e.date}{e.link ? <> • <a href={e.link} target="_blank" rel="noreferrer">{new URL(e.link).hostname}{e.link.replace(/https?:\/\//, '').length > 28 ? '…' : ''}</a></> : null}</div>
-                  {e.summary && <p className="note-summary">{e.summary}</p>}
-                  <p className="note-body">{e.content}</p>
-                </article>
-              ))}
-            </div>
-            {j.entries.length > 0 && (
-              <button className="link link-danger" onClick={j.handleClearAll}>clear all notes</button>
-            )}
-            <p className="muted tiny tiny-center">stored only on this browser — localStorage.</p>
+          <div className="g-list">
+            {j.filtered.length === 0 && <p className="muted small" style={{ padding: '12px 4px' }}>No sources yet — add a link or note on the left.</p>}
+            {j.filtered.map((e) => (
+              <article key={e.id} className="g-row">
+                <div className="g-row-top">
+                  <strong>{e.title}</strong>
+                  <button className="g-x" onClick={() => j.handleDelete(e.id)} aria-label={`Delete ${e.title}`}>×</button>
+                </div>
+                {e.link && (
+                  <a className="g-link" href={e.link} target="_blank" rel="noreferrer">
+                    {new URL(e.link).hostname}
+                  </a>
+                )}
+                {e.summary ? <p className="g-row-summary">{e.summary}</p> : <p className="g-row-body">{e.content}</p>}
+                <div className="g-row-meta">{e.date} • {e.link ? 'link + note' : 'note'}</div>
+              </article>
+            ))}
           </div>
+          {j.entries.length > 0 && <button className="link" onClick={j.handleClearAll}>clear all sources</button>}
+          <p className="muted tiny center">Stored locally — localStorage, private.</p>
         </div>
       </div>
     </div>
