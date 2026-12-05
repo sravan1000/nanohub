@@ -125,9 +125,8 @@ input, textarea, select { font-family: inherit; }
 .modal-head h3 { margin:2px 0 2px; font-size:18px; }
 .help-list { margin:10px 0; padding-left:20px; font-size:14px; line-height:1.5; color:var(--text-2); }
 .section-head-row { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
-.page-enter { animation: fadeIn 0.24s ease; }
-@keyframes fadeIn { from { opacity:0; transform:translateY(4px);} to { opacity:1; transform:none;} }
-@media (prefers-reduced-motion: reduce) { .page-enter { animation:none; } }
+.page-enter { opacity:1; }
+@media (prefers-reduced-motion: reduce) { .page-enter { opacity:1; } }
 .day1-grid { display:grid; grid-template-columns: 0.95fr 1.05fr; gap:16px; }
 @media (max-width: 920px) { .day1-grid { grid-template-columns:1fr; } }
 .panel { background:white; border:1px solid var(--border); border-radius:14px; padding:20px; }
