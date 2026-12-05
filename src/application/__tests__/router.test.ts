@@ -29,14 +29,19 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
     expect(resolveViewFromHash('#/day1')).toBe('day1')
   })
 
+  test('#/day2 / #/chat resolves to day2 (Nano Chat)', () => {
+    expect(resolveViewFromHash('#/day2')).toBe('day2')
+    expect(resolveViewFromHash('#/chat')).toBe('day2')
+  })
+
   test('unknown hashes fail closed to home', () => {
     expect(resolveViewFromHash('#/unknown')).toBe('home')
-    expect(resolveViewFromHash('#/day2')).toBe('home')
+    expect(resolveViewFromHash('#/day99')).toBe('home')
     expect(resolveViewFromHash('#/apps/extra')).toBe('home')
   })
 
   test('viewToHash round-trip', () => {
-    for (const v of ['home', 'apps', 'day1'] as const) {
+    for (const v of ['home', 'apps', 'day1', 'day2'] as const) {
       expect(resolveViewFromHash(viewToHash(v))).toBe(v)
     }
   })

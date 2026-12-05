@@ -330,3 +330,26 @@ code { background:#f5f5f4; padding:2px 6px; border-radius:6px; font-family: var(
 .g-appbar-centered { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; }
 .g-title-center { text-align:center; font-weight:800; letter-spacing:-0.03em; font-size:22px; line-height:1; }
 @media (max-width: 640px) { .g-title-center { font-size:18px; } }
+
+/* — Nano Chat ChatGPT-style — */
+.g-chat { max-width: 860px; margin: 0 auto; }
+.chat-shell { background: white; border: 1px solid #e8eaed; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
+.chat-messages { padding: 20px 16px 12px; min-height: 420px; max-height: 560px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.chat-empty { text-align: center; padding: 48px 16px 24px; }
+.chat-empty-icon { width: 56px; height: 56px; margin: 0 auto 14px; background: #1a73e8; color: white; border-radius: 16px; display:grid; place-items:center; font-size: 28px; }
+.chat-empty h2 { font-size: 22px; margin: 0 0 8px; letter-spacing:-0.02em; }
+.chat-empty p { color: #5f6368; font-size:14px; line-height:1.5; max-width:520px; margin:0 auto 16px; }
+.center-chips { justify-content:center; }
+.chat-row { display: flex; }
+.chat-row.user { justify-content: flex-end; }
+.chat-row.assistant { justify-content: flex-start; }
+.chat-bubble { max-width: 78%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height:1.5; }
+.chat-bubble.user { background:#202124; color:white; border-bottom-right-radius:6px; }
+.chat-bubble.assistant { background:#f8f9fa; border:1px solid #e8eaed; color:#202124; border-bottom-left-radius:6px; }
+.chat-bubble-label { font-size:11px; text-transform:uppercase; letter-spacing:0.06em; opacity:0.7; margin-bottom:4px; font-weight:700; }
+.chat-bubble p { margin:0; white-space:pre-wrap; }
+.typing { opacity:0.7; font-style:italic; }
+.chat-note { margin: 0 16px 8px; font-size:12px; color:#5f6368; background:#fef7e0; border:1px solid #f5e6a3; padding:8px 10px; border-radius:10px; }
+.chat-inputbar { display:flex; gap:8px; padding:12px; border-top:1px solid #e8eaed; background:white; }
+.chat-input { border-radius:999px; background:#f8f9fa; }
+.chat-foot { display:flex; justify-content:space-between; align-items:center; padding:8px 14px 12px; }

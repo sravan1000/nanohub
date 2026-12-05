@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import Day1Journal from './apps/Day1Journal'
+import Day2Chat from './apps/Day2Chat'
 import { APPS } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
 
@@ -20,7 +21,15 @@ function Home({ onExplore }: { onExplore: () => void }) {
   )
 }
 
-function ExploreApps({ onBack, onOpenDay1 }: { onBack: () => void; onOpenDay1: () => void }) {
+function ExploreApps({
+  onBack,
+  onOpenDay1,
+  onOpenDay2,
+}: {
+  onBack: () => void
+  onOpenDay1: () => void
+  onOpenDay2: () => void
+}) {
   return (
     <div className="home">
       <section className="apps-section page-enter">
@@ -32,22 +41,25 @@ function ExploreApps({ onBack, onOpenDay1 }: { onBack: () => void; onOpenDay1: (
           <button className="btn btn-ghost btn-pill" onClick={onBack}>← back</button>
         </div>
         <div className="apps-grid">
-          {APPS.map((app) => (
-            <article
-              key={app.id}
-              className={`app-card ${app.status === 'live' ? 'app-live' : 'app-soon'}`}
-              onClick={app.status === 'live' ? onOpenDay1 : undefined}
-            >
-              <div className="app-top">
-                <span className="app-icon">{app.icon}</span>
-                <span className="tag">{app.status === 'live' ? (app.day === 1 ? 'today' : `day ${app.day}`) : 'soon'}</span>
-              </div>
-              <h3>{app.title}</h3>
-              <p>{app.desc}</p>
-              {app.why && <p className="app-why">{app.why}</p>}
-              {app.status === 'live' ? <span className="app-cta">open →</span> : <span className="app-locked">tap ⓘ to learn more</span>}
-            </article>
-          ))}
+          {APPS.map((app) => {
+            const onClick = app.day === 1 ? onOpenDay1 : app.day === 2 ? onOpenDay2 : undefined
+            return (
+              <article
+                key={app.id}
+                className={`app-card ${app.status === 'live' ? 'app-live' : 'app-soon'}`}
+                onClick={onClick}
+              >
+                <div className="app-top">
+                  <span className="app-icon">{app.icon}</span>
+                  <span className="tag">{app.status === 'live' ? (app.day <= 2 ? 'today' : `day ${app.day}`) : 'soon'}</span>
+                </div>
+                <h3>{app.title}</h3>
+                <p>{app.desc}</p>
+                {app.why && <p className="app-why">{app.why}</p>}
+                {app.status === 'live' ? <span className="app-cta">open →</span> : <span className="app-locked">tap ⓘ to learn more</span>}
+              </article>
+            )
+          })}
         </div>
       </section>
     </div>
@@ -85,6 +97,11 @@ export default function App() {
     if (location.hash !== viewToHash('day1')) location.hash = viewToHash('day1')
   }, [])
 
+  const openDay2 = useCallback(() => {
+    setView('day2')
+    if (location.hash !== viewToHash('day2')) location.hash = viewToHash('day2')
+  }, [])
+
   const isHubView = view === 'home' || view === 'apps'
 
   return (
@@ -101,8 +118,9 @@ export default function App() {
         </header>
       )}
       {view === 'home' && <Home onExplore={goExplore} />}
-      {view === 'apps' && <ExploreApps onBack={goHome} onOpenDay1={openDay1} />}
-      {view === 'day1' && <Day1Journal onBack={goHome} onExplore={goExplore} />}
+      {view === 'apps' && <ExploreApps onBack={goHome} onOpenDay1={openDay1} onOpenDay2={openDay2} />}
+      {view === 'day1' && <Day1Journal onBack={goHome} />}
+      {view === 'day2' && <Day2Chat onBack={goHome} />}
     </div>
   )
 }
