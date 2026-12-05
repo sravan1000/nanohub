@@ -1,116 +1,66 @@
 # Nano Hub — CLAUDE.md
+> Read `AGENTS.md` first. This file is the short Claude mirror — both must be updated together.
 
-On-device daily Gemini Nano hub. Chrome Built-in AI runs locally — journal memory + automations stay on device. One new app per day (Day 1 live, 7 total). If you add or change behavior, keep the hexagonal boundaries and docs in sync.
-
-## Tech Stack
-
-- **Runtime/Install:** Bun 1.3.9 (`bun.lock`, `packageManager` field). Fast install: `bun install`.
-- **Framework:** React 19 + Vite 8 (TS strict, `jsx: react-jsx`).
-- **Language:** TypeScript strict, ESM, bundler resolution. Path alias `@/` → `src/`.
-- **Storage:** `localStorage` for now (`nano-hub:journal:v1`). All data client-side, no server.
-- **AI:** Chrome Built-in AI — `window.LanguageModel` (new) + `window.ai` fallback + `Summarizer`. No API key.
-- **Deploy:** Vercel (`vercel.json`): framework `vite`, `buildCommand: bun run build`, `output: dist`.
+On-device daily Gemini Nano hub. One new app per day (Day 1 live). If you add or change behavior, keep the hexagonal boundaries and docs in sync.
 
 ## How to Run
 
 ```bash
 bun install
 bun run dev          # http://127.0.0.1:5173/
-bun run typecheck    # tsc --noEmit — must stay green
+bun run typecheck    # tsc --noEmit
 bun run build        # vite build → dist/
+bun test             # router regression, must stay green
 ```
 
-Entry: `index.html` → `src/main.tsx` → `src/presentation/App.tsx` (hash router: `#/day1`).
+Entry: `index.html` → `src/main.tsx` → `src/presentation/App.tsx` (hash router: `#/` home, `#/apps` explore, `#/day1` notebook).
 
-## Hexagonal Architecture — Hard Rules
+## Hexagonal — Hard Rules
 
 ```
-src/
-  domain/          # PURE TS, zero imports from other layers
-    entities/      # JournalEntry, NanoTypes, AppConfig (types + helpers)
-    ports/         # IJournalRepository, INanoService (interfaces)
-    services/      # JournalService (use cases)
-  application/     # Thin React/DI layer
-    container.ts   # Composition root — getContainer() / setContainer()
-    hooks/         # useJournal, useNanoStatus (only place that touches container + React state)
-  infrastructure/  # Adapters implementing ports
-    adapters/      # LocalStorageJournalRepository, NanoAdapter
-    persistence/   # keys, seed
-  presentation/    # UI only
-    App.tsx        # Shell + hash routing (DO NOT put logic here)
-    components/    # NanoStatus.tsx
-    apps/          # Day1Journal.tsx, future DayN*.tsx
+src/domain/          pure TS — entities, ports, services
+src/application/     container.ts + hooks + router.ts
+src/infrastructure/  adapters (LocalStorageJournalRepository, NanoAdapter) + persistence
+src/presentation/    App.tsx, components/AppHelp, apps/Day1Journal
 ```
 
-**Non-negotiable:**
-1. `domain/` MUST NOT import from `application/`, `infrastructure/`, `presentation/`, or `react`.
-2. `presentation/` and `application/hooks/` may ONLY depend on `domain/` + `application/container.ts` (ports), never directly on `infrastructure/adapters/*` (use `getContainer()`).
-3. Adapters implement ports; swap via `setContainer()` for tests. Never add inline `localStorage` / `window.LanguageModel` calls in `presentation/` or `domain/` — go through a port.
-4. `vite.config.ts` owns alias config (`@/domain`, etc.). Don't hardcode relative imports beyond one level.
+1. `domain/` never imports `application/`, `infrastructure/`, `presentation/`, or `react`.
+2. Adapters implement ports. Never put `localStorage` / `window.LanguageModel` outside adapters. UI gets data via `getContainer()` hooks.
+3. `vite.config.ts` owns `@/` aliases (uses `fileURLToPath`, not `__dirname`).
+4. Day N = separate file under `presentation/apps/DayN.tsx`. Don't cram.
 
-## Key Files (Don't spread knowledge)
+Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (now has `link?: string`), `NanoAdapter.ts` (link-aware context + fallback), `LocalStorageJournalRepository.ts` (forces `StorageResult`), `application/router.ts` (pure hash helpers).
 
-| Concern | File |
-|---|---|
-| Entities / types | `src/domain/entities/JournalEntry.ts` (`Mood`, `JournalEntry`), `NanoTypes.ts` (global `Window.LanguageModel` augmentation), `AppConfig.ts` (`APPS` array) |
-| Ports | `src/domain/ports/IJournalRepository.ts`, `INanoService.ts` |
-| Use cases | `src/domain/services/JournalService.ts` — filtering, `computeStats()`, `createEntry()` (auto-summarize), `askMemory()` |
-| DI | `src/application/container.ts` |
-| Storage adapter | `src/infrastructure/adapters/LocalStorageJournalRepository.ts` + `persistence/keys.ts` (`STORAGE_KEYS`), `seed.ts` |
-| AI adapter | `src/infrastructure/adapters/NanoAdapter.ts` — `checkStatus()`, `createSession()`, `prompt()`, `summarize()`, `askMemory()` (Nano + keyword fallback) |
-| UI | `src/presentation/App.tsx`, `apps/Day1Journal.tsx`, `components/NanoStatus.tsx`, `src/index.css` |
-| Deploy | `vercel.json`, `package.json` (`bun --bun vite` scripts) |
+## Product — User Perspective Only
 
-## Memory & Storage Rules
+- Home is one minimal card: `◈ / nano hub / your private memory that quietly grows with you.` + `explore apps` pill. No dev jargon, no stats, no benefit cards, no `NanoStatus` on hub.
+- Explore (`#/apps`) is `your apps` grid only.
+- App view (`#/day1`) is standalone: hub header hidden, only `← | ▣ Local Notebook LLM | i`. Same pattern for every future day.
 
-- Keys in `STORAGE_KEYS` — never hardcode string keys elsewhere.
-- `saveEntries()` returns `StorageResult { ok, error? }`. **Never swallow a failed save** — UI must show visible error (check `useJournal.handleSave` / `Day1Journal` alert). This is enforced by browser delivery spec.
-- `seedSampleData()` runs once (`nano-hub:seeded` flag) so first open has 2 samples. Don't reseed if entries exist.
-- Export is JSON via `Blob` download — keep client-side.
+## Navigation — Never Regress
 
-## Gemini Nano Usage
+Bug: two `useEffect([view])` racing and killing Explore clicks.
 
-- Only through `NanoAdapter` (port `INanoService`). Never call `window.LanguageModel` directly in UI.
-- `checkStatus()` states: `available | downloadable | downloading | unavailable | unsupported | error | checking`. `available`/`downloadable` trigger `createSession()` / `activate()`.
-- `askMemory()` always works: if Nano unavailable → `keywordSearch()` fallback so journal never dead-ends. Documented in `NanoAdapter.keywordSearch`.
-- `createSession()` systemPrompt is in `NanoAdapter` — keep answers under 120 words, memory-aware, concise.
-- When adding new AI features (planner, chat), add a method to `INanoService` port first, implement in `NanoAdapter`, add fallback in adapter if needed — never in domain.
+Fix: single source in `router.ts`, single `hashchange` listener, actions do `setView` + `location.hash` atomically. `router.test.ts` proves `#/apps` maps to Explore and unknown hashes fail closed to `home`. No `page-enter fadeIn opacity:0` in CSS.
 
-Enabling locally: Chrome 127+ → `chrome://flags/#optimization-guide-on-device-model` → BypassPerfRequirement + Enable → restart → verify `chrome://on-device-internals/`.
+## Notebook (Day 1) — Local Notebook LLM
 
-## How to Add a New Daily App (Day 2+)
+- `clip` card: `title? / link? https://… / note` — either works, `summarize` merges both.
+- `save note` / `⌘S` shows `.alert.error` on storage failure (never swallow), `clear` empties, `export` downloads `notebook-*.json`.
+- `ask your notebook` → `ask Nano` — Nano prompt is `Answer ONLY using these notes/links … "Not in your notebook"` with `[link: …]` context. Fallback keyword search when Nano `unsupported/service not running` is expected.
+- `notes` list: searchable, clickable hostname, per-row `×`, `clear all`. `ⓘ` opens `AppHelp` modal from `AppConfig`.
 
-1. **Domain:** if needed, add entity / extend `AppConfig.APPS` with `status: 'live'` for today, keep others `soon`.
-2. **Port (if new capability):** extend `INanoService` / `IJournalRepository` or create new port in `src/domain/ports/`.
-3. **Infrastructure:** implement port in `src/infrastructure/adapters/` (reuse `NanoAdapter` / `LocalStorageJournalRepository`).
-4. **Application:** wire in `container.ts`, add hook in `src/application/hooks/` (`useX.ts`) that calls `journalService` / `nanoService` via `getContainer()`.
-5. **Presentation:** create `src/presentation/apps/DayN*.tsx`, export component, register in `presentation/App.tsx` hash switch (`#/dayN`) and top nav.
-6. **Checks:** `bun run typecheck` + `bun run build` must pass. No direct `localStorage` / `window.*` in new UI.
+## Deploy — Vercel Auto on Push
 
-Keep each day in its own file under `presentation/apps/`. Do not cram future days into Day1Journal.
+- `vercel.json`: `vite`, `bun run build` → `dist`, `bun install`. `git.deploymentEnabled` covers `main` + `sravan1000/google-nano-browser-workflows` + `*`. No GitHub Actions. Connected repo `sravan1000/autopost`, prod URL `https://tel-aviv-phi.vercel.app`.
+- `bun.lock` is tracked, `.env` ignored, never commit secrets. `packageManager: bun@1.3.9`.
 
-## Coding Conventions
+## Pre-push
 
-- TS strict — `noUnusedLocals`/`noUnusedParameters` are on. No `any` without justification; use specific types.
-- Ports return `{ ok, error? }` or `AskResult { answer, fallback }` — never throw to UI (catch in adapter/hook and surface).
-- CSS is plain CSS in `src/index.css` (no Tailwind). One global file, no per-component CSS modules.
-- Path alias `@/domain/...` etc. — prefer over deep relative `../../`.
-- No new dependencies without need. Bun-first: `bun add`, update `bun.lock`, keep `packageManager` field.
-- Commit messages: `Day N: short imperative` or `fix:` / `refactor:`.
+- [ ] `bun test && bun run typecheck && bun run build` green
+- [ ] `grep -r "Memory Journal\|On-device\|Bun + TS\|NanoStatus" src/presentation src/domain/entities/AppConfig.ts` empty for user copy
+- [ ] No `domain/` imports `infrastructure/`/`presentation/`
+- [ ] Headless Chrome screenshots (`.context/*.png`) read back and crisp
+- [ ] `AGENTS.md` + this file updated in same commit
 
-## Pre-Push Checklist (Self-verify)
-
-- [ ] `bun run typecheck` green
-- [ ] `bun run build` green (`dist/` regenerated)
-- [ ] No `domain/` imports `infrastructure/`/`presentation/` (check with grep)
-- [ ] Storage failure path still shows UI error (manual test: block storage in devtools)
-- [ ] Nano fallback still answers asked memory when disabled
-- [ ] `README.md` + this file updated if architecture changed
-- [ ] `vercel.json` unchanged unless intentional
-
-## Troubleshooting
-
-- `EPERM listening 127.0.0.1` — sandbox/network restriction, not a code bug. Run locally: `bun run dev`.
-- `bun install: unable to write to tempdir` — set `TMPDIR=/tmp bun install`.
-- `__dirname` warning in `vite.config.ts` — already uses `import.meta.url` + `fileURLToPath`; don't revert to `__dirname`.
-- Nano `unsupported` — instruct user to enable flags (see `NanoStatus` help details). Don't break journal when Nano missing.
+Full rules, pitfalls, and checklists: see `AGENTS.md`.
