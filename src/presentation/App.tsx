@@ -1,38 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Day1Journal from './apps/Day1Journal'
 import { APPS } from '../domain/entities/AppConfig'
+import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
 
 function Home({ onExplore }: { onExplore: () => void }) {
   return (
-    <div className="home home-minimal">
-      <section className="hero hero-minimal">
-        <div className="hero-simple">
-          <div className="logo-mark">◈</div>
+    <div className="home home-single">
+      <section className="hero-single">
+        <div className="hero-card">
+          <div className="mark">◈</div>
           <h1>nano hub</h1>
-          <p className="hero-tag">write a little each day. we'll remember it for you.</p>
-          <p className="hero-sub">one tiny companion, new every morning<br />made to feel effortless.</p>
-          <div className="hero-cta">
-            <button className="btn btn-primary btn-xl btn-pill" onClick={onExplore}>explore apps</button>
-          </div>
-          <p className="hero-note">private by design — nothing leaves your device.</p>
-        </div>
-      </section>
-
-      <section className="home-benefits">
-        <div className="benefit">
-          <span className="benefit-icon">✎</span>
-          <strong>capture today</strong>
-          <span>journals, ideas, mood — in seconds</span>
-        </div>
-        <div className="benefit">
-          <span className="benefit-icon">◷</span>
-          <strong>remember tomorrow</strong>
-          <span>ask “what did i think?” anytime</span>
-        </div>
-        <div className="benefit">
-          <span className="benefit-icon">∴</span>
-          <strong>little automations</strong>
-          <span>summaries, nudges, next steps</span>
+          <p className="single-line">your private memory that quietly grows with you.</p>
+          <button className="btn btn-primary btn-xl btn-pill" onClick={onExplore}>
+            explore apps
+          </button>
         </div>
       </section>
     </div>
@@ -74,35 +55,35 @@ function ExploreApps({ onBack, onOpenDay1 }: { onBack: () => void; onOpenDay1: (
 }
 
 export default function App() {
-  const [view, setView] = useState<'home' | 'apps' | 'day1'>('home')
+  const [view, setView] = useState<AppView>(() => resolveViewFromHash(typeof window !== 'undefined' ? location.hash : ''))
 
   useEffect(() => {
-    const h = location.hash
-    if (h === '#/day1') setView('day1')
-    else if (h === '#/apps') setView('apps')
-    else setView('home')
     const onHash = () => {
-      if (location.hash === '#/day1') setView('day1')
-      else if (location.hash === '#/apps') setView('apps')
-      else setView('home')
+      setView(resolveViewFromHash(location.hash))
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
-  }, [view])
+  }, [])
 
-  useEffect(() => {
-    if (view === 'day1') {
-      if (location.hash !== '#/day1') location.hash = '#/day1'
-    } else if (view === 'apps') {
-      if (location.hash !== '#/apps') location.hash = '#/apps'
-    } else {
-      if (location.hash) history.pushState('', document.title, location.pathname + location.search)
+  const goHome = useCallback(() => {
+    setView('home')
+    const target = viewToHash('home')
+    if (location.hash) {
+      history.pushState('', document.title, location.pathname + location.search)
+    } else if (target) {
+      location.hash = target
     }
-  }, [view])
+  }, [])
 
-  const goHome = () => setView('home')
-  const goExplore = () => setView('apps')
-  const openDay1 = () => setView('day1')
+  const goExplore = useCallback(() => {
+    setView('apps')
+    if (location.hash !== viewToHash('apps')) location.hash = viewToHash('apps')
+  }, [])
+
+  const openDay1 = useCallback(() => {
+    setView('day1')
+    if (location.hash !== viewToHash('day1')) location.hash = viewToHash('day1')
+  }, [])
 
   return (
     <div className="app-shell">
@@ -121,5 +102,3 @@ export default function App() {
     </div>
   )
 }
-
-

@@ -1,0 +1,43 @@
+/**
+ * Minimal maintained test for home navigation (explore button bug).
+ * Run: bun test src/application/__tests__/router.test.ts
+ * Or: bun run test
+ *
+ * Covers:
+ * - home (empty hash / #/) resolves to 'home'
+ * - #/apps resolves to 'apps' — this is what Explore button sets
+ * - #/day1 resolves to 'day1'
+ * - unknown hashes fall back to home (fail-closed)
+ * - viewToHash round-trip for all views
+ */
+// @ts-ignore — bun:test types not in registry, runtime provides it
+import { describe, expect, test } from 'bun:test'
+import { resolveViewFromHash, viewToHash } from '../router'
+
+describe('resolveViewFromHash — explore apps bug regression', () => {
+  test('home from empty hash', () => {
+    expect(resolveViewFromHash('')).toBe('home')
+    expect(resolveViewFromHash('#/')).toBe('home')
+    expect(resolveViewFromHash('#')).toBe('home')
+  })
+
+  test('#/apps resolves to apps (Explore button target)', () => {
+    expect(resolveViewFromHash('#/apps')).toBe('apps')
+  })
+
+  test('#/day1 resolves to day1', () => {
+    expect(resolveViewFromHash('#/day1')).toBe('day1')
+  })
+
+  test('unknown hashes fail closed to home', () => {
+    expect(resolveViewFromHash('#/unknown')).toBe('home')
+    expect(resolveViewFromHash('#/day2')).toBe('home')
+    expect(resolveViewFromHash('#/apps/extra')).toBe('home')
+  })
+
+  test('viewToHash round-trip', () => {
+    for (const v of ['home', 'apps', 'day1'] as const) {
+      expect(resolveViewFromHash(viewToHash(v))).toBe(v)
+    }
+  })
+})

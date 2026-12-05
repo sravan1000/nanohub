@@ -191,3 +191,13 @@ code { background:#f5f5f4; padding:2px 6px; border-radius:6px; font-family: var(
 .modal-lead { font-size: 16px; line-height: 1.5; margin: 0 0 8px; }
 .help-list-simple { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .help-list-simple li { padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; color: var(--text-2); line-height: 1.4; }
+
+/* — crisp home single — */
+.home-single { max-width: 680px; margin: 0 auto; }
+.hero-single { margin-top: 8vh; }
+.hero-card { background: white; border: 1px solid var(--border); border-radius: 28px; padding: 76px 28px 64px; text-align: center; display: flex; flex-direction: column; align-items: center; box-shadow: 0 12px 36px rgba(0,0,0,0.05); }
+.hero-card .mark { width: 64px; height: 64px; background: var(--text); color: white; border-radius: 20px; display: grid; place-items: center; font-size: 32px; margin-bottom: 20px; }
+.hero-card h1 { font-size: 60px; font-weight: 800; letter-spacing: -0.04em; margin: 0; line-height: 1; }
+.single-line { font-size: 19px; line-height: 1.5; color: var(--text-2); margin: 16px 0 36px; max-width: 520px; }
+.hero-card .btn-primary { padding: 16px 42px; font-size: 16px; border-radius: 999px; }
+@media (max-width: 640px) { .hero-card h1 { font-size: 48px; } .hero-card { padding: 56px 20px 44px; } }
