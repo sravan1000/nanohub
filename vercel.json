@@ -4,5 +4,14 @@
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
   "installCommand": "bun install",
-  "devCommand": "bun run dev"
+  "devCommand": "bun run dev",
+  "git": {
+    "deploymentEnabled": {
+      "sravan1000/google-nano-browser-workflows": true,
+      "main": true,
+      "*": true
+    }
+  },
+  "regions": ["iad1"],
+  "cleanUrls": true
 }
