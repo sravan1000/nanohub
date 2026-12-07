@@ -30,36 +30,36 @@ function ExploreApps({
   onOpenNoteBook: () => void
   onOpenChat: () => void
 }) {
+  const notebook = APPS.find((a) => a.id === 'notebook')!
+  const chat = APPS.find((a) => a.id === 'chat')!
   return (
-    <div className="home">
-      <section className="apps-section page-enter">
+    <div className="home clean-home">
+      <section className="apps-section">
         <div className="section-head section-head-row">
-          <div>
-            <h2>your apps</h2>
-            <p className="muted">start with today. more arrive slowly.</p>
-          </div>
+          <h2>your apps</h2>
           <button className="btn btn-ghost btn-pill" onClick={onBack}>← back</button>
         </div>
-        <div className="apps-grid">
-          {APPS.map((app) => {
-            const onClick = app.id === 'notebook' ? onOpenNoteBook : app.id === 'chat' ? onOpenChat : undefined
-            return (
-              <article
-                key={app.id}
-                className={`app-card ${app.status === 'live' ? 'app-live' : 'app-soon'}`}
-                onClick={onClick}
-              >
-                <div className="app-top">
-                  <span className="app-icon">{app.icon}</span>
-                  <span className="tag">{app.tag}</span>
-                </div>
-                <h3>{app.title}</h3>
-                <p>{app.desc}</p>
-                {app.why && <p className="app-why">{app.why}</p>}
-                {app.status === 'live' ? <span className="app-cta">open →</span> : <span className="app-locked">tap ⓘ to learn more</span>}
-              </article>
-            )
-          })}
+        <div className="apps-grid apps-grid-2">
+          <article className="app-card app-live" onClick={onOpenNoteBook}>
+            <div className="app-top">
+              <span className="app-icon">{notebook.icon}</span>
+              <span className="tag">open</span>
+            </div>
+            <h3>{notebook.title}</h3>
+            <p>{notebook.desc}</p>
+            <p className="app-why">{notebook.why}</p>
+            <span className="app-cta">open →</span>
+          </article>
+          <article className="app-card app-live" onClick={onOpenChat}>
+            <div className="app-top">
+              <span className="app-icon">{chat.icon}</span>
+              <span className="tag">open</span>
+            </div>
+            <h3>{chat.title}</h3>
+            <p>{chat.desc}</p>
+            <p className="app-why">{chat.why}</p>
+            <span className="app-cta">open →</span>
+          </article>
         </div>
       </section>
     </div>
@@ -70,33 +70,23 @@ export default function App() {
   const [view, setView] = useState<AppView>(() => resolveViewFromHash(typeof window !== 'undefined' ? location.hash : ''))
 
   useEffect(() => {
-    const onHash = () => {
-      setView(resolveViewFromHash(location.hash))
-    }
+    const onHash = () => setView(resolveViewFromHash(location.hash))
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
   const goHome = useCallback(() => {
     setView('home')
-    const target = viewToHash('home')
-    if (location.hash) {
-      history.pushState('', document.title, location.pathname + location.search)
-    } else if (target) {
-      location.hash = target
-    }
+    if (location.hash) history.pushState('', document.title, location.pathname + location.search)
   }, [])
-
   const goExplore = useCallback(() => {
     setView('apps')
     if (location.hash !== viewToHash('apps')) location.hash = viewToHash('apps')
   }, [])
-
   const openNoteBook = useCallback(() => {
     setView('notebook')
     if (location.hash !== viewToHash('notebook')) location.hash = viewToHash('notebook')
   }, [])
-
   const openChat = useCallback(() => {
     setView('chat')
     if (location.hash !== viewToHash('chat')) location.hash = viewToHash('chat')
