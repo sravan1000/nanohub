@@ -183,3 +183,18 @@ a { color: var(--accent); }
 .gpt-composer { display:flex; gap:8px; padding:12px; border-top:1px solid var(--border); background:white; }
 .gpt-input { border-radius:999px; background:var(--bg); }
 .gpt-send { width:44px; padding:10px 0; display:grid; place-items:center; }
+
+/* — Nano Planner clean — */
+.apps-grid-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 860px) { .apps-grid-3 { grid-template-columns:1fr; } }
+.planner-grid { grid-template-columns: 1.1fr 0.9fr; }
+.planner-row { cursor:pointer; transition: border-color .12s; }
+.planner-row:hover { border-color: var(--border-strong); }
+.planner-row-main { display:flex; gap:10px; align-items:flex-start; }
+.planner-dot { width:10px; height:10px; border-radius:999px; margin-top:6px; flex-shrink:0; }
+.dot-high { background:#d93025; } .dot-medium { background:#f9ab00; } .dot-low { background:#188038; }
+.status-done { opacity:0.6; }
+.status-done strong { text-decoration: line-through; }
+.status-doing { background:#e8f0fe; border-color:#aecbfa; }
+.planner-how { margin:8px 0 12px 18px; padding:0; display:flex; flex-direction:column; gap:6px; font-size:13px; line-height:1.5; color:var(--text-2); }
+.g-mini-select { font-size:13px; }

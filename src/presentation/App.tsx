@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import NoteBook from './apps/NoteBook'
 import NanoChat from './apps/NanoChat'
+import NanoPlanner from './apps/NanoPlanner'
 import { APPS } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
 
@@ -25,13 +26,16 @@ function ExploreApps({
   onBack,
   onOpenNoteBook,
   onOpenChat,
+  onOpenPlanner,
 }: {
   onBack: () => void
   onOpenNoteBook: () => void
   onOpenChat: () => void
+  onOpenPlanner: () => void
 }) {
   const notebook = APPS.find((a) => a.id === 'notebook')!
   const chat = APPS.find((a) => a.id === 'chat')!
+  const planner = APPS.find((a) => a.id === 'planner')!
   return (
     <div className="home clean-home">
       <section className="apps-section">
@@ -39,7 +43,7 @@ function ExploreApps({
           <h2>your apps</h2>
           <button className="btn btn-ghost btn-pill" onClick={onBack}>← back</button>
         </div>
-        <div className="apps-grid apps-grid-2">
+        <div className="apps-grid apps-grid-3">
           <article className="app-card app-live" onClick={onOpenNoteBook}>
             <div className="app-top">
               <span className="app-icon">{notebook.icon}</span>
@@ -58,6 +62,16 @@ function ExploreApps({
             <h3>{chat.title}</h3>
             <p>{chat.desc}</p>
             <p className="app-why">{chat.why}</p>
+            <span className="app-cta">open →</span>
+          </article>
+          <article className="app-card app-live" onClick={onOpenPlanner}>
+            <div className="app-top">
+              <span className="app-icon">{planner.icon}</span>
+              <span className="tag">open</span>
+            </div>
+            <h3>{planner.title}</h3>
+            <p>{planner.desc}</p>
+            <p className="app-why">{planner.why}</p>
             <span className="app-cta">open →</span>
           </article>
         </div>
@@ -91,6 +105,10 @@ export default function App() {
     setView('chat')
     if (location.hash !== viewToHash('chat')) location.hash = viewToHash('chat')
   }, [])
+  const openPlanner = useCallback(() => {
+    setView('planner')
+    if (location.hash !== viewToHash('planner')) location.hash = viewToHash('planner')
+  }, [])
 
   const isHubView = view === 'home' || view === 'apps'
 
@@ -108,9 +126,10 @@ export default function App() {
         </header>
       )}
       {view === 'home' && <Home onExplore={goExplore} />}
-      {view === 'apps' && <ExploreApps onBack={goHome} onOpenNoteBook={openNoteBook} onOpenChat={openChat} />}
+      {view === 'apps' && <ExploreApps onBack={goHome} onOpenNoteBook={openNoteBook} onOpenChat={openChat} onOpenPlanner={openPlanner} />}
       {view === 'notebook' && <NoteBook onBack={goHome} />}
       {view === 'chat' && <NanoChat onBack={goHome} />}
+      {view === 'planner' && <NanoPlanner onBack={goHome} />}
     </div>
   )
 }
