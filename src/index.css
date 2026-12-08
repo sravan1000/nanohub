@@ -185,8 +185,8 @@ a { color: var(--accent); }
 .gpt-send { width:44px; padding:10px 0; display:grid; place-items:center; }
 
 /* — Nano Planner clean — */
-.apps-grid-3 { grid-template-columns: repeat(3, 1fr); }
-@media (max-width: 860px) { .apps-grid-3 { grid-template-columns:1fr; } }
+.apps-grid-3 { display:grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 1040px; margin: 0 auto; }
+@media (max-width: 860px) { .apps-grid-3 { grid-template-columns: 1fr; max-width: 520px; } }
 .planner-grid { grid-template-columns: 1.1fr 0.9fr; }
 .planner-row { cursor:pointer; transition: border-color .12s; }
 .planner-row:hover { border-color: var(--border-strong); }

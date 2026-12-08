@@ -21,7 +21,7 @@ export default function NanoPlanner({ onBack }: Props) {
     <div className="g-notebook">
       <div className="g-appbar g-appbar-centered">
         <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
-        <div className="g-title-center">{appInfo.title}</div>
+        <div className="g-title-center">Nano Planner</div>
         <div className="g-right">
           <AppHelp app={appInfo} />
         </div>
@@ -51,14 +51,7 @@ export default function NanoPlanner({ onBack }: Props) {
           </select>
           <button className="g-ask-btn" onClick={() => void p.add()} disabled={!canAdd}>Add</button>
         </div>
-        <div className="g-chips">
-          <button className="g-chip" onClick={() => void p.suggest()} disabled={p.busy}>
-            {p.busy ? 'Asking Nano…' : 'Suggest from Nano'}
-          </button>
-          <span className="muted tiny" style={{ alignSelf: 'center' }}>
-            {counts.todo} todo • {counts.doing} doing • {counts.done} done
-          </span>
-        </div>
+        {p.tasks.length > 0 && <p className="muted tiny" style={{ marginTop: 8 }}>{counts.todo} todo • {counts.doing} doing • {counts.done} done</p>}
         {p.error && <div className="alert error" style={{ marginTop: 12 }}>{p.error}</div>}
       </div>
 
@@ -66,11 +59,10 @@ export default function NanoPlanner({ onBack }: Props) {
         <div className="g-panel">
           <div className="g-panel-head">
             <h2>Today</h2>
-            <span>tap to move: todo → doing → done</span>
+            <span>tap: todo → doing → done</span>
           </div>
-
           <div className="g-list">
-            {p.tasks.length === 0 && <p className="muted small" style={{ padding: 8 }}>No tasks yet — add one above or ask Nano to suggest from your notebook.</p>}
+            {p.tasks.length === 0 && <p className="muted small" style={{ padding: 8 }}>No tasks yet — add one or ask Nano to suggest from your notebook.</p>}
             {p.tasks.map((t) => (
               <article key={t.id} className={`g-row planner-row status-${t.status}`} onClick={() => p.cycle(t.id)}>
                 <div className="planner-row-main">
@@ -78,33 +70,33 @@ export default function NanoPlanner({ onBack }: Props) {
                   <div className="flex-1">
                     <strong>{t.title}</strong>
                     {t.note && <p className="muted small" style={{ margin: '4px 0 0' }}>{t.note}</p>}
-                    <div className="g-row-meta">{t.status} • {t.priority}{t.note ? ' • from Nano' : ' • manual'}</div>
+                    <div className="g-row-meta">{t.status} • {t.priority}</div>
                   </div>
                   <button className="g-x" onClick={(e) => { e.stopPropagation(); p.remove(t.id) }} aria-label="Remove">×</button>
                 </div>
               </article>
             ))}
           </div>
+          {p.tasks.length > 0 && (
+            <button className="link" onClick={() => { if (confirm('Clear all tasks?')) { p.setTasks([]) } }}>clear all</button>
+          )}
         </div>
 
         <div className="g-panel">
           <div className="g-panel-head">
-            <h2>Why these?</h2>
-            <span>how Nano builds today</span>
+            <h2>How it works</h2>
           </div>
           <ol className="planner-how">
-            <li><strong>Notebook</strong> — links/notes you saved</li>
-            <li><strong>Chats</strong> — last asks from Nano Chat</li>
-            <li><strong>On-device</strong> — Nano lists concrete todos, high/medium/low</li>
+            <li>Your <strong>notebook</strong> + <strong>chats</strong> are the source</li>
+            <li>Nano proposes concrete todos with priority</li>
+            <li>You tap to move forward — stays on this device</li>
           </ol>
-          <p className="muted small">No cloud, no key. Stored in <code>nano-hub:tasks:v1</code> on this device. Tap a task to move it forward.</p>
           <div className="g-actions">
-            <button className="g-btn g-btn-light" onClick={() => void p.suggest()} disabled={p.busy}>
-              {p.busy ? 'Suggesting…' : 'Get new suggestions'}
+            <button className="g-btn g-btn-dark" onClick={() => void p.suggest()} disabled={p.busy}>
+              {p.busy ? 'Suggesting…' : 'Ask Nano for suggestions'}
             </button>
-            {p.tasks.length > 0 && <button className="link" onClick={() => { if (confirm('Clear all tasks?')) { p.setTasks([]); } }}>clear all</button>}
           </div>
-          <p className="muted tiny center">Stored locally — localStorage, private.</p>
+          <p className="muted tiny" style={{ marginTop: 12 }}>Private — runs locally via Gemini Nano • free, no key.</p>
         </div>
       </div>
     </div>
