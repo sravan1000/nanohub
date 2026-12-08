@@ -1,4 +1,4 @@
-export type AppId = 'notebook' | 'chat' | 'planner'
+export type AppId = 'notebook' | 'chat' | 'planner' | 'agent'
 
 export interface AppInfo {
   id: AppId
@@ -29,5 +29,12 @@ export const APPS: AppInfo[] = [
     desc: 'Turn notebook + chats into a clear today — Nano suggests tasks, you check them off.',
     icon: '☑',
     why: 'Your today-plan from everything you already saved — no extra app',
+  },
+  {
+    id: 'agent',
+    title: 'Nano Agent',
+    desc: 'Give it a goal — it plans, acts, and reflects step by step, using your notebook + chats. Off-the-shelf loop, no key.',
+    icon: '⬢',
+    why: 'Your small on-device agent — put a goal in, it does the steps',
   },
 ]

@@ -198,3 +198,19 @@ a { color: var(--accent); }
 .status-doing { background:#e8f0fe; border-color:#aecbfa; }
 .planner-how { margin:8px 0 12px 18px; padding:0; display:flex; flex-direction:column; gap:6px; font-size:13px; line-height:1.5; color:var(--text-2); }
 .g-mini-select { font-size:13px; }
+
+/* — Nano Agent — */
+.agent-grid { grid-template-columns: 300px 1fr; }
+@media (max-width: 860px) { .agent-grid { grid-template-columns:1fr; } }
+.g-row-btn { cursor:pointer; text-align:left; width:100%; background:white; }
+.g-row-btn.is-active { background:var(--accent-soft); border-color:var(--accent); }
+.agent-steps { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px; }
+.agent-step { border:1px solid var(--border); border-radius:12px; padding:12px; background:#fff; }
+.agent-plan { background:#f8f9fa; }
+.agent-act { background:#e8f0fe; border-color:#aecbfa; }
+.agent-reflect { background:#fef7e0; border-color:#f5e6a3; }
+.agent-step-head { display:flex; justify-content:space-between; gap:10px; font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent-soft); color:#5f6368; margin-bottom:6px; }
+.agent-step p { margin:0; font-size:14px; line-height:1.55; color:var(--text); white-space:pre-wrap; }
+.apps-grid-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1080px) { .apps-grid-4 { grid-template-columns: repeat(2,1fr); } }
+@media (max-width: 640px) { .apps-grid-4 { grid-template-columns:1fr; } }
