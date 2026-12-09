@@ -9,10 +9,15 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Solution: extract the appbar + tab-rail wrapper behind a single component in `presentation/components/`, keeping each app's own title/help wiring as props.
   - User impact: Low. Priority: Low. Status: Identified.
 
-- [ ] GLOBAL-002: No `ChatService` or `useChat` tests exist while `JournalService` has coverage — chat regressions (title truncation, session CRUD, fallback paths) can land undetected.
+- [x] GLOBAL-002: No `ChatService` or `useChat` tests exist while `JournalService` has coverage — chat regressions (title truncation, session CRUD, fallback paths) can land undetected.
   - Problem: `src/domain/services/ChatService.ts` and `src/application/hooks/useChat.ts` have zero tests; `JournalService.test.ts` exists as a pattern to copy.
   - Solution: add service-level tests for `sendInSession` (success/fallback/not-found), `makeSessionTitle`, and session CRUD mirroring the existing memory-repo pattern.
-  - User impact: Medium. Priority: High. Status: Identified.
+  - User impact: Medium. Priority: High.
+  - Status: Verified. The proposed solution is delivered: `ChatService.test.ts` pins `sendInSession` success, fallback, missing-session/not-found, delete-then-send, session CRUD, and the full `makeSessionTitle` table (chat TEST-001 / TEST-002). Verified suite: 41 pass. The `useChat` hook half of the title needs a DOM test harness (no `bun:test` DOM backend installed) — tracked as new GLOBAL-008 below rather than left to drift.
+- [ ] GLOBAL-008: `useChat` hook tests need a DOM harness (e.g. happy-dom + a renderHook-style helper) — `bun test` runs without a DOM today, so the hook's `clearActive`/error-surfacing logic (the ENG-001 fix area) has no direct test.
+  - Problem: hook-level behavior can only be covered end-to-end via browser probes; service tests (GLOBAL-002) don't exercise `useChat`'s state logic.
+  - Solution: add a DOM backend + minimal renderHook helper, then port scenarios mirroring `ChatService.test.ts` for the hook layer.
+  - User impact: Low. Priority: Medium. Status: Identified.
 
 - [ ] GLOBAL-003: The Nano fallback message is inconsistent across apps (`From your notes` vs `On-device Nano isn't downloaded yet` vs silent slice) and no app explains why a fallback happened when Nano *is* available.
   - Problem: `askMemory`/`prompt`/`summarize` each fall back differently; users can't tell "you're on local mirror" from "Nano failed".
