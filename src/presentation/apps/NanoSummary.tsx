@@ -4,6 +4,7 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { getContainer } from '../../application/container'
+import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ChartColumn, FileText, House, Mic, Square } from 'lucide-react'
 
@@ -25,9 +26,16 @@ export default function NanoSummary({ onBack }: Props) {
   const appInfo = APPS.find((a) => a.id === 'summary')!
   const [tab, setTab] = useState<Tab>('home')
   const [listening, setListening] = useState(false)
-  const [transcript, setTranscript] = useState('')
-  const [summary, setSummary] = useState('')
-  const [notesTitle, setNotesTitle] = useState('')
+  // Restore a saved listen draft through the container port, never directly
+  // from localStorage in the component.
+  const initialDraft = useRef<SummaryDraft | null>(null)
+  if (initialDraft.current === null) {
+    try { initialDraft.current = getContainer().summaryDraftRepo.loadDraft() } catch { initialDraft.current = null }
+  }
+  const [transcript, setTranscript] = useState(() => initialDraft.current?.transcript ?? '')
+  const [summary, setSummary] = useState(() => initialDraft.current?.summary ?? '')
+  const [notesTitle, setNotesTitle] = useState(() => initialDraft.current?.notesTitle ?? '')
+  const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDraft.current?.transcript.trim()))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [savedSnap, setSavedSnap] = useState<{ title: string; content: string; summary: string } | null>(null)
@@ -68,6 +76,22 @@ export default function NanoSummary({ onBack }: Props) {
   useEffect(() => {
     if (tab !== 'record') stop()
   }, [tab])
+
+  // Persist an in-progress listen through the container draft repository so
+  // switching tabs or reloading never destroys the captured transcript.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const { summaryDraftRepo } = getContainer()
+        if (transcript.trim() || summary.trim() || notesTitle.trim()) {
+          summaryDraftRepo.saveDraft({ transcript, summary, notesTitle })
+        } else {
+          summaryDraftRepo.clearDraft()
+        }
+      } catch { /* draft autosave is best-effort */ }
+    }, 300)
+    return () => clearTimeout(t)
+  }, [transcript, summary, notesTitle])
 
   // Keep the live transcript scrolled to the newest words while listening.
   useEffect(() => {
@@ -199,7 +223,7 @@ export default function NanoSummary({ onBack }: Props) {
     } catch (e: unknown) { setError(String(e)) }
   }
 
-  const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null) }
+  const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null); setDraftRestored(false) }
 
   // Hand the saved note to Nano Chat to improve it there.
   const sendToChat = () => {
@@ -270,7 +294,7 @@ export default function NanoSummary({ onBack }: Props) {
           </div>
           {words > 0 && (
             <p className="muted tiny center" style={{ marginTop: 16 }}>
-              {words} words captured — <button className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('review')}>review them</button>
+              {words} words captured{draftRestored ? ' (draft restored)' : ''} — <button className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('review')}>review them</button>
             </p>
           )}
         </div>

@@ -4,4 +4,5 @@ export const STORAGE_KEYS = {
   SEEDED: 'nano-hub:seeded',
   CHAT: 'nano-hub:chat:v1',
   DRAFT: 'nano-hub:journal:draft:v1',
+  SUMMARY_DRAFT: 'nano-hub:summary:draft:v1',
 } as const

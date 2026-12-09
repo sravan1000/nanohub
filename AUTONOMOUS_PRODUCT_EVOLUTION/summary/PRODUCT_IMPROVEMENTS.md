@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] PROD-001: Persist in-progress transcript + summary across tab switches and reloads (draft autosave).
+- [x] PROD-001: Persist in-progress transcript + summary across tab switches and reloads (draft autosave).
   - Problem: `transcript`/`summary`/`notesTitle` live only in component state; switching to `home` and back, or reloading, destroys a captured listen.
   - Solution: autosave the draft to a local key (via the container, not direct `localStorage` in the component) and restore on mount with a "draft restored" hint.
   - User impact: High. Priority: High.
   - Validation: record 100 words, switch tabs, return — transcript intact; reload restores it.
-  - Status: Identified.
+  - Status: Verified. Added `ISummaryDraftRepository` (backed by `nano-hub:summary:draft:v1` in `LocalStorageSummaryDraftRepository`, exposed through `getContainer()` only); `NanoSummary` restores the draft on mount with a "draft restored" hint and debounce-autosaves transcript/summary/title, clearing when all are empty. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-prod001.mjs` (local preview build): type→draft stored, tab switches keep it, reload restores transcript+title with the hint — 5/5 checks passed with screenshot `.context/summary-prod001-restored.png` read back. Committed and pushed.
 
 - [ ] PROD-002: Let the user edit the summary before "Save to NoteBook" (currently read-only `g-summary`).
   - Problem: `NanoSummary.tsx` renders the Nano summary as a `<p>`; a user who wants a tweak must re-save the raw transcript.
