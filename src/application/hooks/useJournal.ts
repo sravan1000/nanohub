@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { JournalEntry } from '../../domain/entities/JournalEntry'
+import { deriveAutoTitle, type JournalEntry } from '../../domain/entities/JournalEntry'
 import { getContainer } from '../container'
 import { STORAGE_KEYS } from '../../infrastructure/persistence/keys'
 
@@ -62,19 +62,8 @@ export function useJournal() {
       return
     }
     const { journalService } = getContainer()
-    // Title is always generated — the form has no title field.
-    // Priority: first line of the note, else the link's site, else today's date.
-    let autoTitle = `Note ${new Date().toLocaleDateString()}`
-    if (link.trim()) {
-      try {
-        autoTitle = new URL(link.trim()).hostname.replace(/^www\./, '')
-      } catch { /* keep date title */ }
-    }
-    const firstLine = content
-      .split('\n')
-      .map((l) => l.trim())
-      .find((l) => l && !/^https?:\/\/\S+$/.test(l) && !/^www\.\S+$/.test(l))
-    if (firstLine) autoTitle = firstLine.length > 60 ? `${firstLine.slice(0, 60)}…` : firstLine
+    // Title is always generated on save — a short 5–8 word first line.
+    const autoTitle = deriveAutoTitle(content, link.trim() || undefined, `Note ${new Date().toLocaleDateString()}`)
     const { entries: updated, ok, error } = await journalService.createEntry({
       title: title.trim() || autoTitle,
       content: content.trim() || link.trim(),

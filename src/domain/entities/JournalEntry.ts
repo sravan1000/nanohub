@@ -29,6 +29,37 @@ export function createJournalEntryId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 }
 
+const URL_RE = /(https?:\/\/[^\s)"']+|www\.[^\s)"']+)/i
+
+export function firstUrlInText(text: string): string | null {
+  const m = text.match(URL_RE)
+  if (!m) return null
+  const raw = m[1]!
+  return raw.startsWith('http') ? raw : `https://${raw}`
+}
+
+/** Title made on save: a single short line, 5–8 words — never the summary. */
+export function deriveAutoTitle(content: string, link?: string, dateStr?: string): string {
+  const fallback = dateStr ?? `Note ${new Date().toLocaleDateString()}`
+  let site = ''
+  if (link?.trim()) {
+    try {
+      site = new URL(link.trim()).hostname.replace(/^www\./, '')
+    } catch { /* keep date fallback */ }
+  }
+  const firstLine = content
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l && !/^https?:\/\/\S+$/.test(l) && !/^www\.\S+$/.test(l))
+  if (firstLine) {
+    const words = firstLine.split(/\s+/).filter(Boolean)
+    if (words.length && words.length > 8) return `${words.slice(0, 8).join(' ')}…`
+    // a link-only line still names the site when the line IS the link
+    return firstLine.startsWith('http') || firstLine.startsWith('www.') ? (site || fallback) : firstLine
+  }
+  return site || fallback
+}
+
 export function toJournalEntry(input: CreateJournalEntryInput): JournalEntry {
   const id = createJournalEntryId()
   const now = new Date().toISOString()

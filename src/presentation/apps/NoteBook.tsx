@@ -3,24 +3,16 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useJournal } from '../../application/hooks/useJournal'
+import { firstUrlInText } from '../../domain/entities/JournalEntry'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ChartColumn, House, Link2, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
+import { ArrowRight, ChartColumn, House, Link2, NotebookPen, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
 }
 
 type Tab = 'home' | 'add' | 'notes' | 'stats'
-
-const URL_RE = /(https?:\/\/[^\s)"']+|www\.[^\s)"']+)/i
-
-function detectUrl(text: string): string | null {
-  const m = text.match(URL_RE)
-  if (!m) return null
-  const raw = m[1]!
-  return raw.startsWith('http') ? raw : `https://${raw}`
-}
 
 function hostnameOf(url: string): string {
   try {
@@ -66,9 +58,11 @@ export default function NoteBook({ onBack }: Props) {
   }, [j.entries])
 
   // One field for notes + links: typing a URL detects it and keeps it as the entry link.
+  // Editing after a summarize drops the stale summary so saving re-summarizes the fresh text.
   const onNoteChange = (text: string) => {
     j.setContent(text)
-    j.setLink(detectUrl(text) ?? '')
+    j.setLink(firstUrlInText(text) ?? '')
+    j.setSummary('')
   }
 
   const canSave = j.title.trim() || j.content.trim() || j.link.trim()
@@ -194,12 +188,22 @@ export default function NoteBook({ onBack }: Props) {
             />
 
             {detected && (
-              <div className="g-summary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Link2 size={14} aria-hidden="true" />
-                <p style={{ margin: 0 }}><strong>link detected:</strong> {detected} — saved with your note</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <span className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
+                  <Link2 size={13} aria-hidden="true" /> link kept: {detected}
+                </span>
+                {(() => {
+                  const url = firstUrlInText(j.content)
+                  const noteWords = (url ? j.content.replace(url, '').replace(/^www\.\S+/, '') : j.content).trim().split(/\s+/).filter(Boolean).length
+                  return noteWords > 0 ? (
+                    <span className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
+                      <NotebookPen size={13} aria-hidden="true" /> your note kept: {noteWords} words
+                    </span>
+                  ) : null
+                })()}
               </div>
             )}
-            {!detected && <p className="muted tiny" style={{ marginTop: 8 }}>links are kept with the note — the title is made for you on save.</p>}
+            {!detected && <p className="muted tiny" style={{ marginTop: 8 }}>paste a link with your note — both are kept, and the title is made for you on save.</p>}
 
             {j.summary && (
               <div className="g-summary">
