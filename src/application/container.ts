@@ -12,15 +12,12 @@ import type { IChatRepository } from '../domain/ports/IChatRepository'
 import type { ITaskRepository } from '../domain/ports/ITaskRepository'
 import type { IAgentRepository } from '../domain/ports/IAgentRepository'
 import type { INanoService } from '../domain/ports/INanoService'
-import type { IGamificationRepository } from '../domain/ports/IGamificationRepository'
-import { LocalStorageGamificationRepository } from '../infrastructure/adapters/LocalStorageGamificationRepository'
 
 export interface AppContainer {
   journalRepo: IJournalRepository
   chatRepo: IChatRepository
   taskRepo: ITaskRepository
   agentRepo: IAgentRepository
-  gamificationRepo: IGamificationRepository
   nanoService: INanoService
   journalService: JournalService
   chatService: ChatService
@@ -36,13 +33,12 @@ export function getContainer(): AppContainer {
   const chatRepo = new LocalStorageChatRepository()
   const taskRepo = new LocalStorageTaskRepository()
   const agentRepo = new LocalStorageAgentRepository()
-  const gamificationRepo = new LocalStorageGamificationRepository()
   const nanoService = new NanoAdapter()
   const journalService = new JournalService(journalRepo, nanoService)
   const chatService = new ChatService(chatRepo, nanoService)
   const plannerService = new PlannerService(taskRepo, nanoService)
   const agentService = new AgentService(agentRepo, nanoService)
-  _container = { journalRepo, chatRepo, taskRepo, agentRepo, gamificationRepo, nanoService, journalService, chatService, plannerService, agentService }
+  _container = { journalRepo, chatRepo, taskRepo, agentRepo, nanoService, journalService, chatService, plannerService, agentService }
   return _container
 }
 

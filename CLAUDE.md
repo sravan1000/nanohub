@@ -36,8 +36,8 @@ Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (no
 - Home is one minimal card: `◈ / nano hub / your private memory that quietly grows with you.` + `explore apps` pill. No dev jargon, no stats, no benefit cards, no `NanoStatus` on hub.
 - Explore (`#/apps`) is `your apps` grid only.
 - App view (`#/day1`) is standalone: hub header hidden, only `← | ▣ Local Notebook LLM | i`. Same pattern for every future day.
-- Every app: minimal hero + `PlayerCard` game HUD (lvl/XP bar/streak/quest) + `AppTabs` (one job per screen, every app has a `stats` tab). No coins — game look only (XP, levels, quests, streaks, achievements via `useGamification`). Hub never shows XP.
-- Tabs: NoteBook `add/notes/ask/stats`, Chat `chat/chats/stats` (multi-session on the chats tab), Planner `today/add/ideas/stats`, Agent `goal/runs/stats`, Summary `record/review/stats`.
+- Every app: `AppTabs` vertical rail (never horizontal), collapsible to icons-only (persisted per app), `home` always first (minimal landing + one action), one job per tab, every app has a `stats` tab. No gamification.
+- Tabs: NoteBook `home/add/notes/ask/stats`, Chat `home/chat/chats/stats` (multi-session on the chats tab), Planner `home/today/add/ideas/stats`, Agent `home/goal/runs/stats`, Summary `home/record/review/stats`.
 
 ## Navigation — Never Regress
 

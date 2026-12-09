@@ -2,13 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
-import PlayerCard from '../components/PlayerCard'
-import RewardToast from '../components/RewardToast'
 import StatsPanel from '../components/StatsPanel'
-import { useGamification } from '../../application/hooks/useGamification'
 import { getContainer } from '../../application/container'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Mic, Square } from 'lucide-react'
+import { ArrowRight, ChartColumn, FileText, House, Mic, Square } from 'lucide-react'
 
 declare global {
   interface Window {
@@ -21,13 +18,12 @@ interface Props {
   onBack: () => void
 }
 
-type Tab = 'record' | 'review' | 'stats'
+type Tab = 'home' | 'record' | 'review' | 'stats'
 
 export default function NanoSummary({ onBack }: Props) {
   const reduced = useReducedMotion()
-  const gain = useGamification()
   const appInfo = APPS.find((a) => a.id === 'summary')!
-  const [tab, setTab] = useState<Tab>('record')
+  const [tab, setTab] = useState<Tab>('home')
   const [listening, setListening] = useState(false)
   const [transcript, setTranscript] = useState('')
   const [summary, setSummary] = useState('')
@@ -128,7 +124,6 @@ export default function NanoSummary({ onBack }: Props) {
         content: transcript.trim(),
         summary: summary.trim() || transcript.trim().slice(0, 200),
       })
-      gain.award({ xp: 15, achievement: 'first-summary', questId: 'q-listen', summarySave: true })
       setSavedAt(title)
       // keep transcript, but update UI: we reuse entries load via refresh? For simplicity we show toast text
       setNotesTitle('')
@@ -140,6 +135,7 @@ export default function NanoSummary({ onBack }: Props) {
   const summarizeNow = () => { void makeSummary(transcript) }
 
   const words = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
+  const minutes = Math.max(1, Math.round(words / 130))
 
   return (
     <motion.div
@@ -154,23 +150,30 @@ export default function NanoSummary({ onBack }: Props) {
         <div className="g-right"><AppHelp app={appInfo} /></div>
       </div>
 
-      <div className="g-hero">
-        <h1>talk. it becomes notes.</h1>
-        <p>press start, speak, then save once to notebook.</p>
-      </div>
-
-      <PlayerCard profile={gain.profile} progress={gain.progress} app="summary" />
-
       <AppTabs
         ariaLabel="summary sections"
+        storageId="summary"
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[
-          { id: 'record', label: 'record' },
-          { id: 'review', label: 'review' },
-          { id: 'stats', label: 'stats' },
+          { id: 'home', label: 'home', icon: House },
+          { id: 'record', label: 'record', icon: Mic },
+          { id: 'review', label: 'review', icon: FileText },
+          { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
-      />
+      >
+
+      {tab === 'home' && (
+        <div className="tab-panel" role="tabpanel">
+          <div className="g-hero">
+            <h1>talk. it becomes notes.</h1>
+            <p>press start, speak, then save once to notebook.</p>
+            <button className="btn btn-primary btn-xl btn-pill" onClick={() => setTab('record')} style={{ marginTop: 8 }}>
+              start recording <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {tab === 'record' && (
         <div className="tab-panel" role="tabpanel">
@@ -258,20 +261,19 @@ export default function NanoSummary({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel">
           <StatsPanel
             stats={[
-              { label: 'saved listens', value: gain.profile.summarySaves },
-              { label: 'words now', value: words },
-              { label: 'day streak', value: gain.profile.streak },
-              { label: 'level', value: gain.progress.level },
+              { label: 'words captured', value: words },
+              { label: 'est. talk time', value: `${minutes} min` },
+              { label: 'status', value: listening ? 'live' : 'idle' },
+              { label: 'summary', value: summary ? 'ready' : '—' },
             ]}
-            bars={gain.profile.summarySaves ? [
-              { label: 'saves', pct: Math.min(100, gain.profile.summarySaves * 10) },
+            bars={words ? [
+              { label: 'words', pct: Math.min(100, words / 10) },
             ] : []}
-            note="saving a listen to notebook earns +15 xp — talk, review, save"
+            note="saved listens live in notebook — open the notes tab there"
           />
         </div>
       )}
-
-      <RewardToast event={gain.event} onDismiss={gain.dismissEvent} />
+      </AppTabs>
     </motion.div>
   )
 }

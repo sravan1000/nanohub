@@ -1,43 +1,26 @@
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
-import PlayerCard from '../components/PlayerCard'
-import RewardToast from '../components/RewardToast'
 import StatsPanel from '../components/StatsPanel'
 import { useChat } from '../../application/hooks/useChat'
-import { useGamification } from '../../application/hooks/useGamification'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, MessageSquare, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowUp, ChartColumn, House, MessageSquare, MessagesSquare, Plus, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
 }
 
-type Tab = 'chat' | 'chats' | 'stats'
+type Tab = 'home' | 'chat' | 'chats' | 'stats'
 
 export default function NanoChat({ onBack }: Props) {
   const c = useChat()
-  const gain = useGamification()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'chat')!
-  const [tab, setTab] = useState<Tab>('chat')
-
-  const totalMessages = c.sessions.reduce((n, s) => n + s.messages.length, 0)
-  const prevTotal = useRef(totalMessages)
-  useEffect(() => {
-    if (totalMessages > prevTotal.current) {
-      gain.award({
-        xp: 5,
-        achievement: totalMessages === 1 ? 'first-chat' : undefined,
-        questId: 'q-chat',
-      })
-    }
-    prevTotal.current = totalMessages
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [totalMessages])
+  const [tab, setTab] = useState<Tab>('home')
 
   const canSend = c.input.trim() && !c.loading
+  const totalMessages = c.sessions.reduce((n, s) => n + s.messages.length, 0)
   const longest = c.sessions.reduce((m, s) => Math.max(m, s.messages.length), 0)
 
   const handleNewChat = () => {
@@ -60,18 +43,30 @@ export default function NanoChat({ onBack }: Props) {
         </div>
       </div>
 
-      <PlayerCard profile={gain.profile} progress={gain.progress} app="chat" />
-
       <AppTabs
         ariaLabel="chat sections"
+        storageId="chat"
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[
-          { id: 'chat', label: 'chat' },
-          { id: 'chats', label: `chats (${c.sessions.length})` },
-          { id: 'stats', label: 'stats' },
+          { id: 'home', label: 'home', icon: House },
+          { id: 'chat', label: 'chat', icon: MessageSquare },
+          { id: 'chats', label: `chats (${c.sessions.length})`, icon: MessagesSquare },
+          { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
-      />
+      >
+
+      {tab === 'home' && (
+        <div className="tab-panel" role="tabpanel">
+          <div className="g-hero">
+            <h1>talk to nano, on your device.</h1>
+            <p>it reads your notebook, so answers feel personal.</p>
+            <button className="btn btn-primary btn-xl btn-pill" onClick={() => setTab('chat')} style={{ marginTop: 8 }}>
+              start chatting <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {tab === 'chat' && (
         <div className="tab-panel" role="tabpanel">
@@ -210,8 +205,7 @@ export default function NanoChat({ onBack }: Props) {
           />
         </div>
       )}
-
-      <RewardToast event={gain.event} onDismiss={gain.dismissEvent} />
+      </AppTabs>
     </motion.div>
   )
 }

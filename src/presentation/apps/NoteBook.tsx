@@ -1,43 +1,25 @@
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
-import PlayerCard from '../components/PlayerCard'
-import RewardToast from '../components/RewardToast'
 import StatsPanel from '../components/StatsPanel'
 import { useJournal } from '../../application/hooks/useJournal'
-import { useGamification } from '../../application/hooks/useGamification'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUpRight, Link2, NotebookPen, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChartColumn, CircleQuestionMark, House, Link2, Plus, StickyNote, NotebookPen, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
 }
 
-type Tab = 'add' | 'notes' | 'ask' | 'stats'
+type Tab = 'home' | 'add' | 'notes' | 'ask' | 'stats'
 
 export default function NoteBook({ onBack }: Props) {
   const j = useJournal()
-  const gain = useGamification()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'notebook')!
-  const [tab, setTab] = useState<Tab>('add')
+  const [tab, setTab] = useState<Tab>('home')
   const linkRef = useRef<HTMLInputElement | null>(null)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
-
-  // Earn xp when a save actually lands.
-  const prevCount = useRef(j.entries.length)
-  useEffect(() => {
-    if (j.entries.length > prevCount.current) {
-      gain.award({
-        xp: 10,
-        achievement: j.entries.length === 1 ? 'first-note' : j.entries.length === 10 ? 'ten-notes' : undefined,
-        questId: 'q-note',
-      })
-    }
-    prevCount.current = j.entries.length
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [j.entries.length])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -53,13 +35,13 @@ export default function NoteBook({ onBack }: Props) {
   const canSave = j.title.trim() || j.content.trim() || j.link.trim()
 
   const quickAddLink = () => {
-    linkRef.current?.focus()
-    linkRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setTab('add')
+    window.setTimeout(() => linkRef.current?.focus(), 50)
   }
 
   const quickAddNote = () => {
-    noteRef.current?.focus()
-    noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setTab('add')
+    window.setTimeout(() => noteRef.current?.focus(), 50)
   }
 
   const linkCount = j.entries.filter((e) => e.link).length
@@ -81,24 +63,31 @@ export default function NoteBook({ onBack }: Props) {
         </div>
       </div>
 
-      <div className="g-hero">
-        <h1>clip anything. ask later.</h1>
-        <p>save a link or a few lines, then ask what you saved.</p>
-      </div>
-
-      <PlayerCard profile={gain.profile} progress={gain.progress} app="notebook" />
-
       <AppTabs
         ariaLabel="notebook sections"
+        storageId="notebook"
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[
-          { id: 'add', label: 'add' },
-          { id: 'notes', label: `notes (${j.entries.length})` },
-          { id: 'ask', label: 'ask' },
-          { id: 'stats', label: 'stats' },
+          { id: 'home', label: 'home', icon: House },
+          { id: 'add', label: 'add', icon: Plus },
+          { id: 'notes', label: `notes (${j.entries.length})`, icon: StickyNote },
+          { id: 'ask', label: 'ask', icon: CircleQuestionMark },
+          { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
-      />
+      >
+
+      {tab === 'home' && (
+        <div className="tab-panel" role="tabpanel">
+          <div className="g-hero">
+            <h1>clip anything. ask later.</h1>
+            <p>save a link or a few lines, then ask what you saved.</p>
+            <button className="btn btn-primary btn-xl btn-pill" onClick={() => setTab('add')} style={{ marginTop: 8 }}>
+              add a note <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {tab === 'add' && (
         <div className="tab-panel" role="tabpanel">
@@ -192,7 +181,7 @@ export default function NoteBook({ onBack }: Props) {
             </div>
 
             <div className="g-list">
-              {j.filtered.length === 0 && <p className="muted small" style={{ padding: '12px 4px' }}>No sources yet — add a link or note on the left.</p>}
+              {j.filtered.length === 0 && <p className="muted small" style={{ padding: '12px 4px' }}>No sources yet — add a link or note from the add tab.</p>}
               {j.filtered.map((e) => (
                 <motion.article
                   key={e.id}
@@ -272,8 +261,7 @@ export default function NoteBook({ onBack }: Props) {
           />
         </div>
       )}
-
-      <RewardToast event={gain.event} onDismiss={gain.dismissEvent} />
+      </AppTabs>
     </motion.div>
   )
 }

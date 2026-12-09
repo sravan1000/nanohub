@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
-import PlayerCard from '../components/PlayerCard'
-import RewardToast from '../components/RewardToast'
 import StatsPanel from '../components/StatsPanel'
 import { useAgent } from '../../application/hooks/useAgent'
-import { useGamification } from '../../application/hooks/useGamification'
 import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowRight, ChartColumn, House, RotateCcw, Target } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -15,31 +13,17 @@ interface Props {
 
 const EXAMPLES = ['Turn my saved links about Gemini Nano into a study plan', 'What should I do this weekend from my notebook?', 'Draft a short email from my saved notes']
 
-type Tab = 'goal' | 'runs' | 'stats'
+type Tab = 'home' | 'goal' | 'runs' | 'stats'
 
 export default function NanoAgent({ onBack }: Props) {
   const a = useAgent()
-  const gain = useGamification()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((x) => x.id === 'agent')!
-  const [tab, setTab] = useState<Tab>('goal')
+  const [tab, setTab] = useState<Tab>('home')
   const [activeId, setActiveId] = useState<string | null>(null)
   const active = activeId ? a.runs.find((r) => r.id === activeId) ?? a.runs[0] ?? null : a.runs[0] ?? null
 
   const doneRuns = a.runs.filter((r) => r.status === 'done').length
-  const prevDone = useRef(doneRuns)
-  useEffect(() => {
-    if (doneRuns > prevDone.current) {
-      gain.award({
-        xp: 15,
-        achievement: doneRuns === 1 ? 'first-agent' : undefined,
-        questId: 'q-agent',
-      })
-    }
-    prevDone.current = doneRuns
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doneRuns])
-
   const totalSteps = a.runs.reduce((n, r) => n + r.steps.length, 0)
   const pctDone = a.runs.length ? (doneRuns / a.runs.length) * 100 : 0
 
@@ -61,23 +45,30 @@ export default function NanoAgent({ onBack }: Props) {
         <div className="g-right"><AppHelp app={appInfo} /></div>
       </div>
 
-      <div className="g-hero">
-        <h1>give it a goal. it works the steps.</h1>
-        <p>on-device nano plans, acts, and reflects — no key needed.</p>
-      </div>
-
-      <PlayerCard profile={gain.profile} progress={gain.progress} app="agent" />
-
       <AppTabs
         ariaLabel="agent sections"
+        storageId="agent"
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[
-          { id: 'goal', label: 'goal' },
-          { id: 'runs', label: `runs (${a.runs.length})` },
-          { id: 'stats', label: 'stats' },
+          { id: 'home', label: 'home', icon: House },
+          { id: 'goal', label: 'goal', icon: Target },
+          { id: 'runs', label: `runs (${a.runs.length})`, icon: RotateCcw },
+          { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
-      />
+      >
+
+      {tab === 'home' && (
+        <div className="tab-panel" role="tabpanel">
+          <div className="g-hero">
+            <h1>give it a goal. it works the steps.</h1>
+            <p>on-device nano plans, acts, and reflects — no key needed.</p>
+            <button className="btn btn-primary btn-xl btn-pill" onClick={() => setTab('goal')} style={{ marginTop: 8 }}>
+              set a goal <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {tab === 'goal' && (
         <div className="tab-panel" role="tabpanel">
@@ -91,7 +82,7 @@ export default function NanoAgent({ onBack }: Props) {
             </div>
             {a.error && <div className="alert error" style={{ marginTop: 10 }}>{a.error}</div>}
             {a.busy && <p className="muted tiny" style={{ marginTop: 8 }}>Your goal is queued on this device — Nano is thinking in steps.</p>}
-            <p className="muted tiny" style={{ marginTop: 10 }}>plan → act → reflect, in three small steps. finishing a run earns +15 xp.</p>
+            <p className="muted tiny" style={{ marginTop: 10 }}>plan → act → reflect, in three small steps.</p>
           </div>
         </div>
       )}
@@ -168,8 +159,7 @@ export default function NanoAgent({ onBack }: Props) {
           />
         </div>
       )}
-
-      <RewardToast event={gain.event} onDismiss={gain.dismissEvent} />
+      </AppTabs>
     </motion.div>
   )
 }

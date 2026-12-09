@@ -1,47 +1,29 @@
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
-import PlayerCard from '../components/PlayerCard'
-import RewardToast from '../components/RewardToast'
 import StatsPanel from '../components/StatsPanel'
 import { usePlanner } from '../../application/hooks/usePlanner'
-import { useGamification } from '../../application/hooks/useGamification'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Trash2 } from 'lucide-react'
+import { ArrowRight, ChartColumn, House, Lightbulb, ListTodo, Plus, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
 }
 
-type Tab = 'today' | 'add' | 'ideas' | 'stats'
+type Tab = 'home' | 'today' | 'add' | 'ideas' | 'stats'
 
 export default function NanoPlanner({ onBack }: Props) {
   const p = usePlanner()
-  const gain = useGamification()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'planner')!
-  const [tab, setTab] = useState<Tab>('today')
+  const [tab, setTab] = useState<Tab>('home')
   const canAdd = p.title.trim()
-
-  const doneCount = p.tasks.filter((t) => t.status === 'done').length
-  const prevDone = useRef(doneCount)
-  useEffect(() => {
-    if (doneCount > prevDone.current) {
-      gain.award({
-        xp: 10,
-        achievement: doneCount === 1 ? 'first-task' : undefined,
-        questId: 'q-task',
-      })
-    }
-    prevDone.current = doneCount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doneCount])
 
   const counts = {
     todo: p.tasks.filter((t) => t.status === 'todo').length,
     doing: p.tasks.filter((t) => t.status === 'doing').length,
-    done: doneCount,
+    done: p.tasks.filter((t) => t.status === 'done').length,
   }
   const pctDone = p.tasks.length ? (counts.done / p.tasks.length) * 100 : 0
 
@@ -60,24 +42,31 @@ export default function NanoPlanner({ onBack }: Props) {
         </div>
       </div>
 
-      <div className="g-hero">
-        <h1>your today, made clear.</h1>
-        <p>tap a task to move it forward: todo → doing → done.</p>
-      </div>
-
-      <PlayerCard profile={gain.profile} progress={gain.progress} app="planner" />
-
       <AppTabs
         ariaLabel="planner sections"
+        storageId="planner"
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[
-          { id: 'today', label: `today (${p.tasks.length})` },
-          { id: 'add', label: 'add' },
-          { id: 'ideas', label: 'ideas' },
-          { id: 'stats', label: 'stats' },
+          { id: 'home', label: 'home', icon: House },
+          { id: 'today', label: `today (${p.tasks.length})`, icon: ListTodo },
+          { id: 'add', label: 'add', icon: Plus },
+          { id: 'ideas', label: 'ideas', icon: Lightbulb },
+          { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
-      />
+      >
+
+      {tab === 'home' && (
+        <div className="tab-panel" role="tabpanel">
+          <div className="g-hero">
+            <h1>your today, made clear.</h1>
+            <p>tap a task to move it forward: todo → doing → done.</p>
+            <button className="btn btn-primary btn-xl btn-pill" onClick={() => setTab('today')} style={{ marginTop: 8 }}>
+              open today <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {tab === 'today' && (
         <div className="tab-panel" role="tabpanel">
@@ -150,7 +139,6 @@ export default function NanoPlanner({ onBack }: Props) {
               </select>
               <button className="g-ask-btn" onClick={() => void p.add()} disabled={!canAdd}>Add</button>
             </div>
-            <p className="muted tiny" style={{ marginTop: 10 }}>Finishing a task earns +10 xp.</p>
           </div>
         </div>
       )}
@@ -190,12 +178,11 @@ export default function NanoPlanner({ onBack }: Props) {
               { label: 'doing', pct: p.tasks.length ? (counts.doing / p.tasks.length) * 100 : 0 },
               { label: 'done', pct: pctDone },
             ]}
-            note="finish a task and you earn +10 xp"
+            note="tap a task to move it forward — no extra app needed"
           />
         </div>
       )}
-
-      <RewardToast event={gain.event} onDismiss={gain.dismissEvent} />
+      </AppTabs>
     </motion.div>
   )
 }
