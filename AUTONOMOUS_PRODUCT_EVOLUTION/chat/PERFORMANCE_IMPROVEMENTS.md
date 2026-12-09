@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: typing with 200 messages shows no bubble re-animation in the profiler.
   - Status: Identified.
 
-- [ ] PERF-002: `useChat` bottom-scroll effect fires `scrollIntoView({smooth})` on every `messages`/`loading` change, even when the user scrolled up to read history.
+- [x] PERF-002: `useChat` bottom-scroll effect fires `scrollIntoView({smooth})` on every `messages`/`loading` change, even when the user scrolled up to read history.
   - Problem: `useChat.ts` `bottomRef.current?.scrollIntoView` is unconditional; it yanks the viewport mid-read.
   - Solution: only auto-scroll when the last message is near the bottom (or when `loading` just finished).
   - User impact: Medium. Priority: High.
   - Validation: scroll up mid-chat, send a message, viewport stays put.
-  - Status: Identified.
+  - Status: Verified. The effect now scrolls only when the bottom marker is near the viewport (with a one-bubble buffer so own/reply bubbles at the bottom still follow); reading history no longer gets overridden — including when the reply finishes, since a forced scroll-on-finish was tried first and the probe showed it still yanks, violating the validation. Verified: `bun test` (41 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-perf002.mjs` (local preview build, 48-message session overflowing 5228px in a 580px box): scrolled to top, sent — `scrollTop` stayed 0 through the reply; sent from the bottom — stayed near the bottom. Screenshot `.context/chat-perf002-scroll.png` read back. Committed and pushed.
 
 - [ ] PERF-003: `totalMessages` and `longest` recompute over every session on every render with `reduce`.
   - Problem: `NanoChat.tsx` recomputes aggregates from full message arrays each render.
