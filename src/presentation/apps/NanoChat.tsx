@@ -215,7 +215,7 @@ export default function NanoChat({ onBack }: Props) {
             {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error}</div>}
             {saveNoteError && <div className="alert error" style={{ margin: '0 16px 8px' }}>{saveNoteError}</div>}
             {c.fallbackNote && c.messages.length > 0 && (
-              <div className="chat-note">On-device Nano isn’t downloaded yet — answer is from local mirror so you can keep chatting.</div>
+              <div className="chat-note">Nano isn’t ready yet — this answer is from your notebook so you can keep chatting.</div>
             )}
 
             <form className="gpt-composer" onSubmit={(e) => { e.preventDefault(); void c.send() }}>

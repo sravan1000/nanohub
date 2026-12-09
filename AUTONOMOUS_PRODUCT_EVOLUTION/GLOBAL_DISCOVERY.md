@@ -30,7 +30,8 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Solution: define one bar contract in `StatsPanel` (caller supplies 0–100 with a labeled denominator) and re-derive summary's bar from minutes-of-talk.
   - User impact: Low. Priority: Low. Status: Identified.
 
-- [ ] GLOBAL-006: `NanoChat.tsx`'s fallback note (`chat-note`, line ~208) reads `On-device Nano isn't downloaded yet — answer is from local mirror so you can keep chatting.` — the same banned `On-device` dev-jargon string GLOBAL-004 removed from `AppHelp.tsx`, still live and user-visible in the chat tab whenever Nano is unavailable.
+- [x] GLOBAL-006: `NanoChat.tsx`'s fallback note (`chat-note`, line ~208) reads `On-device Nano isn't downloaded yet — answer is from local mirror so you can keep chatting.` — the same banned `On-device` dev-jargon string GLOBAL-004 removed from `AppHelp.tsx`, still live and user-visible in the chat tab whenever Nano is unavailable.
   - Problem: `grep -r "On-device" src/presentation` is not clean repo-wide even after GLOBAL-004; this is the one remaining user-visible hit.
   - Solution: reword to the user-perspective voice (e.g. `Nano isn't ready yet — this answer is from your notebook so you can keep chatting.`), matching the fallback-label style used in notebook's `From your notes`.
-  - User impact: Low. Priority: Medium. Status: Identified.
+  - User impact: Low. Priority: Medium.
+  - Status: Verified. Reworded the chat-note to `Nano isn't ready yet — this answer is from your notebook so you can keep chatting.` Verified: `bun test` (25 pass) + `typecheck` + `build` green; banned-string grep over the user-visible files is now empty; browser probe over the preview build confirms the fallback banner renders the new copy (screenshot `.context/chat-global006-fallback.png` read back). The `ChatService.ts` fallback string still carries the same jargon plus verbatim user text — out of this task's scope, tracked as chat ENG-004. Committed and pushed.
