@@ -4,6 +4,7 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { getContainer } from '../../application/container'
+import { countWords, estimateMinutes } from '../../domain/services/summaryHelpers'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ChartColumn, FileText, House, Mic, Square } from 'lucide-react'
@@ -85,7 +86,7 @@ export default function NanoSummary({ onBack }: Props) {
     setListening(false)
     // Announce the final count once, not every interim update.
     if (wasListening) {
-      const n = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
+      const n = countWords(transcript)
       setAnnounce(`stopped — ${n} words captured`)
     }
   }
@@ -263,7 +264,7 @@ export default function NanoSummary({ onBack }: Props) {
       setSummary((prev) => prev || `Saved "${title}" to Nano NoteBook (${entries.length} notes total).`)
       // Move focus to the saved panel so keyboard users land on the result.
       requestAnimationFrame(() => savedHeadingRef.current?.focus())
-      const n = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
+      const n = countWords(transcript)
       setAnnounce(`saved to notebook — ${n} words`)
     } catch (e: unknown) { setError(String(e)) }
   }
@@ -297,8 +298,8 @@ export default function NanoSummary({ onBack }: Props) {
     window.location.hash = '#/notebook'
   }
 
-  const words = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
-  const minutes = Math.max(1, Math.round(words / 130))
+  const words = countWords(transcript)
+  const minutes = estimateMinutes(words)
 
   return (
     <motion.div

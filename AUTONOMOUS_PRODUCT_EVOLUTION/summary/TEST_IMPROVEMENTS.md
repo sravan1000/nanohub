@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] TEST-001: Extract the pure transcript/word/time helpers (`words`, `minutes = words/130`) into a testable module and unit-test them.
+- [x] TEST-001: Extract the pure transcript/word/time helpers (`words`, `minutes = words/130`) into a testable module and unit-test them.
   - Problem: `NanoSummary.tsx` computes them inline; `words=0` shows no bar while `words=1` shows a sliver, with no pinned behavior.
   - Solution: move to a `summaryHelpers.ts` (or `domain/` util) with empty, single-word, 130-word, and 2000-word cases.
   - User impact: Low. Priority: High.
   - Validation: `bun test` pins words/minutes; stats-tab changes can't drift the math.
-  - Status: Identified.
+  - Status: Verified. New `src/domain/services/summaryHelpers.ts` (`countWords`/`estimateMinutes`, 130 wpm) replaces all three inline copies in `NanoSummary.tsx` (stop/save announcements + stats derivations) with identical math, so stats-tab rendering can't drift. New `summaryHelpers.test.ts` pins empty/whitespace→0, single word, whitespace collapsing, 130-word and 2000-word cases, the 1-minute floor, the 130/195 rounding boundaries, and 2000→15 min. Verified: `bun test` (54 pass) + `typecheck` + `build` green. Committed and pushed.
 
 - [x] TEST-002: Cover the summarize-fallback path (`slice(0, 360)`) so a failed Nano call still yields a head excerpt, not an error.
   - Problem: `makeSummary` catch is untested; a Nano outage silently degrades to a head slice.
