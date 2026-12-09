@@ -1,0 +1,38 @@
+# Summary — Accessibility Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] A11Y-001: The live transcript textarea is `aria-live="polite"`, announcing *every* interim update and drowning out other content for screen-reader users.
+  - Problem: `NanoSummary.tsx` sets `aria-live` on a continuously updating field.
+  - Solution: `aria-live="off"` while listening; announce only on Stop/Save with the final word count.
+  - User impact: High. Priority: High.
+  - Validation: VoiceOver while listening isn't flooded; stopping announces the final count.
+  - Status: Identified.
+
+- [ ] A11Y-002: The `live`/`idle` pill conveys state by glyph alone (`●`/`○`) with no text alternative.
+  - Problem: `NanoSummary.tsx` pill uses `aria-hidden` glyphs plus visible text — the accessible name is correct but the *color/glyph* is the only visual cue at a glance.
+  - Solution: keep the text, add `role="status"` so state changes announce, and ensure color contrast passes.
+  - User impact: Low. Priority: Medium.
+  - Validation: toggling listening announces "live"/"idle" to screen readers.
+  - Status: Identified.
+
+- [ ] A11Y-003: Record/review textareas are labeled, but the template chips (standup / idea capture / 1:1) don't indicate they set the title field.
+  - Problem: `g-chip` buttons look like quick-actions with no `aria-pressed` or description of their effect.
+  - Solution: `aria-describedby` tying chip → title field, or label them "set title: standup".
+  - User impact: Low. Priority: Low.
+  - Validation: screen reader announces a chip's effect before activation.
+  - Status: Identified.
+
+- [ ] A11Y-004: The saved-snapshot panel (`savedSnap`) appears with no focus move, so keyboard users don't know "Save to NoteBook" succeeded.
+  - Problem: success renders a new `g-summary` block but nothing focuses or announces it.
+  - Solution: move focus to the saved panel heading on save (or `role="status"`).
+  - User impact: Medium. Priority: High.
+  - Validation: after Save, focus lands on the saved panel and VoiceOver announces it.
+  - Status: Identified.
+
+- [ ] A11Y-005: `Start listening` / `Stop` toggle swaps button text but keeps the same accessible name pattern, confusing switch users.
+  - Problem: the action is a start/stop toggle with no `aria-pressed` indicating listening state.
+  - Solution: `aria-pressed={listening}` on the record toggle.
+  - User impact: Low. Priority: Medium.
+  - Validation: screen reader announces listening as pressed/toggled.
+  - Status: Identified.

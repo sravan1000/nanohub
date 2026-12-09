@@ -1,0 +1,38 @@
+# Summary — Engineering Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] ENG-001: `SpeechRecognition` auto-restart is disabled (commented `onend` no-op), so Chrome's silence timeout kills capture mid-meeting with only `setListening(false)`.
+  - Problem: `NanoSummary.tsx` constructs `rec` with `continuous: true` but `rec.onend` explicitly does nothing; a quiet pause ends the session.
+  - Solution: guarded auto-restart while `listening` is still true, with a max-restart backoff and a visible "restarting…" state.
+  - User impact: High. Priority: High.
+  - Validation: hold silence for 10s while "listening"; capture survives without manual Start.
+  - Status: Identified.
+
+- [ ] ENG-002: `recRef` cleanup only runs on unmount and `stop()`; navigating between summary tabs keeps the recognizer alive and recording.
+  - Problem: tab switches don't call `stop()`, so the mic stays hot on `home`/`review`.
+  - Solution: stop the recognizer on tab change away from `record`/`review`, not just unmount.
+  - User impact: High. Priority: High.
+  - Validation: record, switch to `home`, mic indicator turns idle.
+  - Status: Identified.
+
+- [ ] ENG-003: `rec: any` + `declare global Window { SpeechRecognition: any }` bypasses types entirely; a typo'd property (`rec.lan`) fails at runtime with no compile signal.
+  - Problem: `NanoSummary.tsx` uses `any` for the recognizer and event args.
+  - Solution: minimal `SpeechRecognition`/`SpeechRecognitionEvent` structural types for the fields actually used.
+  - User impact: Low. Priority: Medium.
+  - Validation: `tsc --noEmit` catches a misspelled `onresult`/`onerror` assignment.
+  - Status: Identified.
+
+- [ ] ENG-004: `saveAsNotebook` bypasses the user-visible error path: a thrown `String(e)` includes stack text in the UI.
+  - Problem: `catch (e: unknown) { setError(String(e)) }` leaks `Error: …` formatting and can show `undefined`.
+  - Solution: normalize to `e instanceof Error ? e.message : 'Could not save'` and surface storage quota clearly.
+  - User impact: Low. Priority: Medium.
+  - Validation: forcing a storage failure shows a clean message.
+  - Status: Identified.
+
+- [ ] ENG-005: `openInNotebook`/`sendToChat` write `location.hash` directly instead of going through the App-level `openNoteBook`/`openChat` callbacks, breaking the atomic `setView` + hash invariant.
+  - Problem: `NanoSummary.tsx` sets `window.location.hash` by hand; `App.tsx` relies on its own callbacks to keep `view` in sync.
+  - Solution: accept `onOpenNoteBook`/`onOpenChat` props from `App.tsx` like the notebook path does via `onBack`.
+  - User impact: Low. Priority: Medium.
+  - Validation: navigating to notebook/chat from summary updates `view` and hash atomically; no stale view.
+  - Status: Identified.

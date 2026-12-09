@@ -1,0 +1,38 @@
+# Summary — UX Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] UX-001: The interim+final concatenation in `onresult` appends `final` to the *stale* `transcript` closure, duplicating words when interim shows and hides.
+  - Problem: `NanoSummary.tsx` `rec.onresult` reads `transcript` from its closure; rapid interim/final flips can double-print a phrase.
+  - Solution: keep `finalAccum` as a ref/counter independent of React state and rebuild from `finalAccum + interim`.
+  - User impact: Medium. Priority: High.
+  - Validation: speak a sentence with interim enabled; no phrase appears twice in the live view.
+  - Status: Identified.
+
+- [ ] UX-002: Word count and "est. talk time" (`words/130`) only update on `transcript` state change — interim previews don't move the needle until a final lands.
+  - Problem: `words` derived from `transcript` which is already gated on `next.length !== transcript.length`.
+  - Solution: derive from the same live string the textarea shows; show an "… hearing" pulse while interim is non-empty.
+  - User impact: Low. Priority: Medium.
+  - Validation: speaking without pauses moves the word count live.
+  - Status: Identified.
+
+- [ ] UX-003: `Clear` wipes transcript/summary/title with no confirm, while notebook `Clear` is also instant — summary loses a full capture on a stray click.
+  - Problem: `clear()` in `NanoSummary.tsx` is immediate.
+  - Solution: two-step Clear ("tap again to clear" for 3s), matching notebook UX-005.
+  - User impact: Medium. Priority: Medium.
+  - Validation: first Clear arms, second clears.
+  - Status: Identified.
+
+- [ ] UX-004: Mic-blocked and unsupported errors render as a bare `.alert.error` with no next step.
+  - Problem: `error` state covers mic-blocked/unsupported/speech-error, each needing a different user action.
+  - Solution: distinct copy + inline guidance per error class ("allow mic", "try Chrome", "paste below").
+  - User impact: Medium. Priority: Medium.
+  - Validation: blocking the mic shows mic-specific guidance, not a generic message.
+  - Status: Identified.
+
+- [ ] UX-005: `Paste from clipboard` fails silently-ish (`Clipboard read blocked`) but offers no fallback action.
+  - Problem: `pasteFromClipboard` catch sets an error string with no path forward when clipboard-read is denied.
+  - Solution: focus the review textarea on denial so a manual ⌘V is the obvious next step.
+  - User impact: Low. Priority: Low.
+  - Validation: denying clipboard read focuses the textarea.
+  - Status: Identified.

@@ -1,0 +1,38 @@
+# Notebook — Feature Discovery
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] FEAT-001: Full-text search highlighting with snippet around the match (beyond title-only filtering).
+  - Problem: `filterEntries` matches content/summary but the row renders only the first ~200 chars, hiding the matched context.
+  - Solution: in the row body, find the first query hit and show a ±40-char window with `<mark>` around it when present.
+  - User impact: Medium. Priority: Medium.
+  - Validation: search a phrase from mid-note; row shows the surrounding snippet, not the head.
+  - Status: Identified.
+
+- [ ] FEAT-002: Import from browser bookmarks or a JSON file (round-trip of the existing export).
+  - Problem: export exists but import doesn't, so backup/restore is one-way.
+  - Solution: an `import` button on `notes` that reads a `notebook-*.json` file and merges via `addEntry`, reporting added/skipped counts.
+  - User impact: Medium. Priority: Medium.
+  - Validation: export on one profile, import on another, entries appear without duplicating IDs.
+  - Status: Identified.
+
+- [ ] FEAT-003: Note collections (named groups) as a beyond-starred organization layer.
+  - Problem: starred is the only grouping primitive; power users with 100+ notes have no bulk organization.
+  - Solution: a `collection?: string` field on `JournalEntry` plus a filter chip row (All / Starred / Each collection), stored via the existing repo patch path.
+  - User impact: Medium. Priority: Low.
+  - Validation: assign a note to a collection, filter to it, and confirm it disappears from other filters.
+  - Status: Identified.
+
+- [ ] FEAT-004: Link favicon + page-title preview per link row, fetched lazily and cached locally.
+  - Problem: `hostnameOf` text links read as bare domains; users can't tell two same-host links apart.
+  - Solution: lazy `favicon` + `og:title` resolution on hover/click only (never on list render), cached in localStorage.
+  - User impact: Low. Priority: Low.
+  - Validation: hovering a link shows its title/favicon; lists don't fetch eagerly.
+  - Status: Identified.
+
+- [ ] FEAT-005: Version history for edited notes (at least the last N snapshots with restore).
+  - Problem: `updateNote` overwrites `content`/`summary` in place; a bad edit loses the prior text entirely.
+  - Solution: push each edit as a `{at, content, summary}` snapshot onto the entry (capped at 5) with a "history" disclosure + restore in the detail view.
+  - User impact: Medium. Priority: Low.
+  - Validation: edit a note twice, restore the prior snapshot, confirm entries.
+  - Status: Identified.

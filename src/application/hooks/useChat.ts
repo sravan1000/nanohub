@@ -95,20 +95,20 @@ export function useChat() {
   const clearActive = useCallback(() => {
     if (!activeId) return
     if (!confirm('Clear this chat history?')) return
-    const { chatService } = getContainer()
-    // clear messages but keep session
-    const sessionsNow = chatService.loadSessions()
-    const idx = sessionsNow.findIndex((s) => s.id === activeId)
-    if (idx === -1) return
-    const cleared = { ...sessionsNow[idx]!, messages: [], updatedAt: new Date().toISOString(), title: 'New chat' }
+    const { chatRepo } = getContainer()
+    const sessionsNow = chatRepo.loadSessions()
+    const target = sessionsNow.find((s) => s.id === activeId)
+    if (!target) return
+    const cleared = { ...target, messages: [], updatedAt: new Date().toISOString(), title: 'New chat' }
     const next = sessionsNow.map((s) => (s.id === activeId ? cleared : s))
-    chatService.clearAll()
-    // re-save with one cleared
-    chatService.loadSessions
-    // directly use repo via container
-    getContainer().chatRepo.saveSessions(next)
+    const r = chatRepo.saveSessions(next)
+    if (!r.ok) {
+      setError(r.error || 'Could not clear chat')
+      return
+    }
     setSessions(next)
     setInput('')
+    setError('')
   }, [activeId])
 
   return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, send, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh }

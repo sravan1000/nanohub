@@ -1,0 +1,38 @@
+# Notebook — Engineering Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] ENG-001: `useJournal.handleSave` title fallback passes the literal string `Note ${date}` as `deriveAutoTitle`'s third arg, but `deriveAutoTitle` treats it as a raw fallback — a pasted link-only note with a bad URL can show the raw date string in the title.
+  - Problem: `useJournal.ts` line ~66 builds `` `Note ${new Date().toLocaleDateString()}` `` and `deriveAutoTitle` returns it verbatim; no test covers the malformed-URL path.
+  - Solution: add a unit test for a malformed link + guard the fallback to title-case `Note`, and cover it in `JournalHelpers.test.ts`.
+  - User impact: Low. Priority: High.
+  - Validation: `bun test` covers malformed-URL title; hook no longer surfaces a locale string verbatim.
+  - Status: Identified.
+
+- [ ] ENG-002: `handleExport` creates an anchor and clicks it without appending to the DOM — Firefox ignores unattached clicks, so export silently fails there.
+  - Problem: `useJournal.ts` `handleExport` calls `a.click()` on a detached node with no `revokeObjectURL` guard for failure.
+  - Solution: append/remove the anchor around the click and surface failures via `setSaveError`.
+  - User impact: Medium. Priority: High.
+  - Validation: export in Firefox downloads the file; failure shows an inline error, not silence.
+  - Status: Identified.
+
+- [ ] ENG-003: `onNoteChange` clears the summary on *every* keystroke, so a user who summarized, kept typing one character, then undid back to the summarized text loses the summary for no reason.
+  - Problem: `NoteBook.tsx` `onNoteChange` calls `j.setSummary('')` unconditionally.
+  - Solution: keep a ref of the last summarized text and only clear when the current text diverges from it.
+  - User impact: Low. Priority: Medium.
+  - Validation: summarize, type one char and backspace, summary survives; type divergent text, it clears.
+  - Status: Identified.
+
+- [ ] ENG-004: The ⌘S handler lives in `NoteBook.tsx` but calls `j.handleSave` which can fail with `setSaveError` while the user is on `home`/`stats` — the error never shows because the alert only renders on `add`.
+  - Problem: the keyboard listener is mounted for the whole component, not scoped to the `add` tab.
+  - Solution: scope the listener (or its error surface) to the `add` tab, or render `saveError` in a global slot.
+  - User impact: Low. Priority: Medium.
+  - Validation: press ⌘S on `home`, confirm an error is visible rather than swallowed.
+  - Status: Identified.
+
+- [ ] ENG-005: `useJournal` imports `STORAGE_KEYS` from `infrastructure/persistence/keys` directly, bypassing the `getContainer()` port pattern every other hook follows.
+  - Problem: the hook reaches past the container into infrastructure, coupling it to the storage layout.
+  - Solution: move the seeded-check behind a port method (e.g. `journalRepo.ensureSeeded()`) and keep the hook container-only.
+  - User impact: Low. Priority: Medium.
+  - Validation: `grep` shows no `infrastructure/` import from `application/hooks/`; typecheck green.
+  - Status: Identified.

@@ -1,0 +1,38 @@
+# Summary — Test Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] TEST-001: Extract the pure transcript/word/time helpers (`words`, `minutes = words/130`) into a testable module and unit-test them.
+  - Problem: `NanoSummary.tsx` computes them inline; `words=0` shows no bar while `words=1` shows a sliver, with no pinned behavior.
+  - Solution: move to a `summaryHelpers.ts` (or `domain/` util) with empty, single-word, 130-word, and 2000-word cases.
+  - User impact: Low. Priority: High.
+  - Validation: `bun test` pins words/minutes; stats-tab changes can't drift the math.
+  - Status: Identified.
+
+- [ ] TEST-002: Cover the summarize-fallback path (`slice(0, 360)`) so a failed Nano call still yields a head excerpt, not an error.
+  - Problem: `makeSummary` catch is untested; a Nano outage silently degrades to a head slice.
+  - Solution: a stubbed `INanoService` that throws, asserting the fallback equals the head excerpt and doesn't rethrow.
+  - User impact: Medium. Priority: High.
+  - Validation: fallback summary equals `text.slice(0, 360)` for long inputs.
+  - Status: Identified.
+
+- [ ] TEST-003: Pin the "paste from clipboard" empty-text path (`text` falsy keeps the current transcript untouched).
+  - Problem: `pasteFromClipboard` concatenates only when `text` is truthy; an empty clipboard read must not blank the transcript.
+  - Solution: test that empty clipboard text leaves `transcript` unchanged.
+  - User impact: Low. Priority: Medium.
+  - Validation: empty clipboard read preserves the existing words.
+  - Status: Identified.
+
+- [ ] TEST-004: Assert `saveAsNotebook` title fallback (`Listen HH:MM` when `notesTitle` is empty) with a fixed clock.
+  - Problem: the fallback uses `new Date().toLocaleTimeString` inline, so the saved title is unasserted and format-sensitive.
+  - Solution: inject or stub the clock; assert the fallback matches the expected pattern.
+  - User impact: Low. Priority: Medium.
+  - Validation: empty title saves with the expected fallback pattern under a fixed clock.
+  - Status: Identified.
+
+- [ ] TEST-005: Cover the supported-browser gate (`SpeechRecognition`/`webkitSpeechRecognition` presence) as a pure function.
+  - Problem: `supported` is a runtime `typeof window` check with no test; a future shim regression would silently disable recording.
+  - Solution: extract `isSpeechSupported(win)` and test both-present, webkit-only, and neither cases.
+  - User impact: Low. Priority: Medium.
+  - Validation: all three support cases pass; Start button enabled state follows.
+  - Status: Identified.

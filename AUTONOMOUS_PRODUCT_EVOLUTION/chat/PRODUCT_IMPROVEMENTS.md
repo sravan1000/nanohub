@@ -1,0 +1,38 @@
+# Chat — Product Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] PROD-001: Regenerate-last-answer for assistant messages (Nano often needs a second try).
+  - Problem: `NanoChat.tsx` messages render static `m.content`; there's no way to get a fresh take without sending a duplicate prompt.
+  - Solution: per-assistant "regenerate" that re-sends the same user turn with a fresh prompt and replaces the last assistant message.
+  - User impact: Medium. Priority: High.
+  - Validation: click regenerate; last answer changes, count of messages stays sane.
+  - Status: Identified.
+
+- [ ] PROD-002: Edit the most recent user message and resend.
+  - Problem: a typo'd constraint costs a whole new turn; only delete/rename exist for sessions.
+  - Solution: an inline edit on the latest user bubble that truncates history after it and resends.
+  - User impact: Medium. Priority: Medium.
+  - Validation: edit last user message, confirm history after it is replaced.
+  - Status: Identified.
+
+- [ ] PROD-003: Export a single chat as markdown (session title + both roles).
+  - Problem: `ChatService` has no export; notebook exports JSON but chats have no path out at all.
+  - Solution: `Export` button on the `chats` tab (per session) or `chat` tab that downloads `chat-YYYY-MM-DD.md`.
+  - User impact: Medium. Priority: Medium.
+  - Validation: export a multi-turn chat; markdown contains title and all messages in order.
+  - Status: Identified.
+
+- [ ] PROD-004: Notebook-citation toggle: let the user ask chat to ignore the notebook for one turn ("don't use my notes").
+  - Problem: `buildContext` always injects the last 8 notes; brainstorming prompts get notebook noise with no opt-out.
+  - Solution: a per-send toggle (default on) that strips the `NOTEBOOK:` block from the prompt context for that turn.
+  - User impact: Medium. Priority: Medium.
+  - Validation: with toggle off, the prompt contains no notebook lines; toggle on restores them.
+  - Status: Identified.
+
+- [ ] PROD-005: Surface the on-device fallback reason (`status.message`) next to "answer is from local mirror" instead of the static string.
+  - Problem: `fallbackNote` renders one static sentence; users can't tell *why* Nano is unavailable on their device.
+  - Solution: plumb `checkStatus().message` through `useChat` and render it in `chat-note`.
+  - User impact: Low. Priority: Medium.
+  - Validation: force `unavailable` with a custom message; the note shows that message.
+  - Status: Identified.

@@ -1,0 +1,38 @@
+# Notebook — Test Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] TEST-001: Add service tests for `updateEntry`, `deleteEntry`, and `filterEntries` (including link search and case-insensitivity).
+  - Problem: `JournalService.test.ts` covers only `createEntry`; `filterEntries` is user-visible on every keystroke and has no regression net.
+  - Solution: mirror the `MemoryJournalRepo` pattern already in the file; assert filter matches title/content/summary/links and is case-insensitive.
+  - User impact: Medium. Priority: High.
+  - Validation: `bun test` passes with new filter/update/delete cases.
+  - Status: Identified.
+
+- [ ] TEST-002: Add a hash-router test for the three real app routes (`#/notebook`, `#/chat`, `#/summary`) plus unknown-hash fallback.
+  - Problem: `router.test.ts` only proves `home`/`#/apps`/`#/day1`; the shipped codebase routes `notebook`/`chat`/`summary`, so a route rename would break silently.
+  - Solution: add cases mapping each app hash to its view and an unknown hash to `home`.
+  - User impact: Medium. Priority: High.
+  - Validation: `bun test` stays green; removing a route makes a test fail.
+  - Status: Identified.
+
+- [ ] TEST-003: Cover `deriveAutoTitle` link normalization: bare `www.`, trailing punctuation, and multi-URL pastes.
+  - Problem: `allUrlsInText` normalizes but `deriveAutoTitle` re-derives the site from the first URL it is handed, and tests never cover punctuation/`www.` paths.
+  - Solution: table-driven tests for `www.example.com`, `https://a.com.`, and `https://a.com https://b.com` pastes.
+  - User impact: Low. Priority: Medium.
+  - Validation: new table tests pass; a pasted `www.` link titles from its hostname, not the raw string.
+  - Status: Identified.
+
+- [ ] TEST-004: Cover `computeStats` edge cases: empty list, single-character content (word counts as 0 or 1?), and same-day duplicates.
+  - Problem: `computeStats` splits trimmed content on `\s+`; a single space or emoji-only note produces misleading counts with no test pinning behavior.
+  - Solution: add tests for `[]`, `['']`, `['a']`, `['a b']`, and two entries on the same `date`.
+  - User impact: Low. Priority: Medium.
+  - Validation: tests document the intended counts; a stats-tab change can't silently alter them.
+  - Status: Identified.
+
+- [ ] TEST-005: Add a failure-path test for `createEntry` when the repo returns `ok: false` (storage full/blocked).
+  - Problem: every `createEntry` test assumes success; `saveError` display (`Couldn't save`) has no regression cover.
+  - Solution: `MemoryJournalRepo` fake with a `failNext` flag returning `ok: false`, asserting the hook surfaces `saveError`.
+  - User impact: Medium. Priority: High.
+  - Validation: failure test passes; a blocked store shows the alert instead of silent success.
+  - Status: Identified.

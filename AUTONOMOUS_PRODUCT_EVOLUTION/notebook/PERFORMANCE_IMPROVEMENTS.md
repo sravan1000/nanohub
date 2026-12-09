@@ -1,0 +1,38 @@
+# Notebook — Performance Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] PERF-001: `motion.article layout={!reduced}` on every note row forces browser layout thrash as the list grows.
+  - Problem: a 500-note list animates layout on each add/delete/filter keystroke; `layout` props cause continuous reflow.
+  - Solution: drop `layout` for rows, keep only the enter fade.
+  - User impact: Medium. Priority: Medium.
+  - Validation: with 500 seeded notes, filtering feels instant and no animation jank in DevTools perf trace.
+  - Status: Identified.
+
+- [ ] PERF-002: `onNoteChange` recomputes `allUrlsInText` and the word-count chip on every keystroke over the full textarea.
+  - Problem: a multi-kilobyte paste re-scans the entire string per keystroke with no debounce.
+  - Solution: debounce link/word detection ~200ms behind the textarea value.
+  - User impact: Low. Priority: Medium.
+  - Validation: typing a 5k paste doesn't drop frames in the profiler.
+  - Status: Identified.
+
+- [ ] PERF-003: The `detect` word-count block re-runs its reduce+split on every render, even when links haven't changed.
+  - Problem: `j.links.reduce(...).split(/\s+/)` executes inside the JSX render.
+  - Solution: `useMemo` the word count on `[content, links]`.
+  - User impact: Low. Priority: Low.
+  - Validation: typing in the textarea no longer re-derives the count off the hot path; output identical.
+  - Status: Identified.
+
+- [ ] PERF-004: `filtered` recomputes on every `filter` keystroke over title+content+summary+links for all entries without memo-friendly lowercasing.
+  - Problem: `JournalService.filterEntries` builds one big lowered string per entry per keystroke.
+  - Solution: debounce the filter input (~150ms) at the hook boundary; no service change needed.
+  - User impact: Low. Priority: Medium.
+  - Validation: typing fast in search with 500 entries doesn't block input.
+  - Status: Identified.
+
+- [ ] PERF-005: Every app statically imports `framer-motion` through `App.tsx`'s `AnimatePresence` even for the hub home card that barely animates.
+  - Problem: the bundle carries the full animation runtime for a hub with one button.
+  - Solution: code-split the three app views (`React.lazy` on `NoteBook`/`NanoChat`/`NanoSummary`) so hub loads light.
+  - User impact: Low. Priority: Low.
+  - Validation: Lighthouse first-load bytes drop; hub is interactive before app chunks load.
+  - Status: Identified.

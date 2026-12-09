@@ -1,0 +1,38 @@
+# Chat — Feature Discovery
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] FEAT-001: Search across all chats (find a phrase any session) with a jump-to-message.
+  - Problem: only the active chat's messages are visible; past answers are unfindable.
+  - Solution: a search input on the `chats`/`chat` tab filtering sessions and messages, jumping to the hit on click.
+  - User impact: Medium. Priority: Medium.
+  - Validation: search a phrase from a non-active chat; the session surfaces and clicking jumps to the message.
+  - Status: Identified.
+
+- [ ] FEAT-002: Pin/star a message inside a chat so it floats to a "key points" rail.
+  - Problem: good answers are saved wholesale as notes or lost; there's no in-chat highlight.
+  - Solution: per-message pin that collects pinned lines at the top of the chat or in a collapsible rail.
+  - User impact: Medium. Priority: Low.
+  - Validation: pin a message, confirm it appears in the rail without duplicating storage.
+  - Status: Identified.
+
+- [ ] FEAT-003: Batch import/export of *all* chats as one tarball of markdown files.
+  - Problem: per-chat export (PROD-003) covers one session; there's no full backup.
+  - Solution: "export all chats" that downloads a `.zip` (or a single multi-file markdown bundle) on the `chats` tab.
+  - User impact: Low. Priority: Low.
+  - Validation: export all, confirm one file per session with titles as names.
+  - Status: Identified.
+
+- [ ] FEAT-004: Continue-in-notebook: save a whole chat (or selection) as one notebook note with its title.
+  - Problem: `saveAsNote` saves one message at a time; synthesizing a thread into a note takes N saves.
+  - Solution: "save chat as note" on the `chat` tab that creates one entry with `title=session.title`, content=transcript, links=[].
+  - User impact: Medium. Priority: Medium.
+  - Validation: saving a chat produces one notebook entry with all turns.
+  - Status: Identified.
+
+- [ ] FEAT-005: Branch-from-here: start a new chat seeded with the history up to a chosen message.
+  - Problem: exploring an alternative answer requires copying the whole thread manually.
+  - Solution: per-assistant "branch" that creates a new session with `messages[0..i]` and focuses it.
+  - User impact: Low. Priority: Low.
+  - Validation: branching produces a new session whose history matches up to the branch point.
+  - Status: Identified.

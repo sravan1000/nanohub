@@ -1,0 +1,38 @@
+# Chat — Test Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] TEST-001: Add `ChatService` unit tests: session CRUD, `sendInSession` success, `sendInSession` fallback, and `sendInSession` on a missing session.
+  - Problem: `ChatService.ts` has zero tests; fixes like ENG-001 land with no net.
+  - Solution: memory-repo fake mirroring `JournalService.test.ts`; stub `INanoService` for success vs throw (fallback) paths.
+  - User impact: Medium. Priority: High.
+  - Validation: `bun test` covers all four paths; deleting a session then sending throws "Session not found".
+  - Status: Identified.
+
+- [ ] TEST-002: Pin `makeSessionTitle` truncation: 42-char cap, whitespace collapsing, and empty-input fallback.
+  - Problem: `Chat.ts` `makeSessionTitle` is user-visible as every new chat's title with no test.
+  - Solution: table tests for empty, short, exactly-42, 43+, and multi-space inputs.
+  - User impact: Low. Priority: High.
+  - Validation: titles match the table; a 43-char first message truncates with `…`.
+  - Status: Identified.
+
+- [ ] TEST-003: Pin `buildContext` windowing: 8-note slice, 6-message slice, and role prefixes.
+  - Problem: `buildContext` output is the model's whole world; an off-by-one silently starves context.
+  - Solution: seed 12 notes + 10 messages, assert the prompt contains only the last 8/6 with correct `User:`/`Assistant:` prefixes.
+  - User impact: Low. Priority: Medium.
+  - Validation: test fails if the slice sizes change without a code update.
+  - Status: Identified.
+
+- [ ] TEST-004: Cover `renameSession`/`deleteSession` returning `ok` and unknown-id behavior.
+  - Problem: the `chats` tab renames/deletes any session with no regression cover for unknown or empty titles.
+  - Solution: tests for empty-title no-op, unknown-id failure, and delete-then-select resets `activeId`.
+  - User impact: Low. Priority: Medium.
+  - Validation: empty rename is a no-op; deleting the active session moves focus to the next.
+  - Status: Identified.
+
+- [ ] TEST-005: Cover `createAssistantMessage`/`createUserMessage` trimming: whitespace-only input must produce an empty (or rejected) message, not a bubble with spaces.
+  - Problem: both factories `trim()` but no test guards the view from blank bubbles.
+  - Solution: whitespace-only and long-input tests mirroring the `makeSessionTitle` table.
+  - User impact: Low. Priority: Low.
+  - Validation: whitespace-only creates an empty-content message that the view skips.
+  - Status: Identified.

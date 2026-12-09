@@ -1,0 +1,22 @@
+# Global Progress — Nano Hub Product Evolution
+
+Cycle log: date, what was added, what was implemented. Append-only; never delete or rewrite entries.
+
+---
+
+## 2025-12-09 — First-run audit (seed)
+
+**Action:** Created `AUTONOMOUS_PRODUCT_EVOLUTION/` with 4 root files + 8 per sub-app (24 sub-app files, 28 total). Seeded every category for all three sub-apps by reading real code (`NoteBook.tsx`, `NanoChat.tsx`, `NanoSummary.tsx`, `JournalService.ts`, `ChatService.ts`, `NanoAdapter.ts`, `AppTabs.tsx`, `AppHelp.tsx`, `StatsPanel.tsx`, `useJournal.ts`, `useChat.ts`, `JournalEntry.ts`, `Chat.ts`, existing tests) — not from docs alone.
+
+**Added per sub-app:** 35 tasks each (5 per category × 7 categories), 105 total:
+
+- notebook: 5 product, 5 UX, 5 engineering, 5 test, 5 accessibility, 5 performance, 5 feature discovery
+- chat: 5 product, 5 UX, 5 engineering, 5 test, 5 accessibility, 5 performance, 5 feature discovery
+- summary: 5 product, 5 UX, 5 engineering, 5 test, 5 accessibility, 5 performance, 5 feature discovery
+
+**Filter:** every idea checked against AGENTS.md/CLAUDE.md (no stats on hub/explore, no gamification, user-perspective copy, domain purity, separate Day files, docs in sync) before entry.
+
+**Next step:** Work loop — pick the single highest-priority feasible unchecked task across all three, implement scoped, verify, mark Verified, commit + push.
+
+- 2025-12-09: Implemented chat ENG-001 — `clearActive` no longer calls `clearAll()` before `saveSessions()`. Single `saveSessions()` preserves other sessions; error surfaces via `setError` instead of silent wipe. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/tmp/verify-clearActive.ts` confirms 3 sessions survive a single clear. Committed and pushed.
+

@@ -1,0 +1,38 @@
+# Notebook — Product Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] PROD-001: Explain why an answer came from keyword search, not Nano, on the home ask surface.
+  - Problem: `NanoAdapter.askMemory` silently falls back; `NoteBook.tsx` only shows "From your notes" and users with Nano available don't know a fallback happened.
+  - Solution: surface `status.message` from `useJournal().answer.status` on hover/tap of the fallback label.
+  - User impact: Medium. Priority: Medium.
+  - Validation: force `state: 'unavailable'` in a stub and confirm the reason is visible.
+  - Status: Identified.
+
+- [ ] PROD-002: Draft autosave for the unified add box so a refresh or tab switch can't lose a half-written note.
+  - Problem: `useJournal` keeps `content`/`links` in local state only; navigating away from `add` or reloading destroys the draft with no recovery.
+  - Solution: debounce-save `content` to a local draft key in the adapter layer (not in `useJournal` directly, to respect hexagonal boundaries) and restore it on mount.
+  - User impact: High. Priority: High.
+  - Validation: type, reload page, confirm draft restored; clear-after-save still empties it.
+  - Status: Identified.
+
+- [ ] PROD-003: Duplicate-link guard on save that tells the user instead of creating two identical notes.
+  - Problem: `allUrlsInText` dedupes within one save but `handleSave` never checks existing `entries`; saving the same URL+note twice silently creates a second row.
+  - Solution: before `createEntry`, compare the normalized links+content against existing entries and show an inline warning ("already saved as …") with a jump line.
+  - User impact: Medium. Priority: Medium.
+  - Validation: save the same paste twice; second shows warning, not a silent duplicate.
+  - Status: Identified.
+
+- [ ] PROD-004: Export should offer the JSON it already builds as a human-readable option (markdown/plain) alongside `notebook-*.json`.
+  - Problem: `handleExport` only downloads raw JSON; most users can't use it and there is no plain-text option.
+  - Solution: add a second export button that builds a dated markdown digest (`notebook-YYYY-MM-DD.md`) with one section per note, title/links/summary, without changing the JSON path.
+  - User impact: Medium. Priority: Medium.
+  - Validation: export both formats from `notes` with entries present; both download with correct names.
+  - Status: Identified.
+
+- [ ] PROD-005: `clear all` and per-row `×` delete need an undo window instead of instant, confirm-only loss.
+  - Problem: delete and clear-all are irreversible immediately after `confirm()`; a misclick destroys notes with no recovery path.
+  - Solution: keep the confirm for `clear all` but move single-row delete to a 5-second undo snackbar holding the deleted entry in local state.
+  - User impact: Medium. Priority: High.
+  - Validation: delete a row, hit undo within 5s, confirm the row returns; after 5s it's gone.
+  - Status: Identified.

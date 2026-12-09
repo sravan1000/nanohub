@@ -1,0 +1,38 @@
+# Chat — UX Improvements
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] UX-001: The `chats` tab sidebar stacks vertically and renders full preview+meta+buttons per session — 20 chats scrolls endlessly with no density option.
+  - Problem: `NanoChat.tsx` per-session card is tall; the list pane is the whole panel with no collapse.
+  - Solution: compact density toggle (or a default two-line card) and sort by recency with pinned-first.
+  - User impact: Medium. Priority: Medium.
+  - Validation: 20 chats fit a scroll viewport without per-card repetition.
+  - Status: Identified.
+
+- [ ] UX-002: Invite follow-up input suggestions after each assistant answer ("ask a follow-up about…") instead of only the three static starters.
+  - Problem: starters exist only on the empty state; once chatting, the composer is a blank box.
+  - Solution: one-contextual-chip row above the composer derived from the last answer (e.g. its first noun phrase), dismissible.
+  - User impact: Low. Priority: Low.
+  - Validation: after an answer, a contextual suggestion appears and fills the composer.
+  - Status: Identified.
+
+- [ ] UX-003: `copyMessage` flashes a check for 1.5s but a second copy of the *same* message doesn't retrigger the timer (same id, same state).
+  - Problem: `setCopiedId(m.id)` back-to-back doesn't restart the timeout, so the check state looks stuck.
+  - Solution: store `copiedAt` timestamp and key the flash off it; or clear-then-set in the same tick.
+  - User impact: Low. Priority: Low.
+  - Validation: rapid-fire copy on the same message replays the check animation.
+  - Status: Identified.
+
+- [ ] UX-004: `saveAsNote` catches failure silently (`/* storage full/blocked */`), so the user thinks the note saved when it didn't.
+  - Problem: `NanoChat.tsx` `saveAsNote` swallows the error; the button just doesn't flip.
+  - Solution: show an inline alert (`Couldn't save as note: …`) on failure.
+  - User impact: Medium. Priority: High.
+  - Validation: simulate a full store; saving as note shows an error, not silence.
+  - Status: Identified.
+
+- [ ] UX-005: Message timestamps use `toLocaleTimeString()` (time-only), so a 3-day-old chat reads identically to today's.
+  - Problem: `NanoChat.tsx` chat bubbles and session meta both drop the date.
+  - Solution: show date when not today; keep time-only for today.
+  - User impact: Low. Priority: Medium.
+  - Validation: seed a message from yesterday; it shows the date, today's shows time.
+  - Status: Identified.

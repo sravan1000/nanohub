@@ -1,0 +1,38 @@
+# Summary — Feature Discovery
+
+Append-only. Never delete, uncheck, regenerate, or renumber.
+
+- [ ] FEAT-001: File upload for transcripts (`.txt`/`.md`/`.srt`) in addition to paste-from-clipboard.
+  - Problem: `pasteFromClipboard` is the only import; a saved Zoom transcript on disk has no path in.
+  - Solution: an `Upload` button on `review` that reads the file as text into `transcript`.
+  - User impact: Medium. Priority: Medium.
+  - Validation: uploading a `.txt` fills the transcript textarea.
+  - Status: Identified.
+
+- [ ] FEAT-002: Live (streaming) summary that updates *during* recording, not only after Stop.
+  - Problem: a summary only appears from the `review` tab action; long meetings get no live feedback.
+  - Solution: periodic background summarize of the transcript-so-far while listening, shown in a collapsible preview.
+  - User impact: Medium. Priority: Low.
+  - Validation: while listening past 500 words, a live summary preview ticks forward.
+  - Status: Identified.
+
+- [ ] FEAT-003: A "key points" extraction separate from prose summary (bullets of decisions/action items).
+  - Problem: one `summary` string conflates gist and action items; users can't pull just the decisions.
+  - Solution: a second action that prompts for decisions/action items and adds it as a separate block before save.
+  - User impact: Medium. Priority: Medium.
+  - Validation: "extract key points" adds bullets distinct from the prose summary.
+  - Status: Identified.
+
+- [ ] FEAT-004: Language selector for `SpeechRecognition` (`rec.lang`, currently hardcoded `en-US`).
+  - Problem: non-English users get poor transcripts with no way to change it.
+  - Solution: a small language dropdown (en-US, en-IN, hi-IN, …) writing to `rec.lang` before `start()`.
+  - User impact: Medium. Priority: Low.
+  - Validation: switching language changes `rec.lang` on the next start.
+  - Status: Identified.
+
+- [ ] FEAT-005: Recap-of-history: browse previously saved listens from notebook entries made by summary (filter by `Listen …` title).
+  - Problem: summary saves to notebook but the summary tab never shows its own history; users open notebook to find them.
+  - Solution: a "recent listens" list on summary `home` derived from notebook entries whose title starts with `Listen `, jumping into notebook on click.
+  - User impact: Low. Priority: Low.
+  - Validation: saved listens appear on summary home with title + word count.
+  - Status: Identified.
