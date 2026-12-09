@@ -50,8 +50,10 @@ export class JournalService {
 
   async createEntry(input: CreateJournalEntryInput): Promise<{ entry: JournalEntry; entries: JournalEntry[]; ok: boolean; error?: string }> {
     let summary = input.summary || ''
-    if (!summary && input.content.length > 80) {
-      summary = await this.summarizeContent(input.content)
+    // Summarize the whole context — the link plus the user's note — never one alone.
+    const context = [input.link?.trim(), input.content.trim()].filter(Boolean).join('\n\n')
+    if (!summary && context.length > 80) {
+      summary = await this.summarizeContent(context)
     }
     const { data, entries, result } = this.repo.addEntry({ ...input, summary })
     return { entry: data!, entries, ok: result.ok, error: result.error }
