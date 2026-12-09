@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: activating a chip with Enter immediately shows an answer.
   - Status: Identified.
 
-- [ ] A11Y-005: `savedFlash`/`updateFlash` are `button`/`div` with no `role="status"` or `aria-live`, so screen readers miss the save confirmation entirely.
+- [x] A11Y-005: `savedFlash`/`updateFlash` are `button`/`div` with no `role="status"` or `aria-live`, so screen readers miss the save confirmation entirely.
   - Problem: the flash clears after 5s and is never announced.
   - Solution: `role="status" aria-live="polite"` on both flashes.
   - User impact: Medium. Priority: High.
   - Validation: with VoiceOver, saving announces the confirmation.
-  - Status: Identified.
+  - Status: Verified. The `updateFlash` div carries `role="status" aria-live="polite"`; the `savedFlash` keeps its `button` role (so its click-to-notes behavior is preserved) and gets `aria-live="polite"` so the confirmation text is announced without destroying button semantics. Verified: `bun test` (27 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-notebook-a11y005.mjs` (local preview build): save→`savedFlash` with `aria-live="polite"`, edit-save→`updateFlash` with `role="status"` + `aria-live="polite"` — 3/3 checks passed with screenshot `.context/notebook-a11y005-flash.png` read back. Committed and pushed.

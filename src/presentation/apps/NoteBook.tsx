@@ -178,7 +178,7 @@ export default function NoteBook({ onBack }: Props) {
 
             {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
             {savedFlash && (
-              <button className="saved-flash" onClick={() => setTab('notes')} style={{ marginBottom: 12 }}>
+              <button className="saved-flash" onClick={() => setTab('notes')} style={{ marginBottom: 12 }} aria-live="polite">
                 ✓ {savedFlash} — see it in notes
               </button>
             )}
@@ -267,7 +267,7 @@ export default function NoteBook({ onBack }: Props) {
                 onChange={(e) => setDraft(e.target.value)}
                 className="g-input g-textarea"
               />
-              {updateFlash && <div className="saved-flash" style={{ marginTop: 10 }}>✓ {updateFlash}</div>}
+              {updateFlash && <div className="saved-flash" style={{ marginTop: 10 }} role="status" aria-live="polite">✓ {updateFlash}</div>}
               <div className="g-actions">
                 <button className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
                   {updating ? 'Saving…' : 'Save changes'}
