@@ -28,17 +28,27 @@ export default function NanoChat({ onBack }: Props) {
   const [saveNoteError, setSaveNoteError] = useState('')
 
   // Cross-app handoff: Summary can send a saved note here to improve it.
+  // Mount-only reads miss handoffs that arrive while chat is already open
+  // (e.g. from another tab), so also listen for `storage` events.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(HANDOFF_KEY)
-      if (!raw) return
-      localStorage.removeItem(HANDOFF_KEY)
-      const parsed = JSON.parse(raw) as { text?: string }
-      if (parsed.text) {
-        c.setInput(parsed.text)
-        setTab('chat')
-      }
-    } catch { /* no handoff — normal mount */ }
+    const consumeHandoff = () => {
+      try {
+        const raw = localStorage.getItem(HANDOFF_KEY)
+        if (!raw) return
+        localStorage.removeItem(HANDOFF_KEY)
+        const parsed = JSON.parse(raw) as { text?: string }
+        if (parsed.text) {
+          c.setInput(parsed.text)
+          setTab('chat')
+        }
+      } catch { /* no handoff — normal mount */ }
+    }
+    consumeHandoff()
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === HANDOFF_KEY) consumeHandoff()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

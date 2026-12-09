@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: a 20-message session's prompt still references its opening turn (or honestly reports truncation).
   - Status: Identified.
 
-- [ ] ENG-003: The handoff `useEffect` in `NanoChat.tsx` reads and deletes `nano-hub:handoff:v1` on *mount* only, so a handoff arriving while chat is already open never applies.
+- [x] ENG-003: The handoff `useEffect` in `NanoChat.tsx` reads and deletes `nano-hub:handoff:v1` on *mount* only, so a handoff arriving while chat is already open never applies.
   - Problem: `NanoSummary.tsx` writes the key and sets `location.hash = '#/chat'`; if the user is already on `#/chat`, the hash doesn't change and the listener never re-fires.
   - Solution: also listen to `storage` events for the key, or surface "handoff received, open chat?" instead of relying on mount.
   - User impact: Medium. Priority: High.
   - Validation: with chat already open, sending a summary note lands in the composer without a reload.
-  - Status: Identified.
+  - Status: Verified. The mount read now shares one `consumeHandoff` helper with a `storage`-event listener scoped to the handoff key, so a handoff written by another tab while chat is already open lands in the composer (and switches to the chat tab) without a reload; mount consumption and listener cleanup are unchanged. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-eng003.mjs` (two same-origin pages over the local preview build — a second tab writes `nano-hub:handoff:v1` while chat stays open): composer fills with the handoff text without reload and the key is consumed — 3/3 checks passed with screenshot `.context/chat-eng003-handoff.png` read back. Committed and pushed.
 
 - [ ] ENG-004: `sendInSession` builds the assistant message from a fallback string that echoes the user text verbatim — a privacy smell in logs and a confusing UX when the mirror answer quotes the prompt back.
   - Problem: `ChatService.ts` fallback contains `"${userText.slice(0, 140)}"`.
