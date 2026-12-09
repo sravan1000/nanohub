@@ -5,13 +5,30 @@ import StatsPanel from '../components/StatsPanel'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ArrowUpRight, ChartColumn, CircleQuestionMark, House, Link2, Plus, StickyNote, NotebookPen, Trash2 } from 'lucide-react'
+import { ArrowRight, ChartColumn, House, Link2, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
 }
 
-type Tab = 'home' | 'add' | 'notes' | 'ask' | 'stats'
+type Tab = 'home' | 'add' | 'notes' | 'stats'
+
+const URL_RE = /(https?:\/\/[^\s)"']+|www\.[^\s)"']+)/i
+
+function detectUrl(text: string): string | null {
+  const m = text.match(URL_RE)
+  if (!m) return null
+  const raw = m[1]!
+  return raw.startsWith('http') ? raw : `https://${raw}`
+}
+
+function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
 
 export default function NoteBook({ onBack }: Props) {
   const j = useJournal()
@@ -19,7 +36,7 @@ export default function NoteBook({ onBack }: Props) {
   const appInfo = APPS.find((a) => a.id === 'notebook')!
   const [tab, setTab] = useState<Tab>('home')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
-  const linkRef = useRef<HTMLInputElement | null>(null)
+  const [starredOnly, setStarredOnly] = useState(false)
   const prevCount = useRef(j.entries.length)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -44,17 +61,17 @@ export default function NoteBook({ onBack }: Props) {
     prevCount.current = j.entries.length
   }, [j.entries])
 
+  // One field for notes + links: typing a URL detects it and keeps it as the entry link.
+  const onNoteChange = (text: string) => {
+    j.setContent(text)
+    j.setLink(detectUrl(text) ?? '')
+  }
+
   const canSave = j.title.trim() || j.content.trim() || j.link.trim()
+  const detected = j.link.trim() ? hostnameOf(j.link.trim()) : null
 
-  const quickAddLink = () => {
-    setTab('add')
-    window.setTimeout(() => linkRef.current?.focus(), 50)
-  }
-
-  const quickAddNote = () => {
-    setTab('add')
-    window.setTimeout(() => noteRef.current?.focus(), 50)
-  }
+  const visible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
+  const starredCount = j.entries.filter((e) => e.starred).length
 
   const linkCount = j.entries.filter((e) => e.link).length
   const noteCount = j.entries.length - linkCount
@@ -84,7 +101,6 @@ export default function NoteBook({ onBack }: Props) {
           { id: 'home', label: 'home', icon: House },
           { id: 'add', label: 'add', icon: Plus },
           { id: 'notes', label: `notes (${j.entries.length})`, icon: StickyNote },
-          { id: 'ask', label: 'ask', icon: CircleQuestionMark },
           { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
       >
@@ -92,25 +108,35 @@ export default function NoteBook({ onBack }: Props) {
       {tab === 'home' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-home">
           <div className="g-hero">
-            <h1>clip anything. ask later.</h1>
-            <p>save a link or a few lines, then ask what you saved.</p>
-            <button className="btn btn-primary btn-xl btn-pill" onClick={() => setTab('add')} style={{ marginTop: 8 }}>
-              add a note <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <div style={{ maxWidth: 560, margin: '24px auto 0' }}>
-            <p className="g-label" style={{ textAlign: 'center', marginBottom: 8 }}>
-              {j.entries.length ? `${j.entries.length} saved · latest` : 'latest'}
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {[...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 3).map((e) => (
-                <button key={e.id} className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => setTab('notes')}>
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</span>
-                  <span className="muted tiny" style={{ flexShrink: 0, marginLeft: 8 }}>{e.date}</span>
-                </button>
-              ))}
-              {j.entries.length === 0 && <p className="muted small center">nothing saved yet — your first save will show up here.</p>}
+            <h1>what's on your mind?</h1>
+            <p>ask anything — answers come only from what you saved.</p>
+            <div className="g-askbar">
+              <input
+                value={j.question}
+                onChange={(e) => j.setQuestion(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
+                placeholder="ask about your notebook…"
+                className="g-ask-input"
+                autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
+              />
+              <button className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
+                {j.asking ? 'Asking…' : 'Ask'}
+              </button>
             </div>
+            <div className="g-chips">
+              <button className="g-chip" onClick={() => j.setQuestion('what links did I save?')}>what links did I save?</button>
+              <button className="g-chip" onClick={() => j.setQuestion('summarize my notebook')}>summarize my notebook</button>
+              <button className="g-chip" onClick={() => j.setQuestion('what are the key ideas?')}>key ideas?</button>
+            </div>
+            {j.answer && (
+              <div className="g-answer">
+                <div className="g-answer-label">{j.answer.fallback ? 'From your notes' : 'From Nano • on-device'}</div>
+                <p>{j.answer.answer}</p>
+              </div>
+            )}
+            <p className="tiny" style={{ marginTop: 18 }}>
+              <button className="link" onClick={() => setTab('add')}>save a note or link <ArrowRight size={13} aria-hidden="true" style={{ verticalAlign: -2 }} /></button>
+            </p>
           </div>
         </div>
       )}
@@ -120,24 +146,7 @@ export default function NoteBook({ onBack }: Props) {
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
               <h2>Add something</h2>
-              <span>link or text — either works</span>
-            </div>
-
-            <div className="g-quick">
-              <button className="g-quick-btn" onClick={quickAddLink} type="button">
-                <span className="g-quick-ico"><ArrowUpRight size={15} aria-hidden="true" /></span>
-                <span>
-                  <strong>Add link</strong>
-                  <span className="muted tiny">paste a URL</span>
-                </span>
-              </button>
-              <button className="g-quick-btn" onClick={quickAddNote} type="button">
-                <span className="g-quick-ico"><NotebookPen size={15} aria-hidden="true" /></span>
-                <span>
-                  <strong>Add note</strong>
-                  <span className="muted tiny">write a thought</span>
-                </span>
-              </button>
+              <span>paste a link or a few lines — one box</span>
             </div>
 
             {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
@@ -147,32 +156,27 @@ export default function NoteBook({ onBack }: Props) {
               </button>
             )}
 
-            <label className="g-label">title <span className="muted">(optional)</span></label>
+            <label className="g-label">title <span className="muted">(optional — from the link if you skip it)</span></label>
             <input value={j.title} onChange={(e) => j.setTitle(e.target.value)} placeholder="e.g. web.dev on Gemini Nano" className="g-input" />
 
-            <label className="g-label">link</label>
-            <div className="g-link-row">
-              <span className="g-link-ico"><Link2 size={14} aria-hidden="true" /></span>
-              <input
-                ref={linkRef}
-                value={j.link}
-                onChange={(e) => j.setLink(e.target.value)}
-                placeholder="https://…"
-                inputMode="url"
-                className="g-input mono"
-                onKeyDown={(e) => e.key === 'Enter' && void j.handleSave()}
-              />
-            </div>
-
-            <label className="g-label">note</label>
+            <label className="g-label" htmlFor="notebook-unified">note or link</label>
             <textarea
+              id="notebook-unified"
               ref={noteRef}
               rows={5}
               value={j.content}
-              onChange={(e) => j.setContent(e.target.value)}
-              placeholder="paste text or what this link is about…"
+              onChange={(e) => onNoteChange(e.target.value)}
+              placeholder="paste a link or a few lines of thought…"
               className="g-input g-textarea"
             />
+
+            {detected && (
+              <div className="g-summary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Link2 size={14} aria-hidden="true" />
+                <p style={{ margin: 0 }}><strong>link detected:</strong> {detected} — saved with your note</p>
+              </div>
+            )}
+            {!detected && <p className="muted tiny" style={{ marginTop: 8 }}>tip: paste any URL here and it’s kept with the note.</p>}
 
             {j.summary && (
               <div className="g-summary">
@@ -198,29 +202,38 @@ export default function NoteBook({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-notes">
           <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
             <div className="g-panel-head spread">
-              <h2>Sources ({j.filtered.length})</h2>
+              <h2>Saved ({visible.length})</h2>
               <div className="g-sources-tools">
+                <button
+                  className={starredOnly ? 'g-chip' : 'g-chip'}
+                  style={starredOnly ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
+                  onClick={() => setStarredOnly((v) => !v)}
+                  aria-pressed={starredOnly}
+                >
+                  <Star size={13} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />
+                  starred ({starredCount})
+                </button>
                 <input
                   value={j.filter}
                   onChange={(e) => j.setFilter(e.target.value)}
-                  placeholder="Search sources"
+                  placeholder="Search saved"
                   className="g-input g-input-sm"
-                  style={{ width: 150 }}
+                  style={{ width: 140 }}
                 />
                 <button className="g-btn g-btn-light g-btn-small" onClick={j.handleExport}>Export</button>
               </div>
             </div>
 
             <div className="g-list">
-              {j.filtered.length === 0 && (
+              {visible.length === 0 && (
                 <div className="empty-state">
-                  <div className="empty-icon"><StickyNote size={22} aria-hidden="true" /></div>
-                  <p className="empty-title">nothing saved yet</p>
-                  <p className="empty-sub">drop a link or a few lines — you’ll find everything here.</p>
+                  <div className="empty-icon"><Star size={22} aria-hidden="true" /></div>
+                  <p className="empty-title">{starredOnly ? 'no starred notes yet' : 'nothing saved yet'}</p>
+                  <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
                   <button className="g-btn g-btn-dark" onClick={() => setTab('add')}>add something</button>
                 </div>
               )}
-              {j.filtered.map((e) => (
+              {visible.map((e) => (
                 <motion.article
                   key={e.id}
                   className="g-row"
@@ -231,7 +244,18 @@ export default function NoteBook({ onBack }: Props) {
                 >
                   <div className="g-row-top">
                     <strong>{e.title}</strong>
-                    <button className="g-x" onClick={() => j.handleDelete(e.id)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        className="g-x"
+                        onClick={() => j.toggleStar(e.id)}
+                        aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
+                        aria-pressed={Boolean(e.starred)}
+                        style={e.starred ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
+                      >
+                        <Star size={14} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
+                      </button>
+                      <button className="g-x" onClick={() => j.handleDelete(e.id)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
+                    </div>
                   </div>
                   {e.link && (
                     <a className="g-link" href={e.link} target="_blank" rel="noreferrer">
@@ -239,44 +263,12 @@ export default function NoteBook({ onBack }: Props) {
                     </a>
                   )}
                   {e.summary ? <p className="g-row-summary">{e.summary}</p> : <p className="g-row-body">{e.content}</p>}
-                  <div className="g-row-meta">{e.date} • {e.link ? 'link + note' : 'note'}</div>
+                  <div className="g-row-meta">{e.date} • {e.link ? 'link + note' : 'note'}{e.starred ? ' • ★ starred' : ''}</div>
                 </motion.article>
               ))}
             </div>
             {j.entries.length > 0 && <button className="link" onClick={j.handleClearAll}>clear all sources</button>}
             <p className="muted tiny center">Stored locally — localStorage, private.</p>
-          </div>
-        </div>
-      )}
-
-      {tab === 'ask' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-ask">
-          <div className="g-hero" style={{ paddingTop: 4 }}>
-            <div className="g-askbar">
-              <input
-                value={j.question}
-                onChange={(e) => j.setQuestion(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
-                placeholder="ask about your notebook… try “what links did I save?”"
-                className="g-ask-input"
-              />
-              <button className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
-                {j.asking ? 'Asking…' : 'Ask Nano'}
-              </button>
-            </div>
-
-            <div className="g-chips">
-              <button className="g-chip" onClick={() => j.setQuestion('what links did I save?')}>what links did I save?</button>
-              <button className="g-chip" onClick={() => j.setQuestion('summarize my notebook')}>summarize my notebook</button>
-              <button className="g-chip" onClick={() => j.setQuestion('what are the key ideas?')}>key ideas?</button>
-            </div>
-
-            {j.answer && (
-              <div className="g-answer">
-                <div className="g-answer-label">{j.answer.fallback ? 'From your notes' : 'From Nano • on-device'}</div>
-                <p>{j.answer.answer}</p>
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -288,7 +280,7 @@ export default function NoteBook({ onBack }: Props) {
               { label: 'notes saved', value: j.entries.length },
               { label: 'links', value: linkCount },
               { label: 'plain notes', value: noteCount },
-              { label: 'words written', value: j.stats.words },
+              { label: 'starred', value: starredCount },
             ]}
             bars={[
               { label: 'links', pct: j.entries.length ? (linkCount / j.entries.length) * 100 : 0 },

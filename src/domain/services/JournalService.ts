@@ -62,6 +62,11 @@ export class JournalService {
     return { entries, ok: result.ok, error: result.error }
   }
 
+  updateEntry(id: string, patch: Partial<JournalEntry>): { entries: JournalEntry[]; ok: boolean; error?: string } {
+    const { entries, result } = this.repo.updateEntry(id, patch)
+    return { entries, ok: result.ok, error: result.error }
+  }
+
   askMemory(question: string, memories: JournalEntry[]) {
     return this.nano.askMemory(question, memories)
   }

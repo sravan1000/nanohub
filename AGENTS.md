@@ -15,7 +15,7 @@ Single source of truth for every agent working here. Read first, then follow. If
 **App view (`#/day1`)** — completely standalone branded app. **No `nano hub` wordmark, no home/apps nav pills.** Only:
 - Appbar: `← | ▣ Local Notebook LLM | i` (back exits to hub, `i` at top-right opens `AppHelp` modal) — sticky at the real top with a solid bg, never translucent (ghost-text bug).
 - Title `clip anything. ask later.` + one-line sub (`save a link or a few lines…`)
-- Tabs (`AppTabs`, local state only, no new routes): **vertical rail** (never horizontal), collapsible to icons-only with a toggle (persisted per app in localStorage), sticky on desktop, ↑/↓ keyboard nav with roving focus. **`home` is always the first tab** — a minimal landing (title + one line + one primary action). NoteBook `home/add/notes/ask/stats`, Chat `home/chat/chats/stats` (rename/delete any session), Planner `home/today/add/ideas/stats`, Agent `home/goal/runs/stats`, Summary `home/record/review/stats`. Every app has a `stats` tab (counts + bars, derived from existing data).
+- Tabs (`AppTabs`, local state only, no new routes): **vertical rail** (never horizontal), collapsible to icons-only with a toggle (persisted per app in localStorage), sticky on desktop, ↑/↓ keyboard nav with roving focus. **`home` is always the first tab** — a minimal landing (title + one line + one primary action). NoteBook `home(ask)/add/notes/stats` (unified link+note box, starred filter), Chat `home/chat/chats/stats` (rename/delete any session), Planner `home/today/add/ideas/stats`, Agent `home/goal/runs/stats`, Summary `home/record/review/stats`. Every app has a `stats` tab (counts + bars, derived from existing data).
 - The active tab's content only. No hub footer, no `day 01 • live • Gemini Nano on-device` tag, no `via Gemini Nano` labels in the UI chrome. No gamification (XP/levels/coins were tried and removed — user found it worst).
 - Each future app (`Day N`) must follow same: hide hub header when `view === dayN`, show only its own app brand, and expose a single `←` that `onBack` to hub.
 
@@ -58,11 +58,11 @@ src/presentation/  App.tsx (hash shell), components/AppHelp, apps/DayN
 
 Rebranded from Memory Journal. UI is minimal, link-first, no mood chips / word counts / stats clutter.
 
-- Fields per note: `title?`, `link?` (https://…), `note` (content). Either link or text works. `link` is stored on the entry and shown as clickable hostname in the list.
+- Fields per note: `title?`, `link?` (https://…), `note` (content), `starred?`. One unified add box — paste a URL or a few lines; the URL auto-detects into `link` (chip shows the site), title falls back to the hostname.
 - `summarize` merges `link + content`; fallback when Nano service not running is slice (visible as plain summary, not error).
 - `save note` (`⌘S`) → `StorageResult { ok, error? }` — on failure show `.alert.error` visibly, never silence (browser spec). `clear` empties inputs. `export` downloads `notebook-YYYY-MM-DD.json`.
-- `ask your notebook` + `ask Nano` — `NanoAdapter.askMemory` builds `context` with `[link: …]` per note, prompt says `Answer ONLY using these notes/links … "Not in your notebook"`; if Nano `unsupported/unavailable` or `service not running`, `keywordSearch` answers from notes/links (this is expected in headless CI).
-- `notes (n)` list: search input filters `title+content+summary+link`, `×` per row deletes, `clear all` confirm. Jobs live on tabs now: `home` (landing) / `add` (form + ⌘S) / `notes` (list + export) / `ask` / `stats` (`useJournal().stats`: total/words/days + links-vs-notes bars).
+- `Home` is the ask surface (Google-style: "what's on your mind?") — no saved list on home. `NanoAdapter.askMemory` builds `context` with `[link: …]` per note, prompt says `Answer ONLY using these notes/links … "Not in your notebook"`; if Nano `unsupported/unavailable` or `service not running`, `keywordSearch` answers from notes/links (this is expected in headless CI).
+- `notes (n)` list: search input filters `title+content+summary+link`, star toggle filters starred, `★` per row stars/un-stars (`useJournal().toggleStar` → `JournalService.updateEntry` → repo patch), `×` per row deletes, `clear all` confirm. Jobs live on tabs now: `home` (ask) / `add` (unified box + ⌘S) / `notes` (saved + starred + export) / `stats` (`useJournal().stats`: total/words/days + links-vs-notes bars).
 - `ⓘ` at top-right uses `AppHelp` + `AppConfig` — `grep` that copy stays human (`today • made for you`, `quiet & private — stays on your device`) and never leaks code paths.
 
 ## 5. How to add Day 2+ (Bun-first)

@@ -5,6 +5,7 @@ export interface JournalEntry {
   title: string
   content: string
   link?: string // optional URL the user saved with the note
+  starred?: boolean // user favourite — filterable in saved notes
   mood: Mood
   summary: string
   date: string // YYYY-MM-DD
@@ -16,6 +17,7 @@ export interface CreateJournalEntryInput {
   title?: string
   content: string
   link?: string
+  starred?: boolean
   mood?: Mood
   summary?: string
   date?: string

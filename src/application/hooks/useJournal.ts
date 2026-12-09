@@ -62,8 +62,15 @@ export function useJournal() {
       return
     }
     const { journalService } = getContainer()
+    // Links are auto-detected from the single field — title falls back to the site.
+    let fallbackTitle = `Note ${new Date().toLocaleDateString()}`
+    if (!title.trim() && link.trim()) {
+      try {
+        fallbackTitle = new URL(link.trim()).hostname.replace(/^www\./, '')
+      } catch { /* keep date title */ }
+    }
     const { entries: updated, ok, error } = await journalService.createEntry({
-      title: title.trim() || `Note ${new Date().toLocaleDateString()}`,
+      title: title.trim() || fallbackTitle,
       content: content.trim() || link.trim(),
       link: link.trim() || undefined,
       summary,
@@ -95,6 +102,18 @@ export function useJournal() {
       setAsking(false)
     }
   }, [question, entries])
+
+  const toggleStar = useCallback((id: string) => {
+    const current = entries.find((e) => e.id === id)
+    if (!current) return
+    const { journalService } = getContainer()
+    const { entries: updated, ok, error } = journalService.updateEntry(id, { starred: !current.starred })
+    if (!ok) {
+      setSaveError(`Couldn't star: ${error}`)
+      return
+    }
+    setEntries(updated)
+  }, [entries])
 
   const handleDelete = useCallback((id: string) => {
     const { journalService } = getContainer()
@@ -128,6 +147,6 @@ export function useJournal() {
     entries, setEntries, title, setTitle, content, setContent, link, setLink,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, handleExport, handleClearAll, textareaRef,
+    handleSave, handleDelete, toggleStar, handleExport, handleClearAll, textareaRef,
   }
 }
