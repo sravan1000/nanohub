@@ -5,6 +5,7 @@ import type { ChatStorageResult, IChatRepository } from '../../ports/IChatReposi
 import type { INanoService } from '../../ports/INanoService'
 import { createId, makeSessionTitle, type ChatSession } from '../../entities/Chat'
 import type { AskResult, NanoSessionLike } from '../../entities/NanoTypes'
+import type { JournalEntry } from '../../entities/JournalEntry'
 
 class MemoryChatRepo implements IChatRepository {
   sessions: ChatSession[] = []
@@ -52,7 +53,7 @@ class StubNano implements INanoService {
   async createSession(): Promise<NanoSessionLike> {
     throw new Error('no session in test')
   }
-  async prompt() {
+  async prompt(_prompt?: string) {
     if (this.fail) throw new Error('unsupported')
     return 'NANO ANSWER'
   }
@@ -126,6 +127,55 @@ describe('ChatService.sendInSession', () => {
     const s = svc.createSession('New chat')
     svc.deleteSession(s.id)
     await expect(svc.sendInSession(s.id, 'hi', [])).rejects.toThrow('Session not found')
+  })
+})
+
+describe('buildContext windowing pins (via capturing stub)', () => {
+  class CaptureNano extends StubNano {
+    lastPrompt = ''
+    constructor() { super(false) }
+    async prompt(p: string) { this.lastPrompt = p; return 'ok' }
+  }
+
+  const notes = (n: number): JournalEntry[] =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `n${i}`, title: `note ${i}`, content: `content ${i}`, links: [], mood: 'neutral' as const,
+      summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z',
+    }))
+
+  test('prompt contains only the last 8 notes and last 6 messages with role prefixes', async () => {
+    const repo = new MemoryChatRepo()
+    const nano = new CaptureNano()
+    const svc = new ChatService(repo, nano)
+    const s = svc.createSession('New chat')
+    // Seed 10 prior turns directly, then send (the 11th becomes the prompt tail).
+    repo.sessions[0]!.messages = Array.from({ length: 10 }, (_, i) => ({
+      id: `m${i}`, role: i % 2 === 0 ? 'user' : 'assistant', content: `turn ${i}`, createdAt: '2026-12-09T00:00:00Z',
+    }))
+    await svc.sendInSession(s.id, 'big context question', notes(12))
+    const p = nano.lastPrompt
+    // Notes: last 8 present (note 4..11), older ones absent.
+    expect(p).toContain('- note 11')
+    expect(p).toContain('- note 4')
+    expect(p).not.toContain('- note 0')
+    // History: last 6 of the 11 (turn 5..9 + the new user turn).
+    expect(p).toContain('Assistant: turn 5')
+    expect(p).toContain('User: turn 6')
+    expect(p).toContain('big context question')
+    expect(p).not.toContain('turn 0')
+    // Role prefixes intact.
+    expect(p).toMatch(/User: /)
+    expect(p).toMatch(/Assistant: /)
+  })
+
+  test('small context sends everything and adds no truncation line', async () => {
+    const repo = new MemoryChatRepo()
+    const nano = new CaptureNano()
+    const svc = new ChatService(repo, nano)
+    const s = svc.createSession('New chat')
+    await svc.sendInSession(s.id, 'tiny question', notes(3))
+    expect(nano.lastPrompt).toContain('- note 0')
+    expect(nano.lastPrompt).not.toContain('CONTEXT SCOPE')
   })
 })
 

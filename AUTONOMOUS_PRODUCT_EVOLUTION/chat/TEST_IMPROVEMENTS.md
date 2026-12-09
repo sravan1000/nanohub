@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: titles match the table; a 43-char first message truncates with `…`.
   - Status: Verified. Added a `makeSessionTitle pins` block to `ChatService.test.ts` (5 tests): empty/whitespace → `New chat`, whitespace collapsing + trim, short passthrough, exactly-42 without ellipsis, 43+ → 42 + `…` (length 43). Verified: `bun test` (41 pass) + `typecheck` + `build` green. Committed and pushed.
 
-- [ ] TEST-003: Pin `buildContext` windowing: 8-note slice, 6-message slice, and role prefixes.
+- [x] TEST-003: Pin `buildContext` windowing: 8-note slice, 6-message slice, and role prefixes.
   - Problem: `buildContext` output is the model's whole world; an off-by-one silently starves context.
   - Solution: seed 12 notes + 10 messages, assert the prompt contains only the last 8/6 with correct `User:`/`Assistant:` prefixes.
   - User impact: Low. Priority: Medium.
   - Validation: test fails if the slice sizes change without a code update.
-  - Status: Identified.
+  - Status: Verified. Added a `buildContext windowing pins` block to `ChatService.test.ts` (capturing `INanoService` stub): 12 notes + 10 seeded turns → prompt holds the last 8 notes (older absent), the last 6 messages with `User:`/`Assistant:` prefixes, and the new turn; small context sends everything with no `CONTEXT SCOPE` line. Verified: `bun test` (56 pass) + `typecheck` + `build` green. Committed and pushed.
 
 - [ ] TEST-004: Cover `renameSession`/`deleteSession` returning `ok` and unknown-id behavior.
   - Problem: the `chats` tab renames/deletes any session with no regression cover for unknown or empty titles.
