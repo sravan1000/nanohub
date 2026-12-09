@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` passes with new filter/update/delete cases.
   - Status: Identified.
 
-- [ ] TEST-002: Add a hash-router test for the three real app routes (`#/notebook`, `#/chat`, `#/summary`) plus unknown-hash fallback.
+- [x] TEST-002: Add a hash-router test for the three real app routes (`#/notebook`, `#/chat`, `#/summary`) plus unknown-hash fallback.
   - Problem: `router.test.ts` only proves `home`/`#/apps`/`#/day1`; the shipped codebase routes `notebook`/`chat`/`summary`, so a route rename would break silently.
   - Solution: add cases mapping each app hash to its view and an unknown hash to `home`.
   - User impact: Medium. Priority: High.
   - Validation: `bun test` stays green; removing a route makes a test fail.
-  - Status: Identified.
+  - Status: Verified. The suite already pinned `#/notebook`, `#/chat`, legacy redirects, removed-app and unknown-hash fail-closed, and the `viewToHash` round-trip for all five views; added the one missing direct case, `#/summary → summary`, so every shipped app route has an explicit pin. Verified: `bun test` (26 pass, was 25) + `typecheck` + `build` green. Committed and pushed.
 
 - [ ] TEST-003: Cover `deriveAutoTitle` link normalization: bare `www.`, trailing punctuation, and multi-URL pastes.
   - Problem: `allUrlsInText` normalizes but `deriveAutoTitle` re-derives the site from the first URL it is handed, and tests never cover punctuation/`www.` paths.

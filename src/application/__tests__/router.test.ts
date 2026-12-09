@@ -33,6 +33,10 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
     expect(resolveViewFromHash('#/chat')).toBe('chat')
   })
 
+  test('#/summary resolves to summary (Nice name, no day)', () => {
+    expect(resolveViewFromHash('#/summary')).toBe('summary')
+  })
+
   test('legacy #/day1 #/day2 redirect to nice names', () => {
     expect(resolveViewFromHash('#/day1')).toBe('notebook')
     expect(resolveViewFromHash('#/day2')).toBe('chat')
