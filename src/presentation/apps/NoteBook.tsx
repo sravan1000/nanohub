@@ -109,20 +109,22 @@ export default function NoteBook({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-home">
           <div className="g-hero">
             <h1>what's on your mind?</h1>
-            <p>ask anything — answers come only from what you saved.</p>
+            <p>search your saved notes only — nothing else.</p>
             <div className="g-askbar">
               <input
                 value={j.question}
                 onChange={(e) => j.setQuestion(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
-                placeholder="ask about your notebook…"
+                placeholder="search your saved notes — e.g. what links did I save?"
+                aria-label="Search your saved notes only"
                 className="g-ask-input"
                 autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
               />
               <button className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
-                {j.asking ? 'Asking…' : 'Ask'}
+                {j.asking ? 'Searching…' : 'Search'}
               </button>
             </div>
+            <p className="muted tiny center" style={{ marginTop: 10 }}>answers come only from what you saved — not from the web.</p>
             <div className="g-chips">
               <button className="g-chip" onClick={() => j.setQuestion('what links did I save?')}>what links did I save?</button>
               <button className="g-chip" onClick={() => j.setQuestion('summarize my notebook')}>summarize my notebook</button>
@@ -145,8 +147,8 @@ export default function NoteBook({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-add">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
-              <h2>Add something</h2>
-              <span>paste a link or a few lines — one box</span>
+              <h2>add</h2>
+              <span>paste a link or a few lines</span>
             </div>
 
             {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
@@ -156,18 +158,16 @@ export default function NoteBook({ onBack }: Props) {
               </button>
             )}
 
-            <label className="g-label">title <span className="muted">(optional — from the link if you skip it)</span></label>
-            <input value={j.title} onChange={(e) => j.setTitle(e.target.value)} placeholder="e.g. web.dev on Gemini Nano" className="g-input" />
-
-            <label className="g-label" htmlFor="notebook-unified">note or link</label>
+            <label className="g-label" htmlFor="notebook-unified">your note</label>
             <textarea
               id="notebook-unified"
               ref={noteRef}
-              rows={5}
+              rows={6}
               value={j.content}
               onChange={(e) => onNoteChange(e.target.value)}
-              placeholder="paste a link or a few lines of thought…"
+              placeholder="paste a link or write a few lines…"
               className="g-input g-textarea"
+              style={{ fontSize: 16, minHeight: 140 }}
             />
 
             {detected && (
@@ -176,7 +176,7 @@ export default function NoteBook({ onBack }: Props) {
                 <p style={{ margin: 0 }}><strong>link detected:</strong> {detected} — saved with your note</p>
               </div>
             )}
-            {!detected && <p className="muted tiny" style={{ marginTop: 8 }}>tip: paste any URL here and it’s kept with the note.</p>}
+            {!detected && <p className="muted tiny" style={{ marginTop: 8 }}>links are kept with the note — the title is made for you on save.</p>}
 
             {j.summary && (
               <div className="g-summary">

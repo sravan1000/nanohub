@@ -58,7 +58,7 @@ src/presentation/  App.tsx (hash shell), components/AppHelp, apps/DayN
 
 Rebranded from Memory Journal. UI is minimal, link-first, no mood chips / word counts / stats clutter.
 
-- Fields per note: `title?`, `link?` (https://…), `note` (content), `starred?`. One unified add box — paste a URL or a few lines; the URL auto-detects into `link` (chip shows the site), title falls back to the hostname.
+- Fields per note: `title` (auto-generated on save — first line of the note, else the link's site; no title field in the UI), `link?` (https://…), `note` (content), `starred?`. One unified add box — paste a URL or a few lines; the URL auto-detects into `link` (chip shows the site).
 - `summarize` merges `link + content`; fallback when Nano service not running is slice (visible as plain summary, not error).
 - `save note` (`⌘S`) → `StorageResult { ok, error? }` — on failure show `.alert.error` visibly, never silence (browser spec). `clear` empties inputs. `export` downloads `notebook-YYYY-MM-DD.json`.
 - `Home` is the ask surface (Google-style: "what's on your mind?") — no saved list on home. `NanoAdapter.askMemory` builds `context` with `[link: …]` per note, prompt says `Answer ONLY using these notes/links … "Not in your notebook"`; if Nano `unsupported/unavailable` or `service not running`, `keywordSearch` answers from notes/links (this is expected in headless CI).

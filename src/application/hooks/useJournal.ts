@@ -62,15 +62,21 @@ export function useJournal() {
       return
     }
     const { journalService } = getContainer()
-    // Links are auto-detected from the single field — title falls back to the site.
-    let fallbackTitle = `Note ${new Date().toLocaleDateString()}`
-    if (!title.trim() && link.trim()) {
+    // Title is always generated — the form has no title field.
+    // Priority: first line of the note, else the link's site, else today's date.
+    let autoTitle = `Note ${new Date().toLocaleDateString()}`
+    if (link.trim()) {
       try {
-        fallbackTitle = new URL(link.trim()).hostname.replace(/^www\./, '')
+        autoTitle = new URL(link.trim()).hostname.replace(/^www\./, '')
       } catch { /* keep date title */ }
     }
+    const firstLine = content
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l && !/^https?:\/\/\S+$/.test(l) && !/^www\.\S+$/.test(l))
+    if (firstLine) autoTitle = firstLine.length > 60 ? `${firstLine.slice(0, 60)}…` : firstLine
     const { entries: updated, ok, error } = await journalService.createEntry({
-      title: title.trim() || fallbackTitle,
+      title: title.trim() || autoTitle,
       content: content.trim() || link.trim(),
       link: link.trim() || undefined,
       summary,
