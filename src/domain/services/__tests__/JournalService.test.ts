@@ -74,7 +74,7 @@ describe('JournalService.createEntry — link + note summarized together', () =>
     const { entry, ok } = await svc.createEntry({
       title: 't',
       content: LONG,
-      link: 'https://example.com/article',
+      links: ['https://example.com/article'],
     })
     expect(ok).toBe(true)
     expect(nano.lastSummarizeInput).toContain('https://example.com/article')
@@ -96,7 +96,7 @@ describe('JournalService.createEntry — link + note summarized together', () =>
     const { entry } = await svc.createEntry({
       title: 't',
       content: LONG,
-      link: 'https://example.com/x',
+      links: ['https://example.com/x'],
       summary: 'already done',
     })
     expect(nano.calls).toBe(0)
@@ -109,5 +109,19 @@ describe('JournalService.createEntry — link + note summarized together', () =>
     const { entry } = await svc.createEntry({ title: 't', content: 'tiny' })
     expect(nano.calls).toBe(0)
     expect(entry.summary).toBe('')
+  })
+
+  test('every link is kept and summarized, not just the first', async () => {
+    const nano = new EchoNano()
+    const svc = new JournalService(new MemoryJournalRepo(), nano)
+    const { entry } = await svc.createEntry({
+      title: 't',
+      content: LONG,
+      links: ['https://example.com/one', 'https://example.com/two', 'https://example.com/three'],
+    })
+    expect(entry.links).toEqual(['https://example.com/one', 'https://example.com/two', 'https://example.com/three'])
+    expect(nano.lastSummarizeInput).toContain('https://example.com/one')
+    expect(nano.lastSummarizeInput).toContain('https://example.com/two')
+    expect(nano.lastSummarizeInput).toContain('https://example.com/three')
   })
 })

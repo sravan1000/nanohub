@@ -42,7 +42,7 @@ Single source of truth for every agent working here. Read first, then follow. If
 ## 3. Architecture — Hexagonal + TS + Bun + Vercel
 
 ```
-src/domain/       pure TS — entities (JournalEntry+link, AppConfig), ports, services
+src/domain/       pure TS — entities (JournalEntry+links[], AppConfig), ports, services
 src/application/  DI + hooks + router.ts (useJournal, useNanoStatus)
 src/infrastructure/adapters/ LocalStorageJournalRepository + NanoAdapter (only place for localStorage / window.LanguageModel)
 src/presentation/  App.tsx (hash shell), components/AppHelp, apps/DayN
@@ -58,11 +58,12 @@ src/presentation/  App.tsx (hash shell), components/AppHelp, apps/DayN
 
 Rebranded from Memory Journal. UI is minimal, link-first, no mood chips / word counts / stats clutter.
 
-- Fields per note: `title` (auto-generated on save — first line of the note, else the link's site; no title field in the UI), `link?` (https://…), `note` (content), `starred?`. One unified add box — paste a URL or a few lines; the URL auto-detects into `link` (chip shows the site).
-- `summarize` merges `link + content`; fallback when Nano service not running is slice (visible as plain summary, not error).
+- Fields per note: `title` (auto-generated on save — first line of the note, else the first link's site; no title field in the UI), `links: string[]` (https://…, every URL the user pastes — not just the first), `note` (content), `starred?`. One unified add box — paste a URL or a few lines; **every** URL auto-detects into `links` (`allUrlsInText`, deduped, in order) and each gets its own chip.
+- `summarize` merges `links + content`; fallback when Nano service not running is slice (visible as plain summary, not error).
 - `save note` (`⌘S`) → `StorageResult { ok, error? }` — on failure show `.alert.error` visibly, never silence (browser spec). `clear` empties inputs. `export` downloads `notebook-YYYY-MM-DD.json`.
-- `Home` is the ask surface (Google-style: "what's on your mind?") — no saved list on home. `NanoAdapter.askMemory` builds `context` with `[link: …]` per note, prompt says `Answer ONLY using these notes/links … "Not in your notebook"`; if Nano `unsupported/unavailable` or `service not running`, `keywordSearch` answers from notes/links (this is expected in headless CI).
-- `notes (n)` list: search input filters `title+content+summary+link`, star toggle filters starred, `★` per row stars/un-stars (`useJournal().toggleStar` → `JournalService.updateEntry` → repo patch), `×` per row deletes, `clear all` confirm. Tap a row for the **detail view** (full note + link + summary, editable via `useJournal().updateNote`, save with optional fresh summary). Jobs live on tabs now: `home` (ask) / `add` (unified box + ⌘S) / `notes` (saved + starred + export) / `stats` (`useJournal().stats`: total/words/days + links-vs-notes bars).
+- `Home` is the ask surface (Google-style: "what's on your mind?") — no saved list on home. `NanoAdapter.askMemory` builds `context` with `[links: …]` (comma-joined) per note, prompt says `Answer ONLY using these notes/links … "Not in your notebook"`; if Nano `unsupported/unavailable` or `service not running`, `keywordSearch` answers from notes/links (this is expected in headless CI).
+- `notes (n)` list: search input filters `title+content+summary+links`, star toggle filters starred, `★` per row stars/un-stars (`useJournal().toggleStar` → `JournalService.updateEntry` → repo patch), `×` per row deletes, `clear all` confirm. Tap a row for the **detail view** (full note + every link as its own clickable line + summary, editable via `useJournal().updateNote`, save with optional fresh summary). Jobs live on tabs now: `home` (ask) / `add` (unified box + ⌘S) / `notes` (saved + starred + export) / `stats` (`useJournal().stats`: total/words/days + links-vs-notes bars).
+- `LocalStorageJournalRepository.loadEntries` migrates old saves (`link?: string`) into `links: string[]` on read — no destructive localStorage migration needed.
 - Apps hand off to each other via `nano-hub:handoff:v1` (localStorage): Summary review → "Improve in Nano Chat" forwards the saved note into the chat box; Nano Chat assistant answers have "save as note" (auto-title, lands in the notebook). Summary record shows the **live transcript** while speaking.
 - `ⓘ` at top-right uses `AppHelp` + `AppConfig` — `grep` that copy stays human (`today • made for you`, `quiet & private — stays on your device`) and never leaks code paths.
 

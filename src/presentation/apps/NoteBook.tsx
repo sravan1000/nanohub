@@ -3,7 +3,7 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useJournal } from '../../application/hooks/useJournal'
-import { firstUrlInText } from '../../domain/entities/JournalEntry'
+import { allUrlsInText } from '../../domain/entities/JournalEntry'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ChartColumn, House, Link2, NotebookPen, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
@@ -57,16 +57,16 @@ export default function NoteBook({ onBack }: Props) {
     prevCount.current = j.entries.length
   }, [j.entries])
 
-  // One field for notes + links: typing a URL detects it and keeps it as the entry link.
+  // One field for notes + links: typing any URLs detects all of them and keeps them as the entry's links.
   // Editing after a summarize drops the stale summary so saving re-summarizes the fresh text.
   const onNoteChange = (text: string) => {
     j.setContent(text)
-    j.setLink(firstUrlInText(text) ?? '')
+    j.setLinks(allUrlsInText(text))
     j.setSummary('')
   }
 
-  const canSave = j.title.trim() || j.content.trim() || j.link.trim()
-  const detected = j.link.trim() ? hostnameOf(j.link.trim()) : null
+  const canSave = j.title.trim() || j.content.trim() || j.links.length > 0
+  const detected = j.links.length ? j.links.map(hostnameOf) : null
 
   const visible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
   const starredCount = j.entries.filter((e) => e.starred).length
@@ -90,7 +90,7 @@ export default function NoteBook({ onBack }: Props) {
     }
   }
 
-  const linkCount = j.entries.filter((e) => e.link).length
+  const linkCount = j.entries.filter((e) => e.links.length > 0).length
   const noteCount = j.entries.length - linkCount
   const withSummary = j.entries.filter((e) => e.summary).length
 
@@ -190,12 +190,18 @@ export default function NoteBook({ onBack }: Props) {
 
             {detected && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                <span className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
-                  <Link2 size={13} aria-hidden="true" /> link kept: {detected}
-                </span>
+                {detected.map((site, i) => (
+                  <span key={j.links[i]} className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
+                    <Link2 size={13} aria-hidden="true" /> link kept: {site}
+                  </span>
+                ))}
                 {(() => {
-                  const url = firstUrlInText(j.content)
-                  const noteWords = (url ? j.content.replace(url, '').replace(/^www\.\S+/, '') : j.content).trim().split(/\s+/).filter(Boolean).length
+                  const noteWords = j.links
+                    .reduce((text, url) => text.replace(url, ''), j.content)
+                    .replace(/^www\.\S+/gm, '')
+                    .trim()
+                    .split(/\s+/)
+                    .filter(Boolean).length
                   return noteWords > 0 ? (
                     <span className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
                       <NotebookPen size={13} aria-hidden="true" /> your note kept: {noteWords} words
@@ -214,13 +220,13 @@ export default function NoteBook({ onBack }: Props) {
             )}
 
             <div className="g-actions">
-              <button className="g-btn g-btn-light" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && !j.link.trim())}>
+              <button className="g-btn g-btn-light" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && j.links.length === 0)}>
                 {j.summarizing ? 'Summarizing…' : 'Summarize'}
               </button>
               <button className="g-btn g-btn-dark" onClick={() => void j.handleSave()} disabled={!canSave}>
                 Save <kbd>⌘S</kbd>
               </button>
-              <button className="g-btn g-btn-text" onClick={() => { j.setTitle(''); j.setContent(''); j.setLink(''); j.setSummary('') }}>Clear</button>
+              <button className="g-btn g-btn-text" onClick={() => { j.setTitle(''); j.setContent(''); j.setLinks([]); j.setSummary('') }}>Clear</button>
             </div>
           </div>
         </div>
@@ -234,12 +240,12 @@ export default function NoteBook({ onBack }: Props) {
               <div className="g-panel-head">
                 <h2>{selected.title}</h2>
                 <span>
-                  {selected.starred ? '★ starred • ' : ''}{selected.date}{selected.link ? ` • ${hostnameOf(selected.link)}` : ''}
+                  {selected.starred ? '★ starred • ' : ''}{selected.date}{selected.links.length ? ` • ${selected.links.map(hostnameOf).join(', ')}` : ''}
                 </span>
               </div>
-              {selected.link && (
-                <a className="g-link" href={selected.link} target="_blank" rel="noreferrer">{selected.link}</a>
-              )}
+              {selected.links.map((url) => (
+                <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer" style={{ display: 'block' }}>{url}</a>
+              ))}
               {selected.summary && (
                 <div className="g-summary">
                   <strong>Summary</strong>
@@ -332,13 +338,19 @@ export default function NoteBook({ onBack }: Props) {
                       <button className="g-x" onClick={(ev) => { ev.stopPropagation(); j.handleDelete(e.id) }} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
                     </div>
                   </div>
-                  {e.link && (
-                    <a className="g-link" href={e.link} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}>
-                      {new URL(e.link).hostname}
-                    </a>
+                  {e.links.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                      {e.links.map((url) => (
+                        <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}>
+                          {hostnameOf(url)}
+                        </a>
+                      ))}
+                    </div>
                   )}
                   {e.summary ? <p className="g-row-summary">{e.summary}</p> : <p className="g-row-body">{e.content}</p>}
-                  <div className="g-row-meta">{e.date} • {e.link ? 'link + note' : 'note'}{e.starred ? ' • ★ starred' : ''} • open to edit</div>
+                  <div className="g-row-meta">
+                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''} • open to edit
+                  </div>
                 </motion.article>
               ))}
             </div>

@@ -52,7 +52,7 @@ export class ChatService {
 
   private buildContext(history: ChatMessage[], notebook: JournalEntry[]): string {
     const last6 = history.slice(-6).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n')
-    const nb = notebook.slice(-8).map((n) => `- ${n.title}${n.link ? ` [${n.link}]` : ''}: ${n.summary || n.content.slice(0, 240)}`).join('\n')
+    const nb = notebook.slice(-8).map((n) => `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content.slice(0, 240)}`).join('\n')
     return `You are Nano Chat — friendly, concise, direct, like a helpful companion. Answer in plain language, keep under 120 words unless asked longer. Use notebook context below if relevant, but don't hallucinate beyond it.\n\nNOTEBOOK:\n${nb || 'No notes saved yet.'}\n\nCHAT:\n${last6}\n\nAssistant:`
   }
 }

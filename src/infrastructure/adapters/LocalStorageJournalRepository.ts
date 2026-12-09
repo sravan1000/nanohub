@@ -12,11 +12,19 @@ function safeParse<T>(raw: string | null, fallback: T): T {
   }
 }
 
+/** Older saves used a single `link?: string` field — fold it into `links` on read. */
+function migrateLinks(entries: (JournalEntry & { link?: string })[]): JournalEntry[] {
+  return entries.map(({ link, ...e }) => ({
+    ...e,
+    links: e.links ?? (link ? [link] : []),
+  }))
+}
+
 export class LocalStorageJournalRepository implements IJournalRepository {
   loadEntries(): JournalEntry[] {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.ENTRIES)
-      return safeParse<JournalEntry[]>(raw, [])
+      return migrateLinks(safeParse<(JournalEntry & { link?: string })[]>(raw, []))
     } catch {
       return []
     }
@@ -39,7 +47,7 @@ export class LocalStorageJournalRepository implements IJournalRepository {
       id,
       title: input.title?.trim() || `Note ${new Date().toLocaleDateString()}`,
       content: input.content.trim(),
-      link: input.link?.trim() || undefined,
+      links: (input.links ?? []).map((l) => l.trim()).filter(Boolean),
       mood: input.mood || 'neutral',
       summary: input.summary || '',
       date: input.date || now.slice(0, 10),

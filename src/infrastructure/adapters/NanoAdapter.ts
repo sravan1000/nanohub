@@ -112,7 +112,7 @@ export class NanoAdapter implements INanoService {
   async askMemory(question: string, memories: JournalEntry[]): Promise<AskResult> {
     const context = memories
       .slice(-10)
-      .map((m) => `- ${m.title}${m.link ? ` [link: ${m.link}]` : ''} (${m.date}): ${m.summary || m.content.slice(0, 300)}`)
+      .map((m) => `- ${m.title}${m.links.length ? ` [links: ${m.links.join(', ')}]` : ''} (${m.date}): ${m.summary || m.content.slice(0, 300)}`)
       .join('\n')
 
     const status = await this.checkStatus()
@@ -135,7 +135,7 @@ export class NanoAdapter implements INanoService {
     const qLower = question.toLowerCase()
     const scored = memories
       .map((m) => {
-        const combined = `${m.title} ${m.content} ${m.summary} ${m.link ?? ''}`.toLowerCase()
+        const combined = `${m.title} ${m.content} ${m.summary} ${m.links.join(' ')}`.toLowerCase()
         const score = qLower
           .split(/\s+/)
           .filter((w) => w.length > 2 && combined.includes(w)).length
@@ -152,7 +152,7 @@ export class NanoAdapter implements INanoService {
       }
     }
     const best = scored[0]!.m
-    const linkLine = best.link ? `\nLink: ${best.link}` : ''
+    const linkLine = best.links.length ? `\nLinks: ${best.links.join(', ')}` : ''
     return {
       answer: `Based on "${best.title}" (${best.date})${linkLine}:\n${best.summary || best.content.slice(0, 400)}`,
       fallback: true,

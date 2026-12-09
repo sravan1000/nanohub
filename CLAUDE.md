@@ -29,7 +29,7 @@ src/presentation/    App.tsx, components/AppHelp, apps/Day1Journal
 3. `vite.config.ts` owns `@/` aliases (uses `fileURLToPath`, not `__dirname`).
 4. Day N = separate file under `presentation/apps/DayN.tsx`. Don't cram.
 
-Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (now has `link?: string`), `NanoAdapter.ts` (link-aware context + fallback), `LocalStorageJournalRepository.ts` (forces `StorageResult`), `application/router.ts` (pure hash helpers).
+Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (now has `links: string[]`, `allUrlsInText`), `NanoAdapter.ts` (link-aware context + fallback), `LocalStorageJournalRepository.ts` (forces `StorageResult`, migrates old single-`link` saves to `links`), `application/router.ts` (pure hash helpers).
 
 ## Product — User Perspective Only
 
@@ -37,7 +37,7 @@ Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (no
 - Explore (`#/apps`) is `your apps` grid only.
 - App view (`#/day1`) is standalone: hub header hidden, only `← | ▣ Local Notebook LLM | i`. Same pattern for every future day.
 - Every app: `AppTabs` vertical rail (never horizontal), collapsible to icons-only (persisted per app), `home` always first (minimal landing + one action), one job per tab, every app has a `stats` tab. No gamification.
-- Tabs: NoteBook `home(ask)/add/notes/stats` (unified link+note box, URL auto-detects, starred filter), Chat `home/chat/chats/stats` (multi-session, rename/delete any), Summary `home/record/review/stats`.
+- Tabs: NoteBook `home(ask)/add/notes/stats` (unified link+note box, every URL auto-detects, starred filter), Chat `home/chat/chats/stats` (multi-session, rename/delete any), Summary `home/record/review/stats`.
 
 ## Navigation — Never Regress
 
@@ -47,10 +47,10 @@ Fix: single source in `router.ts`, single `hashchange` listener, actions do `set
 
 ## Notebook (Day 1) — Local Notebook LLM
 
-- `clip` card: `title? / link? https://… / note` — either works, `summarize` merges both.
+- `clip` card: `title? / links: https://… (any number, auto-detected) / note` — either works, `summarize` merges all links + note.
 - `save note` / `⌘S` shows `.alert.error` on storage failure (never swallow), `clear` empties, `export` downloads `notebook-*.json`.
-- `ask your notebook` → `ask Nano` — Nano prompt is `Answer ONLY using these notes/links … "Not in your notebook"` with `[link: …]` context. Fallback keyword search when Nano `unsupported/service not running` is expected.
-- `notes` list: searchable, clickable hostname, per-row `×`, `clear all`. `ⓘ` opens `AppHelp` modal from `AppConfig`.
+- `ask your notebook` → `ask Nano` — Nano prompt is `Answer ONLY using these notes/links … "Not in your notebook"` with `[links: …]` context (every link, comma-joined). Fallback keyword search when Nano `unsupported/service not running` is expected.
+- `notes` list: searchable, clickable hostname per link, per-row `×`, `clear all`. `ⓘ` opens `AppHelp` modal from `AppConfig`.
 
 ## Deploy — Vercel Auto on Push
 

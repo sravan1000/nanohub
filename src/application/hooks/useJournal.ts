@@ -9,7 +9,7 @@ export function useJournal() {
   })
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [link, setLink] = useState('')
+  const [links, setLinks] = useState<string[]>([])
   const [summary, setSummary] = useState('')
   const [summarizing, setSummarizing] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -41,7 +41,7 @@ export function useJournal() {
   }, [entries])
 
   const handleSummarize = useCallback(async () => {
-    const text = [link.trim(), content.trim()].filter(Boolean).join('\n\n')
+    const text = [...links, content.trim()].filter(Boolean).join('\n\n')
     if (!text) return
     setSummarizing(true)
     try {
@@ -53,21 +53,21 @@ export function useJournal() {
     } finally {
       setSummarizing(false)
     }
-  }, [content, link])
+  }, [content, links])
 
   const handleSave = useCallback(async () => {
-    const text = [content.trim(), link.trim()].filter(Boolean).join(' ')
+    const text = [content.trim(), ...links].filter(Boolean).join(' ')
     if (!text) {
       setSaveError('Add a link or some text first')
       return
     }
     const { journalService } = getContainer()
     // Title is always generated on save — a short 5–8 word first line.
-    const autoTitle = deriveAutoTitle(content, link.trim() || undefined, `Note ${new Date().toLocaleDateString()}`)
+    const autoTitle = deriveAutoTitle(content, links[0], `Note ${new Date().toLocaleDateString()}`)
     const { entries: updated, ok, error } = await journalService.createEntry({
       title: title.trim() || autoTitle,
-      content: content.trim() || link.trim(),
-      link: link.trim() || undefined,
+      content: content.trim() || links.join(' '),
+      links,
       summary,
     })
     if (!ok) {
@@ -77,11 +77,11 @@ export function useJournal() {
     setEntries(updated)
     setTitle('')
     setContent('')
-    setLink('')
+    setLinks([])
     setSummary('')
     setSaveError('')
     textareaRef.current?.focus()
-  }, [title, content, link, summary])
+  }, [title, content, links, summary])
 
   const handleAsk = useCallback(async () => {
     if (!question.trim() || entries.length === 0) return
@@ -147,7 +147,7 @@ export function useJournal() {
       const { journalService } = getContainer()
       let patch: Partial<JournalEntry> = { content: content.trim() }
       if (resummarize) {
-        const context = [current.link?.trim(), content.trim()].filter(Boolean).join('\n\n')
+        const context = [...current.links, content.trim()].filter(Boolean).join('\n\n')
         patch.summary = await journalService.summarizeContent(context)
       }
       const { entries: updated, ok, error } = journalService.updateEntry(id, patch)
@@ -162,7 +162,7 @@ export function useJournal() {
   )
 
   return {
-    entries, setEntries, title, setTitle, content, setContent, link, setLink,
+    entries, setEntries, title, setTitle, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
     handleSave, handleDelete, toggleStar, updateNote, handleExport, handleClearAll, textareaRef,

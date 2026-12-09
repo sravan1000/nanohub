@@ -4,7 +4,7 @@ export interface JournalEntry {
   id: string
   title: string
   content: string
-  link?: string // optional URL the user saved with the note
+  links: string[] // every URL the user saved with the note (possibly empty)
   starred?: boolean // user favourite — filterable in saved notes
   mood: Mood
   summary: string
@@ -16,7 +16,7 @@ export interface JournalEntry {
 export interface CreateJournalEntryInput {
   title?: string
   content: string
-  link?: string
+  links?: string[]
   starred?: boolean
   mood?: Mood
   summary?: string
@@ -29,13 +29,17 @@ export function createJournalEntryId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 }
 
-const URL_RE = /(https?:\/\/[^\s)"']+|www\.[^\s)"']+)/i
+const URL_RE = /(https?:\/\/[^\s)"']+|www\.[^\s)"']+)/gi
+
+/** Every URL in the text, in order, deduplicated — not just the first one. */
+export function allUrlsInText(text: string): string[] {
+  const matches = text.match(URL_RE) ?? []
+  const normalized = matches.map((raw) => (raw.startsWith('http') ? raw : `https://${raw}`))
+  return Array.from(new Set(normalized))
+}
 
 export function firstUrlInText(text: string): string | null {
-  const m = text.match(URL_RE)
-  if (!m) return null
-  const raw = m[1]!
-  return raw.startsWith('http') ? raw : `https://${raw}`
+  return allUrlsInText(text)[0] ?? null
 }
 
 /** Title made on save: a single short line, 5–8 words — never the summary. */
@@ -67,7 +71,7 @@ export function toJournalEntry(input: CreateJournalEntryInput): JournalEntry {
     id,
     title: input.title?.trim() || `Note ${new Date().toLocaleDateString()}`,
     content: input.content.trim(),
-    link: input.link?.trim() || undefined,
+    links: (input.links ?? []).map((l) => l.trim()).filter(Boolean),
     mood: input.mood || 'neutral',
     summary: input.summary || '',
     date: input.date || now.slice(0, 10),

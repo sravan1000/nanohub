@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { deriveAutoTitle, firstUrlInText } from '../entities/JournalEntry'
+import { allUrlsInText, deriveAutoTitle, firstUrlInText } from '../entities/JournalEntry'
 
 describe('firstUrlInText', () => {
   test('finds https links inside text', () => {
@@ -15,6 +15,29 @@ describe('firstUrlInText', () => {
 
   test('returns null without a link', () => {
     expect(firstUrlInText('just a thought, no link')).toBeNull()
+  })
+})
+
+describe('allUrlsInText', () => {
+  test('finds every link in the text, not just the first', () => {
+    expect(
+      allUrlsInText('compare https://web.dev/one and https://example.com/two please'),
+    ).toEqual(['https://web.dev/one', 'https://example.com/two'])
+  })
+
+  test('finds links spread across lines', () => {
+    expect(allUrlsInText('https://a.com\nwww.b.com\nsome note text')).toEqual([
+      'https://a.com',
+      'https://www.b.com',
+    ])
+  })
+
+  test('dedupes repeated links', () => {
+    expect(allUrlsInText('https://a.com see https://a.com again')).toEqual(['https://a.com'])
+  })
+
+  test('returns an empty array without any link', () => {
+    expect(allUrlsInText('just a thought, no link')).toEqual([])
   })
 })
 

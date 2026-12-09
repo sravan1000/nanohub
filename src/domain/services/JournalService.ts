@@ -25,7 +25,7 @@ export class JournalService {
     if (!query.trim()) return entries
     const q = query.toLowerCase()
     return entries.filter((e) =>
-      `${e.title} ${e.content} ${e.summary} ${e.link ?? ''} ${e.mood}`.toLowerCase().includes(q),
+      `${e.title} ${e.content} ${e.summary} ${e.links.join(' ')} ${e.mood}`.toLowerCase().includes(q),
     )
   }
 
@@ -50,8 +50,8 @@ export class JournalService {
 
   async createEntry(input: CreateJournalEntryInput): Promise<{ entry: JournalEntry; entries: JournalEntry[]; ok: boolean; error?: string }> {
     let summary = input.summary || ''
-    // Summarize the whole context — the link plus the user's note — never one alone.
-    const context = [input.link?.trim(), input.content.trim()].filter(Boolean).join('\n\n')
+    // Summarize the whole context — every link plus the user's note — never one alone.
+    const context = [...(input.links ?? []).map((l) => l.trim()), input.content.trim()].filter(Boolean).join('\n\n')
     if (!summary && context.length > 80) {
       summary = await this.summarizeContent(context)
     }
