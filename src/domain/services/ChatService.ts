@@ -56,6 +56,43 @@ export class ChatService {
     return { session: updated, userMsg, assistantMsg, fallback }
   }
 
+  async regenerateLast(sessionId: string, notebook: JournalEntry[]): Promise<{ session: ChatSession; fallback: boolean }> {
+    const sessions = this.loadSessions()
+    const idx = sessions.findIndex((s) => s.id === sessionId)
+    if (idx === -1) throw new Error('Session not found')
+    const session = sessions[idx]!
+    // The reply to replace is the trailing assistant message; the user turn
+    // before it is re-prompted, not duplicated.
+    let userIdx = -1
+    for (let i = session.messages.length - 1; i >= 0; i--) {
+      const m = session.messages[i]
+      if (m && m.role === 'user') { userIdx = i; break }
+    }
+    if (userIdx === -1 || userIdx === session.messages.length - 1) {
+      throw new Error('Nothing to regenerate')
+    }
+    const history = session.messages.slice(0, userIdx + 1)
+    const userText = session.messages[userIdx]!.content
+    const promptContext = this.buildContext(history, notebook)
+    let assistantText = ''
+    let fallback = false
+    try {
+      assistantText = await this.nano.prompt(promptContext)
+    } catch {
+      assistantText = `On-device Nano isn't downloaded yet — I'm mirroring your message: "${userText.slice(0, 140)}". Enable Gemini Nano at chrome://flags for real answers, or your notebook will be used once Nano is ready.`
+      fallback = true
+    }
+    const updated: ChatSession = {
+      ...session,
+      messages: [...history, createAssistantMessage(assistantText)],
+      updatedAt: new Date().toISOString(),
+    }
+    const nextAll = sessions.map((s) => (s.id === sessionId ? updated : s))
+    const r = this.repo.saveSessions(nextAll)
+    if (!r.ok) throw new Error(r.error || 'Save failed')
+    return { session: updated, fallback }
+  }
+
   private buildContext(history: ChatMessage[], notebook: JournalEntry[]): string {
     const last6 = history.slice(-CONTEXT_MESSAGE_WINDOW).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n')
     const droppedNotes = Math.max(0, notebook.length - CONTEXT_NOTE_WINDOW)

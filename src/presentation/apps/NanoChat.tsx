@@ -6,7 +6,7 @@ import { useChat } from '../../application/hooks/useChat'
 import { getContainer } from '../../application/container'
 import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ArrowUp, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowUp, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -193,6 +193,17 @@ export default function NanoChat({ onBack }: Props) {
                             >
                               {savedNoteId === m.id ? <Check size={12} aria-hidden="true" /> : <BookmarkCheck size={12} aria-hidden="true" />}
                             </button>
+                            {m.id === c.messages[c.messages.length - 1]?.id && (
+                              <button
+                                className="msg-copy"
+                                onClick={() => void c.regenerate()}
+                                aria-label="Regenerate answer"
+                                title="Regenerate answer"
+                                disabled={c.loading}
+                              >
+                                <RotateCcw size={12} aria-hidden="true" />
+                              </button>
+                            )}
                           </>
                         )}
                       </div>

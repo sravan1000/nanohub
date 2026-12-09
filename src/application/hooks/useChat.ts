@@ -100,6 +100,23 @@ export function useChat() {
     } finally { setLoading(false) }
   }, [input, loading, activeId])
 
+  const regenerate = useCallback(async () => {
+    if (!activeId || loading) return
+    const session = sessions.find((s) => s.id === activeId)
+    if (!session) return
+    setError('')
+    setLoading(true)
+    try {
+      const { chatService, journalRepo } = getContainer()
+      const notebook = journalRepo.loadEntries()
+      const { fallback } = await chatService.regenerateLast(activeId, notebook)
+      setSessions(chatService.loadSessions())
+      setFallbackNote(fallback)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally { setLoading(false) }
+  }, [activeId, loading, sessions])
+
   const clearActive = useCallback(() => {
     if (!activeId) return
     if (!confirm('Clear this chat history?')) return
@@ -119,5 +136,5 @@ export function useChat() {
     setError('')
   }, [activeId])
 
-  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, send, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh }
+  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh }
 }

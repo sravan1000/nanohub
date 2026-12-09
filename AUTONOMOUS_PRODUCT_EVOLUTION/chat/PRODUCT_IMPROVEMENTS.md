@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] PROD-001: Regenerate-last-answer for assistant messages (Nano often needs a second try).
+- [x] PROD-001: Regenerate-last-answer for assistant messages (Nano often needs a second try).
   - Problem: `NanoChat.tsx` messages render static `m.content`; there's no way to get a fresh take without sending a duplicate prompt.
   - Solution: per-assistant "regenerate" that re-sends the same user turn with a fresh prompt and replaces the last assistant message.
   - User impact: Medium. Priority: High.
   - Validation: click regenerate; last answer changes, count of messages stays sane.
-  - Status: Identified.
+  - Status: Verified. New `ChatService.regenerateLast` truncates history after the last user turn, re-prompts with a fresh context, and replaces the trailing assistant message (throwing `Nothing to regenerate` when there's no reply to replace); `useChat.regenerate` wires it with the notebook context and fallback note; the last assistant bubble carries a `Regenerate answer` button (disabled while loading). Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-prod001.mjs` (local preview build): message count stays 2 across regenerate, button appears on the last message only, fallback banner survives — checks passed with screenshot `.context/chat-prod001-regen.png` read back. Committed and pushed.
 
 - [ ] PROD-002: Edit the most recent user message and resend.
   - Problem: a typo'd constraint costs a whole new turn; only delete/rename exist for sessions.
