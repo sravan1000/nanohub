@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] ENG-001: `SpeechRecognition` auto-restart is disabled (commented `onend` no-op), so Chrome's silence timeout kills capture mid-meeting with only `setListening(false)`.
+- [x] ENG-001: `SpeechRecognition` auto-restart is disabled (commented `onend` no-op), so Chrome's silence timeout kills capture mid-meeting with only `setListening(false)`.
   - Problem: `NanoSummary.tsx` constructs `rec` with `continuous: true` but `rec.onend` explicitly does nothing; a quiet pause ends the session.
   - Solution: guarded auto-restart while `listening` is still true, with a max-restart backoff and a visible "restarting…" state.
   - User impact: High. Priority: High.
   - Validation: hold silence for 10s while "listening"; capture survives without manual Start.
-  - Status: Identified.
+  - Status: Verified. `rec.onend` now restarts the same recognizer while `wantListeningRef` is true (cleared by Stop, tab-leave, unmount, and non-`no-speech` errors so intent is honored), up to 10 restarts (budget resets on any result), with backoff 250ms→1.5s and a `restarting…` pill. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-eng001.mjs` (controllable mock `SpeechRecognition` over the local preview build): Start→live, fire `onend`→`restarting…`→auto-restart (startCount 1→2)→live, 15 more silence ends cap at 11 starts→idle, Start works again, Stop prevents restart (1→1) — 9/9 checks passed with screenshots `.context/summary-eng001-restarting.png` / `summary-eng001-idle.png` read back. Committed and pushed.
 
 - [x] ENG-002: `recRef` cleanup only runs on unmount and `stop()`; navigating between summary tabs keeps the recognizer alive and recording.
   - Problem: tab switches don't call `stop()`, so the mic stays hot on `home`/`review`.

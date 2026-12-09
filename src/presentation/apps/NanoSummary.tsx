@@ -34,23 +34,32 @@ export default function NanoSummary({ onBack }: Props) {
   const recRef = useRef<any | null>(null)
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
   const supported = typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
+  const [restarting, setRestarting] = useState(false)
+  const wantListeningRef = useRef(false)
+  const restartsRef = useRef(0)
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const stop = () => {
+    wantListeningRef.current = false
+    if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
+    setRestarting(false)
     try { recRef.current?.stop() } catch { /* noop */ }
     setListening(false)
   }
 
   useEffect(() => {
-    return () => { try { recRef.current?.stop() } catch { /* noop */ } recRef.current = null }
+    return () => {
+      wantListeningRef.current = false
+      if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
+      try { recRef.current?.stop() } catch { /* noop */ }
+      recRef.current = null
+    }
   }, [])
 
   // Stop the mic as soon as the user leaves the record tab — otherwise
   // the recognizer stays live (hot mic) while the user reads home/review.
   useEffect(() => {
-    if (tab !== 'record') {
-      try { recRef.current?.stop() } catch { /* noop */ }
-      setListening(false)
-    }
+    if (tab !== 'record') stop()
   }, [tab])
 
   // Keep the live transcript scrolled to the newest words while listening.
@@ -71,6 +80,8 @@ export default function NanoSummary({ onBack }: Props) {
     } finally { setBusy(false) }
   }
 
+  const MAX_RESTARTS = 10
+
   const start = async () => {
     setError('')
     if (!supported) {
@@ -86,6 +97,7 @@ export default function NanoSummary({ onBack }: Props) {
       rec.continuous = true
 
       rec.onresult = (event: any) => {
+        restartsRef.current = 0
         let final = ''
         let interim = ''
         for (let i = 0; i < event.results.length; i++) {
@@ -103,27 +115,54 @@ export default function NanoSummary({ onBack }: Props) {
       }
       rec.onerror = (e: any) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          wantListeningRef.current = false
           setError('Microphone blocked — allow mic, or paste a transcript below.')
+          setRestarting(false)
           setListening(false)
         } else if (e.error === 'no-speech') {
           // keep listening — Chrome fires this when quiet
         } else {
+          wantListeningRef.current = false
           setError(`Speech error: ${e.error}`)
+          setRestarting(false)
           setListening(false)
         }
       }
       rec.onend = () => {
-        if (recRef.current === rec) {
-          // Auto-restart while still in listening mode (Android silence)
-          // but stop after quiet: we keep simple — stop stays
-          // We don't auto-restart to avoid infinite loop; user can press Start again
+        if (recRef.current !== rec) return
+        if (wantListeningRef.current && restartsRef.current < MAX_RESTARTS) {
+          // Chrome stops capture after a silence timeout even with
+          // continuous: true — restart while the user still wants to record.
+          restartsRef.current += 1
+          setRestarting(true)
+          const delay = Math.min(250 * restartsRef.current, 1500)
+          restartTimerRef.current = setTimeout(() => {
+            restartTimerRef.current = null
+            if (!wantListeningRef.current || recRef.current !== rec) return
+            try {
+              rec.start()
+              setRestarting(false)
+            } catch (e: unknown) {
+              wantListeningRef.current = false
+              setError(e instanceof Error ? e.message : String(e))
+              setRestarting(false)
+              setListening(false)
+            }
+          }, delay)
+        } else {
+          // User stopped, left the tab, or exceeded the restart budget.
+          wantListeningRef.current = false
+          setRestarting(false)
+          setListening(false)
         }
-        setListening(false)
       }
       recRef.current = rec
+      restartsRef.current = 0
+      wantListeningRef.current = true
       rec.start()
       setListening(true)
     } catch (e: unknown) {
+      wantListeningRef.current = false
       setError(e instanceof Error ? e.message : String(e))
       setListening(false)
     }
@@ -239,7 +278,7 @@ export default function NanoSummary({ onBack }: Props) {
               ) : (
                 <button className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop</button>
               )}
-              <span className="pill pill-soft"><span aria-hidden="true">{listening ? '●' : '○'}</span> {listening ? 'live' : 'idle'}</span>
+              <span className="pill pill-soft"><span aria-hidden="true">{restarting ? '◌' : listening ? '●' : '○'}</span> {restarting ? 'restarting…' : listening ? 'live' : 'idle'}</span>
               {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
             </div>
 
