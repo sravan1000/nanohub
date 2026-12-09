@@ -46,6 +46,9 @@ export default function NanoSummary({ onBack }: Props) {
   const [announce, setAnnounce] = useState('')
   const wantListeningRef = useRef(false)
   const restartsRef = useRef(0)
+  const finalAccumRef = useRef('')
+  const seenResultsRef = useRef(0)
+  const lastFoldedRef = useRef(-1)
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const stop = () => {
@@ -130,20 +133,31 @@ export default function NanoSummary({ onBack }: Props) {
 
       rec.onresult = (event: any) => {
         restartsRef.current = 0
-        let final = ''
+        const results = event.results
+        // Results reset when the recognizer restarts (silence timeout).
+        // The accumulator survives restarts so earlier capture is never
+        // wiped; a shorter list signals a fresh session — reset tracking.
+        if (results.length < seenResultsRef.current) {
+          seenResultsRef.current = 0
+          lastFoldedRef.current = -1
+        }
+        for (let i = 0; i < results.length; i++) {
+          const r = results[i]
+          if (r.isFinal && i > lastFoldedRef.current) {
+            const t = (r[0]?.transcript || '').trim()
+            if (t) finalAccumRef.current = (finalAccumRef.current + ' ' + t).trim()
+            lastFoldedRef.current = i
+          }
+        }
+        seenResultsRef.current = results.length
         let interim = ''
-        for (let i = 0; i < event.results.length; i++) {
-          const r = event.results[i]
-          const t = r[0]?.transcript || ''
-          if (r.isFinal) final += t
-          else interim += t
+        for (let i = 0; i < results.length; i++) {
+          const r = results[i]
+          if (!r.isFinal) interim = (r[0]?.transcript || '').trim()
         }
-        const next = `${transcript} ${final}`.trim()
-        if (next.length !== transcript.length) setTranscript(next)
-        if (interim) {
-          // show interim separately via state? keep simple: append interim preview via transcript live
-          setTranscript(`${transcript} ${final} ${interim}`.trim())
-        }
+        setTranscript(interim
+          ? (finalAccumRef.current + ' ' + interim).trim()
+          : finalAccumRef.current)
       }
       rec.onerror = (e: any) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -190,6 +204,11 @@ export default function NanoSummary({ onBack }: Props) {
       }
       recRef.current = rec
       restartsRef.current = 0
+      // Seed the accumulator with what is already there (pasted/typed) so
+      // speech appends to it instead of rebuilding over a stale snapshot.
+      finalAccumRef.current = transcript
+      seenResultsRef.current = 0
+      lastFoldedRef.current = -1
       wantListeningRef.current = true
       rec.start()
       setListening(true)
@@ -223,7 +242,7 @@ export default function NanoSummary({ onBack }: Props) {
     } catch (e: unknown) { setError(String(e)) }
   }
 
-  const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null); setDraftRestored(false) }
+  const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null); setDraftRestored(false); finalAccumRef.current = ''; seenResultsRef.current = 0; lastFoldedRef.current = -1 }
 
   // Hand the saved note to Nano Chat to improve it there.
   const sendToChat = () => {

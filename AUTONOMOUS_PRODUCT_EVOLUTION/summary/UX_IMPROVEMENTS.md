@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] UX-001: The interim+final concatenation in `onresult` appends `final` to the *stale* `transcript` closure, duplicating words when interim shows and hides.
+- [x] UX-001: The interim+final concatenation in `onresult` appends `final` to the *stale* `transcript` closure, duplicating words when interim shows and hides.
   - Problem: `NanoSummary.tsx` `rec.onresult` reads `transcript` from its closure; rapid interim/final flips can double-print a phrase.
   - Solution: keep `finalAccum` as a ref/counter independent of React state and rebuild from `finalAccum + interim`.
   - User impact: Medium. Priority: High.
   - Validation: speak a sentence with interim enabled; no phrase appears twice in the live view.
-  - Status: Identified.
+  - Status: Verified. `onresult` now folds each newly-final result into a `finalAccum` ref (seeded from the transcript at Start so pre-typed text is kept; per-session folded-index + seen-count tracking detects recognizer restarts and keeps the accumulator across them) and rebuilds the live text as `finalAccum + interim`. The old handler also joined finals without spaces (reproduced as `"helloworld"`) and, after a silence restart reset the recognizer's result list, rebuilt from the stale closure and wiped earlier capture. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-ux001.mjs` (controllable mock `SpeechRecognition` over the local preview build): interim/refined/final sequence is spaced and never duplicated, and capture survives a restart and keeps appending — 7/7 checks passed with screenshot `.context/summary-ux001-fixed.png` read back. Committed and pushed.
 
 - [ ] UX-002: Word count and "est. talk time" (`words/130`) only update on `transcript` state change — interim previews don't move the needle until a final lands.
   - Problem: `words` derived from `transcript` which is already gated on `next.length !== transcript.length`.
