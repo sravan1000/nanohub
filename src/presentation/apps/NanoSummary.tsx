@@ -132,11 +132,9 @@ export default function NanoSummary({ onBack }: Props) {
     if (!text.trim()) return
     setBusy(true)
     try {
-      const { nanoService } = getContainer()
-      const s = await nanoService.summarize(text.trim())
-      setSummary(s)
-    } catch {
-      setSummary(text.trim().slice(0, 360))
+      const { summaryService } = getContainer()
+      const { summary } = await summaryService.resolve(text.trim())
+      setSummary(summary)
     } finally { setBusy(false) }
   }
 

@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` pins words/minutes; stats-tab changes can't drift the math.
   - Status: Identified.
 
-- [ ] TEST-002: Cover the summarize-fallback path (`slice(0, 360)`) so a failed Nano call still yields a head excerpt, not an error.
+- [x] TEST-002: Cover the summarize-fallback path (`slice(0, 360)`) so a failed Nano call still yields a head excerpt, not an error.
   - Problem: `makeSummary` catch is untested; a Nano outage silently degrades to a head slice.
   - Solution: a stubbed `INanoService` that throws, asserting the fallback equals the head excerpt and doesn't rethrow.
   - User impact: Medium. Priority: High.
   - Validation: fallback summary equals `text.slice(0, 360)` for long inputs.
-  - Status: Identified.
+  - Status: Verified. The inline fallback moved into a testable `SummaryService.resolve` (exposed via `getContainer()`; `makeSummary` now delegates instead of duplicating the slice). New `SummaryService.test.ts` pins: success passthrough; throwing stub → exactly `text.slice(0, 360)` with `fallback: true` and no rethrow; short text → whole text; empty input → empty without calling Nano. Verified: `bun test` (46 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-test002.mjs` (local preview build, Nano unavailable): Summarize yields the 360-char head excerpt in the editor with no error — checks passed with screenshot `.context/summary-test002-fallback.png` read back. Committed and pushed.
 
 - [ ] TEST-003: Pin the "paste from clipboard" empty-text path (`text` falsy keeps the current transcript untouched).
   - Problem: `pasteFromClipboard` concatenates only when `text` is truthy; an empty clipboard read must not blank the transcript.

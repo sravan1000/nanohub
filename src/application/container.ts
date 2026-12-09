@@ -1,5 +1,6 @@
 import { JournalService } from '../domain/services/JournalService'
 import { ChatService } from '../domain/services/ChatService'
+import { SummaryService } from '../domain/services/SummaryService'
 import { LocalStorageJournalRepository } from '../infrastructure/adapters/LocalStorageJournalRepository'
 import { LocalStorageChatRepository } from '../infrastructure/adapters/LocalStorageChatRepository'
 import { LocalStorageSummaryDraftRepository } from '../infrastructure/adapters/LocalStorageSummaryDraftRepository'
@@ -15,6 +16,7 @@ export interface AppContainer {
   nanoService: INanoService
   journalService: JournalService
   chatService: ChatService
+  summaryService: SummaryService
   summaryDraftRepo: ISummaryDraftRepository
 }
 
@@ -27,8 +29,9 @@ export function getContainer(): AppContainer {
   const nanoService = new NanoAdapter()
   const journalService = new JournalService(journalRepo, nanoService)
   const chatService = new ChatService(chatRepo, nanoService)
+  const summaryService = new SummaryService(nanoService)
   const summaryDraftRepo = new LocalStorageSummaryDraftRepository()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryDraftRepo }
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo }
   return _container
 }
 
