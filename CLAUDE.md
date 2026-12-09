@@ -54,7 +54,7 @@ Fix: single source in `router.ts`, single `hashchange` listener, actions do `set
 
 ## Deploy — Vercel Auto on Push
 
-- `vercel.json`: `vite`, `bun run build` → `dist`, `bun install`. `git.deploymentEnabled` covers `main` + `sravan1000/google-nano-browser-workflows` + `*`. No GitHub Actions. Connected repo `sravan1000/autopost`, prod URL `https://tel-aviv-phi.vercel.app`.
+- `vercel.json`: `vite`, `bun run build` → `dist`, `bun install`. `git.deploymentEnabled` covers `main` + `sravan1000/google-nano-browser-workflows` + `*`. No GitHub Actions. Connected repo `sravan1000/autopost`, prod URL `https://nanohub.vercel.app`.
 - `bun.lock` is tracked, `.env` ignored, never commit secrets. `packageManager: bun@1.3.9`.
 
 ## Pre-push
