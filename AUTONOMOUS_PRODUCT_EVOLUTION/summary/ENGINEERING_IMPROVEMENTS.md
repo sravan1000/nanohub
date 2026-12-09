@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: hold silence for 10s while "listening"; capture survives without manual Start.
   - Status: Identified.
 
-- [ ] ENG-002: `recRef` cleanup only runs on unmount and `stop()`; navigating between summary tabs keeps the recognizer alive and recording.
+- [x] ENG-002: `recRef` cleanup only runs on unmount and `stop()`; navigating between summary tabs keeps the recognizer alive and recording.
   - Problem: tab switches don't call `stop()`, so the mic stays hot on `home`/`review`.
   - Solution: stop the recognizer on tab change away from `record`/`review`, not just unmount.
   - User impact: High. Priority: High.
   - Validation: record, switch to `home`, mic indicator turns idle.
-  - Status: Identified.
+  - Status: Verified. Added a `useEffect` on `tab` in `NanoSummary.tsx` that calls `recRef.current?.stop()` and `setListening(false)` whenever `tab !== 'record'`, so the mic cannot stay hot on `home`/`review`/`stats`. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-eng002.mjs` (mock `SpeechRecognition` over the local preview build): Start → `live` pill + Stop button, switch record→home stops the recognizer (stop calls 0→1) and home shows no `live`, repeat Start → review stops too (1→2) — 8/8 checks passed with screenshots `.context/summary-eng002-03-live.png` / `04-home-after-stop.png` read back. Committed and pushed.
 
 - [ ] ENG-003: `rec: any` + `declare global Window { SpeechRecognition: any }` bypasses types entirely; a typo'd property (`rec.lan`) fails at runtime with no compile signal.
   - Problem: `NanoSummary.tsx` uses `any` for the recognizer and event args.

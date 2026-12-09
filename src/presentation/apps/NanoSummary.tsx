@@ -44,6 +44,15 @@ export default function NanoSummary({ onBack }: Props) {
     return () => { try { recRef.current?.stop() } catch { /* noop */ } recRef.current = null }
   }, [])
 
+  // Stop the mic as soon as the user leaves the record tab — otherwise
+  // the recognizer stays live (hot mic) while the user reads home/review.
+  useEffect(() => {
+    if (tab !== 'record') {
+      try { recRef.current?.stop() } catch { /* noop */ }
+      setListening(false)
+    }
+  }, [tab])
+
   // Keep the live transcript scrolled to the newest words while listening.
   useEffect(() => {
     const el = liveRef.current
