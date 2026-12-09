@@ -56,6 +56,14 @@ export function useChat() {
     setInput('')
   }, [])
 
+  const renameSession = useCallback((id: string, title: string) => {
+    const name = title.trim()
+    if (!name) return
+    const { chatService } = getContainer()
+    const r = chatService.renameSession(id, name)
+    if (r.ok) setSessions(chatService.loadSessions())
+  }, [])
+
   const deleteSession = useCallback((id: string) => {
     if (!confirm('Delete this chat?')) return
     const { chatService } = getContainer()
@@ -107,5 +115,5 @@ export function useChat() {
     setInput('')
   }, [activeId])
 
-  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, send, newChat, selectSession, deleteSession, clearActive, bottomRef, refresh }
+  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, send, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh }
 }

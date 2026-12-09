@@ -5,7 +5,7 @@ import StatsPanel from '../components/StatsPanel'
 import { useChat } from '../../application/hooks/useChat'
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ArrowUp, ChartColumn, House, MessageSquare, MessagesSquare, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowUp, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -18,6 +18,9 @@ export default function NanoChat({ onBack }: Props) {
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'chat')!
   const [tab, setTab] = useState<Tab>('home')
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const canSend = c.input.trim() && !c.loading
   const totalMessages = c.sessions.reduce((n, s) => n + s.messages.length, 0)
@@ -27,6 +30,16 @@ export default function NanoChat({ onBack }: Props) {
     c.newChat()
     setTab('chat')
   }
+
+  const copyMessage = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedId(id)
+      window.setTimeout(() => setCopiedId(null), 1500)
+    } catch { /* clipboard unavailable — copy manually */ }
+  }
+
+  const lastSession = c.sessions[0] ?? null
 
   return (
     <motion.div
@@ -65,6 +78,16 @@ export default function NanoChat({ onBack }: Props) {
               start chatting <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
+          <div style={{ maxWidth: 480, margin: '20px auto 0' }}>
+            {lastSession && lastSession.messages.length > 0 ? (
+              <button className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => { c.selectSession(lastSession.id); setTab('chat') }}>
+                <span><strong>continue:</strong> {lastSession.title}</span>
+                <span className="muted tiny">{lastSession.messages.length} messages</span>
+              </button>
+            ) : (
+              <p className="muted tiny center">{c.sessions.length} chat{c.sessions.length === 1 ? '' : 's'} saved on this device</p>
+            )}
+          </div>
         </div>
       )}
 
@@ -101,7 +124,18 @@ export default function NanoChat({ onBack }: Props) {
                     <div className={`chat-bubble ${m.role}`}>
                       <div className="chat-bubble-label">{m.role === 'user' ? 'You' : 'Nano Chat'}</div>
                       <p>{m.content}</p>
-                      <div className="chat-bubble-time muted tiny">{new Date(m.createdAt).toLocaleTimeString()}</div>
+                      <div className="chat-bubble-time muted tiny">
+                        {new Date(m.createdAt).toLocaleTimeString()}
+                        {m.role === 'assistant' && (
+                          <button
+                            className="msg-copy"
+                            onClick={() => void copyMessage(m.id, m.content)}
+                            aria-label="Copy message"
+                          >
+                            {copiedId === m.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </motion.div>
                 ))
@@ -161,19 +195,51 @@ export default function NanoChat({ onBack }: Props) {
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter') { c.selectSession(s.id); setTab('chat') } }}
                   >
-                    <div className="gpt-session-title">{s.title}</div>
-                    <div className="gpt-session-preview muted">{preview || '—'}</div>
-                    <div className="gpt-session-meta muted tiny">
-                      {s.messages.length} messages • {new Date(s.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </div>
-                    {active && s.messages.length > 0 && (
-                      <button
-                        className="gpt-del"
-                        aria-label={`Delete ${s.title}`}
-                        onClick={(e) => { e.stopPropagation(); c.deleteSession(s.id) }}
-                      >
-                        <Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Delete
-                      </button>
+                    {renamingId === s.id ? (
+                      <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        <input
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') { c.renameSession(s.id, renameDraft); setRenamingId(null) }
+                            if (e.key === 'Escape') setRenamingId(null)
+                          }}
+                          className="g-input"
+                          style={{ minHeight: 44 }}
+                          aria-label="Chat title"
+                          autoFocus
+                        />
+                        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                          <button className="gpt-del" onClick={() => { c.renameSession(s.id, renameDraft); setRenamingId(null) }}>Save</button>
+                          <button className="gpt-del" onClick={() => setRenamingId(null)}>Cancel</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="gpt-session-title">{s.title}</div>
+                        <div className="gpt-session-preview muted">{preview || '—'}</div>
+                        <div className="gpt-session-meta muted tiny">
+                          {s.messages.length} messages • {new Date(s.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                          <button
+                            className="gpt-del"
+                            aria-label={`Rename ${s.title}`}
+                            onClick={(e) => { e.stopPropagation(); setRenamingId(s.id); setRenameDraft(s.title) }}
+                          >
+                            <Pencil size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Rename
+                          </button>
+                          {active && s.messages.length > 0 && (
+                            <button
+                              className="gpt-del"
+                              aria-label={`Delete ${s.title}`}
+                              onClick={(e) => { e.stopPropagation(); c.deleteSession(s.id) }}
+                            >
+                              <Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Delete
+                            </button>
+                          )}
+                        </div>
+                      </>
                     )}
                   </div>
                 )

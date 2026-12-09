@@ -61,6 +61,11 @@ export class LocalStorageChatRepository implements IChatRepository {
     return s
   }
 
+  renameSession(id: string, title: string): ChatStorageResult {
+    const next = this.loadSessions().map((s) => (s.id === id ? { ...s, title: title.trim() || s.title, updatedAt: new Date().toISOString() } : s))
+    return this.saveSessions(next)
+  }
+
   deleteSession(id: string): ChatStorageResult {
     const next = this.loadSessions().filter((s) => s.id !== id)
     return this.saveSessions(next)

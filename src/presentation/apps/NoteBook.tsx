@@ -18,7 +18,9 @@ export default function NoteBook({ onBack }: Props) {
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'notebook')!
   const [tab, setTab] = useState<Tab>('home')
+  const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const linkRef = useRef<HTMLInputElement | null>(null)
+  const prevCount = useRef(j.entries.length)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
@@ -31,6 +33,16 @@ export default function NoteBook({ onBack }: Props) {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [j.handleSave])
+
+  // Confirm a landed save with a jump line; stays quiet on delete/clear.
+  useEffect(() => {
+    if (j.entries.length > prevCount.current) {
+      const latest = [...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]
+      setSavedFlash(latest ? `saved “${latest.title.slice(0, 40)}”` : 'saved')
+      window.setTimeout(() => setSavedFlash(null), 5000)
+    }
+    prevCount.current = j.entries.length
+  }, [j.entries])
 
   const canSave = j.title.trim() || j.content.trim() || j.link.trim()
 
@@ -86,6 +98,20 @@ export default function NoteBook({ onBack }: Props) {
               add a note <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
+          <div style={{ maxWidth: 560, margin: '24px auto 0' }}>
+            <p className="g-label" style={{ textAlign: 'center', marginBottom: 8 }}>
+              {j.entries.length ? `${j.entries.length} saved · latest` : 'latest'}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {[...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 3).map((e) => (
+                <button key={e.id} className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => setTab('notes')}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</span>
+                  <span className="muted tiny" style={{ flexShrink: 0, marginLeft: 8 }}>{e.date}</span>
+                </button>
+              ))}
+              {j.entries.length === 0 && <p className="muted small center">nothing saved yet — your first save will show up here.</p>}
+            </div>
+          </div>
         </div>
       )}
 
@@ -115,6 +141,11 @@ export default function NoteBook({ onBack }: Props) {
             </div>
 
             {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
+            {savedFlash && (
+              <button className="saved-flash" onClick={() => setTab('notes')} style={{ marginBottom: 12 }}>
+                ✓ {savedFlash} — see it in notes
+              </button>
+            )}
 
             <label className="g-label">title <span className="muted">(optional)</span></label>
             <input value={j.title} onChange={(e) => j.setTitle(e.target.value)} placeholder="e.g. web.dev on Gemini Nano" className="g-input" />

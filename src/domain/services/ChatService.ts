@@ -13,6 +13,7 @@ export class ChatService {
   loadSessions(): ChatSession[] { return this.repo.loadSessions() }
   getSession(id: string): ChatSession | undefined { return this.repo.getSession(id) }
   createSession(title = 'New chat'): ChatSession { return this.repo.createSession(title) }
+  renameSession(id: string, title: string) { return this.repo.renameSession(id, title) }
   deleteSession(id: string) { return this.repo.deleteSession(id) }
   clearAll() { return this.repo.clearAll() }
 

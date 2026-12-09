@@ -10,6 +10,7 @@ export interface IChatRepository {
   saveSessions(sessions: ChatSession[]): ChatStorageResult
   getSession(id: string): ChatSession | undefined
   createSession(title?: string): ChatSession
+  renameSession(id: string, title: string): ChatStorageResult
   deleteSession(id: string): ChatStorageResult
   clearAll(): ChatStorageResult
   // legacy single-chat compat (migrates to sessions on load)
