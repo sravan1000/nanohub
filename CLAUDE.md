@@ -37,7 +37,7 @@ Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (no
 - Explore (`#/apps`) is `your apps` grid only.
 - App view (`#/day1`) is standalone: hub header hidden, only `← | ▣ Local Notebook LLM | i`. Same pattern for every future day.
 - Every app: `AppTabs` vertical rail (never horizontal), collapsible to icons-only (persisted per app), `home` always first (minimal landing + one action), one job per tab, every app has a `stats` tab. No gamification.
-- Tabs: NoteBook `home(ask)/add/notes/stats` (unified link+note box, URL auto-detects, starred filter), Chat `home/chat/chats/stats` (multi-session, rename/delete any), Planner `home/today/add/ideas/stats`, Agent `home/goal/runs/stats`, Summary `home/record/review/stats`.
+- Tabs: NoteBook `home(ask)/add/notes/stats` (unified link+note box, URL auto-detects, starred filter), Chat `home/chat/chats/stats` (multi-session, rename/delete any), Summary `home/record/review/stats`.
 
 ## Navigation — Never Regress
 

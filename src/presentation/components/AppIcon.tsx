@@ -1,11 +1,9 @@
-import { NotebookPen, MessagesSquare, ListTodo, Bot, AudioLines } from 'lucide-react'
+import { NotebookPen, MessagesSquare, AudioLines } from 'lucide-react'
 import type { AppId } from '../../domain/entities/AppConfig'
 
 const MAP: Record<AppId, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
   notebook: NotebookPen,
   chat: MessagesSquare,
-  planner: ListTodo,
-  agent: Bot,
   summary: AudioLines,
 }
 

@@ -33,13 +33,15 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
     expect(resolveViewFromHash('#/chat')).toBe('chat')
   })
 
-  test('#/planner resolves to planner (Nice name, no day)', () => {
-    expect(resolveViewFromHash('#/planner')).toBe('planner')
-  })
-
   test('legacy #/day1 #/day2 redirect to nice names', () => {
     expect(resolveViewFromHash('#/day1')).toBe('notebook')
     expect(resolveViewFromHash('#/day2')).toBe('chat')
+  })
+
+  test('removed apps fail closed to home', () => {
+    expect(resolveViewFromHash('#/planner')).toBe('home')
+    expect(resolveViewFromHash('#/agent')).toBe('home')
+    expect(resolveViewFromHash('#/day3')).toBe('home')
   })
 
   test('unknown hashes fail closed to home', () => {
@@ -49,7 +51,7 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
   })
 
   test('viewToHash round-trip', () => {
-    for (const v of ['home', 'apps', 'notebook', 'chat', 'planner'] as const) {
+    for (const v of ['home', 'apps', 'notebook', 'chat', 'summary'] as const) {
       expect(resolveViewFromHash(viewToHash(v))).toBe(v)
     }
   })

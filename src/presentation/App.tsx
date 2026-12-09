@@ -3,8 +3,6 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Home as HomeIcon, LayoutGrid } from 'lucide-react'
 import NoteBook from './apps/NoteBook'
 import NanoChat from './apps/NanoChat'
-import NanoPlanner from './apps/NanoPlanner'
-import NanoAgent from './apps/NanoAgent'
 import NanoSummary from './apps/NanoSummary'
 import AppIcon from './components/AppIcon'
 import { APPS } from '../domain/entities/AppConfig'
@@ -46,28 +44,20 @@ function ExploreApps({
   onBack,
   onOpenNoteBook,
   onOpenChat,
-  onOpenPlanner,
-  onOpenAgent,
   onOpenSummary,
 }: {
   onBack: () => void
   onOpenNoteBook: () => void
   onOpenChat: () => void
-  onOpenPlanner: () => void
-  onOpenAgent: () => void
   onOpenSummary: () => void
 }) {
   const reduced = useReducedMotion()
   const notebook = APPS.find((a) => a.id === 'notebook')!
   const chat = APPS.find((a) => a.id === 'chat')!
-  const planner = APPS.find((a) => a.id === 'planner')!
-  const agent = APPS.find((a) => a.id === 'agent')!
   const summary = APPS.find((a) => a.id === 'summary')!
   const cards = [
     { app: notebook, open: onOpenNoteBook },
     { app: chat, open: onOpenChat },
-    { app: planner, open: onOpenPlanner },
-    { app: agent, open: onOpenAgent },
     { app: summary, open: onOpenSummary },
   ]
   return (
@@ -135,14 +125,6 @@ export default function App() {
     setView('chat')
     if (location.hash !== viewToHash('chat')) location.hash = viewToHash('chat')
   }, [])
-  const openPlanner = useCallback(() => {
-    setView('planner')
-    if (location.hash !== viewToHash('planner')) location.hash = viewToHash('planner')
-  }, [])
-  const openAgent = useCallback(() => {
-    setView('agent')
-    if (location.hash !== viewToHash('agent')) location.hash = viewToHash('agent')
-  }, [])
   const openSummary = useCallback(() => {
     setView('summary')
     if (location.hash !== viewToHash('summary')) location.hash = viewToHash('summary')
@@ -189,11 +171,9 @@ export default function App() {
           style={{ display: 'contents' }}
         >
           {view === 'home' && <Home onExplore={goExplore} />}
-          {view === 'apps' && <ExploreApps onBack={goHome} onOpenNoteBook={openNoteBook} onOpenChat={openChat} onOpenPlanner={openPlanner} onOpenAgent={openAgent} onOpenSummary={openSummary} />}
+          {view === 'apps' && <ExploreApps onBack={goHome} onOpenNoteBook={openNoteBook} onOpenChat={openChat} onOpenSummary={openSummary} />}
           {view === 'notebook' && <NoteBook onBack={goHome} />}
           {view === 'chat' && <NanoChat onBack={goHome} />}
-          {view === 'planner' && <NanoPlanner onBack={goHome} />}
-          {view === 'agent' && <NanoAgent onBack={goHome} />}
           {view === 'summary' && <NanoSummary onBack={goHome} />}
         </motion.div>
       </AnimatePresence>

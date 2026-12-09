@@ -358,42 +358,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .pill { display:inline-flex; align-items:center; gap:6px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; font-weight: 600; background: var(--surface); }
 .pill-soft { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--text); }
 
-/* — Nano Planner clean — */
-.apps-grid-3 { display:grid; grid-template-columns:1fr; gap: 12px; max-width: 1040px; margin: 0 auto; }
-@media (min-width: 640px) { .apps-grid-3 { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 861px) { .apps-grid-3 { grid-template-columns: repeat(3, 1fr); } }
-.planner-grid { grid-template-columns:1fr; }
-@media (min-width: 960px) { .planner-grid { grid-template-columns: 1.1fr 0.9fr; } }
-.planner-row { cursor:pointer; transition: border-color .12s, background .12s; }
-.planner-row:hover { border-color: var(--border-strong); }
-.planner-row:active { transform: scale(.995); }
-.planner-row-main { display:flex; gap:10px; align-items:flex-start; }
-.planner-dot { width:10px; height:10px; border-radius:999px; margin-top:7px; flex-shrink:0; }
-.dot-high { background:#d93025; } .dot-medium { background:#f9ab00; } .dot-low { background:#188038; }
-.status-done { opacity:.62; }
-.status-done strong { text-decoration: line-through; }
-.status-doing { background: var(--accent-soft); border-color: var(--accent-soft-border); }
-.planner-how { margin:8px 0 12px 18px; padding:0; display:flex; flex-direction:column; gap:8px; font-size:14px; line-height:1.55; color: var(--text-2); }
-.g-mini-select { font-size:14px; border: 1px solid var(--border-strong); background: var(--surface); border-radius: 999px; padding: 10px 12px; min-height: 44px; color: var(--text); }
-
-/* — Nano Agent — */
-.agent-grid { grid-template-columns:1fr; }
-@media (min-width: 960px) { .agent-grid { grid-template-columns: 300px 1fr; } }
-.g-row-btn { cursor:pointer; text-align:left; width:100%; background: var(--surface); font: inherit; color: inherit; }
-.g-row-btn.is-active { background: var(--accent-soft); border-color: var(--accent); }
-.agent-steps { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px; }
-.agent-steps.is-running li:last-child { animation: step-pulse 1.4s var(--ease) infinite; }
-@keyframes step-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-.agent-step { border:1px solid var(--border); border-radius:12px; padding:12px; background: var(--surface); }
-.agent-plan { background: var(--bg); }
-.agent-act { background: var(--accent-soft); border-color: var(--accent-soft-border); }
-.agent-reflect { background: var(--warn-bg); border-color: var(--warn-border); }
-.agent-step-head { display:flex; justify-content:space-between; gap:10px; font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color: var(--text-3); margin-bottom:6px; }
-.agent-step p { margin:0; font-size:14px; line-height:1.6; color: var(--text); white-space:pre-wrap; overflow-wrap: anywhere; }
-.apps-grid-4 { display:grid; grid-template-columns:1fr; gap: 12px; }
-@media (min-width: 640px) { .apps-grid-4 { grid-template-columns: repeat(2,1fr); } }
-@media (min-width: 1080px) { .apps-grid-4 { grid-template-columns: repeat(4, 1fr); } }
-
 /* — Nano Summary live mic — */
 .summary-controls { display:flex; gap:10px; align-items:center; justify-content:center; margin:14px 0 12px; flex-wrap:wrap; }
 .g-ask-btn-danger { background: var(--danger); }
