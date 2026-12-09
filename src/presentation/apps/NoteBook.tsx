@@ -37,6 +37,10 @@ export default function NoteBook({ onBack }: Props) {
   const [tab, setTab] = useState<Tab>('home')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [updating, setUpdating] = useState(false)
+  const [updateFlash, setUpdateFlash] = useState<string | null>(null)
   const prevCount = useRef(j.entries.length)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -72,6 +76,25 @@ export default function NoteBook({ onBack }: Props) {
 
   const visible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
   const starredCount = j.entries.filter((e) => e.starred).length
+  const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
+
+  const openNote = (id: string) => {
+    const e = j.entries.find((x) => x.id === id)
+    setSelectedId(id)
+    setDraft(e?.content ?? '')
+    setUpdateFlash(null)
+  }
+
+  const saveEdit = async (resummarize: boolean) => {
+    if (!selected) return
+    setUpdating(true)
+    const ok = await j.updateNote(selected.id, draft, resummarize)
+    setUpdating(false)
+    if (ok) {
+      setUpdateFlash(resummarize ? 'saved with a fresh summary' : 'saved')
+      window.setTimeout(() => setUpdateFlash(null), 4000)
+    }
+  }
 
   const linkCount = j.entries.filter((e) => e.link).length
   const noteCount = j.entries.length - linkCount
@@ -200,6 +223,47 @@ export default function NoteBook({ onBack }: Props) {
 
       {tab === 'notes' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-notes">
+          {selected ? (
+            <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
+              <button className="g-btn g-btn-text" onClick={() => setSelectedId(null)} style={{ marginBottom: 8 }}>← all saved</button>
+              <div className="g-panel-head">
+                <h2>{selected.title}</h2>
+                <span>
+                  {selected.starred ? '★ starred • ' : ''}{selected.date}{selected.link ? ` • ${hostnameOf(selected.link)}` : ''}
+                </span>
+              </div>
+              {selected.link && (
+                <a className="g-link" href={selected.link} target="_blank" rel="noreferrer">{selected.link}</a>
+              )}
+              {selected.summary && (
+                <div className="g-summary">
+                  <strong>Summary</strong>
+                  <p>{selected.summary}</p>
+                </div>
+              )}
+              <label className="g-label" htmlFor="note-detail">full note (editable)</label>
+              <textarea
+                id="note-detail"
+                rows={8}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                className="g-input g-textarea"
+              />
+              {updateFlash && <div className="saved-flash" style={{ marginTop: 10 }}>✓ {updateFlash}</div>}
+              <div className="g-actions">
+                <button className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
+                  {updating ? 'Saving…' : 'Save changes'}
+                </button>
+                <button className="g-btn g-btn-light" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
+                  Save + new summary
+                </button>
+                <button className="g-btn g-btn-text" onClick={() => j.toggleStar(selected.id)}>
+                  {selected.starred ? '★ starred' : '☆ star'}
+                </button>
+                <button className="g-btn g-btn-text" onClick={() => { j.handleDelete(selected.id); setSelectedId(null) }}>Delete</button>
+              </div>
+            </div>
+          ) : (
           <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
             <div className="g-panel-head spread">
               <h2>Saved ({visible.length})</h2>
@@ -241,35 +305,42 @@ export default function NoteBook({ onBack }: Props) {
                   initial={reduced ? false : { opacity: 1, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.15 }}
+                  onClick={() => openNote(e.id)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(ev) => { if (ev.key === 'Enter') openNote(e.id) }}
+                  aria-label={`Open ${e.title}`}
+                  style={{ cursor: 'pointer' }}
                 >
                   <div className="g-row-top">
                     <strong>{e.title}</strong>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button
                         className="g-x"
-                        onClick={() => j.toggleStar(e.id)}
+                        onClick={(ev) => { ev.stopPropagation(); j.toggleStar(e.id) }}
                         aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
                         aria-pressed={Boolean(e.starred)}
                         style={e.starred ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
                       >
                         <Star size={14} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
                       </button>
-                      <button className="g-x" onClick={() => j.handleDelete(e.id)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
+                      <button className="g-x" onClick={(ev) => { ev.stopPropagation(); j.handleDelete(e.id) }} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
                     </div>
                   </div>
                   {e.link && (
-                    <a className="g-link" href={e.link} target="_blank" rel="noreferrer">
+                    <a className="g-link" href={e.link} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}>
                       {new URL(e.link).hostname}
                     </a>
                   )}
                   {e.summary ? <p className="g-row-summary">{e.summary}</p> : <p className="g-row-body">{e.content}</p>}
-                  <div className="g-row-meta">{e.date} • {e.link ? 'link + note' : 'note'}{e.starred ? ' • ★ starred' : ''}</div>
+                  <div className="g-row-meta">{e.date} • {e.link ? 'link + note' : 'note'}{e.starred ? ' • ★ starred' : ''} • open to edit</div>
                 </motion.article>
               ))}
             </div>
             {j.entries.length > 0 && <button className="link" onClick={j.handleClearAll}>clear all sources</button>}
             <p className="muted tiny center">Stored locally — localStorage, private.</p>
           </div>
+          )}
         </div>
       )}
 

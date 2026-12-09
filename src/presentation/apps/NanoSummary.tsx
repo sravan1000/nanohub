@@ -30,8 +30,9 @@ export default function NanoSummary({ onBack }: Props) {
   const [notesTitle, setNotesTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [savedSnap, setSavedSnap] = useState<{ title: string; content: string; summary: string } | null>(null)
   const recRef = useRef<any | null>(null)
+  const liveRef = useRef<HTMLTextAreaElement | null>(null)
   const supported = typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
 
   const stop = () => {
@@ -42,6 +43,12 @@ export default function NanoSummary({ onBack }: Props) {
   useEffect(() => {
     return () => { try { recRef.current?.stop() } catch { /* noop */ } recRef.current = null }
   }, [])
+
+  // Keep the live transcript scrolled to the newest words while listening.
+  useEffect(() => {
+    const el = liveRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [transcript, listening])
 
   const makeSummary = async (text: string) => {
     if (!text.trim()) return
@@ -124,14 +131,29 @@ export default function NanoSummary({ onBack }: Props) {
         content: transcript.trim(),
         summary: summary.trim() || transcript.trim().slice(0, 200),
       })
-      setSavedAt(title)
-      // keep transcript, but update UI: we reuse entries load via refresh? For simplicity we show toast text
+      setSavedSnap({
+        title,
+        content: transcript.trim(),
+        summary: summary.trim() || transcript.trim().slice(0, 200),
+      })
       setNotesTitle('')
       setSummary((prev) => prev || `Saved "${title}" to Nano NoteBook (${entries.length} notes total).`)
     } catch (e: unknown) { setError(String(e)) }
   }
 
-  const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedAt(null) }
+  const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null) }
+
+  // Hand the saved note to Nano Chat to improve it there.
+  const sendToChat = () => {
+    if (!savedSnap) return
+    try {
+      localStorage.setItem(
+        'nano-hub:handoff:v1',
+        JSON.stringify({ text: `Improve this note: ${savedSnap.content}\n\nsummary: ${savedSnap.summary}`, from: 'summary' }),
+      )
+    } catch { /* storage unavailable — chat opens with an empty box */ }
+    window.location.hash = '#/chat'
+  }
   const summarizeNow = () => { void makeSummary(transcript) }
 
   const pasteFromClipboard = async () => {
@@ -217,6 +239,18 @@ export default function NanoSummary({ onBack }: Props) {
               <button className="g-chip" onClick={() => setNotesTitle('Quick 1:1')}>1:1</button>
             </div>
             {error && <div className="alert error" style={{ marginTop: 12 }}>{error}</div>}
+
+            <label className="g-label" htmlFor="live-transcript">hearing you — live</label>
+            <textarea
+              id="live-transcript"
+              ref={liveRef}
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              rows={5}
+              placeholder={listening ? 'listening…' : 'what you say shows up here as you speak'}
+              className="g-input g-textarea"
+              aria-live="polite"
+            />
             {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}>{words} words captured</p>}
             <p className="muted tiny center">private — mic, transcript, and summary stay in this browser.</p>
           </div>
@@ -270,10 +304,17 @@ export default function NanoSummary({ onBack }: Props) {
                   Save to NoteBook
                 </button>
               </div>
-              {savedAt && (
-                <p className="muted tiny" style={{ marginTop: 8 }}>
-                  ✓ Saved “{savedAt}” — <button className="link" style={{ minHeight: 0, padding: 0 }} onClick={openInNotebook}>open it in notebook</button>
-                </p>
+              {savedSnap && (
+                <div className="g-summary" style={{ marginTop: 12 }}>
+                  <strong>Saved to notebook</strong>
+                  <p><strong>{savedSnap.title}</strong></p>
+                  <p className="g-row-body" style={{ maxHeight: 140, overflow: 'auto', marginTop: 6 }}>{savedSnap.content}</p>
+                  {savedSnap.summary && <p style={{ marginTop: 6 }}>{savedSnap.summary}</p>}
+                  <div className="g-actions" style={{ marginTop: 10 }}>
+                    <button className="g-btn g-btn-light" onClick={openInNotebook}>Open in Notebook</button>
+                    <button className="g-btn g-btn-dark" onClick={sendToChat}>Improve in Nano Chat</button>
+                  </div>
+                </div>
               )}
               <p className="muted tiny" style={{ marginTop: 10 }}>Private — mic, transcript, and summary stay in this browser.</p>
             </div>

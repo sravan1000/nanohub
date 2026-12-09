@@ -149,10 +149,33 @@ export function useJournal() {
     }
   }, [])
 
+  // Whole-note edit from the detail view; optionally refresh the summary
+  // from the edited text plus its link, so the context stays honest.
+  const updateNote = useCallback(
+    async (id: string, content: string, resummarize: boolean) => {
+      const current = entries.find((e) => e.id === id)
+      if (!current || !content.trim()) return false
+      const { journalService } = getContainer()
+      let patch: Partial<JournalEntry> = { content: content.trim() }
+      if (resummarize) {
+        const context = [current.link?.trim(), content.trim()].filter(Boolean).join('\n\n')
+        patch.summary = await journalService.summarizeContent(context)
+      }
+      const { entries: updated, ok, error } = journalService.updateEntry(id, patch)
+      if (!ok) {
+        setSaveError(`Couldn't save: ${error}`)
+        return false
+      }
+      setEntries(updated)
+      return true
+    },
+    [entries],
+  )
+
   return {
     entries, setEntries, title, setTitle, content, setContent, link, setLink,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, toggleStar, handleExport, handleClearAll, textareaRef,
+    handleSave, handleDelete, toggleStar, updateNote, handleExport, handleClearAll, textareaRef,
   }
 }

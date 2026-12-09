@@ -3,15 +3,18 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useChat } from '../../application/hooks/useChat'
-import { useState } from 'react'
+import { getContainer } from '../../application/container'
+import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ArrowUp, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowUp, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
 }
 
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
+
+const HANDOFF_KEY = 'nano-hub:handoff:v1'
 
 export default function NanoChat({ onBack }: Props) {
   const c = useChat()
@@ -21,6 +24,22 @@ export default function NanoChat({ onBack }: Props) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
+
+  // Cross-app handoff: Summary can send a saved note here to improve it.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(HANDOFF_KEY)
+      if (!raw) return
+      localStorage.removeItem(HANDOFF_KEY)
+      const parsed = JSON.parse(raw) as { text?: string }
+      if (parsed.text) {
+        c.setInput(parsed.text)
+        setTab('chat')
+      }
+    } catch { /* no handoff — normal mount */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const canSend = c.input.trim() && !c.loading
   const totalMessages = c.sessions.reduce((n, s) => n + s.messages.length, 0)
@@ -37,6 +56,16 @@ export default function NanoChat({ onBack }: Props) {
       setCopiedId(id)
       window.setTimeout(() => setCopiedId(null), 1500)
     } catch { /* clipboard unavailable — copy manually */ }
+  }
+
+  // Keep good answers: save one straight into the notebook (auto-title).
+  const saveAsNote = async (id: string, text: string) => {
+    try {
+      const { journalService } = getContainer()
+      await journalService.createEntry({ content: text, summary: '' })
+      setSavedNoteId(id)
+      window.setTimeout(() => setSavedNoteId(null), 2500)
+    } catch { /* storage full/blocked — user can still copy */ }
   }
 
   const lastSession = c.sessions[0] ?? null
@@ -127,13 +156,23 @@ export default function NanoChat({ onBack }: Props) {
                       <div className="chat-bubble-time muted tiny">
                         {new Date(m.createdAt).toLocaleTimeString()}
                         {m.role === 'assistant' && (
-                          <button
-                            className="msg-copy"
-                            onClick={() => void copyMessage(m.id, m.content)}
-                            aria-label="Copy message"
-                          >
-                            {copiedId === m.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                          </button>
+                          <>
+                            <button
+                              className="msg-copy"
+                              onClick={() => void copyMessage(m.id, m.content)}
+                              aria-label="Copy message"
+                            >
+                              {copiedId === m.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                            </button>
+                            <button
+                              className="msg-copy"
+                              onClick={() => void saveAsNote(m.id, m.content)}
+                              aria-label="Save as note"
+                              title="Save as note"
+                            >
+                              {savedNoteId === m.id ? <Check size={12} aria-hidden="true" /> : <BookmarkCheck size={12} aria-hidden="true" />}
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
