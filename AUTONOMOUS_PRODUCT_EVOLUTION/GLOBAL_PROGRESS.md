@@ -19,4 +19,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 **Next step:** Work loop — pick the single highest-priority feasible unchecked task across all three, implement scoped, verify, mark Verified, commit + push.
 
 - 2025-12-09: Implemented chat ENG-001 — `clearActive` no longer calls `clearAll()` before `saveSessions()`. Single `saveSessions()` preserves other sessions; error surfaces via `setError` instead of silent wipe. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/tmp/verify-clearActive.ts` confirms 3 sessions survive a single clear. Committed and pushed.
+- 2026-12-09: Implemented notebook ENG-004 — ⌘S save failures no longer get swallowed on `home`/`notes`/`stats`; a `useEffect` jumps to the `add` tab whenever `j.saveError` is set, so the `.alert.error` always renders (matches CLAUDE.md's "never swallow" rule for save failures). Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus a Puppeteer script that forces `localStorage.setItem` to throw and confirms the app auto-switches to `add` showing the error message. Committed and pushed.
 

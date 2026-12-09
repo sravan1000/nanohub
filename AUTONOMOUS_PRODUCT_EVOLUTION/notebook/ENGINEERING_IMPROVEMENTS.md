@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: summarize, type one char and backspace, summary survives; type divergent text, it clears.
   - Status: Identified.
 
-- [ ] ENG-004: The ⌘S handler lives in `NoteBook.tsx` but calls `j.handleSave` which can fail with `setSaveError` while the user is on `home`/`stats` — the error never shows because the alert only renders on `add`.
+- [x] ENG-004: The ⌘S handler lives in `NoteBook.tsx` but calls `j.handleSave` which can fail with `setSaveError` while the user is on `home`/`stats` — the error never shows because the alert only renders on `add`.
   - Problem: the keyboard listener is mounted for the whole component, not scoped to the `add` tab.
   - Solution: scope the listener (or its error surface) to the `add` tab, or render `saveError` in a global slot.
   - User impact: Low. Priority: Medium.
   - Validation: press ⌘S on `home`, confirm an error is visible rather than swallowed.
-  - Status: Identified.
+  - Status: Verified. Implemented by adding a `useEffect` in `NoteBook.tsx` that watches `j.saveError` and switches `tab` to `'add'` whenever it becomes non-empty, so the existing `.alert.error` render always becomes visible instead of being swallowed on another tab. Verified with a Puppeteer script that forces `Storage.prototype.setItem` to throw, switches to the `notes` tab, presses ⌘S, and confirms the app auto-jumps to `add` showing `Couldn't save: QuotaExceededError: simulated` (screenshot captured). `bun test` (25 pass), `typecheck`, and `build` all green.
 
 - [ ] ENG-005: `useJournal` imports `STORAGE_KEYS` from `infrastructure/persistence/keys` directly, bypassing the `getContainer()` port pattern every other hook follows.
   - Problem: the hook reaches past the container into infrastructure, coupling it to the storage layout.

@@ -47,6 +47,13 @@ export default function NoteBook({ onBack }: Props) {
     return () => window.removeEventListener('keydown', handler)
   }, [j.handleSave])
 
+  // The save-failure alert only renders on the `add` tab — jump there so a storage
+  // failure triggered from any other tab (e.g. ⌘S pressed while on `notes`/`stats`)
+  // is never swallowed silently.
+  useEffect(() => {
+    if (j.saveError) setTab('add')
+  }, [j.saveError])
+
   // Confirm a landed save with a jump line; stays quiet on delete/clear.
   useEffect(() => {
     if (j.entries.length > prevCount.current) {
