@@ -102,7 +102,7 @@ export default function NoteBook({ onBack }: Props) {
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
     >
       <div className="g-appbar g-appbar-centered">
-        <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
+        <span aria-hidden="true" />
         <div className="g-title-center">{appInfo.title}</div>
         <div className="g-right">
           <AppHelp app={appInfo} />
@@ -112,6 +112,7 @@ export default function NoteBook({ onBack }: Props) {
       <AppTabs
         ariaLabel="notebook sections"
         storageId="notebook"
+        onBack={onBack}
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[

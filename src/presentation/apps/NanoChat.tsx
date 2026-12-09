@@ -78,7 +78,7 @@ export default function NanoChat({ onBack }: Props) {
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
     >
       <div className="g-appbar g-appbar-centered">
-        <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
+        <span aria-hidden="true" />
         <div className="g-title-center">{appInfo.title}</div>
         <div className="g-right g-right-tight">
           <AppHelp app={appInfo} />
@@ -88,6 +88,7 @@ export default function NanoChat({ onBack }: Props) {
       <AppTabs
         ariaLabel="chat sections"
         storageId="chat"
+        onBack={onBack}
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[
@@ -283,7 +284,7 @@ export default function NanoChat({ onBack }: Props) {
               })}
             </div>
             <div className="gpt-side-foot">
-              <span className="muted tiny">Stored locally • nano-hub:chat:sessions:v1</span>
+              <span className="muted tiny">saved on this device</span>
               {c.sessions.length > 0 && (
                 <button className="link" onClick={() => { if (confirm('Clear all chats?')) { c.clearActive(); } }}>Clear active</button>
               )}

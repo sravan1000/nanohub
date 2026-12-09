@@ -170,19 +170,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .app-why { margin-top:10px; font-size:13px; color: var(--accent); font-weight:600; line-height: 1.45; }
 .app-cta { display:inline-flex; align-items:center; gap: 6px; margin-top:14px; font-size:13px; font-weight:700; color: var(--text); }
 
-/* — App header centered — */
-.g-appbar {
-  /* App views have no hub topbar above them, so stick at the real top with a solid bg —
-     content scrolling under must never bleed through behind the title (ghost text bug). */
-  display:flex; align-items:center; justify-content:space-between; padding: 8px 0 12px; gap: 10px;
-  position: sticky; top: 0; z-index: 15;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-}
+/* — App header centered — part of the app, not a banner above it.
+   No border, page background, waits 12px above the rail so the two feel
+   like one surface instead of stacked cards. */
+.g-appbar { display:flex; align-items:center; justify-content:space-between; gap: 10px; padding: 14px 0 8px; }
 .g-appbar-centered { display:grid; grid-template-columns:auto 1fr auto; padding: 8px 0 14px; }
-.g-back { width:44px; height:44px; border-radius:999px; border:1px solid var(--border-strong); background: var(--surface); font-size:18px; display:grid; place-items:center; color: var(--text); transition: background var(--dur) var(--ease), transform var(--dur) var(--ease); }
-.g-back:hover { background: color-mix(in srgb, var(--text) 6%, var(--surface)); }
-.g-back:active { transform: scale(.96); }
+/* back lives at the top of the tab rail now (see .app-back) */
 .g-title-center { text-align:center; font-weight:800; letter-spacing:-0.02em; font-size: clamp(16px, 4vw, 19px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; }
 .g-right { display:flex; gap:8px; align-items:center; justify-content: end; }
 .g-info { width:44px; height:44px; border-radius:999px; border:1px solid var(--border-strong); background: var(--surface); font-style:italic; font-weight:800; display:grid; place-items:center; color: var(--text); transition: background var(--dur) var(--ease), transform var(--dur) var(--ease); }
@@ -409,6 +402,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .app-layout.is-collapsed .app-tab-label { display: none; }
 .app-layout.is-collapsed .app-tab { justify-content: center; padding: 11px 6px; }
 .app-tab-toggle { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 12px; color: var(--text-3); }
+.app-back { background: color-mix(in srgb, var(--text) 5%, var(--surface)); margin-bottom: 6px; }
 .tab-panel { min-width: 0; }
 @media (max-width: 640px) {
   .app-layout { grid-template-columns: 136px minmax(0, 1fr); gap: 10px; }

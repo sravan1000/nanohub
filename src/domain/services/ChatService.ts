@@ -17,12 +17,6 @@ export class ChatService {
   deleteSession(id: string) { return this.repo.deleteSession(id) }
   clearAll() { return this.repo.clearAll() }
 
-  ensureFirstSession(): ChatSession {
-    const sessions = this.loadSessions()
-    if (sessions.length) return sessions[0]!
-    return this.repo.createSession('New chat')
-  }
-
   async sendInSession(sessionId: string, userText: string, notebook: JournalEntry[]): Promise<{ session: ChatSession; userMsg: ChatMessage; assistantMsg: ChatMessage; fallback: boolean }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)

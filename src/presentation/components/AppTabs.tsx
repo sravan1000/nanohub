@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
 
 export interface TabDef {
   id: string
@@ -14,16 +14,19 @@ interface Props {
   onChange: (id: string) => void
   ariaLabel: string
   storageId: string
+  onBack: () => void
   children: ReactNode
 }
 
-export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, children }: Props) {
+export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, onBack, children }: Props) {
   const reduced = useReducedMotion()
+  // Collapsed to icons by default; expanding persists per app.
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      return localStorage.getItem(`nano-hub:tabrail:${storageId}`) === '1'
+      const saved = localStorage.getItem(`nano-hub:tabrail:${storageId}`)
+      return saved === null ? true : saved === '1'
     } catch {
-      return false
+      return true
     }
   })
 
@@ -49,7 +52,18 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, c
 
   return (
     <div className={collapsed ? 'app-layout is-collapsed' : 'app-layout'}>
-      <div className="app-tabs" role="tablist" aria-label={ariaLabel}>
+      <div className="app-tabs">
+        <button
+          type="button"
+          className="app-tab app-back"
+          onClick={onBack}
+          aria-label="Back to nano hub"
+          title="Back to nano hub"
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
+          <span className="app-tab-label">back</span>
+        </button>
+        <div role="tablist" aria-label={ariaLabel} style={{ display: 'contents' }}>
         {tabs.map((t, i) => {
           const active = t.id === value
           const Icon = t.icon
@@ -74,6 +88,7 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, c
             </motion.button>
           )
         })}
+        </div>
         <button
           type="button"
           className="app-tab app-tab-toggle"

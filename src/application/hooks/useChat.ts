@@ -18,21 +18,14 @@ export function useChat() {
   const [fallbackNote, setFallbackNote] = useState(false)
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
-  // ensure we have at least one session
+  // No starter session is created — empty means empty until the user chats.
   useEffect(() => {
-    if (sessions.length === 0) {
-      try {
-        const { chatService } = getContainer()
-        const first = chatService.ensureFirstSession()
-        setSessions(chatService.loadSessions())
-        setActiveId(first.id)
-      } catch { /* noop */ }
-    } else if (!activeId) {
+    if (!activeId && sessions.length > 0) {
       setActiveId(sessions[0]!.id)
     }
   }, [sessions, activeId])
 
-  const active = sessions.find((s) => s.id === activeId) ?? sessions[0] ?? null
+  const active = activeId ? sessions.find((s) => s.id === activeId) ?? sessions[0] ?? null : null
   const messages = active?.messages ?? []
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, loading])
@@ -71,22 +64,25 @@ export function useChat() {
     const next = chatService.loadSessions()
     setSessions(next)
     if (activeId === id) setActiveId(next[0]?.id ?? null)
-    if (next.length === 0) {
-      const first = chatService.ensureFirstSession()
-      setSessions(chatService.loadSessions())
-      setActiveId(first.id)
-    }
   }, [activeId])
 
   const send = useCallback(async () => {
     const text = input.trim()
-    if (!text || loading || !activeId) return
+    if (!text || loading) return
     setError('')
     setLoading(true)
     try {
       const { chatService, journalRepo } = getContainer()
       const notebook = journalRepo.loadEntries()
-      const { session, fallback } = await chatService.sendInSession(activeId, text, notebook)
+      // First message creates its chat on demand — no blank starters.
+      let targetId = activeId
+      if (!targetId) {
+        const created = chatService.createSession('New chat')
+        setSessions(chatService.loadSessions())
+        setActiveId(created.id)
+        targetId = created.id
+      }
+      const { session, fallback } = await chatService.sendInSession(targetId, text, notebook)
       setSessions(chatService.loadSessions())
       setActiveId(session.id)
       setInput('')
