@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] A11Y-001: List rows are `role="button"` with nested `<a>` and `<button>` children — keyboard/screen-reader interaction is ambiguous.
+- [x] A11Y-001: List rows are `role="button"` with nested `<a>` and `<button>` children — keyboard/screen-reader interaction is ambiguous.
   - Problem: `NoteBook.tsx` `motion.article role="button" tabIndex={0}` wraps link and star/delete buttons; arrow-key tab navigation lands on the row, not the nested actions.
   - Solution: make the row a plain `<article>` and expose an explicit "open" target; keep nested buttons independently focusable.
   - User impact: Medium. Priority: High.
   - Validation: Tab reaches star, link, delete, and open separately; screen reader announces them distinctly.
-  - Status: Identified.
+  - Status: Verified. The row is now a plain `motion.article` (no `role`/`tabIndex`/wrapper click/Enter handler); opening is an explicit `open` button in the meta line with `aria-label="Open <title>"`, and star/delete/link stops being intercepted by a wrapper handler (dead `stopPropagation` calls removed). Verified: `bun test` (46 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-notebook-a11y001.mjs` (local preview build): row renders as plain `<article>` with no button role, Tab reaches Star/Delete/Open as distinct stops, and Open opens the detail view — 3/3 checks passed with screenshot `.context/notebook-a11y001-detail.png` read back. Committed and pushed.
 
 - [ ] A11Y-002: The detail view (`selected`) traps no focus and the `← all saved` button isn't announced as a back control when opened via keyboard.
   - Problem: opening a note via Enter moves no focus to the detail panel; closing via Escape does nothing.

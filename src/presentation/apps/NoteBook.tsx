@@ -323,32 +323,26 @@ export default function NoteBook({ onBack }: Props) {
                   initial={reduced ? false : { opacity: 1, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.15 }}
-                  onClick={() => openNote(e.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(ev) => { if (ev.key === 'Enter') openNote(e.id) }}
-                  aria-label={`Open ${e.title}`}
-                  style={{ cursor: 'pointer' }}
                 >
                   <div className="g-row-top">
                     <strong>{e.title}</strong>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button
                         className="g-x"
-                        onClick={(ev) => { ev.stopPropagation(); j.toggleStar(e.id) }}
+                        onClick={() => j.toggleStar(e.id)}
                         aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
                         aria-pressed={Boolean(e.starred)}
                         style={e.starred ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
                       >
                         <Star size={14} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
                       </button>
-                      <button className="g-x" onClick={(ev) => { ev.stopPropagation(); j.handleDelete(e.id) }} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
+                      <button className="g-x" onClick={() => j.handleDelete(e.id)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
                     </div>
                   </div>
                   {e.links.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       {e.links.map((url) => (
-                        <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}>
+                        <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer">
                           {hostnameOf(url)}
                         </a>
                       ))}
@@ -356,7 +350,7 @@ export default function NoteBook({ onBack }: Props) {
                   )}
                   {e.summary ? <p className="g-row-summary">{e.summary}</p> : <p className="g-row-body">{e.content}</p>}
                   <div className="g-row-meta">
-                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''} • open to edit
+                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''} • <button className="link" onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
                   </div>
                 </motion.article>
               ))}
