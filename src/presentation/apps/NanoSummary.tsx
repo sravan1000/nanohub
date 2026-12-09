@@ -424,7 +424,14 @@ export default function NanoSummary({ onBack }: Props) {
               {summary ? (
                 <div className="g-summary">
                   <strong>Summary (Nano)</strong>
-                  <p>{summary}</p>
+                  <label className="g-label" htmlFor="summary-edit">tweak before saving</label>
+                  <textarea
+                    id="summary-edit"
+                    value={summary}
+                    onChange={(e) => setSummary(e.target.value)}
+                    rows={4}
+                    className="g-input g-textarea summary-textarea"
+                  />
                 </div>
               ) : (
                 <p className="muted small" style={{ padding: '12px 4px' }}>Summarize will appear here. Nano runs locally — no cloud.</p>

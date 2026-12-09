@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: record 100 words, switch tabs, return — transcript intact; reload restores it.
   - Status: Verified. Added `ISummaryDraftRepository` (backed by `nano-hub:summary:draft:v1` in `LocalStorageSummaryDraftRepository`, exposed through `getContainer()` only); `NanoSummary` restores the draft on mount with a "draft restored" hint and debounce-autosaves transcript/summary/title, clearing when all are empty. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-prod001.mjs` (local preview build): type→draft stored, tab switches keep it, reload restores transcript+title with the hint — 5/5 checks passed with screenshot `.context/summary-prod001-restored.png` read back. Committed and pushed.
 
-- [ ] PROD-002: Let the user edit the summary before "Save to NoteBook" (currently read-only `g-summary`).
+- [x] PROD-002: Let the user edit the summary before "Save to NoteBook" (currently read-only `g-summary`).
   - Problem: `NanoSummary.tsx` renders the Nano summary as a `<p>`; a user who wants a tweak must re-save the raw transcript.
   - Solution: editable summary textarea that feeds `saveAsNotebook` when non-empty.
   - User impact: Medium. Priority: High.
   - Validation: summarize, edit the summary text, save; notebook holds the edited summary.
-  - Status: Identified.
+  - Status: Verified. The summary block now renders a labeled `tweak before saving` textarea bound to the `summary` state, so edits flow into `saveAsNotebook` (which already prefers a non-empty summary over the transcript slice). Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-prod002.mjs` (local preview build): summarize→editor appears, edit the text, save→saved snapshot carries the edited summary — 3/3 checks passed with screenshot `.context/summary-prod002-edit.png` read back. Committed and pushed.
 
 - [ ] PROD-003: Chunked summary for long transcripts (>~2000 words) that are currently sliced to 360 chars by the fallback.
   - Problem: `makeSummary` catch does `text.slice(0, 360)` — a 10k-word paste becomes a misleading head.
