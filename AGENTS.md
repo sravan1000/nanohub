@@ -75,7 +75,7 @@ Rebranded from Memory Journal. UI is minimal, link-first, no mood chips / word c
 
 ## 6. Verification — do it every change
 
-- Don't rely on `curl 200` alone. Run headless Chrome (`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless --screenshot=.context/x.png https://nanohub.vercel.app/#/day1`) and **read the PNGs back** (`muse.read_file` — image attach). Check home, `#/apps`, `#/day1` render separately and look crisp at 1280×900.
+- Don't rely on `curl 200` alone. Run headless Chrome (`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless --screenshot=.context/x.png https://nanohub-app.vercel.app/#/day1`) and **read the PNGs back** (`muse.read_file` — image attach). Check home, `#/apps`, `#/day1` render separately and look crisp at 1280×900.
 - For notebook flows, run the puppeteer-core harness at `/tmp/verify-notebook2.mjs` (or similar) covering title/link/note → summarize → save/clear/⌘S → ask/search/export/delete → back/explore/open-card. Fallback `Unable to create text session … service not running` is not a bug.
 - After renaming, search for stale strings: `grep -r "Memory Journal\|On-device\|Bun + TS\|NanoStatus\|on-device AI" src/presentation src/domain/entities/AppConfig.ts` — should be zero in user faces.
 
