@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: tests document the intended counts; a stats-tab change can't silently alter them.
   - Status: Identified.
 
-- [ ] TEST-005: Add a failure-path test for `createEntry` when the repo returns `ok: false` (storage full/blocked).
+- [x] TEST-005: Add a failure-path test for `createEntry` when the repo returns `ok: false` (storage full/blocked).
   - Problem: every `createEntry` test assumes success; `saveError` display (`Couldn't save`) has no regression cover.
   - Solution: `MemoryJournalRepo` fake with a `failNext` flag returning `ok: false`, asserting the hook surfaces `saveError`.
   - User impact: Medium. Priority: High.
   - Validation: failure test passes; a blocked store shows the alert instead of silent success.
-  - Status: Identified.
+  - Status: Verified. `MemoryJournalRepo` gained a one-shot `failNext` flag returning `ok: false`; the new failure test pins that `createEntry` surfaces `ok: false` + the repo error, persists nothing, and recovers on the next save — the service contract behind the hook's `Couldn't save` alert. Verified: `bun test` (42 pass) + `typecheck` + `build` green. Committed and pushed.

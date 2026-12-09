@@ -16,7 +16,12 @@ class MemoryJournalRepo implements IJournalRepository {
     this.entries = [...entries]
     return { ok: true }
   }
+  failNext = false
   addEntry(input: CreateJournalEntryInput): SaveResult<JournalEntry> {
+    if (this.failNext) {
+      this.failNext = false
+      return { entries: [...this.entries], result: { ok: false, error: 'store blocked' } }
+    }
     const entry = toJournalEntry(input)
     this.entries = [...this.entries, entry]
     return { data: entry, entries: [...this.entries], result: { ok: true } }
@@ -116,6 +121,26 @@ describe('JournalService — update/delete/filter', () => {
     expect(svc.filterEntries(all, 'beta').map((e) => e.title)).toEqual(['Beta note']) // title
     expect(svc.filterEntries(all, 'zzznothing')).toHaveLength(0)
     expect(repo.entries).toHaveLength(2) // filter is read-only
+  })
+})
+
+describe('JournalService.createEntry — storage failure path', () => {
+  test('repo ok:false surfaces ok:false + error and persists nothing', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    const seed = await svc.createEntry({ title: 'first', content: 'before failure' })
+    expect(seed.ok).toBe(true)
+    repo.failNext = true
+    const res = await svc.createEntry({ title: 'second', content: 'blocked write' })
+    expect(res.ok).toBe(false)
+    expect(res.error).toBe('store blocked')
+    // Nothing new persisted; the hook can surface saveError instead of a false success.
+    expect(svc.loadEntries()).toHaveLength(1)
+    expect(svc.loadEntries()[0]?.title).toBe('first')
+    // The flag is one-shot: the next save succeeds again.
+    const retry = await svc.createEntry({ title: 'third', content: 'after failure' })
+    expect(retry.ok).toBe(true)
+    expect(svc.loadEntries()).toHaveLength(2)
   })
 })
 
