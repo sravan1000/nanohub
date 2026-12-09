@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] ENG-001: `useJournal.handleSave` title fallback passes the literal string `Note ${date}` as `deriveAutoTitle`'s third arg, but `deriveAutoTitle` treats it as a raw fallback — a pasted link-only note with a bad URL can show the raw date string in the title.
+- [x] ENG-001: `useJournal.handleSave` title fallback passes the literal string `Note ${date}` as `deriveAutoTitle`'s third arg, but `deriveAutoTitle` treats it as a raw fallback — a pasted link-only note with a bad URL can show the raw date string in the title.
   - Problem: `useJournal.ts` line ~66 builds `` `Note ${new Date().toLocaleDateString()}` `` and `deriveAutoTitle` returns it verbatim; no test covers the malformed-URL path.
   - Solution: add a unit test for a malformed link + guard the fallback to title-case `Note`, and cover it in `JournalHelpers.test.ts`.
   - User impact: Low. Priority: High.
   - Validation: `bun test` covers malformed-URL title; hook no longer surfaces a locale string verbatim.
-  - Status: Identified.
+  - Status: Verified. `deriveAutoTitle` now strips a trailing locale-date pattern from the fallback (default included), so any unparseable-link/empty case titles `Note` instead of `"Note 12/9/2026"`. Updated the superseded date-title expectation and added a malformed-link (`https://exa mple.com`) pin in `JournalHelpers.test.ts`. The `handleSave` call site is unchanged and now always resolves to `Note` on this path. Verified: `bun test` (27 pass) + `typecheck` + `build` green. Committed and pushed.
 
 - [x] ENG-002: `handleExport` creates an anchor and clicks it without appending to the DOM — Firefox ignores unattached clicks, so export silently fails there.
   - Problem: `useJournal.ts` `handleExport` calls `a.click()` on a detached node with no `revokeObjectURL` guard for failure.

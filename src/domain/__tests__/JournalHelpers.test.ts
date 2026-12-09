@@ -61,7 +61,12 @@ describe('deriveAutoTitle', () => {
     expect(deriveAutoTitle('https://web.dev/x\nwhy nano is great', 'https://web.dev/x', 'Note 12/9')).toBe('why nano is great')
   })
 
-  test('no text and no link falls back to the date title', () => {
-    expect(deriveAutoTitle('', undefined, 'Note 12/9')).toBe('Note 12/9')
+  test('no text and no link falls back to Note, never a raw date string', () => {
+    expect(deriveAutoTitle('', undefined, 'Note 12/9')).toBe('Note')
+    expect(deriveAutoTitle('', undefined)).toBe('Note')
+  })
+
+  test('link-only note with a malformed link falls back to Note, not a date string', () => {
+    expect(deriveAutoTitle('https://exa mple.com', 'https://exa mple.com', 'Note 12/9')).toBe('Note')
   })
 })

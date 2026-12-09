@@ -44,7 +44,10 @@ export function firstUrlInText(text: string): string | null {
 
 /** Title made on save: a single short line, 5–8 words — never the summary. */
 export function deriveAutoTitle(content: string, link?: string, dateStr?: string): string {
-  const fallback = dateStr ?? `Note ${new Date().toLocaleDateString()}`
+  // Never surface a raw locale date string as the title (e.g. a link-only
+  // note with an unparseable URL would otherwise be titled "Note 12/9/2026").
+  const rawFallback = dateStr ?? `Note ${new Date().toLocaleDateString()}`
+  const fallback = rawFallback.replace(/\s*\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?$/, '').trim() || 'Note'
   let site = ''
   if (link?.trim()) {
     try {
