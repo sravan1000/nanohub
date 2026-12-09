@@ -25,6 +25,7 @@ export default function NanoChat({ onBack }: Props) {
   const [renameDraft, setRenameDraft] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
+  const [saveNoteError, setSaveNoteError] = useState('')
 
   // Cross-app handoff: Summary can send a saved note here to improve it.
   useEffect(() => {
@@ -59,13 +60,22 @@ export default function NanoChat({ onBack }: Props) {
   }
 
   // Keep good answers: save one straight into the notebook (auto-title).
+  // createEntry never throws on storage failure — it returns `ok: false` — so that
+  // must be checked explicitly, or a failed save would still flash a "saved" check.
   const saveAsNote = async (id: string, text: string) => {
     try {
       const { journalService } = getContainer()
-      await journalService.createEntry({ content: text, summary: '' })
+      const { ok, error } = await journalService.createEntry({ content: text, summary: '' })
+      if (!ok) {
+        setSaveNoteError(error ? `Couldn't save note: ${error}` : "Couldn't save note")
+        return
+      }
+      setSaveNoteError('')
       setSavedNoteId(id)
       window.setTimeout(() => setSavedNoteId(null), 2500)
-    } catch { /* storage full/blocked — user can still copy */ }
+    } catch (e) {
+      setSaveNoteError(`Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
 
   const lastSession = c.sessions[0] ?? null
@@ -193,6 +203,7 @@ export default function NanoChat({ onBack }: Props) {
             </div>
 
             {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error}</div>}
+            {saveNoteError && <div className="alert error" style={{ margin: '0 16px 8px' }}>{saveNoteError}</div>}
             {c.fallbackNote && c.messages.length > 0 && (
               <div className="chat-note">On-device Nano isn’t downloaded yet — answer is from local mirror so you can keep chatting.</div>
             )}

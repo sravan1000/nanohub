@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: rapid-fire copy on the same message replays the check animation.
   - Status: Identified.
 
-- [ ] UX-004: `saveAsNote` catches failure silently (`/* storage full/blocked */`), so the user thinks the note saved when it didn't.
+- [x] UX-004: `saveAsNote` catches failure silently (`/* storage full/blocked */`), so the user thinks the note saved when it didn't.
   - Problem: `NanoChat.tsx` `saveAsNote` swallows the error; the button just doesn't flip.
   - Solution: show an inline alert (`Couldn't save as note: …`) on failure.
   - User impact: Medium. Priority: High.
   - Validation: simulate a full store; saving as note shows an error, not silence.
-  - Status: Identified.
+  - Status: Verified. The real bug was worse than the comment implied: `createEntry` never throws on storage failure — it resolves `{ ok: false, error }` — so the old code ignored that return entirely and called `setSavedNoteId(id)` unconditionally, flashing a false "saved" checkmark even when nothing was persisted. Fixed by checking `ok`/`error` from `createEntry`'s result, only flashing the checkmark on success, and rendering a new `saveNoteError` `.alert.error` (alongside the existing `c.error` alert) on failure; the `catch` block now also reports unexpected thrown errors instead of swallowing them. Verified with a Puppeteer repro that scopes a broken `localStorage.setItem` to the journal key only (so chat sending itself still works), clicks "Save as note", and confirms `Couldn't save note: QuotaExceededError: simulated` renders with no false checkmark (screenshot captured). `bun test` (25 pass), `typecheck`, and `build` all green.
 
 - [ ] UX-005: Message timestamps use `toLocaleTimeString()` (time-only), so a 3-day-old chat reads identically to today's.
   - Problem: `NanoChat.tsx` chat bubbles and session meta both drop the date.
