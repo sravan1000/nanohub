@@ -64,7 +64,7 @@ export default function AppHelp({ app }: Props) {
                 <p className="muted">{app.why}</p>
                 <ul className="help-list-simple">
                   <li><strong>Private by design</strong> — nothing leaves this browser, stored only in localStorage.</li>
-                  <li><strong>On-device AI</strong> — Google Nano (Chrome Built-in) runs locally, no cloud, no API key.</li>
+                  <li><strong>Runs without a connection</strong> — your replies are generated right here in your browser, never sent to a server.</li>
                   <li>Free open model — no license, no key needed.</li>
                 </ul>
                 <p className="muted tiny">No account, no tracking. Tap ← to exit.</p>

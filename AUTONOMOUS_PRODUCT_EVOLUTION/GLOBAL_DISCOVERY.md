@@ -19,12 +19,18 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Solution: surface `status.message` from `INanoService.checkStatus()` on hover/tap of the fallback label in every app, with one shared fallback style.
   - User impact: Medium. Priority: Medium. Status: Identified.
 
-- [ ] GLOBAL-004: `AppHelp` copy says `On-device AI — Google Nano (Chrome Built-in)` while AGENTS.md forbids dev jargon (`On-device`, model names) in user faces; the modal is one of the few user-visible spots still carrying it.
+- [x] GLOBAL-004: `AppHelp` copy says `On-device AI — Google Nano (Chrome Built-in)` while AGENTS.md forbids dev jargon (`On-device`, model names) in user faces; the modal is one of the few user-visible spots still carrying it.
   - Problem: `AppHelp.tsx` help-list-simple leaks `On-device AI`, `Google Nano`, `Chrome Built-in`.
   - Solution: reword to the user-perspective voice used elsewhere (`today • made for you`, `quiet & private — stays on your device`) and grep-gate it in pre-push.
-  - User impact: Low. Priority: Medium. Status: Identified.
+  - User impact: Low. Priority: Medium.
+  - Status: Verified. Reworded the bullet to `**Runs without a connection** — your replies are generated right here in your browser, never sent to a server.`, removing `On-device`, `Google Nano`, and `Chrome Built-in` while keeping the same meaning (local, private, no cloud). Confirmed the pre-push grep (`grep -r "Memory Journal\|On-device\|Bun + TS\|NanoStatus" src/presentation/components/AppHelp.tsx`) now returns nothing for this file. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus a Puppeteer screenshot of the opened help modal in NoteBook confirming the new copy renders cleanly. Note: `src/presentation/apps/NanoChat.tsx` still has a separate `On-device Nano isn't downloaded yet…` fallback string — out of this task's scope (only `AppHelp.tsx` was identified here), tracked as new GLOBAL-006 below.
 
 - [ ] GLOBAL-005: `StatsPanel` bars are derived ad-hoc per app (notebook recomputes link/note ratios, chat recomputes longest/active, summary recomputes words/minutes) — no shared bar semantics, and summary's `words` bar (`words/10` capped at 100) saturates at 100 words.
   - Problem: each app divides by a different denominator, so bar percentages aren't comparable and summary's is meaningless above 100 words.
   - Solution: define one bar contract in `StatsPanel` (caller supplies 0–100 with a labeled denominator) and re-derive summary's bar from minutes-of-talk.
   - User impact: Low. Priority: Low. Status: Identified.
+
+- [ ] GLOBAL-006: `NanoChat.tsx`'s fallback note (`chat-note`, line ~208) reads `On-device Nano isn't downloaded yet — answer is from local mirror so you can keep chatting.` — the same banned `On-device` dev-jargon string GLOBAL-004 removed from `AppHelp.tsx`, still live and user-visible in the chat tab whenever Nano is unavailable.
+  - Problem: `grep -r "On-device" src/presentation` is not clean repo-wide even after GLOBAL-004; this is the one remaining user-visible hit.
+  - Solution: reword to the user-perspective voice (e.g. `Nano isn't ready yet — this answer is from your notebook so you can keep chatting.`), matching the fallback-label style used in notebook's `From your notes`.
+  - User impact: Low. Priority: Medium. Status: Identified.
