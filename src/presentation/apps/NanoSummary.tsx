@@ -50,10 +50,34 @@ export default function NanoSummary({ onBack }: Props) {
   const finalAccumRef = useRef('')
   const seenResultsRef = useRef(0)
   const lastFoldedRef = useRef(-1)
+  const pendingTextRef = useRef<string | null>(null)
+  const rafRef = useRef<number | null>(null)
+
+  // Coalesce interim setState bursts to one render per frame.
+  const scheduleTranscript = (text: string) => {
+    pendingTextRef.current = text
+    if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null
+        const t = pendingTextRef.current
+        pendingTextRef.current = null
+        if (t !== null) setTranscript(t)
+      })
+    }
+  }
+
+  const flushPending = () => {
+    if (rafRef.current !== null) { cancelAnimationFrame(rafRef.current); rafRef.current = null }
+    const t = pendingTextRef.current
+    pendingTextRef.current = null
+    if (t !== null) setTranscript(t)
+  }
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const stop = () => {
     const wasListening = listening
+    // Flush the last coalesced frame so Stop never drops captured words.
+    flushPending()
     wantListeningRef.current = false
     if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
     setRestarting(false)
@@ -68,6 +92,7 @@ export default function NanoSummary({ onBack }: Props) {
 
   useEffect(() => {
     return () => {
+      flushPending()
       wantListeningRef.current = false
       if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
       try { recRef.current?.stop() } catch { /* noop */ }
@@ -156,7 +181,7 @@ export default function NanoSummary({ onBack }: Props) {
           const r = results[i]
           if (!r.isFinal) interim = (r[0]?.transcript || '').trim()
         }
-        setTranscript(interim
+        scheduleTranscript(interim
           ? (finalAccumRef.current + ' ' + interim).trim()
           : finalAccumRef.current)
       }

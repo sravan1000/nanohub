@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: speaking through a 2000-word transcript doesn't jank while reading the top.
   - Status: Identified.
 
-- [ ] PERF-002: `onresult` rebuilds `${transcript} ${final} ${interim}` from a stale closure on every interim event — O(n²) over a long session.
+- [x] PERF-002: `onresult` rebuilds `${transcript} ${final} ${interim}` from a stale closure on every interim event — O(n²) over a long session.
   - Problem: each interim event re-concatenates the full transcript string.
   - Solution: accumulate `final` in a ref and set state from `finalRef.current + interim` once per frame.
   - User impact: Medium. Priority: High.
   - Validation: a 10-minute capture doesn't slow down linearly.
-  - Status: Identified.
+  - Status: Verified. The ref accumulation landed with UX-001; this change adds the once-per-frame half: interim `setTranscript` bursts now coalesce through a `requestAnimationFrame` queue (`scheduleTranscript`/`flushPending`), so long captures do at most one render per frame. `flushPending` runs on Stop and unmount so the coalesced tail frame is never dropped. Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-perf002.mjs` (local preview build): 30 back-to-back interim events end at the latest text (coalesced, not lost) and a final + immediate Stop still flushes `final answer` — checks passed. Committed and pushed.
 
 - [ ] PERF-003: `words`/`minutes` recompute `split(/\s+/)` over the entire transcript on every interim tick.
   - Problem: derived directly in render from the full string.
