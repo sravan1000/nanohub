@@ -262,13 +262,9 @@ export default function NanoChat({ onBack }: Props) {
                   <div
                     key={s.id}
                     className={`gpt-session ${active ? 'is-active' : ''}`}
-                    onClick={() => { c.selectSession(s.id); setTab('chat') }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { c.selectSession(s.id); setTab('chat') } }}
                   >
                     {renamingId === s.id ? (
-                      <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <div>
                         <input
                           value={renameDraft}
                           onChange={(e) => setRenameDraft(e.target.value)}
@@ -296,15 +292,22 @@ export default function NanoChat({ onBack }: Props) {
                         <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                           <button
                             className="gpt-del"
+                            aria-label={`Open ${s.title}`}
+                            onClick={() => { c.selectSession(s.id); setTab('chat') }}
+                          >
+                            Open
+                          </button>
+                          <button
+                            className="gpt-del"
                             aria-label={`Rename ${s.title}`}
-                            onClick={(e) => { e.stopPropagation(); setRenamingId(s.id); setRenameDraft(s.title) }}
+                            onClick={() => { setRenamingId(s.id); setRenameDraft(s.title) }}
                           >
                             <Pencil size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Rename
                           </button>
                           <button
                             className="gpt-del"
                             aria-label={`Delete ${s.title}`}
-                            onClick={(e) => { e.stopPropagation(); c.deleteSession(s.id) }}
+                            onClick={() => c.deleteSession(s.id)}
                           >
                             <Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Delete
                           </button>

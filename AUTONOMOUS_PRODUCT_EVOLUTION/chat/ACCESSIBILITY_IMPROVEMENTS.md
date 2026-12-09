@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: keyboard rename opens, Escape returns focus to the originating Rename button.
   - Status: Identified.
 
-- [ ] A11Y-003: Session rows are `role="button"` divs containing buttons (Rename/Delete) — same nested-interactive pattern as notebook rows.
+- [x] A11Y-003: Session rows are `role="button"` divs containing buttons (Rename/Delete) — same nested-interactive pattern as notebook rows.
   - Problem: `NanoChat.tsx` `gpt-session` div wraps rename/delete controls; Tab order and screen-reader roles are confused.
   - Solution: make the row a list item with an explicit "open" control; keep Rename/Delete independently focusable.
   - User impact: Medium. Priority: Medium.
   - Validation: Tab reaches open, rename, delete separately; screen reader announces them distinctly.
-  - Status: Identified.
+  - Status: Verified. The session row is now a plain div (no button role/tabIndex/click/Enter handler) with an explicit `Open` button (`aria-label="Open <title>"`) beside independently focusable Rename/Delete; dead `stopPropagation` interception removed. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-a11y003.mjs` (local preview build): plain div, Tab reaches Open/Rename/Delete distinctly, Open switches to the chat tab — 3/3 checks passed with screenshot `.context/chat-a11y003-open.png` read back. Committed and pushed.
 
 - [ ] A11Y-004: The send button's `disabled={!canSend}` plus `disabled={c.loading}` gives no reason for a keyboard user why it is greyed.
   - Problem: `NanoChat.tsx` `gpt-send` is the only send path and silently disabled when empty/loading.
