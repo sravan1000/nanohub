@@ -212,7 +212,14 @@ export default function NoteBook({ onBack }: Props) {
             </div>
 
             <div className="g-list">
-              {j.filtered.length === 0 && <p className="muted small" style={{ padding: '12px 4px' }}>No sources yet — add a link or note from the add tab.</p>}
+              {j.filtered.length === 0 && (
+                <div className="empty-state">
+                  <div className="empty-icon"><StickyNote size={22} aria-hidden="true" /></div>
+                  <p className="empty-title">nothing saved yet</p>
+                  <p className="empty-sub">drop a link or a few lines — you’ll find everything here.</p>
+                  <button className="g-btn g-btn-dark" onClick={() => setTab('add')}>add something</button>
+                </div>
+              )}
               {j.filtered.map((e) => (
                 <motion.article
                   key={e.id}

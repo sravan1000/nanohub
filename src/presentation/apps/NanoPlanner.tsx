@@ -102,7 +102,14 @@ export default function NanoPlanner({ onBack }: Props) {
             )}
             {p.error && <div className="alert error" style={{ marginBottom: 12 }}>{p.error}</div>}
             <div className="g-list">
-              {p.tasks.length === 0 && <p className="muted small" style={{ padding: 8 }}>No tasks yet — add one or ask Nano to suggest from your notebook.</p>}
+              {p.tasks.length === 0 && (
+                <div className="empty-state">
+                  <div className="empty-icon"><ListTodo size={22} aria-hidden="true" /></div>
+                  <p className="empty-title">nothing planned yet</p>
+                  <p className="empty-sub">add one small task, or let nano suggest from what you saved.</p>
+                  <button className="g-btn g-btn-dark" onClick={() => setTab('add')}>add a task</button>
+                </div>
+              )}
               {p.tasks.map((t) => (
                 <motion.article
                   key={t.id}

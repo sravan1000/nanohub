@@ -138,7 +138,7 @@ export default function NanoAgent({ onBack }: Props) {
                 <span>{active ? active.status : 'idle'}</span>
               </div>
               {active ? (
-                <ol className="agent-steps">
+                <ol className={a.busy ? 'agent-steps is-running' : 'agent-steps'}>
                   {active.steps.map((s, i) => (
                     <li key={s.id} className={`agent-step agent-${s.type}`}>
                       <div className="agent-step-head"><span>Step {i + 1} • {s.type}</span><span className="muted tiny">{new Date(s.createdAt).toLocaleTimeString()}</span></div>

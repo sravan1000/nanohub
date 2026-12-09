@@ -145,7 +145,7 @@ export default function NanoChat({ onBack }: Props) {
                 <div className="chat-row assistant">
                   <div className="chat-bubble assistant">
                     <div className="chat-bubble-label">Nano Chat</div>
-                    <p className="typing">Thinking on-device…</p>
+                    <p className="typing">Thinking on-device<span className="typing-dots"><span /><span /><span /></span></p>
                   </div>
                 </div>
               )}

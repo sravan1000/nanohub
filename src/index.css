@@ -382,6 +382,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .g-row-btn { cursor:pointer; text-align:left; width:100%; background: var(--surface); font: inherit; color: inherit; }
 .g-row-btn.is-active { background: var(--accent-soft); border-color: var(--accent); }
 .agent-steps { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px; }
+.agent-steps.is-running li:last-child { animation: step-pulse 1.4s var(--ease) infinite; }
+@keyframes step-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 .agent-step { border:1px solid var(--border); border-radius:12px; padding:12px; background: var(--surface); }
 .agent-plan { background: var(--bg); }
 .agent-act { background: var(--accent-soft); border-color: var(--accent-soft-border); }
@@ -398,6 +400,15 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .summary-grid { grid-template-columns:1fr; }
 @media (min-width: 960px) { .summary-grid { grid-template-columns: 1.1fr 0.9fr; } }
 .summary-textarea { min-height: 200px; background: var(--surface); }
+.typing-dots { display: inline-flex; gap: 3px; }
+.typing-dots span { width: 6px; height: 6px; border-radius: 999px; background: var(--text-3); animation: dot-pulse 1.2s var(--ease) infinite; }
+.typing-dots span:nth-child(2) { animation-delay: .2s; }
+.typing-dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes dot-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.empty-state { text-align: center; padding: 28px 16px 20px; }
+.empty-icon { width: 48px; height: 48px; margin: 0 auto 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; display: grid; place-items: center; color: var(--text-3); }
+.empty-title { font-size: 15px; font-weight: 700; margin: 0 0 6px; }
+.empty-sub { font-size: 13px; color: var(--text-3); line-height: 1.55; margin: 0 auto 16px; max-width: 380px; }
 @media (min-width: 720px) { .summary-textarea { min-height: 240px; } }
 
 /* — NanoStatus (kept for in-app use, never on hub home) — */
