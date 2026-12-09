@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
+import AppTabs from '../components/AppTabs'
+import PlayerCard from '../components/PlayerCard'
+import RewardToast from '../components/RewardToast'
+import StatsPanel from '../components/StatsPanel'
+import { useGamification } from '../../application/hooks/useGamification'
 import { getContainer } from '../../application/container'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Mic, Square } from 'lucide-react'
@@ -16,9 +21,13 @@ interface Props {
   onBack: () => void
 }
 
+type Tab = 'record' | 'review' | 'stats'
+
 export default function NanoSummary({ onBack }: Props) {
   const reduced = useReducedMotion()
+  const gain = useGamification()
   const appInfo = APPS.find((a) => a.id === 'summary')!
+  const [tab, setTab] = useState<Tab>('record')
   const [listening, setListening] = useState(false)
   const [transcript, setTranscript] = useState('')
   const [summary, setSummary] = useState('')
@@ -119,6 +128,7 @@ export default function NanoSummary({ onBack }: Props) {
         content: transcript.trim(),
         summary: summary.trim() || transcript.trim().slice(0, 200),
       })
+      gain.award({ xp: 15, achievement: 'first-summary', questId: 'q-listen', summarySave: true })
       setSavedAt(title)
       // keep transcript, but update UI: we reuse entries load via refresh? For simplicity we show toast text
       setNotesTitle('')
@@ -129,6 +139,8 @@ export default function NanoSummary({ onBack }: Props) {
   const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedAt(null) }
   const summarizeNow = () => { void makeSummary(transcript) }
 
+  const words = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
+
   return (
     <motion.div
       className="g-notebook"
@@ -138,80 +150,128 @@ export default function NanoSummary({ onBack }: Props) {
     >
       <div className="g-appbar g-appbar-centered">
         <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
-        <div className="g-title-center">Nano Summary</div>
+        <div className="g-title-center">{appInfo.title}</div>
         <div className="g-right"><AppHelp app={appInfo} /></div>
       </div>
 
       <div className="g-hero">
-        <h1>Talk. It becomes notes.</h1>
-        <p>Press Start, speak or play a meeting. Transcript stays live — Nano keeps a short summary. Save once to NoteBook.</p>
-
-        <div className="summary-controls">
-          {!listening ? (
-            <button className="g-ask-btn" onClick={() => void start()} disabled={!supported}><Mic size={16} aria-hidden="true" style={{ verticalAlign: -3, marginRight: 6 }} /> Start listening</button>
-          ) : (
-            <button className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop</button>
-          )}
-          <span className="pill pill-soft"><span aria-hidden="true">{listening ? '●' : '○'}</span> {listening ? 'live' : 'idle'}</span>
-          {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
-        </div>
-
-        <div className="g-chips">
-          <button className="g-chip" onClick={() => setNotesTitle('Team standup')}>standup</button>
-          <button className="g-chip" onClick={() => setNotesTitle('Idea capture')}>idea capture</button>
-          <button className="g-chip" onClick={() => setNotesTitle('Quick 1:1')}>1:1</button>
-        </div>
-        {error && <div className="alert error" style={{ marginTop: 12 }}>{error}</div>}
+        <h1>talk. it becomes notes.</h1>
+        <p>press start, speak, then save once to notebook.</p>
       </div>
 
-      <div className="g-grid summary-grid">
-        <div className="g-panel">
-          <div className="g-panel-head">
-            <h2>Transcript</h2>
-            <span>{transcript ? `${transcript.trim().split(/\s+/).length} words` : 'paste or speak'}</span>
-          </div>
-          <textarea
-            value={transcript}
-            onChange={(e) => setTranscript(e.target.value)}
-            rows={9}
-            placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
-            className="g-input g-textarea summary-textarea"
-          />
-          <div className="g-actions">
-            <button className="g-btn g-btn-light" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
-              {busy ? 'Summarizing…' : 'Summarize'}
-            </button>
-            <button className="g-btn g-btn-text" onClick={clear} disabled={!transcript}>Clear</button>
-          </div>
-        </div>
+      <PlayerCard profile={gain.profile} progress={gain.progress} app="summary" />
 
-        <div className="g-panel">
-          <div className="g-panel-head">
-            <h2>Notes + summary</h2>
-            <span>nano on-device</span>
-          </div>
+      <AppTabs
+        ariaLabel="summary sections"
+        value={tab}
+        onChange={(id) => setTab(id as Tab)}
+        tabs={[
+          { id: 'record', label: 'record' },
+          { id: 'review', label: 'review' },
+          { id: 'stats', label: 'stats' },
+        ]}
+      />
 
-          <label className="g-label">save as note title</label>
-          <input value={notesTitle} onChange={(e) => setNotesTitle(e.target.value)} placeholder="e.g. Standup — Dec 8" className="g-input" />
-
-          {summary ? (
-            <div className="g-summary">
-              <strong>Summary (Nano)</strong>
-              <p>{summary}</p>
+      {tab === 'record' && (
+        <div className="tab-panel" role="tabpanel">
+          <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
+            <div className="g-panel-head">
+              <h2>Record</h2>
+              <span>speak or paste later</span>
             </div>
-          ) : (
-            <p className="muted small" style={{ padding: '12px 4px' }}>Summarize will appear here. Nano runs locally — no cloud.</p>
-          )}
+            <div className="summary-controls">
+              {!listening ? (
+                <button className="g-ask-btn" onClick={() => void start()} disabled={!supported}><Mic size={16} aria-hidden="true" style={{ verticalAlign: -3, marginRight: 6 }} /> Start listening</button>
+              ) : (
+                <button className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop</button>
+              )}
+              <span className="pill pill-soft"><span aria-hidden="true">{listening ? '●' : '○'}</span> {listening ? 'live' : 'idle'}</span>
+              {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
+            </div>
 
-          <div className="g-actions">
-            <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
-              Save to NoteBook
-            </button>
+            <div className="g-chips">
+              <button className="g-chip" onClick={() => setNotesTitle('Team standup')}>standup</button>
+              <button className="g-chip" onClick={() => setNotesTitle('Idea capture')}>idea capture</button>
+              <button className="g-chip" onClick={() => setNotesTitle('Quick 1:1')}>1:1</button>
+            </div>
+            {error && <div className="alert error" style={{ marginTop: 12 }}>{error}</div>}
+            {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}>{words} words captured</p>}
+            <p className="muted tiny center">private — mic, transcript, and summary stay in this browser.</p>
           </div>
-          {savedAt && <p className="muted tiny" style={{ marginTop: 8 }}>✓ Saved “{savedAt}” — open NoteBook to see it.</p>}
-          <p className="muted tiny" style={{ marginTop: 10 }}>Private — mic, transcript, and summary stay in this browser.</p>
         </div>
-      </div>
+      )}
+
+      {tab === 'review' && (
+        <div className="tab-panel" role="tabpanel">
+          <div className="g-grid summary-grid" style={{ marginTop: 0 }}>
+            <div className="g-panel">
+              <div className="g-panel-head">
+                <h2>Transcript</h2>
+                <span>{transcript ? `${words} words` : 'paste or speak'}</span>
+              </div>
+              <textarea
+                value={transcript}
+                onChange={(e) => setTranscript(e.target.value)}
+                rows={9}
+                placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
+                className="g-input g-textarea summary-textarea"
+              />
+              <div className="g-actions">
+                <button className="g-btn g-btn-light" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
+                  {busy ? 'Summarizing…' : 'Summarize'}
+                </button>
+                <button className="g-btn g-btn-text" onClick={clear} disabled={!transcript}>Clear</button>
+              </div>
+            </div>
+
+            <div className="g-panel">
+              <div className="g-panel-head">
+                <h2>Notes + summary</h2>
+                <span>nano on-device</span>
+              </div>
+
+              <label className="g-label">save as note title</label>
+              <input value={notesTitle} onChange={(e) => setNotesTitle(e.target.value)} placeholder="e.g. Standup — Dec 8" className="g-input" />
+
+              {summary ? (
+                <div className="g-summary">
+                  <strong>Summary (Nano)</strong>
+                  <p>{summary}</p>
+                </div>
+              ) : (
+                <p className="muted small" style={{ padding: '12px 4px' }}>Summarize will appear here. Nano runs locally — no cloud.</p>
+              )}
+
+              <div className="g-actions">
+                <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
+                  Save to NoteBook
+                </button>
+              </div>
+              {savedAt && <p className="muted tiny" style={{ marginTop: 8 }}>✓ Saved “{savedAt}” — open NoteBook to see it.</p>}
+              <p className="muted tiny" style={{ marginTop: 10 }}>Private — mic, transcript, and summary stay in this browser.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'stats' && (
+        <div className="tab-panel" role="tabpanel">
+          <StatsPanel
+            stats={[
+              { label: 'saved listens', value: gain.profile.summarySaves },
+              { label: 'words now', value: words },
+              { label: 'day streak', value: gain.profile.streak },
+              { label: 'level', value: gain.progress.level },
+            ]}
+            bars={gain.profile.summarySaves ? [
+              { label: 'saves', pct: Math.min(100, gain.profile.summarySaves * 10) },
+            ] : []}
+            note="saving a listen to notebook earns +15 xp — talk, review, save"
+          />
+        </div>
+      )}
+
+      <RewardToast event={gain.event} onDismiss={gain.dismissEvent} />
     </motion.div>
   )
 }

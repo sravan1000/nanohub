@@ -13,12 +13,16 @@ Single source of truth for every agent working here. Read first, then follow. If
 **Explore (`#/apps`)** — only reached via `explore apps` or `apps` nav. Shows `your apps` grid (7 cards). Today card says `TODAY` + `open →`, soon says `SOON` + `tap ⓘ to learn more`. Header is `your apps / start with today. more arrive slowly.` — nothing about build, deploy, or stack. Back is `← back`.
 
 **App view (`#/day1`)** — completely standalone branded app. **No `nano hub` wordmark, no home/apps nav pills.** Only:
-- Appbar: `← | ▣ Local Notebook LLM | i` (back exits to hub, `i` at top-right opens `AppHelp` modal)
+- Appbar: `← | ▣ Local Notebook LLM | i` (back exits to hub, `i` at top-right opens `AppHelp` modal) — sticky at the real top with a solid bg, never translucent (ghost-text bug).
 - Title `clip anything. ask later.` + one-line sub (`save a link or a few lines…`)
-- The notebook itself. No hub footer, no `day 01 • live • Gemini Nano on-device` tag, no `via Gemini Nano` labels in the UI chrome.
+- Player card (game HUD): `lvl N` badge + XP bar + day streak + today's quest chip. Apps only — never on hub.
+- Tabs (`AppTabs`, local state only, no new routes): one job per screen. NoteBook `add/notes/ask/stats`, Chat `chat/chats/stats`, Planner `today/add/ideas/stats`, Agent `goal/runs/stats`, Summary `record/review/stats`. Every app has a `stats` tab (counts + bars, derived from existing data).
+- The active tab's content only. No hub footer, no `day 01 • live • Gemini Nano on-device` tag, no `via Gemini Nano` labels in the UI chrome.
 - Each future app (`Day N`) must follow same: hide hub header when `view === dayN`, show only its own app brand, and expose a single `←` that `onBack` to hub.
 
-**Language:** Lowercase microcopy, 16px/14px, no shouts, no emoji as icons (allowed: `◈ ▣ ⌂ ◷ ◎`). Icons are single glyphs in `AppConfig.icon`.
+**Language:** Lowercase microcopy, 16px/14px, no shouts, no emoji as icons (allowed: `◈ ▣ ⌂ ◷ ◎`). Icons are single glyphs in `AppConfig.icon`, rendered via lucide in `AppIcon`.
+
+**Gamification (game look, NOT coins):** XP + levels + quests + streaks + achievements as UI language. No currency, no shop, no rewards economy. XP: save/task-done +10, chat +5, agent run/summary save +15. Daily quests (one per app), 3-day streak milestone, one-time achievements. Core lives in `domain/entities/Gamification.ts` (pure) → `IGamificationRepository` → `LocalStorageGamificationRepository` → `useGamification` hook (award → toast via `RewardToast`). Hub never shows XP/stats.
 
 ## 2. Navigation — the button that looked broken
 
@@ -61,7 +65,8 @@ Rebranded from Memory Journal. UI is minimal, link-first, no mood chips / word c
 - `summarize` merges `link + content`; fallback when Nano service not running is slice (visible as plain summary, not error).
 - `save note` (`⌘S`) → `StorageResult { ok, error? }` — on failure show `.alert.error` visibly, never silence (browser spec). `clear` empties inputs. `export` downloads `notebook-YYYY-MM-DD.json`.
 - `ask your notebook` + `ask Nano` — `NanoAdapter.askMemory` builds `context` with `[link: …]` per note, prompt says `Answer ONLY using these notes/links … "Not in your notebook"`; if Nano `unsupported/unavailable` or `service not running`, `keywordSearch` answers from notes/links (this is expected in headless CI).
-- `notes (n)` list: search input filters `title+content+summary+link`, `×` per row deletes, `clear all` confirm.
+- `notes (n)` list: search input filters `title+content+summary+link`, `×` per row deletes, `clear all` confirm. Jobs live on tabs now: `add` (form + ⌘S) / `notes` (list + export) / `ask` / `stats` (`useJournal().stats`: total/words/days + links-vs-notes bars).
+- Save earns +10 xp (`q-note` quest, `first-note`/`ten-notes` achievements) via `useGamification().award` when `entries.length` grows.
 - `ⓘ` at top-right uses `AppHelp` + `AppConfig` — `grep` that copy stays human (`today • made for you`, `quiet & private — stays on your device`) and never leaks code paths.
 
 ## 5. How to add Day 2+ (Bun-first)

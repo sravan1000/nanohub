@@ -403,6 +403,69 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .help-details { margin-top: 10px; font-size: 13px; }
 .help-body { padding: 10px 12px; background: var(--bg); border:1px solid var(--border); border-radius: 10px; margin-top: 8px; line-height: 1.55; }
 
+/* — Player card (game HUD, apps only — never on hub) — */
+.player-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: 12px 14px; margin: 2px 0 12px; box-shadow: var(--shadow-sm);
+}
+.player-level { display: flex; align-items: center; gap: 8px; }
+.lvl-badge {
+  background: var(--text); color: var(--surface); font-weight: 800; font-size: 13px;
+  padding: 4px 10px; border-radius: 999px; letter-spacing: -0.01em;
+}
+.xp-bar { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); margin-top: 10px; overflow: hidden; }
+.xp-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 400ms var(--ease); min-width: 3%; }
+.player-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.streak, .quest-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  border: 1px solid var(--border); background: var(--bg); border-radius: 999px; padding: 6px 10px;
+}
+.quest-chip.is-done { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--text); }
+
+/* — App tabs (segmented, one job per screen) — */
+.app-tabs {
+  display: flex; gap: 4px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+  margin: 0 0 14px; overflow-x: auto; scrollbar-width: none;
+}
+.app-tabs::-webkit-scrollbar { display: none; }
+.app-tab {
+  flex: 1 0 auto; border: 1px solid transparent; background: transparent; border-radius: 999px;
+  padding: 10px 16px; font-size: 13px; font-weight: 600; color: var(--text-2);
+  min-height: 44px; white-space: nowrap; transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.app-tab:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.app-tab.is-active { background: var(--text); color: var(--surface); }
+.tab-panel { min-width: 0; }
+@media (min-width: 720px) { .app-tabs { max-width: 520px; margin: 0 auto 16px; } }
+
+/* — Reward toast (level up / quest / achievement) — */
+.reward-toast {
+  position: fixed; left: 50%; translate: -50% 0;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 60; display: flex; align-items: center; gap: 8px;
+  background: var(--text); color: var(--surface);
+  padding: 12px 18px; border-radius: 999px; box-shadow: var(--shadow-lg);
+  font-size: 13px; max-width: min(92vw, 420px); text-align: center;
+}
+.reward-toast .toast-title { font-weight: 800; }
+.reward-toast .toast-detail { opacity: .75; }
+
+/* — Stats (analytics tab) — */
+.stats-panel { max-width: 760px; margin: 0 auto; }
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 720px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; }
+.stat-value { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.stat-label { font-size: 12px; font-weight: 600; color: var(--text-2); margin-top: 4px; }
+.stats-bars { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: 90px 1fr 44px; gap: 10px; align-items: center; font-size: 12px; }
+.bar-label { font-weight: 600; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.bar-pct { text-align: right; }
+
 /* — Reduced motion: keep all motion subtle and opt-out friendly — */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
