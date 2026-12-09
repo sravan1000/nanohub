@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] TEST-001: Add service tests for `updateEntry`, `deleteEntry`, and `filterEntries` (including link search and case-insensitivity).
+- [x] TEST-001: Add service tests for `updateEntry`, `deleteEntry`, and `filterEntries` (including link search and case-insensitivity).
   - Problem: `JournalService.test.ts` covers only `createEntry`; `filterEntries` is user-visible on every keystroke and has no regression net.
   - Solution: mirror the `MemoryJournalRepo` pattern already in the file; assert filter matches title/content/summary/links and is case-insensitive.
   - User impact: Medium. Priority: High.
   - Validation: `bun test` passes with new filter/update/delete cases.
-  - Status: Identified.
+  - Status: Verified. Added a `JournalService — update/delete/filter` block (3 tests): update patches only the target row, delete removes only the target row, filter matches title/content/summary/links case-insensitively, is read-only, and returns everything for an empty query. Verified: `bun test` (36 pass) + `typecheck` + `build` green. Committed and pushed.
 
 - [x] TEST-002: Add a hash-router test for the three real app routes (`#/notebook`, `#/chat`, `#/summary`) plus unknown-hash fallback.
   - Problem: `router.test.ts` only proves `home`/`#/apps`/`#/day1`; the shipped codebase routes `notebook`/`chat`/`summary`, so a route rename would break silently.

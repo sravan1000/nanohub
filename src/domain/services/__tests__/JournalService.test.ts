@@ -78,6 +78,47 @@ class EchoNano implements INanoService {
 
 const LONG = 'my note about the article '.repeat(4) // > 80 chars
 
+describe('JournalService — update/delete/filter', () => {
+  const seed = () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    svc.createEntry({ title: 'Alpha note', content: 'about cats', links: ['https://example.com/cats'], summary: 'feline' })
+    svc.createEntry({ title: 'Beta note', content: 'about dogs', links: [], summary: '' })
+    return { svc, repo }
+  }
+
+  test('updateEntry patches only the target row', () => {
+    const { svc } = seed()
+    const before = svc.loadEntries()
+    const target = before.find((e) => e.title === 'Alpha note')!
+    const { entries, ok } = svc.updateEntry(target.id, { starred: true })
+    expect(ok).toBe(true)
+    expect(entries.find((e) => e.id === target.id)?.starred).toBe(true)
+    expect(entries.find((e) => e.title === 'Beta note')?.starred).toBeFalsy()
+    expect(entries).toHaveLength(2)
+  })
+
+  test('deleteEntry removes only the target row', () => {
+    const { svc } = seed()
+    const target = svc.loadEntries().find((e) => e.title === 'Alpha note')!
+    const { entries, ok } = svc.deleteEntry(target.id)
+    expect(ok).toBe(true)
+    expect(entries.map((e) => e.title)).toEqual(['Beta note'])
+  })
+
+  test('filterEntries matches title/content/summary/links, case-insensitive', () => {
+    const { svc, repo } = seed()
+    const all = svc.loadEntries()
+    expect(svc.filterEntries(all, '')).toHaveLength(2)
+    expect(svc.filterEntries(all, 'CATS').map((e) => e.title)).toEqual(['Alpha note']) // content, case-insensitive
+    expect(svc.filterEntries(all, 'feline').map((e) => e.title)).toEqual(['Alpha note']) // summary
+    expect(svc.filterEntries(all, 'example.com').map((e) => e.title)).toEqual(['Alpha note']) // link
+    expect(svc.filterEntries(all, 'beta').map((e) => e.title)).toEqual(['Beta note']) // title
+    expect(svc.filterEntries(all, 'zzznothing')).toHaveLength(0)
+    expect(repo.entries).toHaveLength(2) // filter is read-only
+  })
+})
+
 describe('JournalService.createEntry — link + note summarized together', () => {
   test('auto-summary includes the link AND the note text', async () => {
     const nano = new EchoNano()
