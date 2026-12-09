@@ -1,6 +1,8 @@
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import { usePlanner } from '../../application/hooks/usePlanner'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -8,6 +10,7 @@ interface Props {
 
 export default function NanoPlanner({ onBack }: Props) {
   const p = usePlanner()
+  const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'planner')!
   const canAdd = p.title.trim()
 
@@ -18,7 +21,12 @@ export default function NanoPlanner({ onBack }: Props) {
   }
 
   return (
-    <div className="g-notebook">
+    <motion.div
+      className="g-notebook"
+      initial={reduced ? false : { opacity: 1, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+    >
       <div className="g-appbar g-appbar-centered">
         <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
         <div className="g-title-center">Nano Planner</div>
@@ -64,7 +72,20 @@ export default function NanoPlanner({ onBack }: Props) {
           <div className="g-list">
             {p.tasks.length === 0 && <p className="muted small" style={{ padding: 8 }}>No tasks yet — add one or ask Nano to suggest from your notebook.</p>}
             {p.tasks.map((t) => (
-              <article key={t.id} className={`g-row planner-row status-${t.status}`} onClick={() => p.cycle(t.id)}>
+              <motion.article
+                key={t.id}
+                className={`g-row planner-row status-${t.status}`}
+                onClick={() => p.cycle(t.id)}
+                layout={!reduced}
+                initial={reduced ? false : { opacity: 1, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.15 }}
+                whileTap={reduced ? undefined : { scale: 0.99 }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter') p.cycle(t.id) }}
+                aria-label={`${t.title}, ${t.status}, ${t.priority}. Tap to advance.`}
+              >
                 <div className="planner-row-main">
                   <span className={`planner-dot dot-${t.priority}`} title={t.priority} />
                   <div className="flex-1">
@@ -72,9 +93,9 @@ export default function NanoPlanner({ onBack }: Props) {
                     {t.note && <p className="muted small" style={{ margin: '4px 0 0' }}>{t.note}</p>}
                     <div className="g-row-meta">{t.status} • {t.priority}</div>
                   </div>
-                  <button className="g-x" onClick={(e) => { e.stopPropagation(); p.remove(t.id) }} aria-label="Remove">×</button>
+                  <button className="g-x" onClick={(e) => { e.stopPropagation(); p.remove(t.id) }} aria-label="Remove"><Trash2 size={14} aria-hidden="true" /></button>
                 </div>
-              </article>
+              </motion.article>
             ))}
           </div>
           {p.tasks.length > 0 && (
@@ -99,6 +120,6 @@ export default function NanoPlanner({ onBack }: Props) {
           <p className="muted tiny" style={{ marginTop: 12 }}>Private — runs locally via Gemini Nano • free, no key.</p>
         </div>
       </div>
-    </div>
+    </motion.div>
   )
 }

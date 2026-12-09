@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import { getContainer } from '../../application/container'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Mic, Square } from 'lucide-react'
 
 declare global {
   interface Window {
@@ -15,6 +17,7 @@ interface Props {
 }
 
 export default function NanoSummary({ onBack }: Props) {
+  const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'summary')!
   const [listening, setListening] = useState(false)
   const [transcript, setTranscript] = useState('')
@@ -127,7 +130,12 @@ export default function NanoSummary({ onBack }: Props) {
   const summarizeNow = () => { void makeSummary(transcript) }
 
   return (
-    <div className="g-notebook">
+    <motion.div
+      className="g-notebook"
+      initial={reduced ? false : { opacity: 1, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+    >
       <div className="g-appbar g-appbar-centered">
         <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
         <div className="g-title-center">Nano Summary</div>
@@ -140,11 +148,11 @@ export default function NanoSummary({ onBack }: Props) {
 
         <div className="summary-controls">
           {!listening ? (
-            <button className="g-ask-btn" onClick={() => void start()} disabled={!supported}>● Start listening</button>
+            <button className="g-ask-btn" onClick={() => void start()} disabled={!supported}><Mic size={16} aria-hidden="true" style={{ verticalAlign: -3, marginRight: 6 }} /> Start listening</button>
           ) : (
-            <button className="g-ask-btn g-ask-btn-danger" onClick={stop}>■ Stop</button>
+            <button className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop</button>
           )}
-          <span className="pill pill-soft">{listening ? '● live' : 'idle'}</span>
+          <span className="pill pill-soft"><span aria-hidden="true">{listening ? '●' : '○'}</span> {listening ? 'live' : 'idle'}</span>
           {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
         </div>
 
@@ -204,6 +212,6 @@ export default function NanoSummary({ onBack }: Props) {
           <p className="muted tiny" style={{ marginTop: 10 }}>Private — mic, transcript, and summary stay in this browser.</p>
         </div>
       </div>
-    </div>
+    </motion.div>
   )
 }

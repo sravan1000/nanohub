@@ -2,6 +2,8 @@ import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useEffect, useRef } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowUpRight, Link2, NotebookPen, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -9,6 +11,7 @@ interface Props {
 
 export default function NoteBook({ onBack }: Props) {
   const j = useJournal()
+  const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'notebook')!
   const linkRef = useRef<HTMLInputElement | null>(null)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
@@ -37,7 +40,12 @@ export default function NoteBook({ onBack }: Props) {
   }
 
   return (
-    <div className="g-notebook">
+    <motion.div
+      className="g-notebook"
+      initial={reduced ? false : { opacity: 1, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+    >
       <div className="g-appbar g-appbar-centered">
         <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
         <div className="g-title-center">Nano NoteBook</div>
@@ -85,15 +93,15 @@ export default function NoteBook({ onBack }: Props) {
           </div>
 
           <div className="g-quick">
-            <button className="g-quick-btn" onClick={quickAddLink}>
-              <span className="g-quick-ico">↗</span>
+            <button className="g-quick-btn" onClick={quickAddLink} type="button">
+              <span className="g-quick-ico"><ArrowUpRight size={15} aria-hidden="true" /></span>
               <span>
                 <strong>Add link</strong>
                 <span className="muted tiny">paste a URL</span>
               </span>
             </button>
-            <button className="g-quick-btn" onClick={quickAddNote}>
-              <span className="g-quick-ico">✎</span>
+            <button className="g-quick-btn" onClick={quickAddNote} type="button">
+              <span className="g-quick-ico"><NotebookPen size={15} aria-hidden="true" /></span>
               <span>
                 <strong>Add note</strong>
                 <span className="muted tiny">write a thought</span>
@@ -108,7 +116,7 @@ export default function NoteBook({ onBack }: Props) {
 
           <label className="g-label">link</label>
           <div className="g-link-row">
-            <span className="g-link-ico">🔗</span>
+            <span className="g-link-ico"><Link2 size={14} aria-hidden="true" /></span>
             <input
               ref={linkRef}
               value={j.link}
@@ -166,10 +174,17 @@ export default function NoteBook({ onBack }: Props) {
           <div className="g-list">
             {j.filtered.length === 0 && <p className="muted small" style={{ padding: '12px 4px' }}>No sources yet — add a link or note on the left.</p>}
             {j.filtered.map((e) => (
-              <article key={e.id} className="g-row">
+              <motion.article
+                key={e.id}
+                className="g-row"
+                layout={!reduced}
+                initial={reduced ? false : { opacity: 1, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.15 }}
+              >
                 <div className="g-row-top">
                   <strong>{e.title}</strong>
-                  <button className="g-x" onClick={() => j.handleDelete(e.id)} aria-label={`Delete ${e.title}`}>×</button>
+                  <button className="g-x" onClick={() => j.handleDelete(e.id)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
                 </div>
                 {e.link && (
                   <a className="g-link" href={e.link} target="_blank" rel="noreferrer">
@@ -178,13 +193,13 @@ export default function NoteBook({ onBack }: Props) {
                 )}
                 {e.summary ? <p className="g-row-summary">{e.summary}</p> : <p className="g-row-body">{e.content}</p>}
                 <div className="g-row-meta">{e.date} • {e.link ? 'link + note' : 'note'}</div>
-              </article>
+              </motion.article>
             ))}
           </div>
           {j.entries.length > 0 && <button className="link" onClick={j.handleClearAll}>clear all sources</button>}
           <p className="muted tiny center">Stored locally — localStorage, private.</p>
         </div>
       </div>
-    </div>
+    </motion.div>
   )
 }

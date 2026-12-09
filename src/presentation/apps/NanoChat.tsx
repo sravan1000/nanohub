@@ -1,7 +1,9 @@
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import { useChat } from '../../application/hooks/useChat'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowUp, MessageSquare, Plus, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -9,13 +11,31 @@ interface Props {
 
 export default function NanoChat({ onBack }: Props) {
   const c = useChat()
+  const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'chat')!
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  // Start collapsed on phones so the composer is visible without scrolling past a tall list
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth > 860
+  )
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth <= 860) setSidebarOpen(false)
+      else setSidebarOpen(true)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const canSend = c.input.trim() && !c.loading
 
   return (
-    <div className="gpt">
+    <motion.div
+      className="gpt"
+      initial={reduced ? false : { opacity: 1, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+    >
       {/* Header */}
       <div className="g-appbar g-appbar-centered">
         <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
@@ -33,7 +53,7 @@ export default function NanoChat({ onBack }: Props) {
         {sidebarOpen && (
           <aside className="gpt-sidebar">
             <button className="gpt-new" onClick={c.newChat}>
-              <span className="plus">+</span> New chat
+              <Plus size={16} aria-hidden="true" /> New chat
             </button>
             <div className="gpt-sessions">
               {c.sessions.length === 0 && <p className="muted small" style={{ padding: 10 }}>No chats yet.</p>}
@@ -41,7 +61,14 @@ export default function NanoChat({ onBack }: Props) {
                 const active = s.id === c.activeId
                 const preview = s.messages[s.messages.length - 1]?.content?.slice(0, 64) || s.title
                 return (
-                  <div key={s.id} className={`gpt-session ${active ? 'is-active' : ''}`} onClick={() => c.selectSession(s.id)}>
+                  <div
+                    key={s.id}
+                    className={`gpt-session ${active ? 'is-active' : ''}`}
+                    onClick={() => c.selectSession(s.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === 'Enter') c.selectSession(s.id) }}
+                  >
                     <div className="gpt-session-title">{s.title}</div>
                     <div className="gpt-session-preview muted">{preview || '—'}</div>
                     <div className="gpt-session-meta muted tiny">
@@ -53,7 +80,7 @@ export default function NanoChat({ onBack }: Props) {
                         aria-label={`Delete ${s.title}`}
                         onClick={(e) => { e.stopPropagation(); c.deleteSession(s.id) }}
                       >
-                        Delete
+                        <Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Delete
                       </button>
                     )}
                   </div>
@@ -74,7 +101,7 @@ export default function NanoChat({ onBack }: Props) {
           <div className="chat-messages gpt-main-msgs">
             {c.messages.length === 0 ? (
               <div className="chat-empty">
-                <div className="chat-empty-icon">◎</div>
+                <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>
                 <h2>How can I help?</h2>
                 <p>Chatting with Gemini Nano on this device. I see your notebook (links + notes) so answers feel personal. Create a new chat or pick one from the left.</p>
                 <div className="gpt-starters">
@@ -91,13 +118,19 @@ export default function NanoChat({ onBack }: Props) {
               </div>
             ) : (
               c.messages.map((m) => (
-                <div key={m.id} className={`chat-row ${m.role}`}>
+                <motion.div
+                  key={m.id}
+                  className={`chat-row ${m.role}`}
+                  initial={reduced ? false : { opacity: 1, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.15 }}
+                >
                   <div className={`chat-bubble ${m.role}`}>
                     <div className="chat-bubble-label">{m.role === 'user' ? 'You' : 'Nano Chat'}</div>
                     <p>{m.content}</p>
                     <div className="chat-bubble-time muted tiny">{new Date(m.createdAt).toLocaleTimeString()}</div>
                   </div>
-                </div>
+                </motion.div>
               ))
             )}
 
@@ -124,15 +157,15 @@ export default function NanoChat({ onBack }: Props) {
               placeholder={c.messages.length ? 'Message Nano Chat…' : 'Message Nano Chat — pick a starter or type…'}
               className="g-ask-input gpt-input"
               disabled={c.loading}
-              autoFocus
+              autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
             />
             <button type="submit" className="g-ask-btn gpt-send" disabled={!canSend} aria-label="Send">
-              {c.loading ? '…' : '↑'}
+              {c.loading ? '…' : <ArrowUp size={18} aria-hidden="true" />}
             </button>
           </form>
-          <div className="muted tiny center">Free open model • No key • Saved per chat on this device</div>
+          <div className="muted tiny center" style={{ padding: '8px 12px' }}>Free open model • No key • Saved per chat on this device</div>
         </main>
       </div>
-    </div>
+    </motion.div>
   )
 }

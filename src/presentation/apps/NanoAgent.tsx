@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import { useAgent } from '../../application/hooks/useAgent'
+import { motion, useReducedMotion } from 'framer-motion'
 
 interface Props {
   onBack: () => void
@@ -11,12 +12,18 @@ const EXAMPLES = ['Turn my saved links about Gemini Nano into a study plan', 'Wh
 
 export default function NanoAgent({ onBack }: Props) {
   const a = useAgent()
+  const reduced = useReducedMotion()
   const appInfo = APPS.find((x) => x.id === 'agent')!
   const [activeId, setActiveId] = useState<string | null>(null)
   const active = activeId ? a.runs.find((r) => r.id === activeId) ?? a.runs[0] ?? null : a.runs[0] ?? null
 
   return (
-    <div className="g-notebook">
+    <motion.div
+      className="g-notebook"
+      initial={reduced ? false : { opacity: 1, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+    >
       <div className="g-appbar g-appbar-centered">
         <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
         <div className="g-title-center">Nano Agent</div>
@@ -87,6 +94,6 @@ export default function NanoAgent({ onBack }: Props) {
           </div>
         </main>
       </div>
-    </div>
+    </motion.div>
   )
 }
