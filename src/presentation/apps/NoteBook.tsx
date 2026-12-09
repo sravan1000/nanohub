@@ -33,8 +33,25 @@ export default function NoteBook({ onBack }: Props) {
   const [draft, setDraft] = useState('')
   const [updating, setUpdating] = useState(false)
   const [updateFlash, setUpdateFlash] = useState<string | null>(null)
+  const [undoEntry, setUndoEntry] = useState<typeof j.entries[number] | null>(null)
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevCount = useRef(j.entries.length)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
+
+  // Single-row delete gets a 5-second undo window; clear-all keeps its confirm.
+  const deleteWithUndo = (entry: typeof j.entries[number]) => {
+    j.handleDelete(entry.id)
+    setUndoEntry(entry)
+    if (undoTimer.current) clearTimeout(undoTimer.current)
+    undoTimer.current = setTimeout(() => setUndoEntry(null), 5000)
+  }
+
+  const applyUndo = () => {
+    if (!undoEntry) return
+    j.restoreEntry(undoEntry)
+    setUndoEntry(null)
+    if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
+  }
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -278,7 +295,7 @@ export default function NoteBook({ onBack }: Props) {
                 <button className="g-btn g-btn-text" onClick={() => j.toggleStar(selected.id)}>
                   {selected.starred ? '★ starred' : '☆ star'}
                 </button>
-                <button className="g-btn g-btn-text" onClick={() => { j.handleDelete(selected.id); setSelectedId(null) }}>Delete</button>
+                <button className="g-btn g-btn-text" onClick={() => { deleteWithUndo(selected); setSelectedId(null) }}>Delete</button>
               </div>
             </div>
           ) : (
@@ -336,7 +353,7 @@ export default function NoteBook({ onBack }: Props) {
                       >
                         <Star size={14} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
                       </button>
-                      <button className="g-x" onClick={() => j.handleDelete(e.id)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
+                      <button className="g-x" onClick={() => deleteWithUndo(e)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
                     </div>
                   </div>
                   {e.links.length > 0 && (
@@ -356,6 +373,11 @@ export default function NoteBook({ onBack }: Props) {
               ))}
             </div>
             {j.entries.length > 0 && <button className="link" onClick={j.handleClearAll}>clear all sources</button>}
+            {undoEntry && (
+              <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
+                deleted “{undoEntry.title.slice(0, 40)}” — <button className="link" onClick={applyUndo} style={{ minHeight: 0, padding: 0 }}>undo</button>
+              </div>
+            )}
             <p className="muted tiny center">Stored locally — localStorage, private.</p>
           </div>
           )}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { allUrlsInText, deriveAutoTitle, type JournalEntry } from '../../domain/entities/JournalEntry'
+import type { StorageResult } from '../../domain/ports/IJournalRepository'
 import { getContainer } from '../container'
 import { STORAGE_KEYS } from '../../infrastructure/persistence/keys'
 
@@ -139,6 +140,20 @@ export function useJournal() {
     setEntries(updated)
   }, [])
 
+  // Restore a deleted entry as-is (same id) — backing an undo window.
+  const restoreEntry = useCallback((entry: JournalEntry): StorageResult => {
+    const { journalRepo } = getContainer()
+    const current = journalRepo.loadEntries()
+    if (current.some((e) => e.id === entry.id)) return { ok: true }
+    const r = journalRepo.saveEntries([entry, ...current])
+    if (!r.ok) {
+      setSaveError(`Couldn't undo delete: ${r.error}`)
+      return r
+    }
+    setEntries(journalRepo.loadEntries())
+    return r
+  }, [])
+
   const handleExport = useCallback(() => {
     try {
       const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' })
@@ -194,6 +209,6 @@ export function useJournal() {
     entries, setEntries, title, setTitle, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, toggleStar, updateNote, handleExport, handleClearAll, textareaRef,
+    handleSave, handleDelete, restoreEntry, toggleStar, updateNote, handleExport, handleClearAll, textareaRef,
   }
 }

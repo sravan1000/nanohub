@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: export both formats from `notes` with entries present; both download with correct names.
   - Status: Identified.
 
-- [ ] PROD-005: `clear all` and per-row `×` delete need an undo window instead of instant, confirm-only loss.
+- [x] PROD-005: `clear all` and per-row `×` delete need an undo window instead of instant, confirm-only loss.
   - Problem: delete and clear-all are irreversible immediately after `confirm()`; a misclick destroys notes with no recovery path.
   - Solution: keep the confirm for `clear all` but move single-row delete to a 5-second undo snackbar holding the deleted entry in local state.
   - User impact: Medium. Priority: High.
   - Validation: delete a row, hit undo within 5s, confirm the row returns; after 5s it's gone.
-  - Status: Identified.
+  - Status: Verified. Single-row deletes (list rows and detail view) now stash the entry and show a 5-second `deleted “…” — undo` snackbar (`role="status"`); Undo restores the exact entry via a new `restoreEntry` hook path (same id, storage errors surface via `saveError`). `clear all` keeps its confirm. Verified: `bun test` (46 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-notebook-prod005.mjs` (local preview build): delete→snackbar, undo within 5s→row returns, second delete past 5s→gone with no snackbar — 4/4 checks passed with screenshot `.context/notebook-prod005-undo.png` read back. Committed and pushed.
