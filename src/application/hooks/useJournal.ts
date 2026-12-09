@@ -121,13 +121,23 @@ export function useJournal() {
   }, [])
 
   const handleExport = useCallback(() => {
-    const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `notebook-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    try {
+      const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `notebook-${new Date().toISOString().slice(0, 10)}.json`
+      // The anchor must be attached to the document for Firefox to honor a
+      // synthetic click — an unattached anchor silently does nothing there.
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      // Revoke on a delay so the browser has time to start the download before
+      // the blob URL goes away.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (e) {
+      setSaveError(`Couldn't export: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }, [entries])
 
   const handleClearAll = useCallback(() => {

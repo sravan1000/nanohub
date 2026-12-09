@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` covers malformed-URL title; hook no longer surfaces a locale string verbatim.
   - Status: Identified.
 
-- [ ] ENG-002: `handleExport` creates an anchor and clicks it without appending to the DOM — Firefox ignores unattached clicks, so export silently fails there.
+- [x] ENG-002: `handleExport` creates an anchor and clicks it without appending to the DOM — Firefox ignores unattached clicks, so export silently fails there.
   - Problem: `useJournal.ts` `handleExport` calls `a.click()` on a detached node with no `revokeObjectURL` guard for failure.
   - Solution: append/remove the anchor around the click and surface failures via `setSaveError`.
   - User impact: Medium. Priority: High.
   - Validation: export in Firefox downloads the file; failure shows an inline error, not silence.
-  - Status: Identified.
+  - Status: Verified. `handleExport` now wraps the whole operation in try/catch, appends the anchor to `document.body` before `.click()` and removes it right after (fixes the Firefox-requires-attached-anchor quirk), delays `URL.revokeObjectURL` by 1s so the download has time to start, and calls `setSaveError` on any thrown error — which (thanks to ENG-004's fix in the same file's `NoteBook.tsx`) now auto-surfaces via the `add`-tab alert regardless of which tab Export was clicked from (it lives on `notes`). Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus a Puppeteer repro using CDP `Page.setDownloadBehavior` confirming a real `notebook-*.json` download with correct content, and a second run forcing `URL.createObjectURL` to throw confirming `Couldn't export: simulated export failure` renders instead of silence (screenshot captured). Could not test literal Firefox (headless Chrome only available here), but the attach/detach pattern is the documented cross-browser-safe one.
 
 - [ ] ENG-003: `onNoteChange` clears the summary on *every* keystroke, so a user who summarized, kept typing one character, then undid back to the summarized text loses the summary for no reason.
   - Problem: `NoteBook.tsx` `onNoteChange` calls `j.setSummary('')` unconditionally.
