@@ -144,7 +144,7 @@ export default function NanoChat({ onBack }: Props) {
       {tab === 'chat' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
-            <div className="chat-messages gpt-main-msgs">
+            <div className="chat-messages gpt-main-msgs" aria-live="polite" aria-label="chat messages">
               {c.messages.length === 0 ? (
                 <div className="chat-empty">
                   <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>

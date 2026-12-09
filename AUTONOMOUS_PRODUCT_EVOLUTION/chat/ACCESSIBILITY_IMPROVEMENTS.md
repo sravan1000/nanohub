@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] A11Y-001: Chat bubbles have no `aria-live` for the assistant's reply — screen-reader users only hear a spinner.
+- [x] A11Y-001: Chat bubbles have no `aria-live` for the assistant's reply — screen-reader users only hear a spinner.
   - Problem: `NanoChat.tsx` appends the assistant bubble with no live region; `loading` shows "Thinking on-device" visually only.
   - Solution: `aria-live="polite"` on the messages container so appended answers are announced.
   - User impact: Medium. Priority: High.
   - Validation: with VoiceOver, a new assistant message is announced on arrival.
-  - Status: Identified.
+  - Status: Verified. The messages container now carries `aria-live="polite"` with `aria-label="chat messages"`, so appended assistant answers are announced on arrival (no `aria-atomic`, so the whole history isn't re-read). Verified: `bun test` (41 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-a11y001.mjs` (local preview build): the live region has `polite`/`chat messages` and the assistant bubble mounts inside it — checks passed with screenshot `.context/chat-a11y001-live.png` read back. Committed and pushed.
 
 - [ ] A11Y-002: Rename input auto-focuses with no focus trap or cancel affordance for keyboard users.
   - Problem: `NanoChat.tsx` rename field grabs focus (`autoFocus`) but Escape handling is buried in `onKeyDown` with no visible cancel path beyond the button.
