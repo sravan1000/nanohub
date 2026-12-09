@@ -21,4 +21,7 @@ export interface IJournalRepository {
   seedSampleData(): JournalEntry[]
   loadMeta(): Record<string, unknown>
   saveMeta(meta: Record<string, unknown>): StorageResult
+  loadDraft(): string
+  saveDraft(draft: string): StorageResult
+  clearDraft(): void
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { deriveAutoTitle, type JournalEntry } from '../../domain/entities/JournalEntry'
+import { allUrlsInText, deriveAutoTitle, type JournalEntry } from '../../domain/entities/JournalEntry'
 import { getContainer } from '../container'
 import { STORAGE_KEYS } from '../../infrastructure/persistence/keys'
 
@@ -7,9 +7,14 @@ export function useJournal() {
   const [entries, setEntries] = useState<JournalEntry[]>(() => {
     try { return getContainer().journalService.loadEntries() } catch { return [] }
   })
+  // Restore the half-written note from the adapter draft on mount.
+  const initialDraft = useRef<string | null>(null)
+  if (initialDraft.current === null) {
+    try { initialDraft.current = getContainer().journalRepo.loadDraft() } catch { initialDraft.current = '' }
+  }
   const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [links, setLinks] = useState<string[]>([])
+  const [content, setContent] = useState(() => initialDraft.current ?? '')
+  const [links, setLinks] = useState<string[]>(() => allUrlsInText(initialDraft.current ?? ''))
   const [summary, setSummary] = useState('')
   const [summarizing, setSummarizing] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -29,6 +34,19 @@ export function useJournal() {
       }
     } catch { /* noop */ }
   }, [])
+
+  // Autosave the half-written note (debounced) through the adapter so a
+  // refresh or tab switch can't lose it; an empty box clears the draft.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const { journalRepo } = getContainer()
+        if (content) journalRepo.saveDraft(content)
+        else journalRepo.clearDraft()
+      } catch { /* draft is best-effort */ }
+    }, 300)
+    return () => clearTimeout(t)
+  }, [content])
 
   const filtered = useMemo(() => {
     const { journalService } = getContainer()
@@ -80,6 +98,7 @@ export function useJournal() {
     setLinks([])
     setSummary('')
     setSaveError('')
+    try { getContainer().journalRepo.clearDraft() } catch { /* draft already cleared by the autosave effect */ }
     textareaRef.current?.focus()
   }, [title, content, links, summary])
 

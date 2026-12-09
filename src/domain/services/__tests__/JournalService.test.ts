@@ -41,6 +41,17 @@ class MemoryJournalRepo implements IJournalRepository {
   saveMeta() {
     return { ok: true }
   }
+  draft = ''
+  loadDraft() {
+    return this.draft
+  }
+  saveDraft(draft: string) {
+    this.draft = draft
+    return { ok: true }
+  }
+  clearDraft() {
+    this.draft = ''
+  }
 }
 
 class EchoNano implements INanoService {

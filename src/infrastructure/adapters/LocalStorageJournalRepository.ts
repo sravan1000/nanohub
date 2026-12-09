@@ -105,4 +105,29 @@ export class LocalStorageJournalRepository implements IJournalRepository {
       return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
     }
   }
+
+  loadDraft(): string {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.DRAFT) ?? ''
+    } catch {
+      return ''
+    }
+  }
+
+  saveDraft(draft: string): StorageResult {
+    try {
+      localStorage.setItem(STORAGE_KEYS.DRAFT, draft)
+      return { ok: true }
+    } catch (e: unknown) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
+    }
+  }
+
+  clearDraft(): void {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.DRAFT)
+    } catch {
+      // noop
+    }
+  }
 }
