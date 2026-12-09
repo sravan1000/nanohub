@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { ChatService } from '../ChatService'
 import type { ChatStorageResult, IChatRepository } from '../../ports/IChatRepository'
 import type { INanoService } from '../../ports/INanoService'
-import { createId, type ChatSession } from '../../entities/Chat'
+import { createId, makeSessionTitle, type ChatSession } from '../../entities/Chat'
 import type { AskResult, NanoSessionLike } from '../../entities/NanoTypes'
 
 class MemoryChatRepo implements IChatRepository {
@@ -126,5 +126,31 @@ describe('ChatService.sendInSession', () => {
     const s = svc.createSession('New chat')
     svc.deleteSession(s.id)
     await expect(svc.sendInSession(s.id, 'hi', [])).rejects.toThrow('Session not found')
+  })
+})
+
+describe('makeSessionTitle pins', () => {
+  test('empty and whitespace-only input falls back to New chat', () => {
+    expect(makeSessionTitle('')).toBe('New chat')
+    expect(makeSessionTitle('   ')).toBe('New chat')
+  })
+
+  test('collapses internal whitespace and trims', () => {
+    expect(makeSessionTitle('  hello   world  ')).toBe('hello world')
+  })
+
+  test('short input passes through unchanged', () => {
+    expect(makeSessionTitle('hi')).toBe('hi')
+  })
+
+  test('exactly 42 chars passes through without ellipsis', () => {
+    const t = 'a'.repeat(42)
+    expect(makeSessionTitle(t)).toBe(t)
+  })
+
+  test('43+ chars truncates to 42 plus ellipsis', () => {
+    const t = makeSessionTitle('a'.repeat(60))
+    expect(t).toBe('a'.repeat(42) + '…')
+    expect(t.length).toBe(43)
   })
 })

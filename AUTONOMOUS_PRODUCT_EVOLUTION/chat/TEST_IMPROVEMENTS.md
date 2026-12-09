@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` covers all four paths; deleting a session then sending throws "Session not found".
   - Status: Verified. New `ChatService.test.ts` (6 tests, memory-repo fake + success/throw `INanoService` stub): CRUD (create/get/rename/delete), `sendInSession` success (messages persisted, no fallback, first-message title), fallback path (`fallback: true`, assistant message persisted), missing session throws `Session not found`, and delete-then-send throws `Session not found`. Verified: `bun test` (33 pass) + `typecheck` + `build` green. Committed and pushed.
 
-- [ ] TEST-002: Pin `makeSessionTitle` truncation: 42-char cap, whitespace collapsing, and empty-input fallback.
+- [x] TEST-002: Pin `makeSessionTitle` truncation: 42-char cap, whitespace collapsing, and empty-input fallback.
   - Problem: `Chat.ts` `makeSessionTitle` is user-visible as every new chat's title with no test.
   - Solution: table tests for empty, short, exactly-42, 43+, and multi-space inputs.
   - User impact: Low. Priority: High.
   - Validation: titles match the table; a 43-char first message truncates with `…`.
-  - Status: Identified.
+  - Status: Verified. Added a `makeSessionTitle pins` block to `ChatService.test.ts` (5 tests): empty/whitespace → `New chat`, whitespace collapsing + trim, short passthrough, exactly-42 without ellipsis, 43+ → 42 + `…` (length 43). Verified: `bun test` (41 pass) + `typecheck` + `build` green. Committed and pushed.
 
 - [ ] TEST-003: Pin `buildContext` windowing: 8-note slice, 6-message slice, and role prefixes.
   - Problem: `buildContext` output is the model's whole world; an off-by-one silently starves context.
