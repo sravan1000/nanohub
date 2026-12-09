@@ -134,6 +134,20 @@ export default function NanoSummary({ onBack }: Props) {
   const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedAt(null) }
   const summarizeNow = () => { void makeSummary(transcript) }
 
+  const pasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      if (text) setTranscript((t) => (t ? `${t} ${text}` : text))
+      setError('')
+    } catch {
+      setError('Clipboard read blocked — paste manually in the review tab.')
+    }
+  }
+
+  const openInNotebook = () => {
+    window.location.hash = '#/notebook'
+  }
+
   const words = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
   const minutes = Math.max(1, Math.round(words / 130))
 
@@ -172,6 +186,11 @@ export default function NanoSummary({ onBack }: Props) {
               start recording <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
+          {words > 0 && (
+            <p className="muted tiny center" style={{ marginTop: 16 }}>
+              {words} words captured — <button className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('review')}>review them</button>
+            </p>
+          )}
         </div>
       )}
 
@@ -223,6 +242,7 @@ export default function NanoSummary({ onBack }: Props) {
                 <button className="g-btn g-btn-light" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
                   {busy ? 'Summarizing…' : 'Summarize'}
                 </button>
+                <button className="g-btn g-btn-light" onClick={() => void pasteFromClipboard()}>Paste from clipboard</button>
                 <button className="g-btn g-btn-text" onClick={clear} disabled={!transcript}>Clear</button>
               </div>
             </div>
@@ -250,7 +270,11 @@ export default function NanoSummary({ onBack }: Props) {
                   Save to NoteBook
                 </button>
               </div>
-              {savedAt && <p className="muted tiny" style={{ marginTop: 8 }}>✓ Saved “{savedAt}” — open NoteBook to see it.</p>}
+              {savedAt && (
+                <p className="muted tiny" style={{ marginTop: 8 }}>
+                  ✓ Saved “{savedAt}” — <button className="link" style={{ minHeight: 0, padding: 0 }} onClick={openInNotebook}>open it in notebook</button>
+                </p>
+              )}
               <p className="muted tiny" style={{ marginTop: 10 }}>Private — mic, transcript, and summary stay in this browser.</p>
             </div>
           </div>

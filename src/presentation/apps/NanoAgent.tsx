@@ -67,6 +67,18 @@ export default function NanoAgent({ onBack }: Props) {
               set a goal <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
+          <div style={{ maxWidth: 560, margin: '24px auto 0' }}>
+            {active ? (
+              <button className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => setTab('runs')}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <strong>last run:</strong> {active.goal.slice(0, 60)}
+                </span>
+                <span className="muted tiny" style={{ flexShrink: 0, marginLeft: 8 }}>{active.status}</span>
+              </button>
+            ) : (
+              <p className="muted tiny center">no runs yet — set a goal and watch it work.</p>
+            )}
+          </div>
         </div>
       )}
 
@@ -96,7 +108,12 @@ export default function NanoAgent({ onBack }: Props) {
                 <span>tap to inspect</span>
               </div>
               <div className="g-list">
-                {a.runs.length === 0 && <p className="muted small" style={{ padding: 8 }}>No runs yet — give it a goal above.</p>}
+                {a.runs.length === 0 && (
+                  <div style={{ padding: 12, textAlign: 'center' }}>
+                    <p className="muted small" style={{ margin: '4px 0 12px' }}>No runs yet — give it a goal and watch the steps appear here.</p>
+                    <button className="g-btn g-btn-dark" onClick={() => setTab('goal')}>set a goal</button>
+                  </div>
+                )}
                 {a.runs.map((r) => {
                   const isActive = (activeId ?? a.runs[0]?.id) === r.id
                   return (

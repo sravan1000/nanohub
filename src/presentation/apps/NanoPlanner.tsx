@@ -26,6 +26,10 @@ export default function NanoPlanner({ onBack }: Props) {
     done: p.tasks.filter((t) => t.status === 'done').length,
   }
   const pctDone = p.tasks.length ? (counts.done / p.tasks.length) * 100 : 0
+  const nextUp = p.tasks.find((t) => t.status === 'todo' && t.priority === 'high')
+    ?? p.tasks.find((t) => t.status === 'todo')
+    ?? p.tasks.find((t) => t.status === 'doing')
+    ?? null
 
   return (
     <motion.div
@@ -65,6 +69,19 @@ export default function NanoPlanner({ onBack }: Props) {
               open today <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
+          <div style={{ maxWidth: 560, margin: '24px auto 0' }}>
+            <p className="g-label" style={{ textAlign: 'center', marginBottom: 8 }}>
+              {p.tasks.length
+                ? `${counts.done}/${p.tasks.length} done${nextUp ? ` · next: ${nextUp.title.slice(0, 60)}` : ''}`
+                : 'nothing planned yet'}
+            </p>
+            {nextUp && (
+              <button className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => setTab('today')}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nextUp.title}</span>
+                <span className="muted tiny" style={{ flexShrink: 0, marginLeft: 8 }}>{nextUp.status}</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -75,6 +92,14 @@ export default function NanoPlanner({ onBack }: Props) {
               <h2>Today</h2>
               <span>{counts.todo} todo • {counts.doing} doing • {counts.done} done</span>
             </div>
+            {p.tasks.length > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                <div className="bar-track" role="progressbar" aria-valuenow={pctDone} aria-valuemin={0} aria-valuemax={100} aria-label="tasks done">
+                  <span className="bar-fill" style={{ width: `${pctDone}%` }} />
+                </div>
+                {nextUp && <p className="muted tiny" style={{ marginTop: 8 }}>next up: {nextUp.title}</p>}
+              </div>
+            )}
             {p.error && <div className="alert error" style={{ marginBottom: 12 }}>{p.error}</div>}
             <div className="g-list">
               {p.tasks.length === 0 && <p className="muted small" style={{ padding: 8 }}>No tasks yet — add one or ask Nano to suggest from your notebook.</p>}
@@ -105,6 +130,9 @@ export default function NanoPlanner({ onBack }: Props) {
                 </motion.article>
               ))}
             </div>
+            {counts.done > 0 && (
+              <button className="link" onClick={() => p.setTasks(p.tasks.filter((t) => t.status !== 'done'))}>clear finished ({counts.done})</button>
+            )}
             {p.tasks.length > 0 && (
               <button className="link" onClick={() => { if (confirm('Clear all tasks?')) { p.setTasks([]) } }}>clear all</button>
             )}
