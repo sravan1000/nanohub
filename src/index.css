@@ -214,3 +214,9 @@ a { color: var(--accent); }
 .apps-grid-4 { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 1080px) { .apps-grid-4 { grid-template-columns: repeat(2,1fr); } }
 @media (max-width: 640px) { .apps-grid-4 { grid-template-columns:1fr; } }
+
+/* — Nano Summary live mic — */
+.summary-controls { display:flex; gap:10px; align-items:center; justify-content:center; margin:16px 0 12px; flex-wrap:wrap; }
+.g-ask-btn-danger { background:#d93025; }
+.summary-grid { grid-template-columns: 1.1fr 0.9fr; }
+.summary-textarea { min-height: 240px; background:#fff; }

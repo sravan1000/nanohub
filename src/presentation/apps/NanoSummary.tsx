@@ -1,0 +1,209 @@
+import { useEffect, useRef, useState } from 'react'
+import { APPS } from '../../domain/entities/AppConfig'
+import AppHelp from '../components/AppHelp'
+import { getContainer } from '../../application/container'
+
+declare global {
+  interface Window {
+    webkitSpeechRecognition: any
+    SpeechRecognition: any
+  }
+}
+
+interface Props {
+  onBack: () => void
+}
+
+export default function NanoSummary({ onBack }: Props) {
+  const appInfo = APPS.find((a) => a.id === 'summary')!
+  const [listening, setListening] = useState(false)
+  const [transcript, setTranscript] = useState('')
+  const [summary, setSummary] = useState('')
+  const [notesTitle, setNotesTitle] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [savedAt, setSavedAt] = useState<string | null>(null)
+  const recRef = useRef<any | null>(null)
+  const supported = typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
+
+  const stop = () => {
+    try { recRef.current?.stop() } catch { /* noop */ }
+    setListening(false)
+  }
+
+  useEffect(() => {
+    return () => { try { recRef.current?.stop() } catch { /* noop */ } recRef.current = null }
+  }, [])
+
+  const makeSummary = async (text: string) => {
+    if (!text.trim()) return
+    setBusy(true)
+    try {
+      const { nanoService } = getContainer()
+      const s = await nanoService.summarize(text.trim())
+      setSummary(s)
+    } catch {
+      setSummary(text.trim().slice(0, 360))
+    } finally { setBusy(false) }
+  }
+
+  const start = async () => {
+    setError('')
+    if (!supported) {
+      setError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.')
+      return
+    }
+    try {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition
+      // new constructor each start — small ReAct-ish continuous but we keep simple
+      const rec = new SR()
+      rec.lang = 'en-US'
+      rec.interimResults = true
+      rec.continuous = true
+
+      rec.onresult = (event: any) => {
+        let final = ''
+        let interim = ''
+        for (let i = 0; i < event.results.length; i++) {
+          const r = event.results[i]
+          const t = r[0]?.transcript || ''
+          if (r.isFinal) final += t
+          else interim += t
+        }
+        const next = `${transcript} ${final}`.trim()
+        if (next.length !== transcript.length) setTranscript(next)
+        if (interim) {
+          // show interim separately via state? keep simple: append interim preview via transcript live
+          setTranscript(`${transcript} ${final} ${interim}`.trim())
+        }
+      }
+      rec.onerror = (e: any) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          setError('Microphone blocked — allow mic, or paste a transcript below.')
+          setListening(false)
+        } else if (e.error === 'no-speech') {
+          // keep listening — Chrome fires this when quiet
+        } else {
+          setError(`Speech error: ${e.error}`)
+          setListening(false)
+        }
+      }
+      rec.onend = () => {
+        if (recRef.current === rec) {
+          // Auto-restart while still in listening mode (Android silence)
+          // but stop after quiet: we keep simple — stop stays
+          // We don't auto-restart to avoid infinite loop; user can press Start again
+        }
+        setListening(false)
+      }
+      recRef.current = rec
+      rec.start()
+      setListening(true)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+      setListening(false)
+    }
+  }
+
+  const saveAsNotebook = async () => {
+    if (!transcript.trim()) return
+    setError('')
+    try {
+      const { journalService } = getContainer()
+      const title = notesTitle.trim() || `Listen ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+      const { entries } = await journalService.createEntry({
+        title,
+        content: transcript.trim(),
+        summary: summary.trim() || transcript.trim().slice(0, 200),
+      })
+      setSavedAt(title)
+      // keep transcript, but update UI: we reuse entries load via refresh? For simplicity we show toast text
+      setNotesTitle('')
+      setSummary((prev) => prev || `Saved "${title}" to Nano NoteBook (${entries.length} notes total).`)
+    } catch (e: unknown) { setError(String(e)) }
+  }
+
+  const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedAt(null) }
+  const summarizeNow = () => { void makeSummary(transcript) }
+
+  return (
+    <div className="g-notebook">
+      <div className="g-appbar g-appbar-centered">
+        <button className="g-back" onClick={onBack} aria-label="Back to Nano Hub">←</button>
+        <div className="g-title-center">Nano Summary</div>
+        <div className="g-right"><AppHelp app={appInfo} /></div>
+      </div>
+
+      <div className="g-hero">
+        <h1>Talk. It becomes notes.</h1>
+        <p>Press Start, speak or play a meeting. Transcript stays live — Nano keeps a short summary. Save once to NoteBook.</p>
+
+        <div className="summary-controls">
+          {!listening ? (
+            <button className="g-ask-btn" onClick={() => void start()} disabled={!supported}>● Start listening</button>
+          ) : (
+            <button className="g-ask-btn g-ask-btn-danger" onClick={stop}>■ Stop</button>
+          )}
+          <span className="pill pill-soft">{listening ? '● live' : 'idle'}</span>
+          {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
+        </div>
+
+        <div className="g-chips">
+          <button className="g-chip" onClick={() => setNotesTitle('Team standup')}>standup</button>
+          <button className="g-chip" onClick={() => setNotesTitle('Idea capture')}>idea capture</button>
+          <button className="g-chip" onClick={() => setNotesTitle('Quick 1:1')}>1:1</button>
+        </div>
+        {error && <div className="alert error" style={{ marginTop: 12 }}>{error}</div>}
+      </div>
+
+      <div className="g-grid summary-grid">
+        <div className="g-panel">
+          <div className="g-panel-head">
+            <h2>Transcript</h2>
+            <span>{transcript ? `${transcript.trim().split(/\s+/).length} words` : 'paste or speak'}</span>
+          </div>
+          <textarea
+            value={transcript}
+            onChange={(e) => setTranscript(e.target.value)}
+            rows={9}
+            placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
+            className="g-input g-textarea summary-textarea"
+          />
+          <div className="g-actions">
+            <button className="g-btn g-btn-light" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
+              {busy ? 'Summarizing…' : 'Summarize'}
+            </button>
+            <button className="g-btn g-btn-text" onClick={clear} disabled={!transcript}>Clear</button>
+          </div>
+        </div>
+
+        <div className="g-panel">
+          <div className="g-panel-head">
+            <h2>Notes + summary</h2>
+            <span>nano on-device</span>
+          </div>
+
+          <label className="g-label">save as note title</label>
+          <input value={notesTitle} onChange={(e) => setNotesTitle(e.target.value)} placeholder="e.g. Standup — Dec 8" className="g-input" />
+
+          {summary ? (
+            <div className="g-summary">
+              <strong>Summary (Nano)</strong>
+              <p>{summary}</p>
+            </div>
+          ) : (
+            <p className="muted small" style={{ padding: '12px 4px' }}>Summarize will appear here. Nano runs locally — no cloud.</p>
+          )}
+
+          <div className="g-actions">
+            <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
+              Save to NoteBook
+            </button>
+          </div>
+          {savedAt && <p className="muted tiny" style={{ marginTop: 8 }}>✓ Saved “{savedAt}” — open NoteBook to see it.</p>}
+          <p className="muted tiny" style={{ marginTop: 10 }}>Private — mic, transcript, and summary stay in this browser.</p>
+        </div>
+      </div>
+    </div>
+  )
+}

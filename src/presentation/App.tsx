@@ -3,6 +3,7 @@ import NoteBook from './apps/NoteBook'
 import NanoChat from './apps/NanoChat'
 import NanoPlanner from './apps/NanoPlanner'
 import NanoAgent from './apps/NanoAgent'
+import NanoSummary from './apps/NanoSummary'
 import { APPS } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
 
@@ -29,17 +30,20 @@ function ExploreApps({
   onOpenChat,
   onOpenPlanner,
   onOpenAgent,
+  onOpenSummary,
 }: {
   onBack: () => void
   onOpenNoteBook: () => void
   onOpenChat: () => void
   onOpenPlanner: () => void
   onOpenAgent: () => void
+  onOpenSummary: () => void
 }) {
   const notebook = APPS.find((a) => a.id === 'notebook')!
   const chat = APPS.find((a) => a.id === 'chat')!
   const planner = APPS.find((a) => a.id === 'planner')!
   const agent = APPS.find((a) => a.id === 'agent')!
+  const summary = APPS.find((a) => a.id === 'summary')!
   return (
     <div className="home clean-home">
       <section className="apps-section">
@@ -47,7 +51,7 @@ function ExploreApps({
           <h2>your apps</h2>
           <button className="btn btn-ghost btn-pill" onClick={onBack}>← back</button>
         </div>
-        <div className="apps-grid apps-grid-4">
+        <div className="apps-grid apps-grid-5">
           <article className="app-card app-live" onClick={onOpenNoteBook}>
             <div className="app-top"><span className="app-icon">{notebook.icon}</span><span className="tag">open</span></div>
             <h3>{notebook.title}</h3><p>{notebook.desc}</p><p className="app-why">{notebook.why}</p><span className="app-cta">open →</span>
@@ -63,6 +67,10 @@ function ExploreApps({
           <article className="app-card app-live" onClick={onOpenAgent}>
             <div className="app-top"><span className="app-icon">{agent.icon}</span><span className="tag">open</span></div>
             <h3>{agent.title}</h3><p>{agent.desc}</p><p className="app-why">{agent.why}</p><span className="app-cta">open →</span>
+          </article>
+          <article className="app-card app-live" onClick={onOpenSummary}>
+            <div className="app-top"><span className="app-icon">{summary.icon}</span><span className="tag">open</span></div>
+            <h3>{summary.title}</h3><p>{summary.desc}</p><p className="app-why">{summary.why}</p><span className="app-cta">open →</span>
           </article>
         </div>
       </section>
@@ -103,6 +111,10 @@ export default function App() {
     setView('agent')
     if (location.hash !== viewToHash('agent')) location.hash = viewToHash('agent')
   }, [])
+  const openSummary = useCallback(() => {
+    setView('summary')
+    if (location.hash !== viewToHash('summary')) location.hash = viewToHash('summary')
+  }, [])
 
   const isHubView = view === 'home' || view === 'apps'
 
@@ -120,11 +132,12 @@ export default function App() {
         </header>
       )}
       {view === 'home' && <Home onExplore={goExplore} />}
-      {view === 'apps' && <ExploreApps onBack={goHome} onOpenNoteBook={openNoteBook} onOpenChat={openChat} onOpenPlanner={openPlanner} onOpenAgent={openAgent} />}
+      {view === 'apps' && <ExploreApps onBack={goHome} onOpenNoteBook={openNoteBook} onOpenChat={openChat} onOpenPlanner={openPlanner} onOpenAgent={openAgent} onOpenSummary={openSummary} />}
       {view === 'notebook' && <NoteBook onBack={goHome} />}
       {view === 'chat' && <NanoChat onBack={goHome} />}
       {view === 'planner' && <NanoPlanner onBack={goHome} />}
       {view === 'agent' && <NanoAgent onBack={goHome} />}
+      {view === 'summary' && <NanoSummary onBack={goHome} />}
     </div>
   )
 }
