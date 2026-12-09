@@ -90,7 +90,7 @@ export default function NoteBook({ onBack }: Props) {
       >
 
       {tab === 'home' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-home">
           <div className="g-hero">
             <h1>clip anything. ask later.</h1>
             <p>save a link or a few lines, then ask what you saved.</p>
@@ -116,7 +116,7 @@ export default function NoteBook({ onBack }: Props) {
       )}
 
       {tab === 'add' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-add">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
               <h2>Add something</h2>
@@ -195,7 +195,7 @@ export default function NoteBook({ onBack }: Props) {
       )}
 
       {tab === 'notes' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-notes">
           <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
             <div className="g-panel-head spread">
               <h2>Sources ({j.filtered.length})</h2>
@@ -250,7 +250,7 @@ export default function NoteBook({ onBack }: Props) {
       )}
 
       {tab === 'ask' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-ask">
           <div className="g-hero" style={{ paddingTop: 4 }}>
             <div className="g-askbar">
               <input
@@ -282,7 +282,7 @@ export default function NoteBook({ onBack }: Props) {
       )}
 
       {tab === 'stats' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-stats">
           <StatsPanel
             stats={[
               { label: 'notes saved', value: j.entries.length },

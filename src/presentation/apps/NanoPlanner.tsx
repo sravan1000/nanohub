@@ -61,7 +61,7 @@ export default function NanoPlanner({ onBack }: Props) {
       >
 
       {tab === 'home' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="planner-tab-home">
           <div className="g-hero">
             <h1>your today, made clear.</h1>
             <p>tap a task to move it forward: todo → doing → done.</p>
@@ -86,7 +86,7 @@ export default function NanoPlanner({ onBack }: Props) {
       )}
 
       {tab === 'today' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="planner-tab-today">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
               <h2>Today</h2>
@@ -148,7 +148,7 @@ export default function NanoPlanner({ onBack }: Props) {
       )}
 
       {tab === 'add' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="planner-tab-add">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
               <h2>New task</h2>
@@ -179,7 +179,7 @@ export default function NanoPlanner({ onBack }: Props) {
       )}
 
       {tab === 'ideas' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="planner-tab-ideas">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
               <h2>How it works</h2>
@@ -200,7 +200,7 @@ export default function NanoPlanner({ onBack }: Props) {
       )}
 
       {tab === 'stats' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="planner-tab-stats">
           <StatsPanel
             stats={[
               { label: 'tasks', value: p.tasks.length },

@@ -70,7 +70,7 @@ export default function NanoChat({ onBack }: Props) {
       >
 
       {tab === 'home' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-home">
           <div className="g-hero">
             <h1>talk to nano, on your device.</h1>
             <p>it reads your notebook, so answers feel personal.</p>
@@ -92,7 +92,7 @@ export default function NanoChat({ onBack }: Props) {
       )}
 
       {tab === 'chat' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
             <div className="chat-messages gpt-main-msgs">
               {c.messages.length === 0 ? (
@@ -176,7 +176,7 @@ export default function NanoChat({ onBack }: Props) {
       )}
 
       {tab === 'chats' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chats">
           <aside className="gpt-sidebar" style={{ position: 'static', height: 'auto', maxHeight: 'none' }}>
             <button className="gpt-new" onClick={handleNewChat}>
               <Plus size={16} aria-hidden="true" /> New chat
@@ -229,15 +229,13 @@ export default function NanoChat({ onBack }: Props) {
                           >
                             <Pencil size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Rename
                           </button>
-                          {active && s.messages.length > 0 && (
-                            <button
-                              className="gpt-del"
-                              aria-label={`Delete ${s.title}`}
-                              onClick={(e) => { e.stopPropagation(); c.deleteSession(s.id) }}
-                            >
-                              <Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Delete
-                            </button>
-                          )}
+                          <button
+                            className="gpt-del"
+                            aria-label={`Delete ${s.title}`}
+                            onClick={(e) => { e.stopPropagation(); c.deleteSession(s.id) }}
+                          >
+                            <Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Delete
+                          </button>
                         </div>
                       </>
                     )}
@@ -256,7 +254,7 @@ export default function NanoChat({ onBack }: Props) {
       )}
 
       {tab === 'stats' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-stats">
           <StatsPanel
             stats={[
               { label: 'chats', value: c.sessions.length },

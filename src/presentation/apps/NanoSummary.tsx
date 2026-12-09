@@ -178,7 +178,7 @@ export default function NanoSummary({ onBack }: Props) {
       >
 
       {tab === 'home' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="summary-tab-home">
           <div className="g-hero">
             <h1>talk. it becomes notes.</h1>
             <p>press start, speak, then save once to notebook.</p>
@@ -195,7 +195,7 @@ export default function NanoSummary({ onBack }: Props) {
       )}
 
       {tab === 'record' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="summary-tab-record">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
               <h2>Record</h2>
@@ -224,7 +224,7 @@ export default function NanoSummary({ onBack }: Props) {
       )}
 
       {tab === 'review' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="summary-tab-review">
           <div className="g-grid summary-grid" style={{ marginTop: 0 }}>
             <div className="g-panel">
               <div className="g-panel-head">
@@ -282,7 +282,7 @@ export default function NanoSummary({ onBack }: Props) {
       )}
 
       {tab === 'stats' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="summary-tab-stats">
           <StatsPanel
             stats={[
               { label: 'words captured', value: words },

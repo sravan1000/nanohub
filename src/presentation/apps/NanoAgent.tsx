@@ -59,7 +59,7 @@ export default function NanoAgent({ onBack }: Props) {
       >
 
       {tab === 'home' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="agent-tab-home">
           <div className="g-hero">
             <h1>give it a goal. it works the steps.</h1>
             <p>on-device nano plans, acts, and reflects — no key needed.</p>
@@ -83,7 +83,7 @@ export default function NanoAgent({ onBack }: Props) {
       )}
 
       {tab === 'goal' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="agent-tab-goal">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-askbar">
               <input value={a.goal} onChange={(e) => a.setGoal(e.target.value)} placeholder="Goal — e.g. plan my week from what I saved" className="g-ask-input" onKeyDown={(e) => e.key === 'Enter' && runGoal()} />
@@ -100,7 +100,7 @@ export default function NanoAgent({ onBack }: Props) {
       )}
 
       {tab === 'runs' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="agent-tab-runs">
           <div className="g-grid agent-grid" style={{ marginTop: 0 }}>
             <aside className="g-panel">
               <div className="g-panel-head">
@@ -160,7 +160,7 @@ export default function NanoAgent({ onBack }: Props) {
       )}
 
       {tab === 'stats' && (
-        <div className="tab-panel" role="tabpanel">
+        <div className="tab-panel" role="tabpanel" aria-labelledby="agent-tab-stats">
           <StatsPanel
             stats={[
               { label: 'runs', value: a.runs.length },
