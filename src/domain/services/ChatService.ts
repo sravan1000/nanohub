@@ -4,6 +4,12 @@ import type { ChatMessage, ChatSession } from '../entities/Chat'
 import type { JournalEntry } from '../entities/JournalEntry'
 import { createAssistantMessage, createUserMessage, makeSessionTitle } from '../entities/Chat'
 
+// Windowing for the model prompt: only the most recent context is sent, so
+// long chats/old notes silently fall out of context. Truncation is reported
+// in the prompt (see buildContext) rather than hidden.
+export const CONTEXT_NOTE_WINDOW = 8
+export const CONTEXT_MESSAGE_WINDOW = 6
+
 export class ChatService {
   constructor(
     private readonly repo: IChatRepository,
@@ -51,8 +57,14 @@ export class ChatService {
   }
 
   private buildContext(history: ChatMessage[], notebook: JournalEntry[]): string {
-    const last6 = history.slice(-6).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n')
-    const nb = notebook.slice(-8).map((n) => `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content.slice(0, 240)}`).join('\n')
-    return `You are Nano Chat — friendly, concise, direct, like a helpful companion. Answer in plain language, keep under 120 words unless asked longer. Use notebook context below if relevant, but don't hallucinate beyond it.\n\nNOTEBOOK:\n${nb || 'No notes saved yet.'}\n\nCHAT:\n${last6}\n\nAssistant:`
+    const last6 = history.slice(-CONTEXT_MESSAGE_WINDOW).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n')
+    const droppedNotes = Math.max(0, notebook.length - CONTEXT_NOTE_WINDOW)
+    const droppedTurns = Math.max(0, history.length - CONTEXT_MESSAGE_WINDOW)
+    const nb = notebook.slice(-CONTEXT_NOTE_WINDOW).map((n) => `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content.slice(0, 240)}`).join('\n')
+    const scope = [
+      droppedNotes > 0 ? `${droppedNotes} older note${droppedNotes === 1 ? '' : 's'} omitted from context` : '',
+      droppedTurns > 0 ? `${droppedTurns} earlier turn${droppedTurns === 1 ? '' : 's'} omitted from context` : '',
+    ].filter(Boolean).join('; ')
+    return `You are Nano Chat — friendly, concise, direct, like a helpful companion. Answer in plain language, keep under 120 words unless asked longer. Use notebook context below if relevant, but don't hallucinate beyond it.${scope ? `\n\nCONTEXT SCOPE: ${scope}.` : ''}\n\nNOTEBOOK:\n${nb || 'No notes saved yet.'}\n\nCHAT:\n${last6}\n\nAssistant:`
   }
 }

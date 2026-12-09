@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: clearing one session leaves all other sessions intact, even when the write is forced to fail.
   - Status: Verified.
 
-- [ ] ENG-002: `buildContext` hardcodes `notebook.slice(-8)` and `history.slice(-6)` — an arbitrary window that silently drops both notes and turns on long chats.
+- [x] ENG-002: `buildContext` hardcodes `notebook.slice(-8)` and `history.slice(-6)` — an arbitrary window that silently drops both notes and turns on long chats.
   - Problem: `ChatService.ts` `buildContext` never documents the windowing, so a 50-message session loses its own early context without a trace.
   - Solution: move the window sizes to named constants, comment the lossy behavior, and include a truncated-note count in the prompt.
   - User impact: Low. Priority: Medium.
   - Validation: a 20-message session's prompt still references its opening turn (or honestly reports truncation).
-  - Status: Identified.
+  - Status: Verified. Windows are now named constants (`CONTEXT_NOTE_WINDOW = 8`, `CONTEXT_MESSAGE_WINDOW = 6`) with a comment documenting the lossy behavior, and the prompt carries a `CONTEXT SCOPE` line reporting dropped older notes and earlier turns (singular/plural handled) whenever truncation occurs — silent loss is now disclosed to the model. Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus a capturing-stub service probe (12 notes + 10 prior turns: `4 older notes omitted` + `5 earlier turns omitted`, window bounds held, role prefixes intact; small context adds no line) — all checks passed. Committed and pushed.
 
 - [x] ENG-003: The handoff `useEffect` in `NanoChat.tsx` reads and deletes `nano-hub:handoff:v1` on *mount* only, so a handoff arriving while chat is already open never applies.
   - Problem: `NanoSummary.tsx` writes the key and sets `location.hash = '#/chat'`; if the user is already on `#/chat`, the hash doesn't change and the listener never re-fires.
