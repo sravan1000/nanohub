@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] A11Y-001: The live transcript textarea is `aria-live="polite"`, announcing *every* interim update and drowning out other content for screen-reader users.
+- [x] A11Y-001: The live transcript textarea is `aria-live="polite"`, announcing *every* interim update and drowning out other content for screen-reader users.
   - Problem: `NanoSummary.tsx` sets `aria-live` on a continuously updating field.
   - Solution: `aria-live="off"` while listening; announce only on Stop/Save with the final word count.
   - User impact: High. Priority: High.
   - Validation: VoiceOver while listening isn't flooded; stopping announces the final count.
-  - Status: Identified.
+  - Status: Verified. The live textarea is now `aria-live={listening ? 'off' : 'polite'}` and a dedicated visually-hidden `role="status"` region (always mounted above the tab panels, so save announcements survive a tab switch) announces the final word count once on Stop (`stopped — N words captured`) and on Save (`saved to notebook — N words`), cleared on Start. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-a11y001.mjs` (mock `SpeechRecognition` over the local preview build): idle→polite, listening→off, status empty while listening, Stop→`stopped — 5 words captured`→polite, Save→`saved to notebook — 5 words` — 6/6 checks passed with screenshot `.context/summary-a11y001-saved.png` read back. Committed and pushed.
 
 - [ ] A11Y-002: The `live`/`idle` pill conveys state by glyph alone (`●`/`○`) with no text alternative.
   - Problem: `NanoSummary.tsx` pill uses `aria-hidden` glyphs plus visible text — the accessible name is correct but the *color/glyph* is the only visual cue at a glance.

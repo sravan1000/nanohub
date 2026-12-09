@@ -35,16 +35,23 @@ export default function NanoSummary({ onBack }: Props) {
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
   const supported = typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
   const [restarting, setRestarting] = useState(false)
+  const [announce, setAnnounce] = useState('')
   const wantListeningRef = useRef(false)
   const restartsRef = useRef(0)
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const stop = () => {
+    const wasListening = listening
     wantListeningRef.current = false
     if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
     setRestarting(false)
     try { recRef.current?.stop() } catch { /* noop */ }
     setListening(false)
+    // Announce the final count once, not every interim update.
+    if (wasListening) {
+      const n = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
+      setAnnounce(`stopped — ${n} words captured`)
+    }
   }
 
   useEffect(() => {
@@ -84,6 +91,7 @@ export default function NanoSummary({ onBack }: Props) {
 
   const start = async () => {
     setError('')
+    setAnnounce('')
     if (!supported) {
       setError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.')
       return
@@ -186,6 +194,8 @@ export default function NanoSummary({ onBack }: Props) {
       })
       setNotesTitle('')
       setSummary((prev) => prev || `Saved "${title}" to Nano NoteBook (${entries.length} notes total).`)
+      const n = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
+      setAnnounce(`saved to notebook — ${n} words`)
     } catch (e: unknown) { setError(String(e)) }
   }
 
@@ -233,6 +243,7 @@ export default function NanoSummary({ onBack }: Props) {
         <div className="g-title-center">{appInfo.title}</div>
         <div className="g-right"><AppHelp app={appInfo} /></div>
       </div>
+      <p className="sr-only" role="status">{announce}</p>
 
       <AppTabs
         ariaLabel="summary sections"
@@ -298,7 +309,7 @@ export default function NanoSummary({ onBack }: Props) {
               rows={5}
               placeholder={listening ? 'listening…' : 'what you say shows up here as you speak'}
               className="g-input g-textarea"
-              aria-live="polite"
+              aria-live={listening ? 'off' : 'polite'}
             />
             {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}>{words} words captured</p>}
             <p className="muted tiny center">private — mic, transcript, and summary stay in this browser.</p>
