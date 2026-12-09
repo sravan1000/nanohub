@@ -41,6 +41,7 @@ export default function NanoSummary({ onBack }: Props) {
   const [savedSnap, setSavedSnap] = useState<{ title: string; content: string; summary: string } | null>(null)
   const recRef = useRef<any | null>(null)
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
+  const savedHeadingRef = useRef<HTMLParagraphElement | null>(null)
   const supported = typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
   const [restarting, setRestarting] = useState(false)
   const [announce, setAnnounce] = useState('')
@@ -237,6 +238,8 @@ export default function NanoSummary({ onBack }: Props) {
       })
       setNotesTitle('')
       setSummary((prev) => prev || `Saved "${title}" to Nano NoteBook (${entries.length} notes total).`)
+      // Move focus to the saved panel so keyboard users land on the result.
+      requestAnimationFrame(() => savedHeadingRef.current?.focus())
       const n = transcript.trim() ? transcript.trim().split(/\s+/).length : 0
       setAnnounce(`saved to notebook — ${n} words`)
     } catch (e: unknown) { setError(String(e)) }
@@ -409,7 +412,7 @@ export default function NanoSummary({ onBack }: Props) {
               </div>
               {savedSnap && (
                 <div className="g-summary" style={{ marginTop: 12 }}>
-                  <strong>Saved to notebook</strong>
+                  <strong ref={savedHeadingRef} tabIndex={-1} style={{ outline: 'none' }}>Saved to notebook</strong>
                   <p><strong>{savedSnap.title}</strong></p>
                   <p className="g-row-body" style={{ maxHeight: 140, overflow: 'auto', marginTop: 6 }}>{savedSnap.content}</p>
                   {savedSnap.summary && <p style={{ marginTop: 6 }}>{savedSnap.summary}</p>}

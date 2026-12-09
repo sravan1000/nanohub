@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: screen reader announces a chip's effect before activation.
   - Status: Identified.
 
-- [ ] A11Y-004: The saved-snapshot panel (`savedSnap`) appears with no focus move, so keyboard users don't know "Save to NoteBook" succeeded.
+- [x] A11Y-004: The saved-snapshot panel (`savedSnap`) appears with no focus move, so keyboard users don't know "Save to NoteBook" succeeded.
   - Problem: success renders a new `g-summary` block but nothing focuses or announces it.
   - Solution: move focus to the saved panel heading on save (or `role="status"`).
   - User impact: Medium. Priority: High.
   - Validation: after Save, focus lands on the saved panel and VoiceOver announces it.
-  - Status: Identified.
+  - Status: Verified. After a successful save, focus moves (via `requestAnimationFrame`, so it lands post-render) to the `Saved to notebook` heading, which is focusable (`tabIndex={-1}`); the existing `role="status"` announcement from A11Y-001 covers the spoken confirmation. Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-a11y004.mjs` (local preview build): `document.activeElement` is the saved heading after Save — checks passed with screenshot `.context/summary-a11y004-focus.png` read back. Committed and pushed.
 
 - [ ] A11Y-005: `Start listening` / `Stop` toggle swaps button text but keeps the same accessible name pattern, confusing switch users.
   - Problem: the action is a start/stop toggle with no `aria-pressed` indicating listening state.
