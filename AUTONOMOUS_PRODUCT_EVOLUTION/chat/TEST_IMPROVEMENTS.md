@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] TEST-001: Add `ChatService` unit tests: session CRUD, `sendInSession` success, `sendInSession` fallback, and `sendInSession` on a missing session.
+- [x] TEST-001: Add `ChatService` unit tests: session CRUD, `sendInSession` success, `sendInSession` fallback, and `sendInSession` on a missing session.
   - Problem: `ChatService.ts` has zero tests; fixes like ENG-001 land with no net.
   - Solution: memory-repo fake mirroring `JournalService.test.ts`; stub `INanoService` for success vs throw (fallback) paths.
   - User impact: Medium. Priority: High.
   - Validation: `bun test` covers all four paths; deleting a session then sending throws "Session not found".
-  - Status: Identified.
+  - Status: Verified. New `ChatService.test.ts` (6 tests, memory-repo fake + success/throw `INanoService` stub): CRUD (create/get/rename/delete), `sendInSession` success (messages persisted, no fallback, first-message title), fallback path (`fallback: true`, assistant message persisted), missing session throws `Session not found`, and delete-then-send throws `Session not found`. Verified: `bun test` (33 pass) + `typecheck` + `build` green. Committed and pushed.
 
 - [ ] TEST-002: Pin `makeSessionTitle` truncation: 42-char cap, whitespace collapsing, and empty-input fallback.
   - Problem: `Chat.ts` `makeSessionTitle` is user-visible as every new chat's title with no test.

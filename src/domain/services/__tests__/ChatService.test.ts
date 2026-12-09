@@ -1,0 +1,130 @@
+// @ts-ignore — bun:test types not in registry, runtime provides it
+import { describe, expect, test } from 'bun:test'
+import { ChatService } from '../ChatService'
+import type { ChatStorageResult, IChatRepository } from '../../ports/IChatRepository'
+import type { INanoService } from '../../ports/INanoService'
+import { createId, type ChatSession } from '../../entities/Chat'
+import type { AskResult, NanoSessionLike } from '../../entities/NanoTypes'
+
+class MemoryChatRepo implements IChatRepository {
+  sessions: ChatSession[] = []
+  loadSessions() {
+    return [...this.sessions]
+  }
+  saveSessions(sessions: ChatSession[]): ChatStorageResult {
+    this.sessions = [...sessions]
+    return { ok: true }
+  }
+  getSession(id: string) {
+    return this.sessions.find((s) => s.id === id)
+  }
+  createSession(title = 'New chat'): ChatSession {
+    const now = new Date().toISOString()
+    const session: ChatSession = { id: createId(), title, messages: [], createdAt: now, updatedAt: now }
+    this.sessions = [session, ...this.sessions]
+    return session
+  }
+  renameSession(id: string, title: string): ChatStorageResult {
+    this.sessions = this.sessions.map((s) => (s.id === id ? { ...s, title } : s))
+    return { ok: true }
+  }
+  deleteSession(id: string): ChatStorageResult {
+    this.sessions = this.sessions.filter((s) => s.id !== id)
+    return { ok: true }
+  }
+  clearAll(): ChatStorageResult {
+    this.sessions = []
+    return { ok: true }
+  }
+  loadLegacyMessages() {
+    return []
+  }
+  clearLegacy(): ChatStorageResult {
+    return { ok: true }
+  }
+}
+
+class StubNano implements INanoService {
+  constructor(private readonly fail: boolean) {}
+  async checkStatus() {
+    return { state: 'unavailable' as const, message: 'test', api: 'none' as const }
+  }
+  async createSession(): Promise<NanoSessionLike> {
+    throw new Error('no session in test')
+  }
+  async prompt() {
+    if (this.fail) throw new Error('unsupported')
+    return 'NANO ANSWER'
+  }
+  async summarize() {
+    return ''
+  }
+  async askMemory(): Promise<AskResult> {
+    throw new Error('no ask in test')
+  }
+}
+
+const make = (fail = false) => {
+  const repo = new MemoryChatRepo()
+  const svc = new ChatService(repo, new StubNano(fail))
+  return { repo, svc }
+}
+
+describe('ChatService session CRUD', () => {
+  test('createSession persists and is gettable', () => {
+    const { svc } = make()
+    const s = svc.createSession('hello')
+    expect(s.title).toBe('hello')
+    expect(svc.getSession(s.id)).toEqual(s)
+    expect(svc.loadSessions()).toHaveLength(1)
+  })
+
+  test('renameSession + deleteSession behave', () => {
+    const { svc } = make()
+    const a = svc.createSession('a')
+    const b = svc.createSession('b')
+    svc.renameSession(a.id, 'renamed')
+    expect(svc.getSession(a.id)?.title).toBe('renamed')
+    svc.deleteSession(b.id)
+    expect(svc.getSession(b.id)).toBeUndefined()
+    expect(svc.loadSessions()).toHaveLength(1)
+  })
+})
+
+describe('ChatService.sendInSession', () => {
+  test('success path persists user + assistant messages, no fallback', async () => {
+    const { svc } = make()
+    const s = svc.createSession('New chat')
+    const { session, userMsg, assistantMsg, fallback } = await svc.sendInSession(s.id, 'hello chat', [])
+    expect(fallback).toBe(false)
+    expect(userMsg.role).toBe('user')
+    expect(assistantMsg.role).toBe('assistant')
+    expect(assistantMsg.content).toBe('NANO ANSWER')
+    expect(session.messages).toHaveLength(2)
+    // Title derived from the first user message.
+    expect(session.title).toBe('hello chat')
+    expect(svc.getSession(s.id)?.messages).toHaveLength(2)
+  })
+
+  test('fallback path when nano.prompt throws', async () => {
+    const { svc } = make(true)
+    const s = svc.createSession('New chat')
+    const { session, fallback, assistantMsg } = await svc.sendInSession(s.id, 'hello', [])
+    expect(fallback).toBe(true)
+    expect(assistantMsg.role).toBe('assistant')
+    expect(assistantMsg.content.length).toBeGreaterThan(0)
+    expect(session.messages).toHaveLength(2)
+  })
+
+  test('sending to a missing session throws Session not found', async () => {
+    const { svc } = make()
+    await expect(svc.sendInSession('nope', 'hi', [])).rejects.toThrow('Session not found')
+  })
+
+  test('deleting a session then sending throws Session not found', async () => {
+    const { svc } = make()
+    const s = svc.createSession('New chat')
+    svc.deleteSession(s.id)
+    await expect(svc.sendInSession(s.id, 'hi', [])).rejects.toThrow('Session not found')
+  })
+})
