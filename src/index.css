@@ -89,9 +89,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   display:flex; align-items:center; justify-content:space-between; gap:12px;
   min-height: var(--topbar-h); padding: 8px 0;
   position: sticky; top: 0; z-index: 20;
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 .brand { display:flex; align-items:center; gap:10px; background:none; border:none; font-size:17px; font-weight:700; letter-spacing:-0.02em; color:var(--text); text-decoration:none; min-height:44px; padding: 6px 8px; margin-left: -8px; border-radius: 12px; }
 .brand:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
@@ -173,10 +172,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* — App header centered — */
 .g-appbar {
+  /* App views have no hub topbar above them, so stick at the real top with a solid bg —
+     content scrolling under must never bleed through behind the title (ghost text bug). */
   display:flex; align-items:center; justify-content:space-between; padding: 8px 0 12px; gap: 10px;
-  position: sticky; top: var(--topbar-h); z-index: 15;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  position: sticky; top: 0; z-index: 15;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 .g-appbar-centered { display:grid; grid-template-columns:auto 1fr auto; padding: 8px 0 14px; }
 .g-back { width:44px; height:44px; border-radius:999px; border:1px solid var(--border-strong); background: var(--surface); font-size:18px; display:grid; place-items:center; color: var(--text); transition: background var(--dur) var(--ease), transform var(--dur) var(--ease); }
