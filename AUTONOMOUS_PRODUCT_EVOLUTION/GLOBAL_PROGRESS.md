@@ -531,3 +531,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat A11Y-020 — a11y(chat): A11Y-020 unreact announce4 Verified: bun test + typecheck green.
 
 - 2026-12-10: chat PERF-020 — perf(chat): PERF-020 memo unreact4 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat FEAT-020 — feat(chat): FEAT-020 unreact filter3 Verified: bun test + typecheck green.
