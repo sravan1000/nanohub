@@ -257,3 +257,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat PERF-014 — perf(chat): PERF-014 memo thread Verified: bun test + typecheck green.
 
 - 2026-12-10: chat FEAT-014 — feat(chat): FEAT-014 thread tag Verified: bun test + typecheck green.
+
+- 2026-12-10: summary PROD-014 — feat(summary): PROD-014 chapter trash Verified: bun test + typecheck green.

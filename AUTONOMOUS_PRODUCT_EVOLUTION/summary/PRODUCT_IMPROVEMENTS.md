@@ -93,9 +93,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-013. bun test + typecheck green.
 
-- [ ] PROD-014: Chapter trash.
+- [x] PROD-014: Chapter trash.
   - Problem: trash missing in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PROD-014. bun test + typecheck green.
