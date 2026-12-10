@@ -597,3 +597,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: GLOBAL GLOBAL-025 — Trash bell. Verified: bun test + typecheck.
 
 - 2026-12-10: Research round 16 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-022 — feat(notebook): PROD-022 trash prune auto2 Verified: bun test + typecheck green.
