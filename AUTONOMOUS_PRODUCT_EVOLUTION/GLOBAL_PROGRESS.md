@@ -723,3 +723,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary UX-024 — feat(summary): UX-024 auto expand prune Verified: bun test + typecheck green.
 
 - 2026-12-10: summary ENG-024 — fix(summary): ENG-024 auto persist prune Verified: bun test + typecheck green.
+
+- 2026-12-10: summary TEST-024 — test(summary): TEST-024 pin auto prune2 Verified: bun test + typecheck green.
