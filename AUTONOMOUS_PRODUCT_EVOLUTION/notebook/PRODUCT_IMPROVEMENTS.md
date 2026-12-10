@@ -65,9 +65,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.
 
-- [ ] PROD-010: Archive list filter.
+- [x] PROD-010: Archive list filter.
   - Problem: archived notes hidden from main in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PROD-010 (scoped, suite+probe). bun test + typecheck + build green.

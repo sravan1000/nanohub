@@ -89,3 +89,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Implemented refill3 22 tasks (PROD/UX/ENG/TEST/A11Y/PERF/FEAT x3 + GLOBAL-013) — history toast, long note collapse, collection sort, link length histogram, pin summary header, volume badge, error retry, reactions, virtualized list, token pin, persistent language, chapter nav, 20k debounce, word target, translate, etc. Verified: bun test 69 + typecheck + build.
 
 - 2026-12-10: Research round 4 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-010 — feat(notebook): PROD-010 add archive filter chip slice. Verified: bun test + typecheck + build green.
