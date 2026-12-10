@@ -459,3 +459,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: GLOBAL GLOBAL-022 — Persist toast. Verified: bun test + typecheck.
 
 - 2026-12-10: Research round 13 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-019 — feat(notebook): PROD-019 trash prune auto Verified: bun test + typecheck green.
