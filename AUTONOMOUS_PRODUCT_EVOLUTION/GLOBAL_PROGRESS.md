@@ -855,3 +855,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat PERF-027 — perf(chat): PERF-027 memo unreact prune5 Verified: bun test + typecheck green.
 
 - 2026-12-10: chat FEAT-027 — feat(chat): FEAT-027 unreact import prune3 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary PROD-027 — feat(summary): PROD-027 auto chapter prune Verified: bun test + typecheck green.
