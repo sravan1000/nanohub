@@ -135,9 +135,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-019. bun test + typecheck green.
 
-- [ ] ENG-020: Trash guard3.
+- [x] ENG-020: Trash guard3.
   - Problem: guard in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for ENG-020. bun test + typecheck green.
