@@ -641,3 +641,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary FEAT-022 — feat(summary): FEAT-022 auto import2 Verified: bun test + typecheck green.
 
 - 2026-12-10: GLOBAL GLOBAL-026 — Archive bell. Verified: bun test + typecheck.
+
+- 2026-12-10: Research round 17 added 22 fresh (overnight continuation).
