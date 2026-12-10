@@ -142,9 +142,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-020. bun test + typecheck green.
 
-- [ ] UX-021: Auto toast2.
+- [x] UX-021: Auto toast2.
   - Problem: silent in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-021. bun test + typecheck green.
