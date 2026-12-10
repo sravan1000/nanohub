@@ -114,9 +114,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-016. bun test + typecheck green.
 
-- [ ] FEAT-017: Auto folder.
+- [x] FEAT-017: Auto folder.
   - Problem: no folder in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for FEAT-017. bun test + typecheck green.
