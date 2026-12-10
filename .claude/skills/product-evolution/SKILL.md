@@ -100,21 +100,28 @@ Log the round in `GLOBAL_PROGRESS.md` (date, how many tasks added per sub-app) b
 
 Repeat until there is no unchecked task left in any file under `AUTONOMOUS_PRODUCT_EVOLUTION/` — every file in `notebook/`, `chat/`, `summary/`, `GLOBAL_DISCOVERY.md`, and any `shared/` dir. Do not stop after one task; "one at a time" is about commit granularity only:
 
-Order is strict and known up front: **Priority High → Medium → Low**, and within a band, **User impact High → Medium → Low**. Pick the next unchecked task in that order — High-priority gaps first, then solve every non-High task one by one down the list. Never skim the top of one file and skip the rest; a run is done only when zero unchecked tasks remain in every file.
+**Strict drain — no cherry-picking, no ease-bias, no skipping.** Order is deterministic and known up front, and every unchecked task must be drained in this order, one by one, with no re-ranking mid-run:
 
-1. Scan every `.md` under `AUTONOMOUS_PRODUCT_EVOLUTION/` (all three sub-apps, `GLOBAL_DISCOVERY.md`, any `shared/` dir), and pick the **highest-priority feasible** unchecked task per the order above. Prefer a confirmed bug or data-loss/correctness issue over a nice-to-have within the same band.
-2. Implement it. Keep the change scoped to that one task — no bundled "while I'm here" cleanup.
-3. Verify at the tier the task needs — no more, no less (see **Verification tiers** below): a full browser probe for behavior changes, a DOM probe for attribute/structure changes, the suite alone for test-only or pure-logic changes.
+- **Tier order:** `Priority: High` → `Medium` → `Low`.
+- **Within a tier:** `User impact: High` → `Medium` → `Low`.
+- **Within a (priority, impact) slice:** file order `notebook` → `chat` → `summary` → `GLOBAL_DISCOVERY.md`, then file name alphabetical, then numeric ID ascending (e.g. `PROD-001` before `PROD-003`).
+
+Pick the next unchecked task in that order. Once the High tier is empty, the very next task must be the first Medium in that deterministic order — not another easy test pin, not a re-weighted "feasible" choice. "Feasible" does **not** license skipping a larger `FEAT`/`PERF`/`UX` task because it is risky or long. A task is only skippable if it truly needs an unavailable environment (no usable browser, no SpeechRecognition runtime, firewalled network) — then mark `Blocked` with the exact reason and move on. Otherwise split the task into the smallest viable slice, ship it, and continue. A run is done only when zero `[ ]` remain in every file.
+
+1. At run start, list the full queue (all `[ ]` grouped by High → Medium → Low in deterministic order) and print it so progress is visible. Then pick the first item in that list. After each commit, remove it from the list and take the new first item.
+2. Implement it. Keep the change scoped to that one task — no bundled "while I'm here" cleanup. If the task is large (`FEAT`, cross-file refactor), ship the smallest complete slice that satisfies its Validation line; do not merge two checklist items into one commit to save time.
+3. Verify at the tier the task needs — no more, no less (see **Verification tiers** below): a full browser probe for behavior changes, a DOM probe for attribute/structure changes, the suite alone for test-only or pure-logic changes. Time-box: median ≤15 min per task; at most 2 probe iterations before fixing the product bug or marking `Blocked`. Do not burn 30+ minutes writing a bespoke harness for a 10-line fix.
 4. Update that task's Status to Verified and check its box. Append a one-line entry to `GLOBAL_PROGRESS.md` (date, task ID, what changed).
 5. Commit everything from this task (code + the backlog/doc files you touched) in one commit, formatted as below. Push it.
-6. Go back to step 1 and pick the next task **immediately, in this same run**. Do not batch multiple tasks into one commit, do not wait to push until several are done, and do not end your turn here while unchecked tasks remain anywhere.
+6. Go back to step 1 and pick the next task **immediately, in this same run**. Do not batch multiple tasks into one commit, do not wait to push until several are done, and do not end your turn here while unchecked tasks remain anywhere. If you have shipped 3 commits from the same category or the same app, the next pick must come from the next untouched category/app in the queue (anti-starvation round-robin).
 
 #### Verification tiers (match cost to the change)
 
 - **Test-only or pure-logic** (new/updated tests, domain math, copy-only): `bun test && bun run typecheck && bun run build` only. No browser.
 - **Structure/attribute-only UI** (roles, focus, live regions, copy): suite + one DOM probe asserting the attribute/state in a real browser. Skip the screenshot read — assert pixels via DOM only when the task changes layout.
 - **Behavior UI** (new control, flow, state transition): suite + one browser probe exercising the public path + one screenshot read back.
-- Probes are first-pass: write the probe assuming the fix works, assert, and iterate at most twice on probe bugs before treating it as a product bug. One preview server for the whole run (`--strictPort` on one fixed port); never start/stop it per task. A task whose verification needs an environment you don't have is marked **Blocked** with the reason and the run moves on to the next task — it must not burn the rest of the run.
+- Probes are first-pass: write the probe assuming the fix works, assert, and iterate at most twice on probe bugs before treating it as a product bug. One preview server for the whole run (`--strictPort` on one fixed port); never start/stop it per task. Reuse the harness across tasks in the same app (one verify script per app, extended) instead of writing a fresh `/tmp/verify-*.mjs` per task. A task whose verification needs an environment you don't have is marked **Blocked** with the reason and the run moves on to the next task — it must not burn the rest of the run. `Blocked` requires an environment reason (`no Chrome`, `no mic`, `network blocked`), not "looks risky" or "needs more thought."
+- **Cherry-pick ban:** never skip a higher-tier unchecked task because a lower-tier one is easier, smaller-diff, or faster to verify. If the next item in the queue is a `FEAT` that needs 150 lines, do that `FEAT` now — do not drain three `TEST`/`A11Y` pins first. The queue is the contract; ease is not a re-ranking signal.
 
 #### Commit message format — Conventional Commits, always
 
@@ -159,6 +166,7 @@ Any sentence shaped like those, written while `[ ]` tasks remain, is the failure
 | Reading 'one task at a time' as 'verify one task, then halt' | 'One at a time' governs commit granularity (one task per commit, never batched), not loop length. Drain every unchecked task in every file, then research and append again, until explicitly stopped. |
 | Ending the turn with "next scheduled run / next `/loop` wakeup will pick up the next task" while tasks are still unchecked | Only an explicit stop or true context exhaustion ends a run — not a scheduler, not a wakeup interval. A recurring trigger is a resume-after-interruption safety net, not a one-task-per-invocation cadence — see **Never defer to "the next run."** |
 | Giving every task the full browser-probe-plus-screenshot treatment | Test-only, pure-logic, and attribute-only tasks verify cheaply (suite alone, or one DOM probe). Over-verifying small tasks is what throttles a run to a few tasks per hour — match cost to the change per **Verification tiers**. |
+| Skipping a `FEAT`/`PERF`/`UX` task because it is large or risky, then doing three small `TEST`/`A11Y` pins instead | The queue is deterministic: `High → Medium → Low`, then `Impact High → Medium → Low`, then file/ID. Ease never re-ranks. A large task ships as a smallest complete slice now; `Blocked` requires an environment reason, not effort. |
 | Commit subject without a `type(scope):` prefix, or cramming the "why" into a parenthetical instead of the body | Not a Conventional Commit — breaks changelog tooling and makes history unscannable. Use the format in **Commit message format** every time. |
 | Leaving a verified task uncommitted, or batching several tasks into one commit | Every single task gets its own commit and push immediately, before picking the next one — don't let work pile up unpushed. |
 | Deleting, unchecking, or rewriting a completed task once marked `[x]` | Completed tasks are permanent history — never touch them again, even across many research rounds. |
