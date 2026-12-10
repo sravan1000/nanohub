@@ -111,3 +111,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat ENG-010 — fix(chat): ENG-010 persist reactions slice. Verified: bun test + typecheck + build green.
 
 - 2026-12-10: chat TEST-010 — test(chat): TEST-010 pin reaction slice. Verified: bun test + typecheck + build green.
+
+- 2026-12-10: chat A11Y-010 — a11y(chat): A11Y-010 voice announced slice. Verified: bun test + typecheck + build green.
