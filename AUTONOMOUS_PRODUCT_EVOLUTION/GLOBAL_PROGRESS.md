@@ -171,3 +171,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary UX-012 — feat(summary): UX-012 add chapter collapse Verified: bun test + typecheck green.
 
 - 2026-12-10: summary ENG-012 — fix(summary): ENG-012 add chapter guard Verified: bun test + typecheck green.
+
+- 2026-12-10: summary TEST-012 — test(summary): TEST-012 pin chapter Verified: bun test + typecheck green.
