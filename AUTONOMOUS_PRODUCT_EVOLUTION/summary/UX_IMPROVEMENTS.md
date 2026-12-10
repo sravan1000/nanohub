@@ -107,9 +107,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-015. bun test + typecheck green.
 
-- [ ] UX-016: Auto chip.
+- [x] UX-016: Auto chip.
   - Problem: no chip in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-016. bun test + typecheck green.
