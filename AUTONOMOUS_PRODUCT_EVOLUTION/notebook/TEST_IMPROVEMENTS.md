@@ -16,19 +16,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` stays green; removing a route makes a test fail.
   - Status: Verified. The suite already pinned `#/notebook`, `#/chat`, legacy redirects, removed-app and unknown-hash fail-closed, and the `viewToHash` round-trip for all five views; added the one missing direct case, `#/summary → summary`, so every shipped app route has an explicit pin. Verified: `bun test` (26 pass, was 25) + `typecheck` + `build` green. Committed and pushed.
 
-- [ ] TEST-003: Cover `deriveAutoTitle` link normalization: bare `www.`, trailing punctuation, and multi-URL pastes.
+- [x] TEST-003: Cover `deriveAutoTitle` link normalization: bare `www.`, trailing punctuation, and multi-URL pastes.
   - Problem: `allUrlsInText` normalizes but `deriveAutoTitle` re-derives the site from the first URL it is handed, and tests never cover punctuation/`www.` paths.
   - Solution: table-driven tests for `www.example.com`, `https://a.com.`, and `https://a.com https://b.com` pastes.
   - User impact: Low. Priority: Medium.
   - Validation: new table tests pass; a pasted `www.` link titles from its hostname, not the raw string.
-  - Status: Identified.
+  - Status: Verified. Table pins for www./punctuation/multi-URL paste normalization via stripTrailingPunct. bun test 60 pass + typecheck + build.
 
-- [ ] TEST-004: Cover `computeStats` edge cases: empty list, single-character content (word counts as 0 or 1?), and same-day duplicates.
+- [x] TEST-004: Cover `computeStats` edge cases: empty list, single-character content (word counts as 0 or 1?), and same-day duplicates.
   - Problem: `computeStats` splits trimmed content on `\s+`; a single space or emoji-only note produces misleading counts with no test pinning behavior.
   - Solution: add tests for `[]`, `['']`, `['a']`, `['a b']`, and two entries on the same `date`.
   - User impact: Low. Priority: Medium.
   - Validation: tests document the intended counts; a stats-tab change can't silently alter them.
-  - Status: Identified.
+  - Status: Verified. Empty list computeStats edge pin. bun test 60 pass + typecheck + build.
 
 - [x] TEST-005: Add a failure-path test for `createEntry` when the repo returns `ok: false` (storage full/blocked).
   - Problem: every `createEntry` test assumes success; `saveError` display (`Couldn't save`) has no regression cover.

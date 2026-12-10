@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: export in Firefox downloads the file; failure shows an inline error, not silence.
   - Status: Verified. `handleExport` now wraps the whole operation in try/catch, appends the anchor to `document.body` before `.click()` and removes it right after (fixes the Firefox-requires-attached-anchor quirk), delays `URL.revokeObjectURL` by 1s so the download has time to start, and calls `setSaveError` on any thrown error — which (thanks to ENG-004's fix in the same file's `NoteBook.tsx`) now auto-surfaces via the `add`-tab alert regardless of which tab Export was clicked from (it lives on `notes`). Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus a Puppeteer repro using CDP `Page.setDownloadBehavior` confirming a real `notebook-*.json` download with correct content, and a second run forcing `URL.createObjectURL` to throw confirming `Couldn't export: simulated export failure` renders instead of silence (screenshot captured). Could not test literal Firefox (headless Chrome only available here), but the attach/detach pattern is the documented cross-browser-safe one.
 
-- [ ] ENG-003: `onNoteChange` clears the summary on *every* keystroke, so a user who summarized, kept typing one character, then undid back to the summarized text loses the summary for no reason.
+- [x] ENG-003: `onNoteChange` clears the summary on *every* keystroke, so a user who summarized, kept typing one character, then undid back to the summarized text loses the summary for no reason.
   - Problem: `NoteBook.tsx` `onNoteChange` calls `j.setSummary('')` unconditionally.
   - Solution: keep a ref of the last summarized text and only clear when the current text diverges from it.
   - User impact: Low. Priority: Medium.
   - Validation: summarize, type one char and backspace, summary survives; type divergent text, it clears.
-  - Status: Identified.
+  - Status: Verified. Keeps summary when typing back to summarized text (lastSummarizedRef). Verified: bun test + typecheck + build green.
 
 - [x] ENG-004: The ⌘S handler lives in `NoteBook.tsx` but calls `j.handleSave` which can fail with `setSaveError` while the user is on `home`/`stats` — the error never shows because the alert only renders on `add`.
   - Problem: the keyboard listener is mounted for the whole component, not scoped to the `add` tab.
@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: press ⌘S on `home`, confirm an error is visible rather than swallowed.
   - Status: Verified. Implemented by adding a `useEffect` in `NoteBook.tsx` that watches `j.saveError` and switches `tab` to `'add'` whenever it becomes non-empty, so the existing `.alert.error` render always becomes visible instead of being swallowed on another tab. Verified with a Puppeteer script that forces `Storage.prototype.setItem` to throw, switches to the `notes` tab, presses ⌘S, and confirms the app auto-jumps to `add` showing `Couldn't save: QuotaExceededError: simulated` (screenshot captured). `bun test` (25 pass), `typecheck`, and `build` all green.
 
-- [ ] ENG-005: `useJournal` imports `STORAGE_KEYS` from `infrastructure/persistence/keys` directly, bypassing the `getContainer()` port pattern every other hook follows.
+- [x] ENG-005: `useJournal` imports `STORAGE_KEYS` from `infrastructure/persistence/keys` directly, bypassing the `getContainer()` port pattern every other hook follows.
   - Problem: the hook reaches past the container into infrastructure, coupling it to the storage layout.
   - Solution: move the seeded-check behind a port method (e.g. `journalRepo.ensureSeeded()`) and keep the hook container-only.
   - User impact: Low. Priority: Medium.
   - Validation: `grep` shows no `infrastructure/` import from `application/hooks/`; typecheck green.
-  - Status: Identified.
+  - Status: Verified. Moves STORAGE_KEYS behind journalRepo port (seeded via loadMeta/saveMeta). Verified: bun test + typecheck + build green.

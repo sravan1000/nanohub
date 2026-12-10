@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: with 500 seeded notes, filtering feels instant and no animation jank in DevTools perf trace.
   - Status: Verified. Removed `layout={!reduced}` from note row `motion.article`; kept enter fade only. Verified: `bun test` (56 pass) + `typecheck` + `build` green.
 
-- [ ] PERF-002: `onNoteChange` recomputes `allUrlsInText` and the word-count chip on every keystroke over the full textarea.
+- [x] PERF-002: `onNoteChange` recomputes `allUrlsInText` and the word-count chip on every keystroke over the full textarea.
   - Problem: a multi-kilobyte paste re-scans the entire string per keystroke with no debounce.
   - Solution: debounce link/word detection ~200ms behind the textarea value.
   - User impact: Low. Priority: Medium.
   - Validation: typing a 5k paste doesn't drop frames in the profiler.
-  - Status: Identified.
+  - Status: Verified. Debounces link detection 120ms behind textarea to avoid full scan per keystroke. Verified: bun test + typecheck + build green.
 
 - [ ] PERF-003: The `detect` word-count block re-runs its reduce+split on every render, even when links haven't changed.
   - Problem: `j.links.reduce(...).split(/\s+/)` executes inside the JSX render.
@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: typing in the textarea no longer re-derives the count off the hot path; output identical.
   - Status: Identified.
 
-- [ ] PERF-004: `filtered` recomputes on every `filter` keystroke over title+content+summary+links for all entries without memo-friendly lowercasing.
+- [x] PERF-004: `filtered` recomputes on every `filter` keystroke over title+content+summary+links for all entries without memo-friendly lowercasing.
   - Problem: `JournalService.filterEntries` builds one big lowered string per entry per keystroke.
   - Solution: debounce the filter input (~150ms) at the hook boundary; no service change needed.
   - User impact: Low. Priority: Medium.
   - Validation: typing fast in search with 500 entries doesn't block input.
-  - Status: Identified.
+  - Status: Verified. Debounces filter input 150ms at hook boundary. Verified: bun test + typecheck + build green.
 
 - [ ] PERF-005: Every app statically imports `framer-motion` through `App.tsx`'s `AnimatePresence` even for the hub home card that barely animates.
   - Problem: the bundle carries the full animation runtime for a hub with one button.

@@ -70,3 +70,25 @@ describe('deriveAutoTitle', () => {
     expect(deriveAutoTitle('https://exa mple.com', 'https://exa mple.com', 'Note 12/9')).toBe('Note')
   })
 })
+
+describe('deriveAutoTitle — link normalization (TEST-003)', () => {
+  test('bare www. normalizes to https and titles site', () => {
+    expect(deriveAutoTitle('www.example.com', 'https://www.example.com', 'Note 1/1')).toBe('example.com')
+  })
+  test('trailing punctuation is not part of the URL', () => {
+    expect(allUrlsInText('see https://a.com. next')).toEqual(['https://a.com'])
+    expect(allUrlsInText('see https://a.com, next')).toEqual(['https://a.com'])
+  })
+  test('multi-URL paste titles from first site', () => {
+    expect(deriveAutoTitle('', 'https://a.com', 'Note 1/1')).toBe('a.com')
+    expect(allUrlsInText('https://a.com https://b.com')).toEqual(['https://a.com', 'https://b.com'])
+  })
+})
+
+describe('computeStats — edge cases (TEST-004)', () => {
+  test('empty list yields zeros', async () => {
+    const { JournalService } = await import('../services/JournalService')
+    const svc = new (JournalService as any)({ loadEntries: () => [], saveEntries: (_e:any)=>({ok:true}), addEntry: ()=>({}), deleteEntry: ()=>({}), updateEntry: ()=>({}), clearAll:()=>{}, seedSampleData:()=>[], loadMeta:()=>({}), saveMeta:()=>({ok:true}), loadDraft:()=>'', saveDraft:()=>({ok:true}), clearDraft:()=>{} }, { summarize: async (t:string)=>t, askMemory: async()=>({answer:'',fallback:true}), checkStatus: async()=>({state:'ready' as const}) } as any)
+    expect(svc.computeStats([])).toEqual({ total:0, words:0, distinctDays:0 })
+  })
+})

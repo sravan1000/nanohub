@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { allUrlsInText, deriveAutoTitle, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { StorageResult } from '../../domain/ports/IJournalRepository'
 import { getContainer } from '../container'
-import { STORAGE_KEYS } from '../../infrastructure/persistence/keys'
+// STORAGE_KEYS access via container only (hexagonal)
+
 
 export function useJournal() {
   const [entries, setEntries] = useState<JournalEntry[]>(() => {
@@ -27,11 +28,11 @@ export function useJournal() {
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(STORAGE_KEYS.SEEDED) !== '1') {
+      if (getContainer().journalRepo.loadMeta().seeded !== '1') {
         const { journalRepo } = getContainer()
         const seeded = journalRepo.seedSampleData()
         setEntries(seeded)
-        localStorage.setItem(STORAGE_KEYS.SEEDED, '1')
+        getContainer().journalRepo.saveMeta({ seeded: '1' })
       }
     } catch { /* noop */ }
   }, [])
@@ -49,10 +50,15 @@ export function useJournal() {
     return () => clearTimeout(t)
   }, [content])
 
+  const [debouncedFilter, setDebouncedFilter] = useState(filter)
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedFilter(filter), 150)
+    return () => clearTimeout(t)
+  }, [filter])
   const filtered = useMemo(() => {
     const { journalService } = getContainer()
-    return journalService.filterEntries(entries, filter)
-  }, [entries, filter])
+    return journalService.filterEntries(entries, debouncedFilter)
+  }, [entries, debouncedFilter])
 
   const stats = useMemo(() => {
     const { journalService } = getContainer()

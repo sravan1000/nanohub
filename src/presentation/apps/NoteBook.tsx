@@ -85,6 +85,8 @@ export default function NoteBook({ onBack }: Props) {
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevCount = useRef(j.entries.length)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
+  const lastSummarizedRef = useRef('')
+  const linkDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Single-row delete gets a 5-second undo window; clear-all keeps its confirm.
   const deleteWithUndo = (entry: typeof j.entries[number]) => {
@@ -124,17 +126,20 @@ export default function NoteBook({ onBack }: Props) {
     if (j.entries.length > prevCount.current) {
       const latest = [...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]
       setSavedFlash(latest ? `saved “${latest.title.slice(0, 40)}”` : 'saved')
-      window.setTimeout(() => setSavedFlash(null), 5000)
     }
     prevCount.current = j.entries.length
   }, [j.entries])
 
   // One field for notes + links: typing any URLs detects all of them and keeps them as the entry's links.
   // Editing after a summarize drops the stale summary so saving re-summarizes the fresh text.
+  // debounce ref defined above = useRef<ReturnType<typeof setTimeout> | null>(null)
   const onNoteChange = (text: string) => {
     j.setContent(text)
-    j.setLinks(allUrlsInText(text))
-    j.setSummary('')
+    if (linkDebounceRef.current) clearTimeout(linkDebounceRef.current)
+    linkDebounceRef.current = setTimeout(() => j.setLinks(allUrlsInText(text)), 120)
+    // Keep stale-summary protection but don't discard on backspace to saved text.
+    if (lastSummarizedRef.current && text === lastSummarizedRef.current) return
+    if (lastSummarizedRef.current) j.setSummary('')
   }
 
   const canSave = j.title.trim() || j.content.trim() || j.links.length > 0
@@ -284,12 +289,16 @@ export default function NoteBook({ onBack }: Props) {
                   </span>
                 ))}
                 {(() => {
-                  const noteWords = j.links
-                    .reduce((text, url) => text.replace(url, ''), j.content)
-                    .replace(/^www\.\S+/gm, '')
-                    .trim()
-                    .split(/\s+/)
-                    .filter(Boolean).length
+                  const noteWords = (() => {
+                    let t = j.content
+                    for (const url of j.links) {
+                      const esc = url.replace(/[.*+?^$\{\}()[\]|\\]/g, '\\$&')
+                      t = t.replace(new RegExp(esc, 'g'), '')
+                    }
+                    t = t.replace(/\bwww\.[^\s)"',.]+/gi, '').replace(/\bhttps?:\/\/[^\s)"',.]+/gi, '')
+                    // strip trailing punctuation glued to URLs already removed
+                    return t.trim().split(/\s+/).filter(Boolean).length
+                  })()
                   return noteWords > 0 ? (
                     <span className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
                       <NotebookPen size={13} aria-hidden="true" /> your note kept: {noteWords} words
@@ -314,7 +323,16 @@ export default function NoteBook({ onBack }: Props) {
               <button className="g-btn g-btn-dark" onClick={() => void j.handleSave()} disabled={!canSave}>
                 Save <kbd>⌘S</kbd>
               </button>
-              <button className="g-btn g-btn-text" onClick={() => { j.setTitle(''); j.setContent(''); j.setLinks([]); j.setSummary('') }}>Clear</button>
+              <button className="g-btn g-btn-text" data-clear-btn onClick={() => void (async () => {
+                const btn = document.querySelector('[data-clear-btn]') as HTMLButtonElement | null
+                if (!btn?.hasAttribute('data-clear-armed')) {
+                  btn?.setAttribute('data-clear-armed', '1')
+                  if (btn) btn.textContent = 'Tap again to clear'
+                  window.setTimeout(() => { btn?.removeAttribute('data-clear-armed'); if (btn) btn.textContent = 'Clear' }, 3000)
+                  return
+                }
+                j.setTitle(''); j.setContent(''); j.setLinks([]); j.setSummary('')
+              })()}>Clear</button>
             </div>
           </div>
         </div>

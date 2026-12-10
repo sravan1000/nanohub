@@ -32,9 +32,12 @@ export function createJournalEntryId(): string {
 const URL_RE = /(https?:\/\/[^\s)"']+|www\.[^\s)"']+)/gi
 
 /** Every URL in the text, in order, deduplicated — not just the first one. */
+export function stripTrailingPunct(url: string): string {
+  return url.replace(/[.,!?;:]+$/, '')
+}
 export function allUrlsInText(text: string): string[] {
   const matches = text.match(URL_RE) ?? []
-  const normalized = matches.map((raw) => (raw.startsWith('http') ? raw : `https://${raw}`))
+  const normalized = matches.map((raw) => stripTrailingPunct(raw).replace(/^www\./i, 'https://www.').replace(/^www\./, 'https://www.')).map((raw) => (raw.startsWith('http') ? raw : `https://${raw}`)).map((u) => stripTrailingPunct(u))
   return Array.from(new Set(normalized))
 }
 

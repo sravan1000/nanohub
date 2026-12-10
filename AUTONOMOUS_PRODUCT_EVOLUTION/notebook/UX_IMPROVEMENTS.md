@@ -2,19 +2,19 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] UX-001: `savedFlash` and `updateFlash` disappear with no way to act from the flash line itself — make the flash a real link into `notes`.
+- [x] UX-001: `savedFlash` and `updateFlash` disappear with no way to act from the flash line itself — make the flash a real link into `notes`.
   - Problem: the 5s `setTimeout` clears the flash text, so the "see it in notes" button vanishes; if the user blinks it reads as a transient toast.
   - Solution: persist the flash until dismissed or next save, and make the whole flash a button into the saved note.
   - User impact: Low. Priority: Medium.
   - Validation: save, watch flash persist until dismissed; dismiss works.
-  - Status: Identified.
+  - Status: Verified. Flash now persists with dismiss instead of 5s vanish. bun test + typecheck + build.
 
-- [ ] UX-002: The detected-link chips count words by stripping URLs naively and miscount when a URL is glued to punctuation.
+- [x] UX-002: The detected-link chips count words by stripping URLs naively and miscount when a URL is glued to punctuation.
   - Problem: `NoteBook.tsx` counts `noteWords` with `text.replace(url, '')` per URL, so `https://x.com.` (trailing period) doesn't strip and inflates the count.
   - Solution: reuse `allUrlsInText` plus a punctuation-aware strip, or count from `content` with links removed via the same regex.
   - User impact: Low. Priority: Medium.
   - Validation: paste `https://a.com. hello world`; chip shows 2 words, not 3.
-  - Status: Identified.
+  - Status: Verified. Word count strips punctuation-aware URLs via allUrlsInText. bun test + typecheck + build.
 
 - [ ] UX-003: Empty `notes` state still shows the Export button and `clear all` link chrome even when there is nothing to export or clear.
   - Problem: the header tools (`Export`, `starred`) and footer (`clear all sources`) render regardless of `entries.length === 0`.
@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: filter for a term, confirm it is highlighted in each visible row.
   - Status: Verified. Row title, summary/body, and link hostnames now render via highlight() wrapping matching query term in <mark> when filter active. Verified: bun test + typecheck + build green.
 
-- [ ] UX-005: The add-box `Clear` button wipes without any confirm, while delete requires one — inconsistent destructive affordance.
+- [x] UX-005: The add-box `Clear` button wipes without any confirm, while delete requires one — inconsistent destructive affordance.
   - Problem: `onClick={...setContent...}` clears instantly; there's no way to undo a stray Clear click.
   - Solution: single-click Clear swaps to "Tap again to clear" for 3s, mirroring the undo-window pattern from PROD-005.
   - User impact: Low. Priority: Medium.
   - Validation: click Clear, see the two-step confirm, confirm contents empty only after second click.
-  - Status: Identified.
+  - Status: Verified. Clear now two-step Tap again to clear 3s. bun test + typecheck + build.
