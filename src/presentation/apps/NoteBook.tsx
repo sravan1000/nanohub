@@ -223,6 +223,7 @@ export default function NoteBook({ onBack }: Props) {
   const [undoEntry, setUndoEntry] = useState<typeof j.entries[number] | null>(null)
   const [selectedForBulk, setSelectedForBulk] = useState<Set<string>>(new Set())
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevCount = useRef(j.entries.length)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
   const lastSummarizedRef = useRef('')
@@ -242,6 +243,28 @@ export default function NoteBook({ onBack }: Props) {
     setUndoEntry(null)
     if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
   }
+
+  // Clear-all gets the same 5s undo window as a single delete. The hook
+  // snapshots first and reports the count; only a real clear starts the timer.
+  const clearAllWithUndo = () => {
+    const cleared = j.handleClearAll()
+    if (cleared === 0) return
+    setUndoEntry(null)
+    if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
+    if (clearUndoTimer.current) clearTimeout(clearUndoTimer.current)
+    clearUndoTimer.current = setTimeout(() => j.dismissClearedSnapshot(), 5000)
+  }
+
+  const applyClearAllUndo = () => {
+    if (!j.clearedSnapshot) return
+    j.undoClearAll(j.clearedSnapshot)
+    if (clearUndoTimer.current) { clearTimeout(clearUndoTimer.current); clearUndoTimer.current = null }
+  }
+
+  useEffect(() => () => {
+    if (undoTimer.current) clearTimeout(undoTimer.current)
+    if (clearUndoTimer.current) clearTimeout(clearUndoTimer.current)
+  }, [])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -684,7 +707,12 @@ export default function NoteBook({ onBack }: Props) {
                   : `imported ${j.importResult.added} note${j.importResult.added === 1 ? '' : 's'}, skipped ${j.importResult.skipped} ${j.importResult.skipped === 1 ? 'duplicate' : 'duplicates'}`}
               </div>
             )}
-            {j.entries.length > 0 && <button className="link" onClick={j.handleClearAll}>clear all sources</button>}
+            {j.entries.length > 0 && <button className="link" onClick={clearAllWithUndo}>clear all sources</button>}
+            {j.clearedSnapshot && j.clearedSnapshot.length > 0 && (
+              <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
+                cleared {j.clearedSnapshot.length} notes — <button className="link" onClick={applyClearAllUndo} style={{ minHeight: 0, padding: 0 }}>undo</button>
+              </div>
+            )}
             {undoEntry && (
               <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
                 deleted “{undoEntry.title.slice(0, 40)}” — <button className="link" onClick={applyUndo} style={{ minHeight: 0, padding: 0 }}>undo</button>

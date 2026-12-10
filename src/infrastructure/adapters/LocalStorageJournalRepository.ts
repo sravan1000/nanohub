@@ -72,10 +72,11 @@ export class LocalStorageJournalRepository implements IJournalRepository {
     return { entries, result }
   }
 
+  // Drop only the entries — META (the `seeded` flag) must survive so the
+  // seeded sample is never resurrected after a clear-all.
   clearAll(): void {
     try {
       localStorage.removeItem(STORAGE_KEYS.ENTRIES)
-      localStorage.removeItem(STORAGE_KEYS.META)
     } catch {
       // noop
     }

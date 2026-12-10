@@ -217,12 +217,41 @@ export function useJournal() {
     }
   }, [entries])
 
-  const handleClearAll = useCallback(() => {
-    if (confirm('Clear all notes?')) {
-      const { journalRepo } = getContainer()
-      journalRepo.clearAll()
-      setEntries([])
+  // Snapshot for the clear-all undo window; null once restored or dismissed.
+  const [clearedSnapshot, setClearedSnapshot] = useState<JournalEntry[] | null>(null)
+
+  // Snapshot first, then wipe; returns the cleared count (0 = cancelled —
+  // the caller starts its 5s undo timer only when this is > 0).
+  const handleClearAll = useCallback((): number => {
+    const { journalRepo } = getContainer()
+    const snapshot = journalRepo.loadEntries()
+    if (snapshot.length === 0) return 0
+    if (!confirm('Clear all notes?')) return 0
+    journalRepo.clearAll()
+    setEntries([])
+    setClearedSnapshot(snapshot)
+    return snapshot.length
+  }, [])
+
+  // Restore the pre-clear snapshot through the same saveEntries path as
+  // restoreEntry, merging by id so a note added in the meantime survives.
+  const undoClearAll = useCallback((snapshot: JournalEntry[]): StorageResult => {
+    const { journalRepo } = getContainer()
+    const current = journalRepo.loadEntries()
+    const snapIds = new Set(snapshot.map((e) => e.id))
+    const merged = [...snapshot, ...current.filter((e) => !snapIds.has(e.id))]
+    const r = journalRepo.saveEntries(merged)
+    if (!r.ok) {
+      setSaveError(`Couldn't undo clear all: ${r.error}`)
+      return r
     }
+    setEntries(merged)
+    setClearedSnapshot(null)
+    return r
+  }, [])
+
+  const dismissClearedSnapshot = useCallback(() => {
+    setClearedSnapshot(null)
   }, [])
 
   const [importResult, setImportResult] = useState<{ added: number; skipped: number; error?: string } | null>(null)
@@ -300,7 +329,8 @@ export function useJournal() {
     entries, setEntries, title, setTitle, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, restoreEntry, toggleStar, updateNote, handleExport, handleClearAll, textareaRef,
+    handleSave, handleDelete, restoreEntry, toggleStar, updateNote, handleExport, handleClearAll,
+    clearedSnapshot, undoClearAll, dismissClearedSnapshot, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
   }
 }

@@ -203,7 +203,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Snapshot entries before clear-all, restore via the same `restoreEntry`-style path, and surface "cleared N notes — undo" with the same `role=status` pattern used by `undoEntry` in `NoteBook.tsx`.
   - User impact: High. Priority: High.
   - Validation: `bun test` green; save 3 notes, clear all, tap undo within 5s, confirm all 3 return via `journalRepo.loadEntries()`.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 71/71 incl. new clearAll/META round-trip tests, typecheck + build green), but the behavior-UI probe + screenshot could not run in this sandboxed session: the network sandbox blocks all listening sockets (listen EPERM, so no dev/static server), and headless Chrome exits as a silent no-op (puppeteer launch fails). Needs a browser re-verify (save 3 → clear all → undo within 5s → all 3 back via loadEntries()) before flipping to Verified.
 
 - [ ] PROD-030: Fix bulk "archive selected" that actually un-archives
   - Problem: `NoteBook.tsx` bulk bar `archive selected` calls `j.restoreEntry(j.entries.find(...))` which re-prepends the entry — the opposite of archiving — while `unarchive all` reaches into `getContainer().journalRepo` from presentation, bypassing `JournalService`.
