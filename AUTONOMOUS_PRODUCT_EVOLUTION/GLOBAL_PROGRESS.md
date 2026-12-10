@@ -151,3 +151,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook PERF-012 — perf(notebook): PERF-012 memo unarchive Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook FEAT-012 — feat(notebook): FEAT-012 add bulk unarchive Verified: bun test + typecheck green.
+
+- 2026-12-10: chat PROD-012 — feat(chat): PROD-012 add unreact Verified: bun test + typecheck green.
