@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: test fails if the slice sizes change without a code update.
   - Status: Verified. Added a `buildContext windowing pins` block to `ChatService.test.ts` (capturing `INanoService` stub): 12 notes + 10 seeded turns → prompt holds the last 8 notes (older absent), the last 6 messages with `User:`/`Assistant:` prefixes, and the new turn; small context sends everything with no `CONTEXT SCOPE` line. Verified: `bun test` (56 pass) + `typecheck` + `build` green. Committed and pushed.
 
-- [ ] TEST-004: Cover `renameSession`/`deleteSession` returning `ok` and unknown-id behavior.
+- [x] TEST-004: Cover `renameSession`/`deleteSession` returning `ok` and unknown-id behavior.
   - Problem: the `chats` tab renames/deletes any session with no regression cover for unknown or empty titles.
   - Solution: tests for empty-title no-op, unknown-id failure, and delete-then-select resets `activeId`.
   - User impact: Low. Priority: Medium.
   - Validation: empty rename is a no-op; deleting the active session moves focus to the next.
-  - Status: Identified.
+  - Status: Verified. Pins rename/delete ok + unknown id. bun test 65 pass.
 
 - [ ] TEST-005: Cover `createAssistantMessage`/`createUserMessage` trimming: whitespace-only input must produce an empty (or rejected) message, not a bubble with spaces.
   - Problem: both factories `trim()` but no test guards the view from blank bubbles.

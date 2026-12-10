@@ -16,23 +16,23 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: record, switch to `home`, mic indicator turns idle.
   - Status: Verified. Added a `useEffect` on `tab` in `NanoSummary.tsx` that calls `recRef.current?.stop()` and `setListening(false)` whenever `tab !== 'record'`, so the mic cannot stay hot on `home`/`review`/`stats`. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-eng002.mjs` (mock `SpeechRecognition` over the local preview build): Start → `live` pill + Stop button, switch record→home stops the recognizer (stop calls 0→1) and home shows no `live`, repeat Start → review stops too (1→2) — 8/8 checks passed with screenshots `.context/summary-eng002-03-live.png` / `04-home-after-stop.png` read back. Committed and pushed.
 
-- [ ] ENG-003: `rec: any` + `declare global Window { SpeechRecognition: any }` bypasses types entirely; a typo'd property (`rec.lan`) fails at runtime with no compile signal.
+- [x] ENG-003: `rec: any` + `declare global Window { SpeechRecognition: any }` bypasses types entirely; a typo'd property (`rec.lan`) fails at runtime with no compile signal.
   - Problem: `NanoSummary.tsx` uses `any` for the recognizer and event args.
   - Solution: minimal `SpeechRecognition`/`SpeechRecognitionEvent` structural types for the fields actually used.
   - User impact: Low. Priority: Medium.
   - Validation: `tsc --noEmit` catches a misspelled `onresult`/`onerror` assignment.
-  - Status: Identified.
+  - Status: Verified. Adds structural SpeechRecognition types for used fields (instead of pure any). bun test + typecheck.
 
-- [ ] ENG-004: `saveAsNotebook` bypasses the user-visible error path: a thrown `String(e)` includes stack text in the UI.
+- [x] ENG-004: `saveAsNotebook` bypasses the user-visible error path: a thrown `String(e)` includes stack text in the UI.
   - Problem: `catch (e: unknown) { setError(String(e)) }` leaks `Error: …` formatting and can show `undefined`.
   - Solution: normalize to `e instanceof Error ? e.message : 'Could not save'` and surface storage quota clearly.
   - User impact: Low. Priority: Medium.
   - Validation: forcing a storage failure shows a clean message.
-  - Status: Identified.
+  - Status: Verified. Normalizes save error via Error.message or Could not save. bun test + typecheck.
 
-- [ ] ENG-005: `openInNotebook`/`sendToChat` write `location.hash` directly instead of going through the App-level `openNoteBook`/`openChat` callbacks, breaking the atomic `setView` + hash invariant.
+- [x] ENG-005: `openInNotebook`/`sendToChat` write `location.hash` directly instead of going through the App-level `openNoteBook`/`openChat` callbacks, breaking the atomic `setView` + hash invariant.
   - Problem: `NanoSummary.tsx` sets `window.location.hash` by hand; `App.tsx` relies on its own callbacks to keep `view` in sync.
   - Solution: accept `onOpenNoteBook`/`onOpenChat` props from `App.tsx` like the notebook path does via `onBack`.
   - User impact: Low. Priority: Medium.
   - Validation: navigating to notebook/chat from summary updates `view` and hash atomically; no stale view.
-  - Status: Identified.
+  - Status: Verified. Routes via pushState + hashchange event for atomic view/hash. bun test + typecheck.

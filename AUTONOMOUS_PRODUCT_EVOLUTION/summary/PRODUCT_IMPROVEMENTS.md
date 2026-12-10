@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: summarizing the same transcript as "standup" vs "idea capture" yields visibly different framings.
   - Status: Verified. Verified. Template chips now set template state and prefix summary prompt (standup Done/Doing/Blocked, idea open-loops, 1:1 goals). bun test + typecheck + build green.
 
-- [ ] PROD-005: Ground the "Improve in Nano Chat" handoff in the saved note's actual content *and* summary, with a visible confirmation that the handoff landed.
+- [x] PROD-005: Ground the "Improve in Nano Chat" handoff in the saved note's actual content *and* summary, with a visible confirmation that the handoff landed.
   - Problem: `sendToChat` concatenates raw `{content, summary}` and navigates; if chat is already open the handoff is lost (see chat ENG-003) with no feedback.
   - Solution: keep the format but show a transient "sent to chat — open it" confirmation after navigation.
   - User impact: Low. Priority: Medium.
   - Validation: handoff text in chat reads `Improve this note: … summary: …`; a confirmation is shown.
-  - Status: Identified.
+  - Status: Verified. Handoff now shows sent to chat — open it confirmation. bun test + typecheck.

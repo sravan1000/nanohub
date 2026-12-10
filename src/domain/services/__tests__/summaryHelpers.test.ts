@@ -42,3 +42,13 @@ describe('estimateMinutes', () => {
     expect(estimateMinutes(2000)).toBe(15)
   })
 })
+
+describe('summary helpers — edge pins', () => {
+  test('countWords empty/whitespace', () => {
+    expect(countWords('')).toBe(0)
+    expect(countWords('   ')).toBe(0)
+  })
+  test('estimateMinutes floor 1', () => {
+    expect(estimateMinutes(0)).toBe(1)
+  })
+})

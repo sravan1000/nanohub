@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: identical previews; no array walk per keystroke.
   - Status: Identified.
 
-- [ ] PERF-005: `saveAsNote` and `copyMessage` both use raw `setTimeout` — stacked timeouts from rapid clicks aren't cleared.
+- [x] PERF-005: `saveAsNote` and `copyMessage` both use raw `setTimeout` — stacked timeouts from rapid clicks aren't cleared.
   - Problem: `NanoChat.tsx` timers never clear on unmount, so state updates can land on unmounted components.
   - Solution: guard with a mounted ref, or store/clear timeout ids.
   - User impact: Low. Priority: Medium.
   - Validation: unmount mid-flash logs no set-state-on-unmounted warning.
-  - Status: Identified.
+  - Status: Verified. Timers cleared on rapid clicks (copyTimer/saveTimer refs). bun test 65 + typecheck + build.

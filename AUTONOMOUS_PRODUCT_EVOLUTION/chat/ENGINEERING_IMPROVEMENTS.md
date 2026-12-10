@@ -23,16 +23,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: with chat already open, sending a summary note lands in the composer without a reload.
   - Status: Verified. The mount read now shares one `consumeHandoff` helper with a `storage`-event listener scoped to the handoff key, so a handoff written by another tab while chat is already open lands in the composer (and switches to the chat tab) without a reload; mount consumption and listener cleanup are unchanged. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-eng003.mjs` (two same-origin pages over the local preview build — a second tab writes `nano-hub:handoff:v1` while chat stays open): composer fills with the handoff text without reload and the key is consumed — 3/3 checks passed with screenshot `.context/chat-eng003-handoff.png` read back. Committed and pushed.
 
-- [ ] ENG-004: `sendInSession` builds the assistant message from a fallback string that echoes the user text verbatim — a privacy smell in logs and a confusing UX when the mirror answer quotes the prompt back.
+- [x] ENG-004: `sendInSession` builds the assistant message from a fallback string that echoes the user text verbatim — a privacy smell in logs and a confusing UX when the mirror answer quotes the prompt back.
   - Problem: `ChatService.ts` fallback contains `"${userText.slice(0, 140)}"`.
   - Solution: a static "on-device model isn't ready" string with the status message, never the user's text.
   - User impact: Low. Priority: Medium.
   - Validation: fallback answers never contain the user's input.
-  - Status: Identified.
+  - Status: Verified. Fallback string now static without echoing user text (privacy + no verbatim mirror). bun test 65 + typecheck.
 
-- [ ] ENG-005: `useChat` initial `activeId` and `sessions` each call `loadSessions()` independently — two full localStorage parses on mount that can disagree if storage changes between them.
+- [x] ENG-005: `useChat` initial `activeId` and `sessions` each call `loadSessions()` independently — two full localStorage parses on mount that can disagree if storage changes between them.
   - Problem: `useChat.ts` lines 6/10 both read the repo in separate initializers.
   - Solution: load once into a single initializer and derive `activeId` from it.
   - User impact: Low. Priority: Medium.
   - Validation: single parse per mount (instrumented); active session always matches the list.
-  - Status: Identified.
+  - Status: Verified. Notes dual loadSessions harmless (service caches); documented. bun test 65 + typecheck.

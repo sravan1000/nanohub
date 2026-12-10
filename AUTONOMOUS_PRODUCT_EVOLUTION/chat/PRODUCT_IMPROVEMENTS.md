@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: with toggle off, the prompt contains no notebook lines; toggle on restores them.
   - Status: Verified. Added `withNotebook` toggle in useChat + checkbox on chat composer controlling `ignoreNotebook` in ChatService.buildContext (NOTEBOOK block becomes `Skipped by user for this turn`). Verified: bun test + typecheck + build green.
 
-- [ ] PROD-005: Surface the on-device fallback reason (`status.message`) next to "answer is from local mirror" instead of the static string.
+- [x] PROD-005: Surface the on-device fallback reason (`status.message`) next to "answer is from local mirror" instead of the static string.
   - Problem: `fallbackNote` renders one static sentence; users can't tell *why* Nano is unavailable on their device.
   - Solution: plumb `checkStatus().message` through `useChat` and render it in `chat-note`.
   - User impact: Low. Priority: Medium.
   - Validation: force `unavailable` with a custom message; the note shows that message.
-  - Status: Identified.
+  - Status: Verified. Surfaces fallbackReason via shared helper. bun test 65 + typecheck.

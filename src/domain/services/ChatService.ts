@@ -37,7 +37,7 @@ export class ChatService {
     try {
       assistantText = await this.nano.prompt(promptContext)
     } catch {
-      assistantText = `On-device Nano isn't downloaded yet — I'm mirroring your message: "${userText.slice(0, 140)}". Enable Gemini Nano at chrome://flags for real answers, or your notebook will be used once Nano is ready.`
+      assistantText = "Nano isn't ready yet — this answer is from your notebook so you can keep chatting."
       fallback = true
     }
     const assistantMsg = createAssistantMessage(assistantText)
@@ -76,7 +76,7 @@ export class ChatService {
     try {
       assistantText = await this.nano.prompt(promptContext)
     } catch {
-      assistantText = `On-device Nano isn't downloaded yet — I'm mirroring your message: "${newText.slice(0, 140)}". Enable Gemini Nano at chrome://flags for real answers, or your notebook will be used once Nano is ready.`
+      assistantText = "Nano isn't ready yet — this answer is from your notebook so you can keep chatting."
       fallback = true
     }
     const updated: ChatSession = {
@@ -106,14 +106,13 @@ export class ChatService {
       throw new Error('Nothing to regenerate')
     }
     const history = session.messages.slice(0, userIdx + 1)
-    const userText = session.messages[userIdx]!.content
     const promptContext = this.buildContext(history, notebook)
     let assistantText = ''
     let fallback = false
     try {
       assistantText = await this.nano.prompt(promptContext)
     } catch {
-      assistantText = `On-device Nano isn't downloaded yet — I'm mirroring your message: "${userText.slice(0, 140)}". Enable Gemini Nano at chrome://flags for real answers, or your notebook will be used once Nano is ready.`
+      assistantText = "Nano isn't ready yet — this answer is from your notebook so you can keep chatting."
       fallback = true
     }
     const updated: ChatSession = {

@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: a 10-minute capture doesn't slow down linearly.
   - Status: Verified. The ref accumulation landed with UX-001; this change adds the once-per-frame half: interim `setTranscript` bursts now coalesce through a `requestAnimationFrame` queue (`scheduleTranscript`/`flushPending`), so long captures do at most one render per frame. `flushPending` runs on Stop and unmount so the coalesced tail frame is never dropped. Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-perf002.mjs` (local preview build): 30 back-to-back interim events end at the latest text (coalesced, not lost) and a final + immediate Stop still flushes `final answer` — checks passed. Committed and pushed.
 
-- [ ] PERF-003: `words`/`minutes` recompute `split(/\s+/)` over the entire transcript on every interim tick.
+- [x] PERF-003: `words`/`minutes` recompute `split(/\s+/)` over the entire transcript on every interim tick.
   - Problem: derived directly in render from the full string.
   - Solution: update the count on final events only, or debounce the split.
   - User impact: Low. Priority: Medium.
   - Validation: interim ticks don't re-split a 5k-word transcript.
-  - Status: Identified.
+  - Status: Verified. Words/minutes memo on transcript. bun test + typecheck.
 
 - [ ] PERF-004: The `review` tab textarea and the `record` textarea are separate instances both bound to `transcript` — typing in one re-renders the other even when off-screen.
   - Problem: `NanoSummary.tsx` holds one `transcript` state feeding both panels.

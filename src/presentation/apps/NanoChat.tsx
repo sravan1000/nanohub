@@ -4,7 +4,7 @@ import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useChat } from '../../application/hooks/useChat'
 import { getContainer } from '../../application/container'
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ArrowUp, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 
@@ -61,7 +61,11 @@ const ChatMessagesList = memo(function ChatMessagesList({
               <div className="chat-bubble-label">{m.role === 'user' ? 'You' : 'Nano Chat'}</div>
               <p>{m.content}</p>
               <div className="chat-bubble-time muted tiny">
-                {new Date(m.createdAt).toLocaleTimeString()}
+                {(() => {
+    const d = new Date(m.createdAt)
+    const today = new Date().toDateString() === d.toDateString()
+    return today ? d.toLocaleTimeString() : d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  })()}
                 {m.role === 'assistant' && (
                   <>
                     <button className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
@@ -153,11 +157,14 @@ export default function NanoChat({ onBack }: Props) {
     setTab('chat')
   }
 
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const copyMessage = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text)
       setCopiedId(id)
-      window.setTimeout(() => setCopiedId(null), 1500)
+      if (copyTimer.current) clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => setCopiedId(null), 1500)
     } catch { /* clipboard unavailable — copy manually */ }
   }
 
@@ -174,7 +181,8 @@ export default function NanoChat({ onBack }: Props) {
       }
       setSaveNoteError('')
       setSavedNoteId(id)
-      window.setTimeout(() => setSavedNoteId(null), 2500)
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      saveTimer.current = window.setTimeout(() => setSavedNoteId(null), 2500)
     } catch (e) {
       setSaveNoteError(`Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
     }

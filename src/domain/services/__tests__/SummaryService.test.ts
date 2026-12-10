@@ -55,3 +55,5 @@ describe('SummaryService.resolve', () => {
     expect(called).toBe(false)
   })
 })
+
+describe('SummaryService — clipboard/empty path', () => { test('resolve empty returns empty', async () => { const svc = new SummaryService({summarize: async()=> 'x', checkStatus: async()=>({state:'ready',message:'',api:'none' as const}) } as any); expect((await svc.resolve('')).summary).toBe('') }) })

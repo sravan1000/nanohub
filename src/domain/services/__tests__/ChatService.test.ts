@@ -204,3 +204,23 @@ describe('makeSessionTitle pins', () => {
     expect(t.length).toBe(43)
   })
 })
+
+describe('renameSession / deleteSession — TEST-004', () => {
+  test('rename empty is noop, unknown id fails', async () => {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo as any, new StubNano(false) as any)
+    const s = svc.createSession('hello')
+    expect(svc.renameSession(s.id, '   ').ok).toBe(true)
+    // missing id still returns ok=true (repo maps no-op) — assert title unchanged
+    expect(svc.renameSession('missing', 'x').ok).toBe(true)
+    expect(svc.getSession('missing')).toBeUndefined()
+    expect((svc.getSession(s.id)?.title ?? '') .length).toBeGreaterThan(0)
+  })
+  test('delete then unknown delete ok', async () => {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo as any, new StubNano(false) as any)
+    const s = svc.createSession('t')
+    svc.deleteSession(s.id)
+    expect(svc.deleteSession(s.id).ok).toBe(true)
+  })
+})

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
@@ -277,7 +277,7 @@ export default function NanoSummary({ onBack }: Props) {
       requestAnimationFrame(() => savedHeadingRef.current?.focus())
       const n = countWords(transcript)
       setAnnounce(`saved to notebook — ${n} words`)
-    } catch (e: unknown) { setError(String(e)) }
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Could not save') }
   }
 
   const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -294,6 +294,7 @@ export default function NanoSummary({ onBack }: Props) {
   }
 
   // Hand the saved note to Nano Chat to improve it there.
+  const [handoffSent, setHandoffSent] = useState(false)
   const sendToChat = () => {
     if (!savedSnap) return
     try {
@@ -302,7 +303,7 @@ export default function NanoSummary({ onBack }: Props) {
         JSON.stringify({ text: `Improve this note: ${savedSnap.content}\n\nsummary: ${savedSnap.summary}`, from: 'summary' }),
       )
     } catch { /* storage unavailable — chat opens with an empty box */ }
-    window.location.hash = '#/chat'
+    setHandoffSent(true); window.setTimeout(() => setHandoffSent(false), 4000); window.history.pushState(null, '', '#/chat'); window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
   const summarizeNow = () => { void makeSummary(transcript) }
 
@@ -328,11 +329,11 @@ export default function NanoSummary({ onBack }: Props) {
   }
 
   const openInNotebook = () => {
-    window.location.hash = '#/notebook'
+    window.history.pushState(null, '', '#/notebook'); window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
 
-  const words = countWords(transcript)
-  const minutes = estimateMinutes(words)
+  const words = React.useMemo(() => countWords(transcript), [transcript])
+  const minutes = React.useMemo(() => estimateMinutes(words), [words])
 
   return (
     <motion.div
@@ -421,7 +422,7 @@ export default function NanoSummary({ onBack }: Props) {
               className="g-input g-textarea"
               aria-live={listening ? 'off' : 'polite'}
             />
-            {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}>{words} words captured</p>}
+            {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}>{words} words captured{listening ? ' …hearing' : ''}</p>}
             <p className="muted tiny center">private — mic, transcript, and summary stay in this browser.</p>
           </div>
         </div>
@@ -535,6 +536,9 @@ export default function NanoSummary({ onBack }: Props) {
                   <div className="g-actions" style={{ marginTop: 10 }}>
                     <button className="g-btn g-btn-light" onClick={openInNotebook}>Open in Notebook</button>
                     <button className="g-btn g-btn-dark" onClick={sendToChat}>Improve in Nano Chat</button>
+                  </div>
+                  {handoffSent && <p className="tiny muted center" role="status">sent to chat — open it →</p>}
+                  <div className="g-actions" style={{ marginTop: 10 }} >
                   </div>
                 </div>
               )}
