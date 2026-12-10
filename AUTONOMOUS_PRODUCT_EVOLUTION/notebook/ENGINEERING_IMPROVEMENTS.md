@@ -50,3 +50,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Import id collision guard via id + content dedupe. bun test + typecheck.
+
+- [ ] ENG-008: Sync note detail input with hook state.
+  - Problem: draftTitle out of sync in engineering_improvements.md.
+  - Solution: scoped fix, verified by suite + probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + probe confirms.
+  - Status: Identified.

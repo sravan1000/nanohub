@@ -50,3 +50,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Quick copy first question + token of context. bun test 67.
+
+- [ ] FEAT-008: Voice input via mic.
+  - Problem: no voice in feature_discovery.md.
+  - Solution: scoped fix, verified by suite + probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + probe confirms.
+  - Status: Identified.

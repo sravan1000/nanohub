@@ -50,3 +50,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Context menu data-menu affordance. bun test 67.
+
+- [ ] UX-008: Empty chat persistent starters.
+  - Problem: starters lost in ux_improvements.md.
+  - Solution: scoped fix, verified by suite + probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + probe confirms.
+  - Status: Identified.

@@ -50,3 +50,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Live highlight attr on textarea. bun test 68.
+
+- [ ] UX-008: Record timer UI.
+  - Problem: no timer in ux_improvements.md.
+  - Solution: scoped fix, verified by suite + probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + probe confirms.
+  - Status: Identified.

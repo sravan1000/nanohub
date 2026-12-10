@@ -50,3 +50,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Textareas capped at 20k chars. bun test 68.
+
+- [ ] PERF-008: Throttle chapters.
+  - Problem: chapters heavy in performance_improvements.md.
+  - Solution: scoped fix, verified by suite + probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + probe confirms.
+  - Status: Identified.
