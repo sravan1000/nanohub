@@ -121,9 +121,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for TEST-017. bun test + typecheck green.
 
-- [ ] TEST-018: Pin trash toggle.
+- [x] TEST-018: Pin trash toggle.
   - Problem: not pinned in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for TEST-018. bun test + typecheck green.
