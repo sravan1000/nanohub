@@ -22,7 +22,25 @@ const browser = await puppeteer.launch({
   defaultViewport: { width: 1280, height: 900 },
 })
 const page = await browser.newPage()
-await page.evaluateOnNewDocument(() => { localStorage.clear() })
+await page.evaluateOnNewDocument(() => {
+  localStorage.clear()
+  // Fake SpeechRecognition so the Summary record flow is testable headless.
+  // Each start() speaks exactly one canned final result.
+  let n = 0
+  class FakeSR {
+    start() {
+      n += 1
+      const line = `fresh speak ${n}`
+      setTimeout(() => {
+        this.onresult && this.onresult({
+          results: Object.assign([{ isFinal: true, 0: { transcript: line } }], { length: 1 }),
+        })
+      }, 120)
+    }
+    stop() { this.onend && this.onend() }
+  }
+  window.SpeechRecognition = FakeSR
+})
 
 const pageErrors = []
 page.on('pageerror', (e) => pageErrors.push(String(e)))
@@ -140,7 +158,29 @@ try {
   check('detail view shows note body', (await waitText('Hooks make stateful logic')))
   check('detail view shows a link', (await bodyText()).includes('vercel.com') || (await bodyText()).includes('react.dev'))
   await page.screenshot({ path: OUT + 'e2e-notebook-detail.png' })
+
+  // ---- 3b. Notebook update (CRUD-U) ----
+  await typeInto('#note-detail', 'https://vercel.com https://react.dev\nHooks make stateful logic reusable in React components. Edited line for update check.')
+  await clickByText('Save changes')
+  check('update confirms', await waitText('updated', 6000) || await waitText('saved', 6000), 'update flash')
   await clickByText('all saved')
+
+  // ---- 3c. Notebook delete + undo (CRUD-D), export ----
+  const rowsNow = await page.evaluate(() => document.querySelectorAll('.g-row').length)
+  await page.evaluate(() => document.querySelector('button[aria-label^="Delete "]')?.click())
+  await sleep(500)
+  const rowsAfterDel = await page.evaluate(() => document.querySelectorAll('.g-row').length)
+  check('delete removes the row (undo offered)', rowsAfterDel === rowsNow - 1 && (await waitText('deleted', 4000)), `${rowsNow} → ${rowsAfterDel}`)
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText?.trim() === 'undo')?.click())
+  await sleep(600)
+  check('undo restores the row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === rowsNow)
+  const cdp = await page.createCDPSession()
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT })
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText?.trim() === 'Export')?.click())
+  await sleep(1500)
+  const { readdirSync } = await import('node:fs')
+  const jsonFile = readdirSync(OUT).find((f) => /^notebook-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+  check('export downloads notebook JSON', !!jsonFile, jsonFile || 'no file')
 
   // ---- 4. Notebook ask (keyword fallback) ----
   await clickId('notebook-tab-home')
@@ -158,6 +198,17 @@ try {
   check('help modal opens', await waitText('About'))
   await page.evaluate(() => document.querySelector('[aria-label="Close"]')?.click())
   await sleep(300)
+
+  // ---- 6b. Notebook clear-all + undo (CRUD-D) ----
+  await clickId('notebook-tab-notes').catch(() => {})
+  await sleep(400)
+  await clickByText('clear all sources')
+  await sleep(500)
+  check('clear all removes every row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 0 && (await waitText('cleared', 4000)))
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText?.trim() === 'undo')?.click())
+  await sleep(800)
+  check('clear-all undo restores rows', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) >= 3)
+
   await clickId('notebook-tab-home').catch(() => {})
   await page.evaluate(() => document.querySelector('[aria-label="Back to nano hub"]')?.click())
   await sleep(500)
@@ -185,7 +236,16 @@ try {
   ).then(() => true).catch(() => false)
   check('chat assistant reply appears', replyOk, 'fallback expected headless')
   await page.screenshot({ path: OUT + 'e2e-chat.png' })
-  await page.screenshot({ path: OUT + 'e2e-chat.png' })
+  // Save the assistant answer as a notebook entry (cross-app create)
+  await page.evaluate(() => document.querySelector('button[aria-label="Save as note"]')?.click())
+  await sleep(800)
+  await page.evaluate(() => { location.hash = '#/notebook' })
+  await sleep(700)
+  await page.evaluate(() => document.getElementById('notebook-tab-notes')?.click())
+  await sleep(500)
+  check('chat answer saved to notebook', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 4)
+  await page.evaluate(() => { location.hash = '#/chat' })
+  await sleep(700)
   await clickId('chat-tab-chats')
   check('chats tab lists the session', await waitText('hello nano'))
   const renamed = await page.evaluate(() => {
@@ -216,10 +276,29 @@ try {
   await clickId('chat-tab-stats')
   check('chat stats renders', await waitText('chats'))
 
-  // ---- 8. Summary: paste transcript → summarize → save ----
+  // ---- 8. Summary: fresh start per listen → summarize → save ----
   await goto('/#/summary')
   check('summary home loads', await waitText('talk. it becomes notes'))
+  // Seed an old note via paste, then prove Start listening begins fresh.
   await clickId('summary-tab-review')
+  await typeInto('textarea[placeholder*="Speak here"]', 'OLDNOTE old onboarding flow decision to check freshness.')
+  await clickId('summary-tab-record')
+  await clickByText('Start listening')
+  await sleep(900)
+  const live1 = await page.evaluate(() => document.querySelector('textarea')?.value || '')
+  check('new listen starts fresh (no old notes)', !live1.includes('OLDNOTE') && live1.includes('fresh speak 1'), live1.slice(0, 80))
+  await clickByText('Stop')
+  await sleep(400)
+  await clickByText('Start listening')
+  await sleep(900)
+  const live2 = await page.evaluate(() => document.querySelector('textarea')?.value || '')
+  check('second listen starts fresh again', live2.includes('fresh speak 2') && !live2.includes('fresh speak 1'), live2.slice(0, 80))
+  await clickByText('Stop')
+  await sleep(400)
+  await clickId('summary-tab-review')
+  await sleep(400)
+  const sumPanel0 = await page.evaluate(() => document.querySelector('textarea')?.value.includes('fresh speak 2'))
+  check('review holds only the newest listen', sumPanel0)
   await typeInto('textarea[placeholder*="Speak here"]', 'We decided to ship the new onboarding flow next week. Budget is approved. Next step: write the checklist.')
   await clickByText('Summarize')
   // summary may need nano; fallback slices head — wait for the summary panel
@@ -229,6 +308,12 @@ try {
   await clickByText('Save to NoteBook')
   check('summary save confirms', await waitText('Saved to notebook'))
   await page.screenshot({ path: OUT + 'e2e-summary.png' })
+  // Clear empties the note (two-tap arm)
+  await clickByText('Clear')
+  await sleep(300)
+  await clickByText('Clear')
+  await sleep(400)
+  check('clear empties the note', (await page.evaluate(() => (document.querySelector('textarea')?.value || '').trim().length)) === 0)
   await clickId('summary-tab-stats')
   check('summary stats renders', await waitText('words'))
 

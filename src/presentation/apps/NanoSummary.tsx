@@ -275,6 +275,8 @@ export default function NanoSummary({ onBack }: Props) {
   const MAX_RESTARTS = 10
 
   const start = async () => {
+    // Every Start begins a fresh note — never append to the previous listen.
+    setTranscript(''); setSummary(''); setNotesTitle(''); setSavedSnap(null); setKeyPoints(''); setLiveSummary(''); setDraftRestored(false)
     setError('')
     setAnnounce('')
     if (!supported) {
@@ -362,9 +364,9 @@ export default function NanoSummary({ onBack }: Props) {
       }
       recRef.current = rec
       restartsRef.current = 0
-      // Seed the accumulator with what is already there (pasted/typed) so
-      // speech appends to it instead of rebuilding over a stale snapshot.
-      finalAccumRef.current = transcript
+      // Fresh note: start from empty (was seeding with the previous listen's
+      // transcript, so every new recording reopened the same old notes).
+      finalAccumRef.current = ''
       seenResultsRef.current = 0
       lastFoldedRef.current = -1
       wantListeningRef.current = true
