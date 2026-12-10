@@ -113,3 +113,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-016. bun test + typecheck green.
+
+- [ ] FEAT-017: Trash bulk unarchive.
+  - Problem: no bulk in feature_discovery.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

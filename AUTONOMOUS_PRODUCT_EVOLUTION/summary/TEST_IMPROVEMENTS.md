@@ -113,3 +113,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for TEST-016. bun test + typecheck green.
+
+- [ ] TEST-017: Pin auto2.
+  - Problem: not pinned in test_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

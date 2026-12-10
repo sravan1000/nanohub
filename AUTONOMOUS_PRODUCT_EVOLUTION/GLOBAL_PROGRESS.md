@@ -365,3 +365,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary FEAT-016 — feat(summary): FEAT-016 auto PDF Verified: bun test + typecheck green.
 
 - 2026-12-10: GLOBAL GLOBAL-020 — Bell persist. Verified: bun test + typecheck.
+
+- 2026-12-10: Research round 11 added 22 fresh (overnight continuation).
