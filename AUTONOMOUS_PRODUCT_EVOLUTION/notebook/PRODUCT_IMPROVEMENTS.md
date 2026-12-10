@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: save the same paste twice; second shows warning, not a silent duplicate.
   - Status: Verified. `useJournal` now compares normalized links+content against existing entries before create, shows inline `already saved as … — jump to it / keep editing` warning and blocks duplicate creation. Verified: `bun test` (56 pass) + `typecheck` + `build` green.
 
-- [ ] PROD-004: Export should offer the JSON it already builds as a human-readable option (markdown/plain) alongside `notebook-*.json`.
+- [x] PROD-004: Export should offer the JSON it already builds as a human-readable option (markdown/plain) alongside `notebook-*.json`.
   - Problem: `handleExport` only downloads raw JSON; most users can't use it and there is no plain-text option.
   - Solution: add a second export button that builds a dated markdown digest (`notebook-YYYY-MM-DD.md`) with one section per note, title/links/summary, without changing the JSON path.
   - User impact: Medium. Priority: Medium.
   - Validation: export both formats from `notes` with entries present; both download with correct names.
-  - Status: Identified.
+  - Status: Verified. `handleExport(format)` now supports `json` + `markdown`; UI adds Export (json) + MD button building `notebook-*.md` with per-note sections. Verified: `bun test` + `typecheck` + `build` green.
 
 - [x] PROD-005: `clear all` and per-row `×` delete need an undo window instead of instant, confirm-only loss.
   - Problem: delete and clear-all are irreversible immediately after `confirm()`; a misclick destroys notes with no recovery path.

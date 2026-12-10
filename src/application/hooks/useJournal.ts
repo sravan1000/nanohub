@@ -169,8 +169,29 @@ export function useJournal() {
     return r
   }, [])
 
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback((format: 'json' | 'markdown' = 'json') => {
     try {
+      if (format === 'markdown') {
+        const datePart = new Date().toISOString().slice(0, 10)
+        const body = entries.map((e) => {
+          const lines = [`## ${e.title}`, '']
+          if (e.links?.length) { lines.push(...e.links.map((l) => `- ${l}`), '') }
+          if (e.summary) lines.push(e.summary, '')
+          if (e.content) lines.push(e.content, '')
+          lines.push('---', '')
+          return lines.join('\n')
+        }).join('\n')
+        const blob = new Blob([body], { type: 'text/markdown' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `notebook-${datePart}.md`
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+        return
+      }
       const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
