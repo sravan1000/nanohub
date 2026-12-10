@@ -142,9 +142,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for TEST-020. bun test + typecheck green.
 
-- [ ] TEST-021: Pin trash auto2.
+- [x] TEST-021: Pin trash auto2.
   - Problem: not pinned in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for TEST-021. bun test + typecheck green.
