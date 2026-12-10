@@ -112,9 +112,9 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Theme toast slice. bun test + typecheck.
 
-- [ ] GLOBAL-019: Global sync toast.
+- [x] GLOBAL-019: Global sync toast.
   - Problem: global sync toast
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Sync toast slice. bun test + typecheck.

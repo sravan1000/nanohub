@@ -317,3 +317,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary PERF-015 — perf(summary): PERF-015 memo auto Verified: bun test + typecheck green.
 
 - 2026-12-10: summary FEAT-015 — feat(summary): FEAT-015 chapter export PDF2 Verified: bun test + typecheck green.
+
+- 2026-12-10: GLOBAL GLOBAL-019 — Sync toast. Verified: bun test + typecheck.
