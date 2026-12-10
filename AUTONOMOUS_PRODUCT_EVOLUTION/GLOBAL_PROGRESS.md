@@ -447,3 +447,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary UX-018 — feat(summary): UX-018 auto expand Verified: bun test + typecheck green.
 
 - 2026-12-10: summary ENG-018 — fix(summary): ENG-018 auto guard2 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary TEST-018 — test(summary): TEST-018 pin auto2 Verified: bun test + typecheck green.
