@@ -126,9 +126,9 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Bell persist slice. bun test + typecheck.
 
-- [ ] GLOBAL-021: Global sync bell.
+- [x] GLOBAL-021: Global sync bell.
   - Problem: global sync bell
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Sync bell slice. bun test + typecheck.
