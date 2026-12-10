@@ -128,9 +128,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for TEST-018. bun test + typecheck green.
 
-- [ ] TEST-019: Pin trash prune.
+- [x] TEST-019: Pin trash prune.
   - Problem: not pinned in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for TEST-019. bun test + typecheck green.
