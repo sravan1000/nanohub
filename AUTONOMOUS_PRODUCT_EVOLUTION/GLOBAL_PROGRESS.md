@@ -813,3 +813,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary PROD-026 — feat(summary): PROD-026 auto chip prune Verified: bun test + typecheck green.
 
 - 2026-12-10: summary UX-026 — feat(summary): UX-026 auto expand prune2 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary ENG-026 — fix(summary): ENG-026 auto persist prune2 Verified: bun test + typecheck green.
