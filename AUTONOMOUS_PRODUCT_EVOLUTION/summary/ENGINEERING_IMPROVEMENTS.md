@@ -100,9 +100,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-014. bun test + typecheck green.
 
-- [ ] ENG-015: Chapter auto-save.
+- [x] ENG-015: Chapter auto-save.
   - Problem: not saved in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for ENG-015. bun test + typecheck green.
