@@ -97,3 +97,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook ENG-010 — refactor(notebook): ENG-010 trim history to 5 slice. Verified: bun test + typecheck + build green.
 
 - 2026-12-10: notebook TEST-010 — test(notebook): TEST-010 pin archive filter slice. Verified: bun test + typecheck + build green.
+
+- 2026-12-10: notebook A11Y-010 — a11y(notebook): A11Y-010 archive action announced slice. Verified: bun test + typecheck + build green.
