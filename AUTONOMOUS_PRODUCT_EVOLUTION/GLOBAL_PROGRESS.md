@@ -367,3 +367,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: GLOBAL GLOBAL-020 — Bell persist. Verified: bun test + typecheck.
 
 - 2026-12-10: Research round 11 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-017 — feat(notebook): PROD-017 trash auto Verified: bun test + typecheck green.
