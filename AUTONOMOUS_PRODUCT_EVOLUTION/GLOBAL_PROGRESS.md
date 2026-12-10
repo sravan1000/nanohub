@@ -195,3 +195,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook A11Y-013 — a11y(notebook): A11Y-013 arc filter announced Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook PERF-013 — perf(notebook): PERF-013 memo arc Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook FEAT-013 — feat(notebook): FEAT-013 import archived Verified: bun test + typecheck green.
