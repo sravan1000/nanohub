@@ -43,6 +43,9 @@ class MemoryChatRepo implements IChatRepository {
   clearLegacy(): ChatStorageResult {
     return { ok: true }
   }
+  getLoadMeta() {
+    return { corrupt: false, recovered: false, hadBackup: false }
+  }
 }
 
 class StubNano implements INanoService {
@@ -228,3 +231,33 @@ describe('renameSession / deleteSession — TEST-004', () => {
 describe('ignoreNotebook — TEST-006', () => { test('strip NOTEBOOK when ignore true', async () => { class Cap extends StubNano { lastPrompt='' ; constructor(){ super(false)} ; async prompt(p:string){ this.lastPrompt=p; return 'ok'} } ; const cap=new Cap(); const repo=new MemoryChatRepo(); const svc=new ChatService(repo, cap as any); const s=svc.createSession('t'); await svc.sendInSession(s.id, 'hi', [{id:'n', title:'n', content:'note content', links:[], mood:'neutral', summary:'', date:'2026-12-09', createdAt:'2026-12-09'} as any], {ignoreNotebook:true}); expect(cap.lastPrompt).not.toContain('note content') }) })
 
 describe('editLastUser — TEST-007', () => { test('truncates after user idx', async () => { const repo=new MemoryChatRepo(); const svc=new (ChatService as any)(repo, new StubNano(false) as any); const s=svc.createSession('t'); await svc.sendInSession(s.id, 'first', []); await svc.sendInSession(s.id, 'second', []); await svc.editLastUserAndResend(s.id, 'edited second', []); const sess=svc.getSession(s.id); expect(sess.messages[sess.messages.length-2].content).toBe('edited second') }) })
+
+describe('ENG-032 — quota keeps reply, never fabricates success', () => {
+  test('sendInSession on quota returns session in memory with quotaError and kind quota', async () => {
+    class QuotaOnlyRepo extends MemoryChatRepo {
+      override saveSessions(_sessions: any[]): any {
+        return { ok: false, error: 'QuotaExceededError: quota', kind: 'quota' as const }
+      }
+    }
+    const repo = new QuotaOnlyRepo()
+    const svc = new ChatService(repo as any, new StubNano(false) as any)
+    const s = svc.createSession('t')
+    const r1 = await svc.sendInSession(s.id, 'hello quota', [])
+    expect(r1.quotaError).toBeDefined()
+    expect(r1.storage.kind).toBe('quota')
+    expect(r1.session.messages.length).toBe(2)
+    expect(r1.assistantMsg.content).toBe('NANO ANSWER')
+  })
+
+  test('non-quota save failure still throws', async () => {
+    class FailRepo extends MemoryChatRepo {
+      saveSessions(_sessions: any[]): any { return { ok: false, error: 'disk error', kind: 'unknown' as const } }
+    }
+    const repo = new FailRepo()
+    // Need to bypass create failure by directly seeding repo
+    const svc = new ChatService(repo as any, new StubNano(false) as any)
+    // Inject a session without saving via count trick: directly set internal sessions
+    ;(repo as any).sessions = [{ id: 'x', title: 't', messages: [], createdAt: '2026-12-09', updatedAt: '2026-12-09' }]
+    await expect(svc.sendInSession('x', 'hi', [])).rejects.toThrow('disk error')
+  })
+})

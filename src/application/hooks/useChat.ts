@@ -1,25 +1,46 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatSession } from '../../domain/entities/Chat'
+import type { ChatLoadMeta } from '../../domain/ports/IChatRepository'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import { getContainer } from '../container'
 
 export function useChat() {
-  const [sessions, setSessions] = useState<ChatSession[]>(() => {
+  // ENG-032 — single parse on mount: load once and derive activeId from the
+  // same array instead of two independent loadSessions() initializers.
+  const [initialSessions] = useState<ChatSession[]>(() => {
     try { return getContainer().chatService.loadSessions() } catch { return [] }
   })
-  const [activeId, setActiveId] = useState<string | null>(() => {
-    try {
-      const s = getContainer().chatService.loadSessions()
-      return s[0]?.id ?? null
-    } catch { return null }
-  })
+  const [sessions, setSessions] = useState<ChatSession[]>(initialSessions)
+  const [activeId, setActiveId] = useState<string | null>(() => initialSessions[0]?.id ?? null)
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fallbackNote, setFallbackNote] = useState(false)
   const [fallbackReasonText, setFallbackReasonText] = useState('')
   const [withNotebook, setWithNotebook] = useState(true)
+  // ENG-032 — distinguish quota/corrupt/empty: quota surfaces as inline
+  // .alert.error with retry and never fabricates a saved check; corrupt
+  // recovery from versioned backup is surfaced as a visible note.
+  const [storageError, setStorageError] = useState('')
+  const [loadMeta, setLoadMeta] = useState<ChatLoadMeta>(() => {
+    try { return getContainer().chatService.getLoadMeta() } catch { return { corrupt: false, recovered: false, hadBackup: false } }
+  })
+  const [recoveredNote, setRecoveredNote] = useState('')
   const bottomRef = useRef<HTMLDivElement | null>(null)
+
+  // Refresh load diagnostic if a later load recovers from corrupt.
+  useEffect(() => {
+    try {
+      const m = getContainer().chatService.getLoadMeta()
+      if (m.recovered && !recoveredNote) {
+        setRecoveredNote('Recovered chats from backup — your previous chats were restored after a corrupt save.')
+        setLoadMeta(m)
+      }
+    } catch {
+      // noop
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions])
 
   // No starter session is created — empty means empty until the user chats.
   useEffect(() => {
@@ -44,15 +65,33 @@ export function useChat() {
   const refresh = useCallback(() => {
     const { chatService } = getContainer()
     setSessions(chatService.loadSessions())
+    setLoadMeta(chatService.getLoadMeta())
   }, [])
 
+  // ENG-032 — funnel createSession→sessions+active through one write: we
+  // prepend from state instead of loading again, so the repo's single cached
+  // parse isn't repeated.
   const newChat = useCallback(() => {
-    const { chatService } = getContainer()
-    const s = chatService.createSession('New chat')
-    setSessions(chatService.loadSessions())
-    setActiveId(s.id)
-    setInput('')
     setError('')
+    setStorageError('')
+    try {
+      const { chatService } = getContainer()
+      const s = chatService.createSession('New chat')
+      setSessions((prev) => {
+        if (prev.some((p) => p.id === s.id)) return prev
+        // CreateSession already persisted [s, ...prev] via one write; mirror it.
+        return [s, ...prev]
+      })
+      setActiveId(s.id)
+      setInput('')
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (/^Quota:/i.test(msg)) {
+        setStorageError(msg.replace(/^Quota:\s*/i, 'Storage quota exceeded — chats are kept in memory, tap Retry when storage is free'))
+      } else {
+        setError(msg)
+      }
+    }
   }, [])
 
   const selectSession = useCallback((id: string) => {
@@ -65,42 +104,80 @@ export function useChat() {
     if (!name) return
     const { chatService } = getContainer()
     const r = chatService.renameSession(id, name)
-    if (!r.ok) { setError(r.error || 'Could not rename'); return }
-    setSessions(chatService.loadSessions())
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        setStorageError(r.error || 'Storage quota exceeded — title change is kept in memory, tap Retry when storage is free')
+      } else {
+        setError(r.error || 'Could not rename')
+      }
+      return
+    }
+    // Single write already persisted; update in-memory title without reload.
+    setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: name, updatedAt: new Date().toISOString() } : s)))
   }, [])
 
   // A11Y-031 — confirmation lives in presentation (inline dialog with
   // Escape + focus return), never a blocking native here.
   const deleteSession = useCallback((id: string) => {
     const { chatService } = getContainer()
-    chatService.deleteSession(id)
-    const next = chatService.loadSessions()
-    setSessions(next)
-    if (activeId === id) setActiveId(next[0]?.id ?? null)
+    const r = chatService.deleteSession(id)
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        setStorageError(r.error || 'Storage quota exceeded — delete is kept in memory, tap Retry when storage is free')
+      } else {
+        setError(r.error || 'Could not delete')
+      }
+      return
+    }
+    setSessions((prev) => {
+      const next = prev.filter((s) => s.id !== id)
+      // activeId dependency handled below via functional check on prev
+      if (activeId === id) setActiveId(next[0]?.id ?? null)
+      return next
+    })
   }, [activeId])
 
   const send = useCallback(async () => {
     const text = input.trim()
     if (!text || loading) return
     setError('')
+    setStorageError('')
     setLoading(true)
     try {
       const { chatService, journalRepo } = getContainer()
       const notebook = journalRepo.loadEntries()
       // First message creates its chat on demand — no blank starters.
+      // Funnel through one write: create once, then send uses the same session
+      // without extra loadSessions() calls.
       let targetId = activeId
       if (!targetId) {
         const created = chatService.createSession('New chat')
-        setSessions(chatService.loadSessions())
+        setSessions((prev) => (prev.some((p) => p.id === created.id) ? prev : [created, ...prev]))
         setActiveId(created.id)
         targetId = created.id
       }
-      const { session, fallback } = await chatService.sendInSession(targetId, text, notebook, { ignoreNotebook: !withNotebook })
-      setSessions(chatService.loadSessions())
-      setActiveId(session.id)
-      setInput('')
-      setFallbackNote(fallback)
-      if (fallback) {
+      const result = await chatService.sendInSession(targetId, text, notebook, { ignoreNotebook: !withNotebook })
+      // Use the returned session directly (single write path) instead of reloading.
+      setSessions((prev) => {
+        const exists = prev.some((s) => s.id === result.session.id)
+        if (exists) return prev.map((s) => (s.id === result.session.id ? result.session : s))
+        return [result.session, ...prev]
+      })
+      setActiveId(result.session.id)
+      // ENG-032 — quota keeps the reply visible; surface inline with retry.
+      if (result.quotaError) {
+        setStorageError(result.quotaError)
+        // Do not clear input on quota? Keep input for retry context but clear composer
+        // since message was already staged in memory.
+        setInput('')
+      } else if (result.storage && !result.storage.ok) {
+        setStorageError(result.storage.error || 'Could not save chat')
+        setInput('')
+      } else {
+        setInput('')
+      }
+      setFallbackNote(result.fallback)
+      if (result.fallback) {
         try {
           const status = await getContainer().nanoService.checkStatus()
           setFallbackReasonText(fallbackReason(status.state))
@@ -111,27 +188,34 @@ export function useChat() {
         setFallbackReasonText('')
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      const msg = e instanceof Error ? e.message : String(e)
+      if (/^Quota:/i.test(msg)) {
+        setStorageError(msg.replace(/^Quota:\s*/i, 'Storage quota exceeded — your reply is kept in memory, tap Retry when storage is free'))
+      } else {
+        setError(msg)
+      }
     } finally { setLoading(false) }
   }, [input, loading, activeId, withNotebook])
 
   const editLastUser = useCallback(async (newText: string) => {
     if (!activeId || loading || !newText.trim()) return
     setError('')
+    setStorageError('')
     setLoading(true)
     try {
       const { chatService, journalRepo } = getContainer()
       const notebook = journalRepo.loadEntries()
-      const { fallback } = await chatService.editLastUserAndResend(activeId, newText, notebook, { ignoreNotebook: !withNotebook } as any)
-      // fallback to older signature if needed
-      setSessions(chatService.loadSessions())
-      setFallbackNote(fallback)
+      const result = await chatService.editLastUserAndResend(activeId, newText, notebook, { ignoreNotebook: !withNotebook } as any)
+      setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
+      if (result.quotaError) setStorageError(result.quotaError)
+      setFallbackNote(result.fallback)
     } catch (e: unknown) {
       try {
         const { chatService: cs2, journalRepo: jr2 } = getContainer()
         const nb2 = jr2.loadEntries()
         const r = await (cs2 as any).editLastUserAndResend(activeId, newText, nb2)
-        setSessions(cs2.loadSessions())
+        setSessions((prev) => prev.map((s) => (s.id === r.session.id ? r.session : s)))
+        if (r.quotaError) setStorageError(r.quotaError)
         setFallbackNote(r.fallback)
       } catch (e2: unknown) {
         setError(e2 instanceof Error ? e2.message : String(e2))
@@ -144,14 +228,16 @@ export function useChat() {
     const session = sessions.find((s) => s.id === activeId)
     if (!session) return
     setError('')
+    setStorageError('')
     setLoading(true)
     try {
       const { chatService, journalRepo } = getContainer()
       const notebook = journalRepo.loadEntries()
-      const { fallback } = await chatService.regenerateLast(activeId, notebook)
-      setSessions(chatService.loadSessions())
-      setFallbackNote(fallback)
-      if (fallback) {
+      const result = await chatService.regenerateLast(activeId, notebook)
+      setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
+      if (result.quotaError) setStorageError(result.quotaError)
+      setFallbackNote(result.fallback)
+      if (result.fallback) {
         try {
           const status = await getContainer().nanoService.checkStatus()
           setFallbackReasonText(fallbackReason(status.state))
@@ -178,13 +264,50 @@ export function useChat() {
     const next = sessionsNow.map((s) => (s.id === activeId ? cleared : s))
     const r = chatRepo.saveSessions(next)
     if (!r.ok) {
-      setError(r.error || 'Could not clear chat')
+      if (r.kind === 'quota') {
+        setStorageError(r.error || 'Storage quota exceeded — clear is kept in memory, tap Retry when storage is free')
+      } else {
+        setError(r.error || 'Could not clear chat')
+      }
+      // Still surface the cleared state in memory so the user sees the effect.
+      setSessions(next)
       return
     }
     setSessions(next)
     setInput('')
     setError('')
+    setStorageError('')
   }, [activeId])
 
-  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook }
+  // ENG-032 — retry a quota-failed save with the in-memory sessions.
+  const retrySave = useCallback(() => {
+    if (!storageError) return
+    try {
+      const { chatRepo } = getContainer()
+      const r = chatRepo.saveSessions(sessions)
+      if (!r.ok) {
+        if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — still full, free space and retry')
+        else setError(r.error || 'Could not save chats')
+      } else {
+        setStorageError('')
+        setError('')
+      }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }, [storageError, sessions])
+
+  const dismissStorageError = useCallback(() => {
+    setStorageError('')
+  }, [])
+
+  const dismissRecoveredNote = useCallback(() => {
+    setRecoveredNote('')
+  }, [])
+
+  const dismissError = useCallback(() => {
+    setError('')
+  }, [])
+
+  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }

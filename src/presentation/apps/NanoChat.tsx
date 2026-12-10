@@ -427,7 +427,9 @@ export default function NanoChat({ onBack }: Props) {
               <div ref={c.bottomRef} />
             </div>
 
-            {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error} <button className="link" onClick={() => c.send()}>Retry</button></div>}
+            {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error} <button className="link" onClick={() => c.send()}>Retry</button> <button className="link" onClick={() => c.dismissError()}>Dismiss</button></div>}
+            {c.storageError && <div className="alert error" role="alert" style={{ margin: '0 16px 8px' }}><span>{c.storageError}</span> <button className="link" onClick={() => c.retrySave()}>Retry save</button> <button className="link" onClick={() => c.dismissStorageError()}>Dismiss</button></div>}
+            {c.recoveredNote && <div className="alert" role="status" style={{ margin: '0 16px 8px' }}><span>{c.recoveredNote}</span> <button className="link" onClick={() => c.dismissRecoveredNote()}>got it</button></div>}
             {saveNoteError && <div className="alert error" style={{ margin: '0 16px 8px' }}>{saveNoteError}</div>}
             {c.fallbackNote && c.messages.length > 0 && (
               <button

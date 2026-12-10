@@ -1,4 +1,4 @@
-import type { IChatRepository } from '../ports/IChatRepository'
+import type { ChatStorageResult, IChatRepository } from '../ports/IChatRepository'
 import type { INanoService } from '../ports/INanoService'
 import type { ChatMessage, ChatSession } from '../entities/Chat'
 import type { JournalEntry } from '../entities/JournalEntry'
@@ -23,7 +23,14 @@ export class ChatService {
   deleteSession(id: string) { return this.repo.deleteSession(id) }
   clearAll() { return this.repo.clearAll() }
 
-  async sendInSession(sessionId: string, userText: string, notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): Promise<{ session: ChatSession; userMsg: ChatMessage; assistantMsg: ChatMessage; fallback: boolean }> {
+  async sendInSession(sessionId: string, userText: string, notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): Promise<{
+    session: ChatSession
+    userMsg: ChatMessage
+    assistantMsg: ChatMessage
+    fallback: boolean
+    storage: ChatStorageResult
+    quotaError?: string
+  }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)
     if (idx === -1) throw new Error('Session not found')
@@ -52,11 +59,32 @@ export class ChatService {
     }
     const nextAll = sessions.map((s) => (s.id === sessionId ? updated : s))
     const r = this.repo.saveSessions(nextAll)
-    if (!r.ok) throw new Error(r.error || 'Save failed')
-    return { session: updated, userMsg, assistantMsg, fallback }
+    // ENG-032: don't lose the reply when quota fails. Return the updated
+    // session in memory so the caller can keep it visible and surface
+    // quota as an inline .alert.error with retry (never fabricate success).
+    // Non-quota failures still throw so callers show generic error.
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        return {
+          session: updated,
+          userMsg,
+          assistantMsg,
+          fallback,
+          storage: r,
+          quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
+        }
+      }
+      throw new Error(r.error || 'Save failed')
+    }
+    return { session: updated, userMsg, assistantMsg, fallback, storage: r }
   }
 
-  async editLastUserAndResend(sessionId: string, newText: string, notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): Promise<{ session: ChatSession; fallback: boolean }> {
+  async editLastUserAndResend(
+    sessionId: string,
+    newText: string,
+    notebook: JournalEntry[],
+    opts?: { ignoreNotebook?: boolean },
+  ): Promise<{ session: ChatSession; fallback: boolean; storage: ChatStorageResult; quotaError?: string }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)
     if (idx === -1) throw new Error('Session not found')
@@ -86,11 +114,25 @@ export class ChatService {
     }
     const nextAll = sessions.map((s) => (s.id === sessionId ? updated : s))
     const r = this.repo.saveSessions(nextAll)
-    if (!r.ok) throw new Error(r.error || 'Save failed')
-    return { session: updated, fallback }
+    // ENG-032 — same quota handling as send: keep reply in memory, surface quota.
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        return {
+          session: updated,
+          fallback,
+          storage: r,
+          quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
+        }
+      }
+      throw new Error(r.error || 'Save failed')
+    }
+    return { session: updated, fallback, storage: r }
   }
 
-  async regenerateLast(sessionId: string, notebook: JournalEntry[]): Promise<{ session: ChatSession; fallback: boolean }> {
+  async regenerateLast(
+    sessionId: string,
+    notebook: JournalEntry[],
+  ): Promise<{ session: ChatSession; fallback: boolean; storage: ChatStorageResult; quotaError?: string }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)
     if (idx === -1) throw new Error('Session not found')
@@ -122,8 +164,24 @@ export class ChatService {
     }
     const nextAll = sessions.map((s) => (s.id === sessionId ? updated : s))
     const r = this.repo.saveSessions(nextAll)
-    if (!r.ok) throw new Error(r.error || 'Save failed')
-    return { session: updated, fallback }
+    // ENG-032 — keep regenerated reply on quota too.
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        return {
+          session: updated,
+          fallback,
+          storage: r,
+          quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
+        }
+      }
+      throw new Error(r.error || 'Save failed')
+    }
+    return { session: updated, fallback, storage: r }
+  }
+
+  /** Expose load diagnostic for UI (corrupt backup recovery). */
+  getLoadMeta() {
+    return this.repo.getLoadMeta?.() ?? { corrupt: false, recovered: false, hadBackup: false }
   }
 
   private buildContext(history: ChatMessage[], notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): string {

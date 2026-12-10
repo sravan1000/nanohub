@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `grep chatRepo\\.saveSessions` empty in hooks; `regenerate` honors toggle off (no NOTEBOOK in prompt); no `as any` on edit path.
   - Status: Identified.
 
-- [ ] ENG-032: Harden chat persistence — corrupt JSON, quota, and double parses
+- [x] ENG-032: Harden chat persistence — corrupt JSON, quota, and double parses
   - Problem: `LocalStorageChatRepository.safeParse→[]` (`6-9`) silently wipes all chats on one bad byte; `saveSessions` stringifies every session per message; `createSession:57-60` loads+saves while `useChat` then `loadSessions` again (3 parses per new chat); `sendInSession:54-55` throws after generation when quota fails, losing the reply.
   - Solution: keep a versioned backup, distinguish `corrupt/quota/empty` in `ChatStorageResult`, surface quota as inline `.alert.error` with retry (never fabricate success), and funnel `createSession→sessions+active` through one write.
   - User impact: High. Priority: High.
   - Validation: corrupt bytes → prior backup restored + visible note; quota-full → inline error, no false check; init does one parse.
-  - Status: Identified.
+  - Status: Verified. `LocalStorageChatRepository` now writes a versioned backup (`nano-hub:chat:sessions:backup:v1`) before overwriting the primary, `loadSessions()` detects corrupt JSON via shape check and restores the last good backup with `getLoadMeta()` (`corrupt/recovered/hadBackup`), `ChatStorageResult` carries `kind:'quota'|'corrupt'|'empty'` (quota from `QuotaExceededError`, empty from intentional empty save), `saveSessions` is the single write path with cache-hit single-parse (second `loadSessions()` without change reuses `JSON.parse` cache, `getParseCount()` pins it), and `ChatService.sendInSession`/`editLastUserAndResend`/`regenerateLast` return `storage` + `quotaError` without losing the generated reply — `useChat` keeps the reply in memory, surfaces quota as inline `role=alert` with `Retry save` and never flashes a false saved check, plus funnel `newChat`/`send` through one write (prepend from state, no second `loadSessions()`). Verified: `bun test` (80 pass incl. 5 new `LocalStorageChatRepository` corrupt/quota/empty/single-parse pins + 2 `ChatService` quota-keeps-reply pins) + `typecheck` + `build` green, grep confirms no `safeParse→[]` wipe and `kind` present.
 
 - [ ] ENG-033: One grounding path: chat ignores `askMemory` and leaks adapter jargon
   - Problem: `ChatService` uses `nano.prompt(buildContext)` while `NanoAdapter.askMemory:112-132` (notes-only + cite + `keywordSearch` fallback) is reachable only via `JournalService.askMemory` (Notebook home). `checkStatus:50` messages (`chrome://flags… Gemini Nano enabled`) must never reach faces, yet `prompt:56-69` throws raw `No Nano session API…` surfaced via `useChat.error` → `.alert.error` verbatim.

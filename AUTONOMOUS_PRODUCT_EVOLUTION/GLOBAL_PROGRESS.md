@@ -883,3 +883,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat A11Y-029 — a11y(chat): A11Y-029 scope chat live region to log + last row Verified: bun test 73/73 + typecheck + build green, grep confirms role="log" container without whole-list aria-live and scoped lastId announcement.
 
 - 2026-12-10: chat A11Y-030 — a11y(chat): A11Y-030 add sr-only label for chat composer Verified: bun test 73/73 + typecheck + build green, grep confirms label htmlFor chat-composer-input + id present.
+
+- 2026-12-10: chat ENG-032 — fix(chat): ENG-032 harden chat persistence — corrupt JSON backup, quota vs empty kinds, single-parse funnel. Verified: bun test 80/80 (5 new LocalStorageChatRepository pins + 2 ChatService quota pins) + typecheck + build green, grep confirms versioned backup, single-parse cache, and inline quota retry with no false success.
