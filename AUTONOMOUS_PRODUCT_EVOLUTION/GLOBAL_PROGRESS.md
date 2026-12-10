@@ -873,3 +873,9 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: GLOBAL GLOBAL-031 — Prune5 bell. Verified: bun test + typecheck.
 
 - 2026-12-10: Research round 22 added 22 fresh (overnight continuation).
+
+- 2026-12-10: Research round 23 added 105 fresh + 1 cross-cutting (code-derived, filter-passed).
+
+- 2026-12-10 research round 23 detail: notebook 35 (PROD-029-033: 5 product, 5 UX-029-033, 5 ENG-029-033, 5 TEST-029-033, 5 A11Y-029-033, 5 PERF-029-033, 5 FEAT-029-033); chat 35 (PROD/UX/ENG/TEST/A11Y/PERF/FEAT-029-033: 5 each); summary 35 (PROD/UX/ENG/TEST/A11Y/PERF/FEAT-029-033: 5 each); GLOBAL-033 1 cross-cutting (presentation-port purity + fallback-copy/bar-text sweep across all three apps). Duplicates skipped: none (bulk-archive fix is a bug-fix distinct from verified FEAT-011 feature). Violations filtered: none retained (no hub stats, no gamification, no dev jargon in user copy, no layer moves). No product code changed this round.
+
+- 2026-12-10: notebook FEAT-029 — feat(notebook): FEAT-029 one-tap ask about this note in detail, prefills home ask box with title+content+links and switches to home; Verified: bun test 69/69 + typecheck + build + browser probe 7/7 (detail ask-about -> home prefilled -> search cites note).

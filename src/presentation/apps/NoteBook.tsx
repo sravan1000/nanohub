@@ -309,6 +309,20 @@ export default function NoteBook({ onBack }: Props) {
     setUpdateFlash(null)
   }
 
+  // FEAT-029 — one-tap hand-off: prefill the home ask box with this note's
+  // content + links and switch to the home tab so the user can search it.
+  const askAboutSelected = () => {
+    if (!selected) return
+    const q = [`about "${selected.title}":`, selected.content.trim(), ...selected.links]
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    j.setQuestion(q)
+    setSelectedId(null)
+    setTab('home')
+  }
+
   const saveEdit = async (resummarize: boolean) => {
     if (!selected) return
     setUpdating(true)
@@ -527,6 +541,9 @@ export default function NoteBook({ onBack }: Props) {
               />
               {updateFlash && <div className="saved-flash" style={{ marginTop: 10 }} role="status" aria-live="polite">✓ {updateFlash}</div>}
               <div className="g-actions">
+                <button className="g-btn g-btn-light" onClick={askAboutSelected}>
+                  ask about this
+                </button>
                 <button className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
                   {updating ? 'Saving…' : 'Save changes'}
                 </button>

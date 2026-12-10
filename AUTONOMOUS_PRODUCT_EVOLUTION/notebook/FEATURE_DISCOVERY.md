@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [x] FEAT-029: One-tap "ask about this note" from detail
+  - Problem: Detail view has no hand-off to the home ask surface — the user must copy text and retype a question, despite the `nano-hub:handoff:v1` pattern already described for Summary→Chat in `AGENTS.md`.
+  - Solution: Add "ask about this" in detail that writes the entry `content`+links into the home `question` state (via the existing hook) and switches to `home` — no new route, no hub chrome change.
+  - User impact: High. Priority: High.
+  - Validation: In detail, tap "ask about this"; assert `home` tab active with question prefilled and answer cites that note.
+  - Status: Verified.
+
+- [ ] FEAT-030: Export starred-only digest (JSON + markdown)
+  - Problem: `handleExport` exports exactly what `entries` holds — starred favourites (the pinned set the UI already highlights with `starredOnly`) cannot be taken out separately for backup/sharing.
+  - Solution: Add `handleExport(format, {starredOnly:true})` overload through `JournalService` and a "starred export" button beside `Export`/`MD` on the notes toolbar.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Star 2 of 5 notes, export starred JSON; assert file contains exactly 2 entries and round-trips via `handleImport`.
+  - Status: Identified.
+
+- [ ] FEAT-031: Link health check for saved URLs from detail
+  - Problem: Detail renders every link as `<a target=_blank>` with no fetch/status affordance — dead/redirected links are discovered only by clicking away, and `hostnameOf` only formats the host.
+  - Solution: Add a per-link "check" action in detail (via existing `INanoService`-style port seam, adapter-owned fetch with timeout) showing ok/redirected/unreachable inline; never auto-fetch on list render.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Detail with one dead URL shows "couldn't reach" inline; list tab issues zero link fetches.
+  - Status: Identified.
+
+- [ ] FEAT-032: Title history on edit (use the dormant `history` field)
+  - Problem: `JournalEntry.history?: {at,content,summary}[]` is defined but never written or read — detail edits (title + content via `draft`/`draftTitle`) silently overwrite with no trace, contradicting the private-notebook promise of careful revisiting.
+  - Solution: Push `{at,content,summary}` snapshots on `updateNote` (cap at 5, matching the earlier pattern) and show a "previous versions" disclosure in detail with restore.
+  - User impact: Medium. Priority: Low.
+  - Validation: Edit a note twice; assert `entry.history` length 2 and restoring version 1 recovers original content.
+  - Status: Identified.
+
+- [ ] FEAT-033: Filter chips for links-vs-notes in the saved list
+  - Problem: `stats` tab already distinguishes `linkCount` vs `noteCount` from `entries`, but the `notes` list offers only `starredOnly` + text search — the "everything with a link" slice users actually ask about ("what links did I save?") has no list equivalent.
+  - Solution: Add a "with links" toggle next to "starred" in `NoteBook.tsx` toolbar filtering `visible` by `e.links.length>0`, in the same aria-pressed chip pattern.
+  - User impact: Medium. Priority: Medium.
+  - Validation: With mixed notebook, toggle shows only link-bearing notes and count matches `linkCount`.
+  - Status: Identified.
