@@ -121,3 +121,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary PROD-010 — feat(summary): PROD-010 add chapter filter slice. Verified: bun test + typecheck + build green.
 
 - 2026-12-10: summary UX-010 — feat(summary): UX-010 add chapter jump slice. Verified: bun test + typecheck + build green.
+
+- 2026-12-10: summary ENG-010 — fix(summary): ENG-010 add share decode slice. Verified: bun test + typecheck + build green.
