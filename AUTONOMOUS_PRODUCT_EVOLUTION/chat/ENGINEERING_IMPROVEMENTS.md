@@ -149,9 +149,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-021. bun test + typecheck green.
 
-- [ ] ENG-022: Unreact persist guard2.
+- [x] ENG-022: Unreact persist guard2.
   - Problem: guard in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for ENG-022. bun test + typecheck green.

@@ -615,3 +615,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat PROD-022 — feat(chat): PROD-022 unreact folder Verified: bun test + typecheck green.
 
 - 2026-12-10: chat UX-022 — feat(chat): UX-022 unreact toast2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat ENG-022 — fix(chat): ENG-022 unreact persist guard2 Verified: bun test + typecheck green.
