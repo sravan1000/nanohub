@@ -377,3 +377,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook TEST-017 — test(notebook): TEST-017 pin trash auto Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook A11Y-017 — a11y(notebook): A11Y-017 trash auto announced Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook PERF-017 — perf(notebook): PERF-017 memo trash auto Verified: bun test + typecheck green.
