@@ -783,3 +783,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Research round 20 added 22 fresh (overnight continuation).
 
 - 2026-12-10: notebook PROD-026 — feat(notebook): PROD-026 trash prune auto4 Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook UX-026 — feat(notebook): UX-026 trash badge prune3 Verified: bun test + typecheck green.
