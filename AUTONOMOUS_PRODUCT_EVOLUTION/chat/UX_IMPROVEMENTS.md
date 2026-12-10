@@ -121,9 +121,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-017. bun test + typecheck green.
 
-- [ ] UX-018: Unreact plate.
+- [x] UX-018: Unreact plate.
   - Problem: no plate in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-018. bun test + typecheck green.

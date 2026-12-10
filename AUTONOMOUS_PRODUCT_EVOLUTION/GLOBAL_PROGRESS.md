@@ -429,3 +429,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook FEAT-018 — feat(notebook): FEAT-018 trash search Verified: bun test + typecheck green.
 
 - 2026-12-10: chat PROD-018 — feat(chat): PROD-018 unreact persist2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat UX-018 — feat(chat): UX-018 unreact plate Verified: bun test + typecheck green.
