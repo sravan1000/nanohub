@@ -291,3 +291,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook FEAT-015 — feat(notebook): FEAT-015 trash restore bulk Verified: bun test + typecheck green.
 
 - 2026-12-10: chat PROD-015 — feat(chat): PROD-015 thread summary Verified: bun test + typecheck green.
+
+- 2026-12-10: chat UX-015 — feat(chat): UX-015 thread collapse Verified: bun test + typecheck green.
