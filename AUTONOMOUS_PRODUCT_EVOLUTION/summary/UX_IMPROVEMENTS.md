@@ -176,3 +176,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-025. bun test + typecheck green.
+
+- [ ] UX-026: Auto expand prune2.
+  - Problem: expand prune in ux_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

@@ -176,3 +176,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-025. bun test + typecheck green.
+
+- [ ] PROD-026: Auto chip prune.
+  - Problem: chip prune in product_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.
