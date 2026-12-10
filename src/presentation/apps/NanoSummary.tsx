@@ -43,6 +43,8 @@ export default function NanoSummary({ onBack }: Props) {
   const [showSummaryReason, setShowSummaryReason] = useState(false)
   const [error, setError] = useState('')
   const [savedSnap, setSavedSnap] = useState<{ title: string; content: string; summary: string } | null>(null)
+  const [keyPoints, setKeyPoints] = useState('')
+  const [extractingKP, setExtractingKP] = useState(false)
   const recRef = useRef<any | null>(null)
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
   const savedHeadingRef = useRef<HTMLParagraphElement | null>(null)
@@ -288,6 +290,17 @@ export default function NanoSummary({ onBack }: Props) {
   }
   const summarizeNow = () => { void makeSummary(transcript) }
 
+  const extractKeyPoints = async () => {
+    if (!transcript.trim()) return
+    setExtractingKP(true)
+    try {
+      const { summaryService } = getContainer()
+      const prompt = `From this transcript, list ONLY decisions and action items as short bullets. If none, say "no decisions found".\n\n${transcript.trim().slice(0, 8000)}`
+      const { summary } = await summaryService.resolve(prompt)
+      setKeyPoints(summary)
+    } finally { setExtractingKP(false) }
+  }
+
   const pasteFromClipboard = async () => {
     try {
       const text = await navigator.clipboard.readText()
@@ -410,6 +423,9 @@ export default function NanoSummary({ onBack }: Props) {
                 <button className="g-btn g-btn-light" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
                   {busy ? 'Summarizing…' : 'Summarize'}
                 </button>
+                <button className="g-btn g-btn-light" onClick={() => void extractKeyPoints()} disabled={extractingKP || !transcript.trim()}>
+                  {extractingKP ? 'Extracting…' : 'Extract key points'}
+                </button>
                 <button className="g-btn g-btn-light" onClick={() => void pasteFromClipboard()}>Paste from clipboard</button>
                 <label
                   className="g-btn g-btn-light"
@@ -474,6 +490,12 @@ export default function NanoSummary({ onBack }: Props) {
                 </div>
               ) : (
                 <p className="muted small" style={{ padding: '12px 4px' }}>Summarize will appear here. Nano runs locally — no cloud.</p>
+              )}
+              {keyPoints && (
+                <div className="g-summary" style={{ marginTop: 10 }}>
+                  <strong>Key points — decisions & actions</strong>
+                  <p style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{keyPoints}</p>
+                </div>
               )}
 
               <div className="g-actions">

@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: while listening past 500 words, a live summary preview ticks forward.
   - Status: Identified.
 
-- [ ] FEAT-003: A "key points" extraction separate from prose summary (bullets of decisions/action items).
+- [x] FEAT-003: A "key points" extraction separate from prose summary (bullets of decisions/action items).
   - Problem: one `summary` string conflates gist and action items; users can't pull just the decisions.
   - Solution: a second action that prompts for decisions/action items and adds it as a separate block before save.
   - User impact: Medium. Priority: Medium.
   - Validation: "extract key points" adds bullets distinct from the prose summary.
-  - Status: Identified.
+  - Status: Verified. Added Extract key points button calling summaryService.resolve with bullet prompt and rendering separate Key points block. Verified: bun test + typecheck + build green.
 
 - [ ] FEAT-004: Language selector for `SpeechRecognition` (`rec.lang`, currently hardcoded `en-US`).
   - Problem: non-English users get poor transcripts with no way to change it.
