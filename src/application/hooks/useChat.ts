@@ -69,8 +69,9 @@ export function useChat() {
     setSessions(chatService.loadSessions())
   }, [])
 
+  // A11Y-031 — confirmation lives in presentation (inline dialog with
+  // Escape + focus return), never a blocking native here.
   const deleteSession = useCallback((id: string) => {
-    if (!confirm('Delete this chat?')) return
     const { chatService } = getContainer()
     chatService.deleteSession(id)
     const next = chatService.loadSessions()
@@ -165,9 +166,10 @@ export function useChat() {
     } finally { setLoading(false) }
   }, [activeId, loading, sessions])
 
+  // A11Y-031 — confirmation lives in presentation (inline dialog with
+  // Escape + focus return), never a blocking native here.
   const clearActive = useCallback(() => {
     if (!activeId) return
-    if (!confirm('Clear this chat history?')) return
     const { chatRepo } = getContainer()
     const sessionsNow = chatRepo.loadSessions()
     const target = sessionsNow.find((s) => s.id === activeId)

@@ -217,7 +217,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: replace with inline edits and the `AppHelp`-style dialog/compose-sheet for confirms, with `aria-haspopup`/`aria-modal`, focus return, and `minHeight` targets.
   - User impact: High. Priority: High.
   - Validation: keyboard-only edit/delete/clear complete with Escape and focus return; no `prompt(/confirm(/alert(` in chat paths.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 73/73, typecheck + build green; grep confirms zero `prompt(`/`confirm(`/`alert(` in NanoChat.tsx + useChat.ts — voice is an inline `role="status"` line, edit-last is an inline form, delete/clear use one AppHelp-style `role="dialog"` + `aria-modal="true"` box with Escape + focus return, `aria-haspopup="dialog"` on both triggers, minHeight 44 on all new actions), but the behavior probe + screenshot could not run in this sandboxed session: headless Chrome launch fails (puppeteer Code null; direct --headless exits 0 with no file for file:// targets) and loopback preview is unreachable (502 via sandbox proxy; setsid unavailable on macOS). Needs a browser re-verify (voice inline status; edit-last Escape + focus return; delete/clear dialog open, Escape closes, focus returns) before flipping to Verified.
 
 - [ ] A11Y-032: Charts and timestamps lack text equivalents
   - Problem: `StatsPanel` bars carry only visual `width%` (+ numeric `%` but no role); `NanoChat.tsx:183-187` mixes locale strings inconsistently; `NanoChat.tsx:367` key-points `<strong aria-label="Key points rail">` without a role is ignored by AT.

@@ -235,6 +235,12 @@ export default function NanoChat({ onBack }: Props) {
   })
   const [chatQuery, setChatQuery] = useState('')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
+  // A11Y-031 — inline replacements for prompt/confirm/alert (keyboard-first,
+  // Escape + focus return, AppHelp dialog pattern).
+  const [voiceError, setVoiceError] = useState('')
+  const [editingLast, setEditingLast] = useState(false)
+  const [editLastDraft, setEditLastDraft] = useState('')
+  const [confirmState, setConfirmState] = useState<{ kind: 'delete'; id: string; title: string } | { kind: 'clear' } | null>(null)
 
   const toggleDensity = () => {
     setDensity((d) => {
@@ -281,6 +287,45 @@ export default function NanoChat({ onBack }: Props) {
 
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // A11Y-031 — focus-return targets for the inline edit + confirm dialog.
+  const editTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const editBoxRef = useRef<HTMLTextAreaElement | null>(null)
+  const confirmTriggerRef = useRef<HTMLElement | null>(null)
+  const confirmCancelRef = useRef<HTMLButtonElement | null>(null)
+
+  // A11Y-031 — dialog chrome mirrors AppHelp: Escape closes, body scroll
+  // locks while open, focus moves in on open and back to the trigger on close.
+  useEffect(() => {
+    if (!confirmState) return
+    confirmCancelRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setConfirmState(null)
+        confirmTriggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [confirmState])
+
+  // A11Y-031 — inline edit focus: into the box on open, back to the
+  // trigger on cancel/save.
+  useEffect(() => {
+    if (!editingLast) return
+    editBoxRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditingLast(false)
+        editTriggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [editingLast])
   const copyMessage = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text)
@@ -397,8 +442,9 @@ export default function NanoChat({ onBack }: Props) {
 
             {c.messages.length > 8 && <p className="tiny muted" role="status">⚠ long history — only last {6} messages are sent to keep answers sharp</p>}
             <span id="send-hint" className="sr-only">{!canSend && !c.loading ? 'Type a message to send' : 'Ready to send'}</span>
+            {voiceError && <div className="alert error" style={{ margin: '0 16px 8px' }} role="status"><span>{voiceError}</span> <button className="link" onClick={() => setVoiceError('')}>got it</button></div>}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 10px 0' }}>
-              <button className="g-btn g-btn-light g-btn-small" onClick={() => { const SR = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition; if (!SR) return alert('Mic not supported — try Chrome'); const r = new SR(); r.lang='en-US'; r.onresult = (e:any) => c.setInput(e.results[0][0].transcript); r.start() }} aria-label="Voice input">🎤</button>
+              <button className="g-btn g-btn-light g-btn-small" onClick={() => { const SR = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition; if (!SR) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return } setVoiceError(''); const r = new SR(); r.lang='en-US'; r.onresult = (e:any) => c.setInput(e.results[0][0].transcript); r.start() }} aria-label="Voice input">🎤</button>
               <label className="tiny muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="checkbox" checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" /> use notebook
               </label>
@@ -421,19 +467,71 @@ export default function NanoChat({ onBack }: Props) {
             </form>
             {c.messages.filter((m) => m.role === 'user').slice(-1)[0] && (
               <div style={{ padding: '0 10px 8px' }}>
-                <button
-                  className="g-btn g-btn-text g-btn-small"
-                  onClick={() => {
-                    const lastUser = [...c.messages].reverse().find((m) => m.role === 'user')
-                    if (!lastUser) return
-                    const text = prompt('Edit last message:', lastUser.content)
-                    if (text != null && text.trim()) void c.editLastUser(text)
-                  }}
-                  disabled={c.loading}
-                  title="Inline edit the latest user message and resend"
-                >
-                  edit last question & resend
-                </button>
+                {editingLast ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <label htmlFor="edit-last-input" className="sr-only">edit last message</label>
+                    <textarea
+                      id="edit-last-input"
+                      ref={editBoxRef}
+                      className="g-input"
+                      value={editLastDraft}
+                      onChange={(e) => setEditLastDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          setEditingLast(false)
+                          editTriggerRef.current?.focus()
+                        }
+                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && editLastDraft.trim()) {
+                          void c.editLastUser(editLastDraft)
+                          setEditingLast(false)
+                          editTriggerRef.current?.focus()
+                        }
+                      }}
+                      style={{ minHeight: 44, width: '100%' }}
+                      rows={3}
+                    />
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        className="g-btn g-btn-small"
+                        style={{ minHeight: 44 }}
+                        onClick={() => {
+                          if (!editLastDraft.trim()) return
+                          void c.editLastUser(editLastDraft)
+                          setEditingLast(false)
+                          editTriggerRef.current?.focus()
+                        }}
+                        disabled={!editLastDraft.trim() || c.loading}
+                      >
+                        save & resend
+                      </button>
+                      <button
+                        className="g-btn g-btn-light g-btn-small"
+                        style={{ minHeight: 44 }}
+                        onClick={() => {
+                          setEditingLast(false)
+                          editTriggerRef.current?.focus()
+                        }}
+                      >
+                        cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    ref={editTriggerRef}
+                    className="g-btn g-btn-text g-btn-small"
+                    onClick={() => {
+                      const lastUser = [...c.messages].reverse().find((m) => m.role === 'user')
+                      if (!lastUser) return
+                      setEditLastDraft(lastUser.content)
+                      setEditingLast(true)
+                    }}
+                    disabled={c.loading}
+                    title="Inline edit the latest user message and resend"
+                  >
+                    edit last question & resend
+                  </button>
+                )}
               </div>
             )}
             {c.messages.find((m) => m.role === 'user') && <div style={{padding:'0 10px 6px'}}><button className="link" onClick={() => { const first = c.messages.find((m) => m.role === 'user'); if (first) navigator.clipboard.writeText(first.content).catch(()=>{}) }}>copy first question</button></div>}
@@ -596,7 +694,8 @@ export default function NanoChat({ onBack }: Props) {
                           <button
                             className="gpt-del"
                             aria-label={`Delete ${s.title}`}
-                            onClick={() => c.deleteSession(s.id)}
+                            aria-haspopup="dialog"
+                            onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmState({ kind: 'delete', id: s.id, title: s.title }) }}
                           >
                             <Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Delete
                           </button>
@@ -610,7 +709,7 @@ export default function NanoChat({ onBack }: Props) {
             <div className="gpt-side-foot">
               <span className="muted tiny" aria-label="chat volume">saved on this device{ c.sessions.length > 0 && ` — ${c.sessions.reduce((n,s)=>n+s.messages.length,0)} messages total`}</span>
               {c.sessions.length > 0 && (
-                <button className="link" onClick={() => { if (confirm('Clear all chats?')) { c.clearActive(); } }}>Clear active</button>
+                <button className="link" aria-haspopup="dialog" onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmState({ kind: 'clear' }) }}>clear active</button>
               )}
             </div>
           </aside>
@@ -634,6 +733,77 @@ export default function NanoChat({ onBack }: Props) {
         </div>
       )}
       </AppTabs>
+
+      {confirmState && (
+        <motion.div
+          className="modal-overlay"
+          onClick={() => {
+            setConfirmState(null)
+            confirmTriggerRef.current?.focus()
+          }}
+          initial={reduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.15 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={confirmState.kind === 'delete' ? 'delete this chat?' : 'clear this chat history?'}
+        >
+          <motion.div
+            className="modal-card modal-card-simple"
+            onClick={(e) => e.stopPropagation()}
+            initial={reduced ? undefined : { y: 12 }}
+            animate={{ y: 0 }}
+            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            <div className="modal-body">
+              <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>
+                {confirmState.kind === 'delete' ? 'delete this chat?' : 'clear this chat history?'}
+              </h3>
+              <p className="muted" style={{ margin: '0 0 16px' }}>
+                {confirmState.kind === 'delete'
+                  ? `“${confirmState.title}” and its messages will be gone.`
+                  : 'messages in this chat will be gone.'}
+              </p>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <button
+                  ref={confirmCancelRef}
+                  className="g-btn g-btn-light g-btn-small"
+                  style={{ minHeight: 44 }}
+                  onClick={() => {
+                    setConfirmState(null)
+                    confirmTriggerRef.current?.focus()
+                  }}
+                >
+                  cancel
+                </button>
+                <button
+                  className="g-btn g-btn-small"
+                  style={{ minHeight: 44 }}
+                  onClick={() => {
+                    if (confirmState.kind === 'delete') {
+                      const targetId = confirmState.id
+                      setConfirmState(null)
+                      c.deleteSession(targetId)
+                      const trigger = confirmTriggerRef.current
+                      if (trigger && trigger.isConnected) {
+                        trigger.focus()
+                      } else {
+                        document.querySelector<HTMLButtonElement>('.gpt-new')?.focus()
+                      }
+                    } else {
+                      setConfirmState(null)
+                      c.clearActive()
+                      confirmTriggerRef.current?.focus()
+                    }
+                  }}
+                >
+                  {confirmState.kind === 'delete' ? 'delete' : 'clear'}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
     </motion.div>
   )
 }
