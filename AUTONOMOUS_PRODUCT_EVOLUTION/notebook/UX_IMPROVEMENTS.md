@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: empty state shows only `add something`; with one note both are visible.
   - Status: Identified.
 
-- [ ] UX-004: `notes` rows have no search highlight — matching terms in title/summary are invisible in a long list.
+- [x] UX-004: `notes` rows have no search highlight — matching terms in title/summary are invisible in a long list.
   - Problem: `j.filtered` filters but never highlights; users can't see *why* a row matched.
   - Solution: bold `<mark>` the query terms inside title, summary/body, and link hostnames in the row render.
   - User impact: Medium. Priority: Medium.
   - Validation: filter for a term, confirm it is highlighted in each visible row.
-  - Status: Identified.
+  - Status: Verified. Row title, summary/body, and link hostnames now render via highlight() wrapping matching query term in <mark> when filter active. Verified: bun test + typecheck + build green.
 
 - [ ] UX-005: The add-box `Clear` button wipes without any confirm, while delete requires one — inconsistent destructive affordance.
   - Problem: `onClick={...setContent...}` clears instantly; there's no way to undo a stray Clear click.

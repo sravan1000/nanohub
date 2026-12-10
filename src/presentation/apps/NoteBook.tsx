@@ -49,6 +49,26 @@ function findSnippet(entry: { title: string; content: string; summary: string; l
   return { text: hit, hits: [hit.slice(0, idx), hit.slice(idx, idx + q.length), hit.slice(idx + q.length)] }
 }
 
+function highlight(text: string, query: string): React.ReactNode {
+  const q = query.trim()
+  if (!q) return text
+  const lower = text.toLowerCase()
+  const idx = lower.indexOf(q.toLowerCase())
+  if (idx === -1) return text
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark>{text.slice(idx, idx + q.length)}</mark>
+      {text.slice(idx + q.length)}
+    </>
+  )
+}
+
+function highlightHostname(url: string, query: string): React.ReactNode {
+  const host = hostnameOf(url)
+  return highlight(host, query)
+}
+
 export default function NoteBook({ onBack }: Props) {
   const j = useJournal()
   const reduced = useReducedMotion()
@@ -404,7 +424,7 @@ export default function NoteBook({ onBack }: Props) {
                   transition={{ duration: 0.15 }}
                 >
                   <div className="g-row-top">
-                    <strong>{e.title}</strong>
+                    <strong>{j.filter.trim() ? highlight(e.title, j.filter) : e.title}</strong>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button
                         className="g-x"
@@ -422,12 +442,12 @@ export default function NoteBook({ onBack }: Props) {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       {e.links.map((url) => (
                         <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer">
-                          {hostnameOf(url)}
+                          {j.filter.trim() ? highlightHostname(url, j.filter) : hostnameOf(url)}
                         </a>
                       ))}
                     </div>
                   )}
-                  {e.summary ? <p className="g-row-summary">{e.summary}</p> : <p className="g-row-body">{e.content}</p>}
+                  {e.summary ? <p className="g-row-summary">{j.filter.trim() ? highlight(e.summary, j.filter) : e.summary}</p> : <p className="g-row-body">{j.filter.trim() ? highlight(e.content, j.filter) : e.content}</p>}
                   {j.filter.trim() && (() => {
                     const s = findSnippet(e, j.filter)
                     if (!s) return null
