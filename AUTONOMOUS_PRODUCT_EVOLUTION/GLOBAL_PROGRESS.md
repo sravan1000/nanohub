@@ -251,3 +251,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat ENG-014 — fix(chat): ENG-014 thread guard Verified: bun test + typecheck green.
 
 - 2026-12-10: chat TEST-014 — test(chat): TEST-014 pin thread Verified: bun test + typecheck green.
+
+- 2026-12-10: chat A11Y-014 — a11y(chat): A11Y-014 thread announced Verified: bun test + typecheck green.
