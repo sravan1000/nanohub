@@ -473,3 +473,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook PERF-019 — perf(notebook): PERF-019 memo trash prune Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook FEAT-019 — feat(notebook): FEAT-019 trash search2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat PROD-019 — feat(chat): PROD-019 unreact filter2 Verified: bun test + typecheck green.
