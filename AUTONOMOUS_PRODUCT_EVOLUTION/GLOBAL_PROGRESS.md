@@ -109,3 +109,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat UX-010 — a11y(chat): UX-010 voice button hint slice. Verified: bun test + typecheck + build green.
 
 - 2026-12-10: chat ENG-010 — fix(chat): ENG-010 persist reactions slice. Verified: bun test + typecheck + build green.
+
+- 2026-12-10: chat TEST-010 — test(chat): TEST-010 pin reaction slice. Verified: bun test + typecheck + build green.
