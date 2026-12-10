@@ -153,3 +153,10 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
   - Status: Verified. Archive toast slice. bun test + typecheck.
+
+- [ ] GLOBAL-025: Global trash bell.
+  - Problem: global trash bell
+  - Solution: shared helper.
+  - User impact: Low. Priority: Medium.
+  - Validation: check per title.
+  - Status: Identified.

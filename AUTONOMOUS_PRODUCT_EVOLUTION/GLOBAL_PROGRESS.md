@@ -549,3 +549,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary FEAT-020 — feat(summary): FEAT-020 auto folder2 Verified: bun test + typecheck green.
 
 - 2026-12-10: GLOBAL GLOBAL-024 — Archive toast. Verified: bun test + typecheck.
+
+- 2026-12-10: Research round 15 added 22 fresh (overnight continuation).
