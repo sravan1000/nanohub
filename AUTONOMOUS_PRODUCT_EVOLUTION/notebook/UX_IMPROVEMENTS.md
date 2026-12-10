@@ -86,9 +86,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-012. bun test + typecheck green.
 
-- [ ] UX-013: Archive empty state.
+- [x] UX-013: Archive empty state.
   - Problem: archive empty silent in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-013. bun test + typecheck green.
