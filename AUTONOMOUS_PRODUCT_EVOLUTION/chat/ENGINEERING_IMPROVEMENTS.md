@@ -93,9 +93,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-013. bun test + typecheck green.
 
-- [ ] ENG-014: Thread guard.
+- [x] ENG-014: Thread guard.
   - Problem: guard missing in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for ENG-014. bun test + typecheck green.
