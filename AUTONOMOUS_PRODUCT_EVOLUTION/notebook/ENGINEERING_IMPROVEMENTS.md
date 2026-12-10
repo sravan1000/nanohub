@@ -79,9 +79,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Archive persist guard via repo saveEntries error. bun test 69.
 
-- [ ] ENG-012: Arc persist guard.
+- [x] ENG-012: Arc persist guard.
   - Problem: arc persist fail in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for ENG-012. bun test + typecheck green.
