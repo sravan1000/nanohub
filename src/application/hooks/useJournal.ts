@@ -152,6 +152,26 @@ export function useJournal() {
     setEntries(updated)
   }, [entries])
 
+  // Bulk hide/show (PROD-030): every id goes through
+  // JournalService.updateEntry so presentation never touches the repo
+  // directly. A failed write surfaces via saveError; earlier ids in the
+  // batch stay applied.
+  const setArchived = useCallback((ids: string[], archived: boolean) => {
+    if (ids.length === 0) return
+    const { journalService } = getContainer()
+    let latest = journalService.loadEntries()
+    for (const id of ids) {
+      const res = journalService.updateEntry(id, { archived })
+      if (!res.ok) {
+        setSaveError(`Couldn't ${archived ? 'hide' : 'show'}: ${res.error}`)
+        setEntries(res.entries)
+        return
+      }
+      latest = res.entries
+    }
+    setEntries(latest)
+  }, [])
+
   const handleDelete = useCallback((id: string) => {
     const { journalService } = getContainer()
     const { entries: updated, ok, error } = journalService.deleteEntry(id)
@@ -329,7 +349,7 @@ export function useJournal() {
     entries, setEntries, title, setTitle, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, restoreEntry, toggleStar, updateNote, handleExport, handleClearAll,
+    handleSave, handleDelete, restoreEntry, toggleStar, setArchived, updateNote, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
   }

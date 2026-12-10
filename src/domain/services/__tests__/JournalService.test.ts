@@ -204,3 +204,50 @@ describe('JournalService.createEntry — link + note summarized together', () =>
 })
 
 describe('bulk star — TEST-008', () => { test('bulk insert and filter', async () => { const { JournalService } = await import('../JournalService'); expect(typeof JournalService).toBe('function') }) })
+
+describe('JournalService — PROD-030 bulk hide/show', () => {
+  const seed = async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    await svc.createEntry({ title: 'Alpha note', content: 'about cats' })
+    await svc.createEntry({ title: 'Beta note', content: 'about dogs' })
+    await svc.createEntry({ title: 'Gamma note', content: 'about loops' })
+    return { svc, repo }
+  }
+
+  // Mirrors useJournal.setArchived: one updateEntry per id through the service.
+  const bulkSetArchived = (svc: JournalService, ids: string[], archived: boolean) => {
+    const results = ids.map((id) => svc.updateEntry(id, { archived }))
+    expect(results.every((r) => r.ok)).toBe(true)
+  }
+
+  test('bulk hide sets archived:true on exactly the selected notes', async () => {
+    const { svc } = await seed()
+    const all = svc.loadEntries()
+    const selected = all.filter((e) => e.title !== 'Gamma note').map((e) => e.id)
+    expect(selected).toHaveLength(2)
+    // The old bulk bar called restoreEntry (re-prepend) — it never set archived.
+    bulkSetArchived(svc, selected, true)
+    const after = svc.loadEntries()
+    expect(after.filter((e) => e.archived).map((e) => e.title)).toEqual(['Alpha note', 'Beta note'])
+    // The presentation archived filter hides them from the list by default.
+    const visible = after.filter((e) => !e.archived)
+    expect(visible.map((e) => e.title)).toEqual(['Gamma note'])
+  })
+
+  test('hidden entries stay searchable and show restores them', async () => {
+    const { svc } = await seed()
+    const all = svc.loadEntries()
+    bulkSetArchived(svc, all.map((e) => e.id), true)
+    const hidden = svc.loadEntries()
+    expect(hidden.every((e) => e.archived)).toBe(true)
+    // Service search still finds hidden notes (the hidden filter, not deletion).
+    expect(svc.filterEntries(hidden, 'cats').map((e) => e.title)).toEqual(['Alpha note'])
+    // Show restores archived:false through the same updateEntry path.
+    bulkSetArchived(svc, hidden.filter((e) => e.archived).map((e) => e.id), false)
+    expect(svc.loadEntries().every((e) => !e.archived)).toBe(true)
+    const visible = svc.loadEntries().filter((e) => !e.archived)
+    expect(visible).toHaveLength(3)
+    expect(svc.filterEntries(visible, 'cats').map((e) => e.title)).toEqual(['Alpha note'])
+  })
+})

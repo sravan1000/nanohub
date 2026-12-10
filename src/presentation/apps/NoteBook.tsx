@@ -139,7 +139,6 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useJournal } from '../../application/hooks/useJournal'
-import { getContainer } from '../../application/container'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { NanoStatus } from '../../domain/entities/NanoTypes'
@@ -214,6 +213,7 @@ export default function NoteBook({ onBack }: Props) {
   const [tab, setTab] = useState<Tab>('home')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
+  const [showHidden, setShowHidden] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [draftTitle, setDraftTitle] = useState('')
@@ -308,7 +308,11 @@ export default function NoteBook({ onBack }: Props) {
   const canSave = j.title.trim() || j.content.trim() || j.links.length > 0
   const detected = j.links.length ? j.links.map(hostnameOf) : null
 
-  const visible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
+  // Hidden (archived) notes stay out of the list by default; the
+  // hidden filter brings them back so they stay searchable (PROD-030).
+  const hiddenCount = j.entries.filter((e) => e.archived).length
+  const baseVisible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
+  const visible = showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
   const [showAllNotes, setShowAllNotes] = useState(false)
   const displayNotes = showAllNotes ? visible : visible.slice(0, 100)
   const starredCount = j.entries.filter((e) => e.starred).length
@@ -593,6 +597,17 @@ export default function NoteBook({ onBack }: Props) {
                   <Star size={13} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />
                   starred ({starredCount})
                 </button>
+                {hiddenCount > 0 && (
+                  <button
+                    className="g-chip"
+                    style={showHidden ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
+                    onClick={() => setShowHidden((v) => !v)}
+                    aria-pressed={showHidden}
+                    aria-label="Show hidden notes"
+                  >
+                    hidden ({hiddenCount})
+                  </button>
+                )}
                 <input
                   value={j.filter}
                   onChange={(e) => j.setFilter(e.target.value)}
@@ -603,11 +618,13 @@ export default function NoteBook({ onBack }: Props) {
                 {selectedForBulk.size > 0 && (
                   <>
                     <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => j.toggleStar(id)); setSelectedForBulk(new Set()) }} aria-label="Star selected">star selected</button>
-                    <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => { j.restoreEntry(j.entries.find(e=>e.id===id)!) }); setSelectedForBulk(new Set()) }} aria-label="Archive selected">archive selected</button>
-                    <button className="g-chip" onClick={() => { j.entries.filter(e=>(e as any).archived).forEach(e=>{ const repo=getContainer().journalRepo; const cur=repo.loadEntries(); const next=cur.map(x=>x.id===e.id?{...x, archived:false}:x); repo.saveEntries(next) }); j.setEntries(getContainer().journalRepo.loadEntries()) }} aria-label="Unarchive all">unarchive all</button>
+                    <button className="g-chip" onClick={() => { j.setArchived([...selectedForBulk], true); setSelectedForBulk(new Set()) }} aria-label="Hide selected">hide selected</button>
                     <button className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</button>
                     <span className="tiny muted">{selectedForBulk.size} selected</span>
                   </>
+                )}
+                {hiddenCount > 0 && (
+                  <button className="g-chip" onClick={() => { j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false); setShowHidden(false) }} aria-label="Show hidden">show hidden</button>
                 )}
                 <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json')}>Export</button>
                 <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('markdown')} title="Download a readable markdown digest">MD</button>
@@ -690,7 +707,7 @@ export default function NoteBook({ onBack }: Props) {
                     )
                   })()}
                   <div className="g-row-meta">
-                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''} • <button className="link" onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
+                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''}{e.archived ? ' • hidden' : ''} • <button className="link" onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
                   </div>
                 </motion.article>
               ))}

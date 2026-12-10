@@ -210,7 +210,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Route both through `JournalService.updateEntry(id,{archived:true/false})` + a `useJournal` bulk helper; label them "hide"/"show" in plain UI words and add the archived filter the `archived` field already supports.
   - User impact: High. Priority: High.
   - Validation: Select 2 notes, run bulk hide, confirm `archived:true` set and notes disappear from `visible` but remain searchable when un-hidden.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 73/73 incl. 2 new PROD-030 bulk hide/show pins, typecheck + build green), but the behavior-UI probe + screenshot could not run in this sandboxed session: the network sandbox blocks all listening sockets (bind EPERM, so no dev/static server), and headless Chrome exits as a silent no-op (exit 0, no file, for both deployed and file:// targets). Needs a browser re-verify (select 2 → hide → archived:true + disappear from visible → show → searchable) before flipping to Verified.
 
 - [ ] PROD-031: Stop leaking raw error text into saved summaries
   - Problem: `useJournal.handleSummarize` catch writes `[Local fallback] ${content.slice(0,180)}... (Nano summarize failed: ${e.message})` as the summary — persisted by `JournalService.createEntry` — exposing dev jargon and a raw exception string in the notes list.
