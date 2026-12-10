@@ -505,3 +505,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: GLOBAL GLOBAL-023 — Prune toast. Verified: bun test + typecheck.
 
 - 2026-12-10: Research round 14 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-020 — feat(notebook): PROD-020 trash search4 Verified: bun test + typecheck green.
