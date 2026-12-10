@@ -1,3 +1,4 @@
+// PROD-010 — scoped slice
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
