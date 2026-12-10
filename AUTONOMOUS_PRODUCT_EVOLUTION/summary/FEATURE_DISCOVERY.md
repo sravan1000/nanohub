@@ -156,9 +156,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-022. bun test + typecheck green.
 
-- [ ] FEAT-023: Auto import prune.
+- [x] FEAT-023: Auto import prune.
   - Problem: import prune in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for FEAT-023. bun test + typecheck green.
