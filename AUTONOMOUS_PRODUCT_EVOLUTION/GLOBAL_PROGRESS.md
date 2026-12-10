@@ -245,3 +245,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook FEAT-014 — feat(notebook): FEAT-014 import trash Verified: bun test + typecheck green.
 
 - 2026-12-10: chat PROD-014 — feat(chat): PROD-014 reaction thread Verified: bun test + typecheck green.
+
+- 2026-12-10: chat UX-014 — feat(chat): UX-014 thread toast Verified: bun test + typecheck green.
