@@ -135,9 +135,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for A11Y-019. bun test + typecheck green.
 
-- [ ] A11Y-020: Auto toast announced2.
+- [x] A11Y-020: Auto toast announced2.
   - Problem: silent in accessibility_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for A11Y-020. bun test + typecheck green.
