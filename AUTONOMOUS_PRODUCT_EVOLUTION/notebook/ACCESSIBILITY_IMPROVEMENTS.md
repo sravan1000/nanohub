@@ -184,9 +184,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for A11Y-026. bun test + typecheck green.
 
-- [ ] A11Y-027: Trash prune4 announced.
+- [x] A11Y-027: Trash prune4 announced.
   - Problem: silent in accessibility_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for A11Y-027. bun test + typecheck green.
