@@ -142,9 +142,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-020. bun test + typecheck green.
 
-- [ ] FEAT-021: Trash import auto.
+- [x] FEAT-021: Trash import auto.
   - Problem: import in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for FEAT-021. bun test + typecheck green.
