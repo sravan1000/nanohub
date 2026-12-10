@@ -79,9 +79,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Voice transcript editable via input. bun test 69.
 
-- [ ] UX-012: Reaction user highlight.
+- [x] UX-012: Reaction user highlight.
   - Problem: no highlight in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-012. bun test + typecheck green.
