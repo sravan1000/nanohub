@@ -12,6 +12,17 @@ export function useChat() {
   })
   const [sessions, setSessions] = useState<ChatSession[]>(initialSessions)
   const [activeId, setActiveId] = useState<string | null>(() => initialSessions[0]?.id ?? null)
+  // PROD-030 — ephemeral draft: New chat only clears to an unsaved draft
+  // (activeId null + isDraft true) without persisting an empty session;
+  // the first send creates its chat on demand (see send below).
+  const [isDraft, setIsDraft] = useState(false)
+  // PROD-030 — session token: mirror the latest active/isDraft so a send
+  // completing after the user switched to another chat (or back to a
+  // draft) can tell the user left and skip re-targeting activeId.
+  const activeIdRef = useRef<string | null>(activeId)
+  const isDraftRef = useRef(false)
+  useEffect(() => { activeIdRef.current = activeId }, [activeId])
+  useEffect(() => { isDraftRef.current = isDraft }, [isDraft])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -43,11 +54,13 @@ export function useChat() {
   }, [sessions])
 
   // No starter session is created — empty means empty until the user chats.
+  // PROD-030 — never auto-select while an ephemeral draft is open, or the
+  // draft would be yanked back to the newest stored session.
   useEffect(() => {
-    if (!activeId && sessions.length > 0) {
+    if (!isDraft && !activeId && sessions.length > 0) {
       setActiveId(sessions[0]!.id)
     }
-  }, [sessions, activeId])
+  }, [sessions, activeId, isDraft])
 
   const active = activeId ? sessions.find((s) => s.id === activeId) ?? sessions[0] ?? null : null
   const messages = active?.messages ?? []
@@ -68,34 +81,24 @@ export function useChat() {
     setLoadMeta(chatService.getLoadMeta())
   }, [])
 
-  // ENG-032 — funnel createSession→sessions+active through one write: we
-  // prepend from state instead of loading again, so the repo's single cached
-  // parse isn't repeated.
+  // PROD-030 — New chat is an ephemeral draft only: clear to an unsaved
+  // composer without persisting an empty session. The persisted session is
+  // created by the first send (see below), honoring "no starter session".
   const newChat = useCallback(() => {
     setError('')
     setStorageError('')
-    try {
-      const { chatService } = getContainer()
-      const s = chatService.createSession('New chat')
-      setSessions((prev) => {
-        if (prev.some((p) => p.id === s.id)) return prev
-        // CreateSession already persisted [s, ...prev] via one write; mirror it.
-        return [s, ...prev]
-      })
-      setActiveId(s.id)
-      setInput('')
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e)
-      if (/^Quota:/i.test(msg)) {
-        setStorageError(msg.replace(/^Quota:\s*/i, 'Storage quota exceeded — chats are kept in memory, tap Retry when storage is free'))
-      } else {
-        setError(msg)
-      }
-    }
+    setIsDraft(true)
+    isDraftRef.current = true
+    setActiveId(null)
+    activeIdRef.current = null
+    setInput('')
   }, [])
 
   const selectSession = useCallback((id: string) => {
+    setIsDraft(false)
+    isDraftRef.current = false
     setActiveId(id)
+    activeIdRef.current = id
     setInput('')
   }, [])
 
@@ -132,7 +135,16 @@ export function useChat() {
     setSessions((prev) => {
       const next = prev.filter((s) => s.id !== id)
       // activeId dependency handled below via functional check on prev
-      if (activeId === id) setActiveId(next[0]?.id ?? null)
+      // PROD-030 — keep the session token in sync so a send racing this
+      // delete sees the user has already left; a draft survives deletion
+      // of any stored session.
+      if (activeId === id) {
+        const fallback = next[0]?.id ?? null
+        setActiveId(fallback)
+        activeIdRef.current = fallback
+        setIsDraft(false)
+        isDraftRef.current = false
+      }
       return next
     })
   }, [activeId])
@@ -151,11 +163,21 @@ export function useChat() {
       // without extra loadSessions() calls.
       let targetId = activeId
       if (!targetId) {
+        // PROD-030 — first send from a draft (or from empty) creates the
+        // session; New chat itself persists nothing.
         const created = chatService.createSession('New chat')
         setSessions((prev) => (prev.some((p) => p.id === created.id) ? prev : [created, ...prev]))
         setActiveId(created.id)
+        activeIdRef.current = created.id
+        setIsDraft(false)
+        isDraftRef.current = false
         targetId = created.id
       }
+      // PROD-030 — session token: capture the session we are sending to.
+      // After the await, a late completion only re-targets activeId if the
+      // user is still on that session; if they switched mid-send (or
+      // opened a fresh draft), they stay where they left.
+      const sendingTo = targetId
       const result = await chatService.sendInSession(targetId, text, notebook, { ignoreNotebook: !withNotebook })
       // Use the returned session directly (single write path) instead of reloading.
       setSessions((prev) => {
@@ -163,7 +185,12 @@ export function useChat() {
         if (exists) return prev.map((s) => (s.id === result.session.id ? result.session : s))
         return [result.session, ...prev]
       })
-      setActiveId(result.session.id)
+      if (activeIdRef.current === sendingTo) {
+        setActiveId(result.session.id)
+        activeIdRef.current = result.session.id
+        setIsDraft(false)
+        isDraftRef.current = false
+      }
       // ENG-032 — quota keeps the reply visible; surface inline with retry.
       if (result.quotaError) {
         setStorageError(result.quotaError)
@@ -309,5 +336,5 @@ export function useChat() {
     setError('')
   }, [])
 
-  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }

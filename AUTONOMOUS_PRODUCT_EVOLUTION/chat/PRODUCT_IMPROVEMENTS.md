@@ -210,7 +210,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: make New-chat only switch to an ephemeral draft (persist on first send), and guard send completion with a session token so late results don't re-target a session the user left.
   - User impact: High. Priority: High.
   - Validation: click New chat → no stored session until sent; switch session mid-send → user stays.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 80/80, typecheck + build green; grep confirms newChat no longer calls createSession — only send creates on first message — and send completion is guarded by the activeId token so a mid-send switch stays), but the behavior probe + screenshot could not run in this sandboxed session: puppeteer launch fails (Code null) and direct `--headless --screenshot` exits 0 with no file for file:// targets. Needs a browser re-verify (New chat leaves stored count unchanged; draft first-send persists; mid-send switch stays on the chosen session) before flipping to Verified. Probe kept at /tmp/verify-chat-prod030.mjs.
 
 - [ ] PROD-031: Chat fallback claims "this answer is from your notebook" but contains zero notebook content
   - Problem: `ChatService.ts:38-42,76-81,112-117` catch path returns the static string `Nano isn't ready yet — this answer is from your notebook…` regardless of notebook matches. Tests only assert `length>0` (`ChatService.test.ts:110-118`), so the misleading copy is pinned.
