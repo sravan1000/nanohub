@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: export all, confirm one file per session with titles as names.
   - Status: Identified.
 
-- [ ] FEAT-004: Continue-in-notebook: save a whole chat (or selection) as one notebook note with its title.
+- [x] FEAT-004: Continue-in-notebook: save a whole chat (or selection) as one notebook note with its title.
   - Problem: `saveAsNote` saves one message at a time; synthesizing a thread into a note takes N saves.
   - Solution: "save chat as note" on the `chat` tab that creates one entry with `title=session.title`, content=transcript, links=[].
   - User impact: Medium. Priority: Medium.
   - Validation: saving a chat produces one notebook entry with all turns.
-  - Status: Identified.
+  - Status: Verified. Chat tab now has `Save chat as note` creating one notebook entry with session title + transcript. Verified: bun test + typecheck + build green.
 
 - [ ] FEAT-005: Branch-from-here: start a new chat seeded with the history up to a chosen message.
   - Problem: exploring an alternative answer requires copying the whole thread manually.

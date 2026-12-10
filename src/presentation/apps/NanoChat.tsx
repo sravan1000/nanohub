@@ -31,6 +31,7 @@ export default function NanoChat({ onBack }: Props) {
     try { return localStorage.getItem('nano-hub:chat:density') === 'compact' ? 'compact' : 'full' } catch { return 'full' }
   })
   const [chatQuery, setChatQuery] = useState('')
+  const [savedFlash, setSavedFlash] = useState<string | null>(null)
 
   const toggleDensity = () => {
     setDensity((d) => {
@@ -262,6 +263,26 @@ export default function NanoChat({ onBack }: Props) {
                 {c.loading ? '…' : <ArrowUp size={18} aria-hidden="true" />}
               </button>
             </form>
+            <div style={{ display: 'flex', gap: 8, padding: '0 10px 8px' }}>
+              <button
+                className="g-btn g-btn-light g-btn-small"
+                onClick={async () => {
+                  if (!c.active || c.messages.length === 0) return
+                  const transcript = c.active.messages.map((m) => `${m.role === 'user' ? 'You' : 'Nano'}: ${m.content}`).join('\n\n')
+                  const { journalService } = getContainer()
+                  const { ok, error } = await journalService.createEntry({ content: `## ${c.active.title}\n\n${transcript}`, summary: '' })
+                  if (!ok) { setSaveNoteError(error ? `Couldn't save chat: ${error}` : "Couldn't save chat"); return }
+                  setSaveNoteError('')
+                  setSavedFlash(`saved whole chat as note`)
+                  window.setTimeout(() => setSavedFlash(null), 3500)
+                }}
+                disabled={!c.active || c.messages.length === 0}
+                title="Save the whole thread as one notebook note"
+              >
+                Save chat as note
+              </button>
+              {savedFlash && <span className="tiny muted" role="status">{savedFlash}</span>}
+            </div>
             <div className="muted tiny center" style={{ padding: '8px 12px' }}>Free open model • No key • Saved per chat on this device</div>
           </main>
         </div>
