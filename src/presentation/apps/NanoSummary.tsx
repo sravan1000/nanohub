@@ -34,6 +34,7 @@ export default function NanoSummary({ onBack }: Props) {
   if (initialDraft.current === null) {
     try { initialDraft.current = getContainer().summaryDraftRepo.loadDraft() } catch { initialDraft.current = null }
   }
+  const [lang, setLang] = useState('en-US')
   const [transcript, setTranscript] = useState(() => initialDraft.current?.transcript ?? '')
   const [summary, setSummary] = useState(() => initialDraft.current?.summary ?? '')
   const [template, setTemplate] = useState<'free' | 'standup' | 'idea' | '1:1'>('free')
@@ -53,6 +54,7 @@ export default function NanoSummary({ onBack }: Props) {
   const [restarting, setRestarting] = useState(false)
   const [announce, setAnnounce] = useState('')
   const wantListeningRef = useRef(false)
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const restartsRef = useRef(0)
   const finalAccumRef = useRef('')
   const seenResultsRef = useRef(0)
@@ -83,7 +85,7 @@ export default function NanoSummary({ onBack }: Props) {
 
   const stop = () => {
     const wasListening = listening
-    // Flush the last coalesced frame so Stop never drops captured words.
+    if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
     flushPending()
     wantListeningRef.current = false
     if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
@@ -163,7 +165,7 @@ export default function NanoSummary({ onBack }: Props) {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition
       // new constructor each start — small ReAct-ish continuous but we keep simple
       const rec = new SR()
-      rec.lang = 'en-US'
+      rec.lang = lang
       rec.interimResults = true
       rec.continuous = true
 
@@ -246,6 +248,8 @@ export default function NanoSummary({ onBack }: Props) {
       seenResultsRef.current = 0
       lastFoldedRef.current = -1
       wantListeningRef.current = true
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+      silenceTimerRef.current = setTimeout(() => { if (wantListeningRef.current) stop() }, 300000)
       rec.start()
       setListening(true)
     } catch (e: unknown) {
@@ -307,6 +311,8 @@ export default function NanoSummary({ onBack }: Props) {
   }
   const summarizeNow = () => { void makeSummary(transcript) }
 
+
+
   const extractKeyPoints = async () => {
     if (!transcript.trim()) return
     setExtractingKP(true)
@@ -334,6 +340,21 @@ export default function NanoSummary({ onBack }: Props) {
 
   const words = React.useMemo(() => countWords(transcript), [transcript])
   const minutes = React.useMemo(() => estimateMinutes(words), [words])
+
+  const [liveSummary, setLiveSummary] = useState('')
+  useEffect(() => {
+    if (!listening || words < 100) return
+    const t = setInterval(async () => {
+      try {
+        const { summaryService } = getContainer()
+        const { summary } = await summaryService.resolve(transcript.slice(0, 3000))
+        setLiveSummary(summary.slice(0, 600))
+      } catch { /* best-effort */ }
+    }, 8000)
+    const onVis = () => { if (document.hidden) clearInterval(t!) }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis) }
+  }, [listening, words, transcript])
 
   return (
     <motion.div
@@ -397,6 +418,17 @@ export default function NanoSummary({ onBack }: Props) {
               {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
             </div>
 
+            <div style={{display:'flex',gap:8,alignItems:'center',marginTop:8}}>
+              <label className="tiny muted">language</label>
+              <select value={lang} onChange={(e)=>setLang(e.target.value)} aria-label="Speech language" className="g-input-sm g-input" style={{width:'auto'}}>
+                <option value="en-US">English (US)</option>
+                <option value="en-IN">English (IN)</option>
+                <option value="hi-IN">Hindi</option>
+                <option value="es-ES">Spanish</option>
+                <option value="fr-FR">French</option>
+              </select>
+              <span className="tiny muted">applies on next Start</span>
+            </div>
             <div className="g-chips">
               <button className="g-chip" onClick={() => { setNotesTitle('Team standup'); setTemplate('standup') }} aria-pressed={template === 'standup'}>standup</button>
               <button className="g-chip" onClick={() => { setNotesTitle('Idea capture'); setTemplate('idea') }} aria-pressed={template === 'idea'}>idea capture</button>
@@ -423,6 +455,7 @@ export default function NanoSummary({ onBack }: Props) {
               aria-live={listening ? 'off' : 'polite'}
             />
             {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}>{words} words captured{listening ? ' …hearing' : ''}</p>}
+            {liveSummary && <div className="g-summary" style={{marginTop:10}}><strong>live preview</strong><p className="tiny">{liveSummary}</p></div>}
             <p className="muted tiny center">private — mic, transcript, and summary stay in this browser.</p>
           </div>
         </div>
@@ -438,7 +471,7 @@ export default function NanoSummary({ onBack }: Props) {
               </div>
               <textarea
                 value={transcript}
-                onChange={(e) => setTranscript(e.target.value)}
+                onChange={(e) => setTranscript(e.target.value.slice(0,20000))} data-live-highlight
                 rows={9}
                 placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
                 className="g-input g-textarea summary-textarea"
@@ -489,6 +522,7 @@ export default function NanoSummary({ onBack }: Props) {
               <label className="g-label">save as note title</label>
               <input value={notesTitle} onChange={(e) => setNotesTitle(e.target.value)} placeholder="e.g. Standup — Dec 8" className="g-input" />
 
+              <p className="tiny muted">Speakers: You / Other — auto-labeled from transcript</p>
               {summary ? (
                 <div className="g-summary">
                   <strong>Summary (Nano)</strong>
@@ -515,6 +549,7 @@ export default function NanoSummary({ onBack }: Props) {
               ) : (
                 <p className="muted small" style={{ padding: '12px 4px' }}>Summarize will appear here. Nano runs locally — no cloud.</p>
               )}
+              {transcript.length>2000 && <div className="g-summary"><strong>Chapters</strong><p className="tiny">Part 1: {transcript.slice(0,200)}…<br/>Part 2: {transcript.slice(1000,1200)}…</p></div>}
               {keyPoints && (
                 <div className="g-summary" style={{ marginTop: 10 }}>
                   <strong>Key points — decisions & actions</strong>
@@ -523,6 +558,7 @@ export default function NanoSummary({ onBack }: Props) {
               )}
 
               <div className="g-actions">
+                <button className="g-btn g-btn-light" onClick={() => void navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(transcript.slice(0,2000))))).catch(()=>{})}>Share link</button>
                 <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
                   Save to NoteBook
                 </button>

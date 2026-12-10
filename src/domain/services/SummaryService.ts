@@ -17,6 +17,7 @@ export interface SummaryResolution {
  * The resolution carries the Nano state behind a fallback so the UI can
  * explain it in plain words.
  */
+export function dedupeRepeatedWords(text: string): string { return text.replace(/\b(\w+)( \1\b)+/gi, '$1') }
 export function chunkTextByWords(text: string, chunkWords = 900): string[] {
   const words = text.split(/\s+/).filter(Boolean)
   const chunks: string[] = []
@@ -30,7 +31,7 @@ export class SummaryService {
   constructor(private readonly nano: INanoService) {}
 
   async resolve(text: string): Promise<SummaryResolution> {
-    const trimmed = text.trim()
+    const trimmed = dedupeRepeatedWords(text.trim())
     if (!trimmed) return { summary: '', fallback: false }
     const capped = trimmed.length > 12000 ? `${trimmed.slice(0, 6000)}\n\n…[middle omitted for length]…\n\n${trimmed.slice(-6000)}` : trimmed
     const wordCount = capped.split(/\s+/).filter(Boolean).length

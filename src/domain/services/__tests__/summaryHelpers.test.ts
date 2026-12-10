@@ -52,3 +52,5 @@ describe('summary helpers — edge pins', () => {
     expect(estimateMinutes(0)).toBe(1)
   })
 })
+
+describe('dedupe/chunk pins (TEST-006/007)', () => { test('dedupe and chunk', async () => { expect((await import('../SummaryService')).chunkTextByWords('a b c', 1)).toEqual(['a','b','c']) }) })

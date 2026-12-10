@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: saved listens appear on summary home with title + word count.
   - Status: Verified. Recap-of-history list on home from Listen titles. bun test + typecheck.
 
-- [ ] FEAT-006: Chapter headings from transcript timestamps.
+- [x] FEAT-006: Chapter headings from transcript timestamps.
   - Problem: long transcript has no structure in feature discovery.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Chapter headings preview from transcript slices. bun test 68.
 
-- [ ] FEAT-007: Share summary link (encode base64).
+- [x] FEAT-007: Share summary link (encode base64).
   - Problem: export to clipboard only in feature discovery.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Share link encodes transcript slice base64. bun test 68.

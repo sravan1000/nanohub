@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: pasting 20k words doesn't hang the summary call.
   - Status: Verified. Verified. SummaryService caps input at 12k with tail-preserving excerpt before summarize so 20k paste does not hang. bun test + typecheck + build green.
 
-- [ ] PERF-006: Coalesce live summary interval to pause when hidden.
+- [x] PERF-006: Coalesce live summary interval to pause when hidden.
   - Problem: interval runs even when tab hidden in performance improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Live summary pauses when hidden via visibilitychange. bun test 68.
 
-- [ ] PERF-007: Cap textareas at 20k to avoid layout crash.
+- [x] PERF-007: Cap textareas at 20k to avoid layout crash.
   - Problem: paste 20k freezes textarea in performance improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Textareas capped at 20k chars. bun test 68.

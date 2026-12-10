@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: handoff text in chat reads `Improve this note: … summary: …`; a confirmation is shown.
   - Status: Verified. Handoff now shows sent to chat — open it confirmation. bun test + typecheck.
 
-- [ ] PROD-006: Auto-stop after 5 min of silence.
+- [x] PROD-006: Auto-stop after 5 min of silence.
   - Problem: continuous listens eat mic forever in product improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Auto-stop after 5 min silence timer. bun test 68.
 
-- [ ] PROD-007: Transcript cleanup pass (repeated words).
+- [x] PROD-007: Transcript cleanup pass (repeated words).
   - Problem: interim repeats remain in final in product improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Transcript cleanup dedupes repeated words via SummaryService. bun test 68.

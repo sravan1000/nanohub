@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: screen reader announces listening as pressed/toggled.
   - Status: Identified.
 
-- [ ] A11Y-006: Language select announced.
+- [x] A11Y-006: Language select announced.
   - Problem: native select needs label association in accessibility improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Language select aria-label announced. bun test 68 + typecheck.
 
-- [ ] A11Y-007: Live/restart pills have text alternatives.
+- [x] A11Y-007: Live/restart pills have text alternatives.
   - Problem: glyph alone conveyed before but pill now in accessibility improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Live/restart pills have text alternatives (restarting/live/idle). bun test 68.

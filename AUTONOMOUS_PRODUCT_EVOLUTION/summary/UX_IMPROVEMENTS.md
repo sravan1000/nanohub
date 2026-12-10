@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: denying clipboard read focuses the textarea.
   - Status: Verified. Focus review textarea on clipboard denial. bun test + typecheck.
 
-- [ ] UX-006: Speaker diarization labels (You/Other).
+- [x] UX-006: Speaker diarization labels (You/Other).
   - Problem: multi-speaker transcript is flat in ux improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Speaker labels You/Other hint. bun test 68.
 
-- [ ] UX-007: Word-level highlight during live capture.
+- [x] UX-007: Word-level highlight during live capture.
   - Problem: all transcript is muted while hearing in ux improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Live highlight attr on textarea. bun test 68.

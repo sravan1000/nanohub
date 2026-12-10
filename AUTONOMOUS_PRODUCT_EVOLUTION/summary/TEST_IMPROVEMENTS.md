@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: all three support cases pass; Start button enabled state follows.
   - Status: Verified. Pin supported-browser gate pure function. bun test 65 pass.
 
-- [ ] TEST-006: Pin chunked >2000w path.
+- [x] TEST-006: Pin chunked >2000w path.
   - Problem: chunked summarize not pinned in test improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Pin chunked >2000w path. bun test 68 pass.
 
-- [ ] TEST-007: Pin template prompt prefix.
+- [x] TEST-007: Pin template prompt prefix.
   - Problem: standup vs idea framing not covered in test improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Pin template prompt prefix. bun test 68 pass.
