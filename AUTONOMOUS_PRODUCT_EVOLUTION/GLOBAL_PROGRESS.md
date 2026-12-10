@@ -223,3 +223,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary A11Y-013 — a11y(summary): A11Y-013 chapter tag announced Verified: bun test + typecheck green.
 
 - 2026-12-10: summary FEAT-013 — feat(summary): FEAT-013 chapter calendar Verified: bun test + typecheck green.
+
+- 2026-12-10: summary PERF-013 — perf(summary): PERF-013 memo chapter Verified: bun test + typecheck green.
