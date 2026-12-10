@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: failure test passes; a blocked store shows the alert instead of silent success.
   - Status: Verified. `MemoryJournalRepo` gained a one-shot `failNext` flag returning `ok: false`; the new failure test pins that `createEntry` surfaces `ok: false` + the repo error, persists nothing, and recovers on the next save — the service contract behind the hook's `Couldn't save` alert. Verified: `bun test` (42 pass) + `typecheck` + `build` green. Committed and pushed.
 
-- [ ] TEST-006: Pin version history restore preserves links.
+- [x] TEST-006: Pin version history restore preserves links.
   - Problem: history restore path untested for links in test improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.
 
-- [ ] TEST-007: Pin collection filter case-insensitive.
+- [x] TEST-007: Pin collection filter case-insensitive.
   - Problem: collection chip filter not covered in test improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.

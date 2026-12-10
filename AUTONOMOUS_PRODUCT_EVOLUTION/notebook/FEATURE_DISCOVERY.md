@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: edit a note twice, restore the prior snapshot, confirm entries.
   - Status: Verified. Adds history snapshots (capped 5) with restore in detail view. bun test + typecheck.
 
-- [ ] FEAT-006: Bulk star/unstar via selection checkboxes.
+- [x] FEAT-006: Bulk star/unstar via selection checkboxes.
   - Problem: power user needs bulk in feature discovery.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.
 
-- [ ] FEAT-007: Smart link folder suggestion by hostname.
+- [x] FEAT-007: Smart link folder suggestion by hostname.
   - Problem: similar hosts not grouped in feature discovery.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.

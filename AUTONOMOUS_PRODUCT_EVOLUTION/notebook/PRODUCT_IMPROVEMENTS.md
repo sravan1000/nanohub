@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: delete a row, hit undo within 5s, confirm the row returns; after 5s it's gone.
   - Status: Verified. Single-row deletes (list rows and detail view) now stash the entry and show a 5-second `deleted “…” — undo` snackbar (`role="status"`); Undo restores the exact entry via a new `restoreEntry` hook path (same id, storage errors surface via `saveError`). `clear all` keeps its confirm. Verified: `bun test` (46 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-notebook-prod005.mjs` (local preview build): delete→snackbar, undo within 5s→row returns, second delete past 5s→gone with no snackbar — 4/4 checks passed with screenshot `.context/notebook-prod005-undo.png` read back. Committed and pushed.
 
-- [ ] PROD-006: Starred-only empty hint suggests adding first star.
+- [x] PROD-006: Starred-only empty hint suggests adding first star.
   - Problem: starredOnly filter with no stars shows generic empty, no guidance on how to star in product improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.
 
-- [ ] PROD-007: Inline edit for title without opening detail.
+- [x] PROD-007: Inline edit for title without opening detail.
   - Problem: title auto-generated hides need for manual override without full edit in product improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.

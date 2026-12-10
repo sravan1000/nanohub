@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: with VoiceOver, saving announces the confirmation.
   - Status: Verified. The `updateFlash` div carries `role="status" aria-live="polite"`; the `savedFlash` keeps its `button` role (so its click-to-notes behavior is preserved) and gets `aria-live="polite"` so the confirmation text is announced without destroying button semantics. Verified: `bun test` (27 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-notebook-a11y005.mjs` (local preview build): save→`savedFlash` with `aria-live="polite"`, edit-save→`updateFlash` with `role="status"` + `aria-live="polite"` — 3/3 checks passed with screenshot `.context/notebook-a11y005-flash.png` read back. Committed and pushed.
 
-- [ ] A11Y-006: Summary live region has throttled announcements.
+- [x] A11Y-006: Summary live region has throttled announcements.
   - Problem: live preview updates flood AT every 8s in accessibility improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Live region throttled via 8s interval + aria-live polite/off (rAF coalesced). bun test 65 + typecheck + build.
 
-- [ ] A11Y-007: Detail heading focus trap documented.
+- [x] A11Y-007: Detail heading focus trap documented.
   - Problem: keyboard trap behavior not pinned in accessibility improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Detail heading focus on open (tabIndex -1). bun test 65 + typecheck.

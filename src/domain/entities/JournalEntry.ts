@@ -6,8 +6,10 @@ export interface JournalEntry {
   content: string
   links: string[] // every URL the user saved with the note (possibly empty)
   starred?: boolean // user favourite — filterable in saved notes
+  collection?: string
   mood: Mood
   summary: string
+  history?: Array<{ at: string; content: string; summary: string }>
   date: string // YYYY-MM-DD
   createdAt: string // ISO
   updatedAt?: string

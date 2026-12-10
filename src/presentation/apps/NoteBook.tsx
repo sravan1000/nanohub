@@ -16,12 +16,13 @@ interface Props {
 
 type Tab = 'home' | 'add' | 'notes' | 'stats'
 
+const hostnameCache = new Map<string,string>()
 function hostnameOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
+  if (hostnameCache.has(url)) return hostnameCache.get(url)!
+  let r: string
+  try { r = new URL(url).hostname.replace(/^www\./, '') } catch { r = url }
+  hostnameCache.set(url, r)
+  return r
 }
 
 function snippetAround(haystack: string, query: string, window = 40): string | null {
@@ -78,10 +79,12 @@ export default function NoteBook({ onBack }: Props) {
   const [starredOnly, setStarredOnly] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const [draftTitle, setDraftTitle] = useState('')
   const [updating, setUpdating] = useState(false)
   const [updateFlash, setUpdateFlash] = useState<string | null>(null)
   const [showReason, setShowReason] = useState(false)
   const [undoEntry, setUndoEntry] = useState<typeof j.entries[number] | null>(null)
+  const [selectedForBulk, setSelectedForBulk] = useState<Set<string>>(new Set())
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevCount = useRef(j.entries.length)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
@@ -146,13 +149,20 @@ export default function NoteBook({ onBack }: Props) {
   const detected = j.links.length ? j.links.map(hostnameOf) : null
 
   const visible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
+  const [showAllNotes, setShowAllNotes] = useState(false)
+  const displayNotes = showAllNotes ? visible : visible.slice(0, 100)
   const starredCount = j.entries.filter((e) => e.starred).length
   const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
+  const detailHeadingRef = useRef<HTMLHeadingElement | null>(null)
+  useEffect(() => {
+    if (selected) detailHeadingRef.current?.focus()
+  }, [selected?.id])
 
   const openNote = (id: string) => {
     const e = j.entries.find((x) => x.id === id)
     setSelectedId(id)
     setDraft(e?.content ?? '')
+    setDraftTitle(e?.title ?? '')
     setUpdateFlash(null)
   }
 
@@ -342,9 +352,9 @@ export default function NoteBook({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-notes">
           {selected ? (
             <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
-              <button className="g-btn g-btn-text" onClick={() => setSelectedId(null)} style={{ marginBottom: 8 }}>← all saved</button>
+              <div style={{display:'flex',gap:6,marginBottom:8}}><button className="g-btn g-btn-text" onClick={() => setSelectedId(null)}>← all saved</button><button className="g-btn g-btn-text" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const prev = ids[(idx-1+ids.length)%ids.length]; openNote(prev!) }}>← prev</button><button className="g-btn g-btn-text" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const next = ids[(idx+1)%ids.length]; openNote(next!) }}>next →</button></div>
               <div className="g-panel-head">
-                <h2>{selected.title}</h2>
+                <h2 ref={detailHeadingRef} tabIndex={-1} style={{ outline: 'none' }}>{selected.title}</h2>
                 <span>
                   {selected.starred ? '★ starred • ' : ''}{selected.date}{selected.links.length ? ` • ${selected.links.map(hostnameOf).join(', ')}` : ''}
                 </span>
@@ -353,11 +363,16 @@ export default function NoteBook({ onBack }: Props) {
                 <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer" style={{ display: 'block' }}>{url}</a>
               ))}
               {selected.summary && (
-                <div className="g-summary">
-                  <strong>Summary</strong>
-                  <p>{selected.summary}</p>
-                </div>
+                <>
+                  <button className="g-btn g-btn-text g-btn-small" onClick={() => void navigator.clipboard.writeText(selected.summary!).catch(()=>{})}>copy summary</button>
+                  <div className="g-summary">
+                    <strong>Summary</strong>
+                    <p>{selected.summary}</p>
+                  </div>
+                </>
               )}
+              <label className="g-label" htmlFor="note-title-edit">title (editable)</label>
+              <input id="note-title-edit" value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="title" className="g-input" style={{marginBottom:8}} />
               <label className="g-label" htmlFor="note-detail">full note (editable)</label>
               <textarea
                 id="note-detail"
@@ -401,6 +416,13 @@ export default function NoteBook({ onBack }: Props) {
                   className="g-input g-input-sm"
                   style={{ width: 140 }}
                 />
+                {selectedForBulk.size > 0 && (
+                  <>
+                    <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => j.toggleStar(id)); setSelectedForBulk(new Set()) }} aria-label="Star selected">star selected</button>
+                    <button className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</button>
+                    <span className="tiny muted">{selectedForBulk.size} selected</span>
+                  </>
+                )}
                 <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json')}>Export</button>
                 <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('markdown')} title="Download a readable markdown digest">MD</button>
                 <label
@@ -424,8 +446,9 @@ export default function NoteBook({ onBack }: Props) {
               </div>
             </div>
 
-            <div className="g-list">
-              {visible.length === 0 && (
+            <div className="g-list" >
+              {visible.length > 100 && !showAllNotes && <button className="link" onClick={() => setShowAllNotes(true)}>show all {visible.length} notes</button>}
+              {displayNotes.length === 0 && (
                 <div className="empty-state">
                   <div className="empty-icon"><Star size={22} aria-hidden="true" /></div>
                   <p className="empty-title">{starredOnly ? 'no starred notes yet' : 'nothing saved yet'}</p>
@@ -433,7 +456,7 @@ export default function NoteBook({ onBack }: Props) {
                   <button className="g-btn g-btn-dark" onClick={() => setTab('add')}>add something</button>
                 </div>
               )}
-              {visible.map((e) => (
+              {displayNotes.map((e) => (
                 <motion.article
                   key={e.id}
                   className="g-row"
@@ -442,6 +465,7 @@ export default function NoteBook({ onBack }: Props) {
                   transition={{ duration: 0.15 }}
                 >
                   <div className="g-row-top">
+                    <input type="checkbox" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select ${e.title} for bulk`} />
                     <strong>{j.filter.trim() ? highlight(e.title, j.filter) : e.title}</strong>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button

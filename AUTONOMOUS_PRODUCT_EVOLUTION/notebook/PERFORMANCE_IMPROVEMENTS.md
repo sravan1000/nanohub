@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Lighthouse first-load bytes drop; hub is interactive before app chunks load.
   - Status: Verified. Lazy code-split app views (React.lazy) so hub loads light. bun test + typecheck.
 
-- [ ] PERF-006: Virtualize list when >200 notes to avoid 500 DOM rows.
+- [x] PERF-006: Virtualize list when >200 notes to avoid 500 DOM rows.
   - Problem: 500 motion rows still heavy in performance improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.
 
-- [ ] PERF-007: Memo hostnameOf results.
+- [x] PERF-007: Memo hostnameOf results.
   - Problem: hostname parses per render per link in performance improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.

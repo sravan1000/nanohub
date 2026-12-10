@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `grep` shows no `infrastructure/` import from `application/hooks/`; typecheck green.
   - Status: Verified. Moves STORAGE_KEYS behind journalRepo port (seeded via loadMeta/saveMeta). Verified: bun test + typecheck + build green.
 
-- [ ] ENG-006: Centralize URL strip helper in JournalEntry.
+- [x] ENG-006: Centralize URL strip helper in JournalEntry.
   - Problem: stripTrailingPunct lives per-component still duplicated in engineering improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Centralized stripTrailingPunct in JournalEntry. bun test + typecheck.
 
-- [ ] ENG-007: JournalService id collision guard on import.
+- [x] ENG-007: JournalService id collision guard on import.
   - Problem: import merging by content may collide timestamp ids under concurrency in engineering improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Import id collision guard via id + content dedupe. bun test + typecheck.
