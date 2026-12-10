@@ -1,0 +1,254 @@
+// End-to-end functional check of every nano hub page (covers the presentation
+// layer, which `bun test` does not exercise: tab switches, save flows, chat
+// CRUD, summary paste→save, router fallback).
+// Run: `bun run verify:e2e` (dev server must be up) or E2E_BASE=<url> bun scripts/verify-e2e.mjs
+// Requires Google Chrome at the default macOS path; screenshots land in .context/verify/.
+import puppeteer from 'puppeteer-core'
+
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const BASE = process.env.E2E_BASE || 'http://127.0.0.1:5173'
+const OUT = new URL('../.context/verify/', import.meta.url).pathname
+
+const results = []
+function check(name, ok, extra = '') {
+  results.push({ name, ok, extra })
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  — ' + extra : ''}`)
+}
+
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: true,
+  args: ['--no-sandbox', '--disable-gpu', '--window-size=1280,900', '--autoplay-policy=no-user-gesture-required'],
+  defaultViewport: { width: 1280, height: 900 },
+})
+const page = await browser.newPage()
+await page.evaluateOnNewDocument(() => { localStorage.clear() })
+
+const pageErrors = []
+page.on('pageerror', (e) => pageErrors.push(String(e)))
+page.on('dialog', async (d) => { try { await d.accept() } catch {} })
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const bodyText = () => page.evaluate(() => document.body.innerText)
+const hash = () => page.evaluate(() => location.hash)
+
+async function goto(h) {
+  await page.goto(BASE + h, { waitUntil: 'networkidle0', timeout: 30000 })
+  await sleep(600)
+}
+async function clickByText(text, tag = 'button') {
+  const ok = await page.evaluate((t, tg) => {
+    const els = [...document.querySelectorAll(tg)]
+    const el = els.find((e) => e.innerText && e.innerText.trim().toLowerCase().includes(t.toLowerCase()))
+    if (!el) return false
+    el.click()
+    return true
+  }, text, tag)
+  if (!ok) throw new Error(`no ${tag} containing "${text}"`)
+  await sleep(400)
+}
+async function clickId(id) {
+  const ok = await page.evaluate((i) => {
+    const el = document.getElementById(i)
+    if (!el) return false
+    el.click()
+    return true
+  }, id)
+  if (!ok) throw new Error(`no #${id}`)
+  await sleep(400)
+}
+async function waitText(text, timeout = 8000) {
+  const t0 = Date.now()
+  while (Date.now() - t0 < timeout) {
+    if ((await bodyText()).toLowerCase().includes(text.toLowerCase())) return true
+    await sleep(250)
+  }
+  return false
+}
+// Set field value via the native setter + input event (keyboard select-all is
+// unreliable headless; React controlled inputs accept this).
+async function typeInto(sel, text) {
+  await page.evaluate((s, t) => {
+    const el = document.querySelector(s)
+    if (!el) throw new Error('missing ' + s)
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
+    setter.call(el, t)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.focus()
+  }, sel, text)
+  await sleep(300)
+}
+
+try {
+  // ---- 1. Home → Explore ----
+  await goto('/')
+  check('home shows nano hub', await waitText('nano hub'))
+  await clickByText('explore apps')
+  check('explore opens #/apps', (await hash()) === '#/apps', await hash())
+  check('apps page lists three apps', (await waitText('Nano NoteBook')) && (await waitText('Nano Chat')) && (await waitText('Nano Summary')))
+
+  // ---- 2. Notebook: add → summarize → save ----
+  await page.evaluate(() => { location.hash = '#/notebook' })
+  await sleep(600)
+  check('notebook ask surface loads', await waitText("what's on your mind"))
+  await clickId('notebook-tab-add')
+  check('no false save flash on fresh load', !(await bodyText()).includes('✓ saved'))
+  await typeInto('#notebook-unified', 'https://vercel.com https://react.dev\nHooks make stateful logic reusable in React components.')
+  check('both links detected as chips', await waitText('link kept'))
+  await clickByText('Summarize')
+  const sumOk = await waitText('Summary', 6000)
+  const sum = sumOk ? await page.evaluate(() => document.querySelector('.g-summary p')?.innerText || '') : ''
+  check('summarize produces a summary', sumOk && sum.trim().length > 0, `summary="${sum.slice(0, 80)}"`)
+  // Save button (exclude the saved-flash jump button, which also contains "Save")
+  const saved = await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((e) => e.classList.contains('g-btn-dark') && e.innerText?.trim().startsWith('Save'))
+    if (!b || b.disabled) return false
+    b.click()
+    return true
+  })
+  check('save button enabled and clicked', saved)
+  check('save shows confirmation flash', await waitText('see it in notes'))
+  await page.screenshot({ path: OUT + 'e2e-notebook-add.png' })
+
+  // ---- 3. Notes list: star / search / open ----
+  await clickByText('see it in notes')
+  await sleep(600)
+  const rowsBefore = await page.evaluate(() => document.querySelectorAll('.g-row').length)
+  check('saved note appears in notes list', rowsBefore >= 1, `${rowsBefore} rows`)
+  const starBtn = await page.evaluate(() => {
+    const b = document.querySelector('[aria-label^="Star "]')
+    if (!b) return false
+    b.click()
+    return true
+  })
+  check('star button found and clicked', starBtn)
+  check('starred state visible', await waitText('starred'))
+  await typeInto('input[placeholder="Search saved"]', 'vercel')
+  const rowsFiltered = await page.evaluate(() => document.querySelectorAll('.g-row').length)
+  check('search filter keeps matching note', rowsFiltered >= 1, `${rowsFiltered} rows`)
+  await typeInto('input[placeholder="Search saved"]', 'zzzznomatch')
+  check('non-matching filter shows empty state', await waitText('nothing saved yet'))
+  await typeInto('input[placeholder="Search saved"]', '')
+  const opened = await page.evaluate(() => {
+    const b = document.querySelector('button[aria-label^="Open "]') || [...document.querySelectorAll('button')].find((e) => e.innerText?.trim() === 'open')
+    if (!b) return false
+    b.click()
+    return true
+  })
+  check('open control found', opened)
+  check('detail view shows note body', (await waitText('Hooks make stateful logic')))
+  check('detail view shows a link', (await bodyText()).includes('vercel.com') || (await bodyText()).includes('react.dev'))
+  await page.screenshot({ path: OUT + 'e2e-notebook-detail.png' })
+  await clickByText('all saved')
+
+  // ---- 4. Notebook ask (keyword fallback) ----
+  await clickId('notebook-tab-home')
+  await typeInto('input[aria-label="Search your saved notes only"]', 'vercel link?')
+  await clickByText('Search')
+  check('ask answers from saved note', await waitText('FROM YOUR NOTES') && (await bodyText()).includes('vercel.com'), 'fallback keyword search')
+
+  // ---- 5. Notebook stats ----
+  await clickId('notebook-tab-stats')
+  const statsText = await bodyText()
+  check('stats tab renders counts', /notes?\b/i.test(statsText) && /links?\b/i.test(statsText), statsText.slice(0, 120).replace(/\n/g, ' | '))
+
+  // ---- 6. Notebook help modal + back ----
+  await page.evaluate(() => document.querySelector('.g-info')?.click())
+  check('help modal opens', await waitText('About'))
+  await page.evaluate(() => document.querySelector('[aria-label="Close"]')?.click())
+  await sleep(300)
+  await clickId('notebook-tab-home').catch(() => {})
+  await page.evaluate(() => document.querySelector('[aria-label="Back to nano hub"]')?.click())
+  await sleep(500)
+  check('back returns to hub home', (await hash()) === '' && (await waitText('nano hub')), await hash())
+
+  // ---- 7. Chat: start → send → rename → delete ----
+  await goto('/#/chat')
+  check('chat home loads', await waitText('talk to nano'))
+  await clickByText('start chatting')
+  await page.waitForSelector('#chat-composer-input', { timeout: 5000 }).catch(() => {})
+  check('chat composer opens without crash', await page.evaluate(() => !!document.getElementById('chat-composer-input')))
+  if (!(await page.evaluate(() => !!document.getElementById('chat-composer-input')))) throw new Error('composer never appeared')
+  await typeInto('#chat-composer-input', 'hello nano, what do you know?')
+  await page.evaluate(() => document.querySelector('button[aria-label="Send"]')?.click())
+  check('chat user message appears', await waitText('hello nano, what do you know?'))
+  const replyOk = await page.waitForFunction(
+    () => {
+      const log = document.querySelector('[aria-label="chat messages"]')
+      if (!log) return false
+      const msgs = log.querySelectorAll(':scope > div')
+      const text = log.innerText || ''
+      return msgs.length >= 2 && text.length > 'hello nano, what do you know?'.length + 10
+    },
+    { timeout: 12000 },
+  ).then(() => true).catch(() => false)
+  check('chat assistant reply appears', replyOk, 'fallback expected headless')
+  await page.screenshot({ path: OUT + 'e2e-chat.png' })
+  await page.screenshot({ path: OUT + 'e2e-chat.png' })
+  await clickId('chat-tab-chats')
+  check('chats tab lists the session', await waitText('hello nano'))
+  const renamed = await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((e) => e.getAttribute('aria-label')?.startsWith('Rename ') || (e.innerText || '').includes('Rename'))
+    if (!b) return false
+    b.click()
+    return true
+  })
+  check('rename control found', renamed)
+  if (renamed) {
+    await typeInto('input[aria-label="Chat title"]', 'my renamed chat')
+    await clickByText('Save')
+    check('renamed title shows', (await waitText('my renamed chat')))
+    const deleted = await page.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find((e) => e.getAttribute('aria-label')?.startsWith('Delete ') || (e.innerText || '').includes('Delete'))
+      if (!b) return false
+      b.click()
+      return true
+    })
+    await sleep(600)
+    // Delete opens a confirm dialog — confirm it
+    await page.evaluate(() => {
+      const b = [...document.querySelectorAll('[role="dialog"] button')].find((e) => (e.innerText || '').trim() === 'delete')
+      b?.click()
+    })
+    check('delete removes the session', deleted && (await sleep(800), !(await bodyText()).includes('my renamed chat')))
+  }
+  await clickId('chat-tab-stats')
+  check('chat stats renders', await waitText('chats'))
+
+  // ---- 8. Summary: paste transcript → summarize → save ----
+  await goto('/#/summary')
+  check('summary home loads', await waitText('talk. it becomes notes'))
+  await clickId('summary-tab-review')
+  await typeInto('textarea[placeholder*="Speak here"]', 'We decided to ship the new onboarding flow next week. Budget is approved. Next step: write the checklist.')
+  await clickByText('Summarize')
+  // summary may need nano; fallback slices head — wait for the summary panel
+  const sumPanel = await waitText('from your transcript', 8000)
+  const kept = await page.evaluate(() => document.querySelector('textarea')?.value.includes('onboarding flow'))
+  check('summary review has content', sumPanel && kept)
+  await clickByText('Save to NoteBook')
+  check('summary save confirms', await waitText('Saved to notebook'))
+  await page.screenshot({ path: OUT + 'e2e-summary.png' })
+  await clickId('summary-tab-stats')
+  check('summary stats renders', await waitText('words'))
+
+  // ---- 9. Legacy hashes ----
+  await goto('/#/day1')
+  check('legacy #/day1 lands on notebook', (await waitText("what's on your mind")))
+  await goto('/#/day2')
+  check('legacy #/day2 lands on chat', (await waitText('talk to nano')))
+  await goto('/#/unknown')
+  check('unknown hash fails closed to home', await waitText('nano hub'))
+
+  // ---- 10. Console / page errors ----
+  check('no uncaught page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '))
+} catch (e) {
+  check('harness completed without throw', false, String(e).slice(0, 200))
+  try { await page.screenshot({ path: OUT + 'e2e-failure.png' }) } catch {}
+} finally {
+  await browser.close()
+}
+
+const failed = results.filter((r) => !r.ok)
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
+process.exit(failed.length ? 1 : 0)

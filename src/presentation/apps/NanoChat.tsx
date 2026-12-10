@@ -277,6 +277,7 @@ export default function NanoChat({ onBack }: Props) {
 
   const canSend = c.input.trim() && !c.loading
   const sortedSessions = useMemo(() => [...c.sessions], [c.sessions, c.activeId])
+  const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages])
   const totalMessages = c.sessions.reduce((n, s) => n + s.messages.length, 0)
   const longest = c.sessions.reduce((m, s) => Math.max(m, s.messages.length), 0)
 
@@ -411,7 +412,7 @@ export default function NanoChat({ onBack }: Props) {
       {tab === 'chat' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
-            {(() => { const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages]); if (!pinned.length) return null; return <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=><li key={m.id} className="tiny">{m.content.slice(0,140)}</li>)}</ul></div> })()}
+            {pinned.length > 0 && <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=><li key={m.id} className="tiny">{m.content.slice(0,140)}</li>)}</ul></div>}
             <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
               <ChatMessagesList
                 messages={c.messages}

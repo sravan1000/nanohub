@@ -225,6 +225,7 @@ export default function NoteBook({ onBack }: Props) {
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const clearUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevCount = useRef(j.entries.length)
+  const saveArmedRef = useRef(false)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
   const lastSummarizedRef = useRef('')
   const linkDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -270,6 +271,7 @@ export default function NoteBook({ onBack }: Props) {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
         e.preventDefault()
+        saveArmedRef.current = true
         void j.handleSave()
       }
     }
@@ -285,8 +287,11 @@ export default function NoteBook({ onBack }: Props) {
   }, [j.saveError])
 
   // Confirm a landed save with a jump line; stays quiet on delete/clear.
+  // The flash is armed only by a user save (Save button / ⌘S) so the
+  // post-mount seed arrival never reads as a save that just happened.
   useEffect(() => {
-    if (j.entries.length > prevCount.current) {
+    if (j.entries.length > prevCount.current && saveArmedRef.current) {
+      saveArmedRef.current = false
       const latest = [...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]
       setSavedFlash(latest ? `saved “${latest.title.slice(0, 40)}”` : 'saved')
     }
@@ -515,7 +520,7 @@ export default function NoteBook({ onBack }: Props) {
               <button className="g-btn g-btn-light" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && j.links.length === 0)}>
                 {j.summarizing ? 'Summarizing…' : 'Summarize'}
               </button>
-              <button className="g-btn g-btn-dark" onClick={() => void j.handleSave()} disabled={!canSave}>
+              <button className="g-btn g-btn-dark" onClick={() => { saveArmedRef.current = true; void j.handleSave() }} disabled={!canSave}>
                 Save <kbd>⌘S</kbd>
               </button>
               <button className="g-btn g-btn-text" data-clear-btn onClick={() => void (async () => {
