@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: screen-reader-only new-message announcement; full history not re-read.
   - Status: Verified. `NanoChat.tsx` container now `role="log" aria-relevant="additions"` (no `aria-live` on whole list), `ChatMessagesList` scoped `aria-live="polite" aria-atomic` to `lastId` only, preserving `bottomRef` scroll. Verified: bun test 73/73 + typecheck + build green, greps confirm whole-list aria-live removed and `role="log"` + scoped `lastId` live present.
 
-- [ ] A11Y-030: Composer has no label, only a placeholder
+- [x] A11Y-030: Composer has no label, only a placeholder
   - Problem: `NanoChat.tsx:406-414` `<input placeholder=…>` with no `<label>`/`aria-label` (only `aria-describedby="send-hint"` at 397). Placeholders vanish on input and AT users get no persistent name.
   - Solution: visually-hidden `<label htmlFor>` + keep placeholder as hint (lowercase microcopy per AGENTS), preserve `disabled`/`title` semantics, verify focus ring and `send-hint` text stay in sync.
   - User impact: High. Priority: High.
   - Validation: screen reader names the field "message nano chat"; name survives typing.
-  - Status: Identified.
+  - Status: Verified. `NanoChat.tsx` composer now has sr-only `<label htmlFor="chat-composer-input">message nano chat</label>` + matching `id` on the input; placeholder kept as hint, `disabled`/title and send-hint text unchanged. Verified: bun test 73/73 + typecheck + build green, grep confirms label+id present.
 
 - [ ] A11Y-031: Native `prompt`/`confirm`/`alert` break keyboard and AT flows
   - Problem: Edit (`425`), delete (`useChat:73`), clear (`useChat:170`, `NanoChat:609`), and voice (`399`) all use blocking natives that trap focus, lack `Escape` handling, and don’t share the `AppHelp` dialog pattern (Escape + overflow lock).

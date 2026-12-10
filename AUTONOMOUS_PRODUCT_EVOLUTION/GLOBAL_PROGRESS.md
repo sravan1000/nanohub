@@ -881,3 +881,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook FEAT-029 — feat(notebook): FEAT-029 one-tap ask about this note in detail, prefills home ask box with title+content+links and switches to home; Verified: bun test 69/69 + typecheck + build + browser probe 7/7 (detail ask-about -> home prefilled -> search cites note).
 
 - 2026-12-10: chat A11Y-029 — a11y(chat): A11Y-029 scope chat live region to log + last row Verified: bun test 73/73 + typecheck + build green, grep confirms role="log" container without whole-list aria-live and scoped lastId announcement.
+
+- 2026-12-10: chat A11Y-030 — a11y(chat): A11Y-030 add sr-only label for chat composer Verified: bun test 73/73 + typecheck + build green, grep confirms label htmlFor chat-composer-input + id present.

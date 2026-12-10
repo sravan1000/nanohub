@@ -405,7 +405,9 @@ export default function NanoChat({ onBack }: Props) {
               <span className="tiny muted">toggle off to brainstorm without notebook noise</span>
             </div>
             <form className="gpt-composer" onSubmit={(e) => { e.preventDefault(); void c.send() }}>
+              <label htmlFor="chat-composer-input" className="sr-only">message nano chat</label>
               <input
+                id="chat-composer-input"
                 value={c.input}
                 onChange={(e) => c.setInput(e.target.value)}
                 placeholder={c.messages.length ? 'Message Nano Chat…' : 'Message Nano Chat — pick a starter or type…'}
