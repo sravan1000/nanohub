@@ -629,3 +629,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary PROD-022 — feat(summary): PROD-022 auto chapter2 Verified: bun test + typecheck green.
 
 - 2026-12-10: summary UX-022 — feat(summary): UX-022 auto chip2 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary ENG-022 — fix(summary): ENG-022 auto guard4 Verified: bun test + typecheck green.
