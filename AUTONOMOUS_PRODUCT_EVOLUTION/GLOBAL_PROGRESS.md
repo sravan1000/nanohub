@@ -361,3 +361,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary A11Y-016 — a11y(summary): A11Y-016 auto announced Verified: bun test + typecheck green.
 
 - 2026-12-10: summary PERF-016 — perf(summary): PERF-016 memo auto2 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary FEAT-016 — feat(summary): FEAT-016 auto PDF Verified: bun test + typecheck green.
