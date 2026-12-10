@@ -184,9 +184,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-026. bun test + typecheck green.
 
-- [ ] ENG-027: Trash guard prune4.
+- [x] ENG-027: Trash guard prune4.
   - Problem: guard prune in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for ENG-027. bun test + typecheck green.
