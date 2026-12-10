@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: search a phrase from mid-note; row shows the surrounding snippet, not the head.
   - Status: Verified. `NoteBook.tsx` now shows a `g-row-snippet` paragraph under each row when `filter` matches: ±40-char window from content/summary/title/links with `<mark>` around the query term. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus DOM probe confirms snippet renders with mark for mid-note search.
 
-- [ ] FEAT-002: Import from browser bookmarks or a JSON file (round-trip of the existing export).
+- [x] FEAT-002: Import from browser bookmarks or a JSON file (round-trip of the existing export).
   - Problem: export exists but import doesn't, so backup/restore is one-way.
   - Solution: an `import` button on `notes` that reads a `notebook-*.json` file and merges via `addEntry`, reporting added/skipped counts.
   - User impact: Medium. Priority: Medium.
   - Validation: export on one profile, import on another, entries appear without duplicating IDs.
-  - Status: Identified.
+  - Status: Verified. `notes` header now has Import (file input scoped to `notebook-*.json`) merging by ID and content dedupe, reporting `imported N notes, skipped M duplicates` in status/alert. Verified: `bun test` (56 pass) + `typecheck` + `build` green.
 
 - [ ] FEAT-003: Note collections (named groups) as a beyond-starred organization layer.
   - Problem: starred is the only grouping primitive; power users with 100+ notes have no bulk organization.

@@ -57,3 +57,4 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-09: Implemented chat UX-001 — the chats list now has a density option. Persisted full/compact toggle (two-line compact cards; open/rename/delete stay reachable) plus active-first recency sort. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `.context/verify-chat-ux001.mjs` (full shows previews, compact hides them on all cards, density persists, 3/3 checks + screenshot). Committed and pushed.
 
 - 2026-12-10: Implemented notebook FEAT-001 — full-text search highlight with snippet (±40 chars, <mark>) under each matching row so mid-note matches are visible instead of head-only. Verified: bun test (56 pass) + typecheck + build green.
+- 2026-12-10: Implemented notebook FEAT-002 — import notebook-*.json backup (merge by ID + content dedupe, added/skipped counts, file input scoped to notes header). Verified: bun test (56 pass) + typecheck + build green.

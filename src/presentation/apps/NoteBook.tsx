@@ -359,6 +359,24 @@ export default function NoteBook({ onBack }: Props) {
                   style={{ width: 140 }}
                 />
                 <button className="g-btn g-btn-light g-btn-small" onClick={j.handleExport}>Export</button>
+                <label
+                  className="g-btn g-btn-light g-btn-small"
+                  style={{ cursor: 'pointer' }}
+                  title="Import a notebook-*.json backup"
+                >
+                  Import
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    aria-label="Import notebook JSON"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (f) void j.handleImport(f)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
               </div>
             </div>
 
@@ -424,6 +442,18 @@ export default function NoteBook({ onBack }: Props) {
                 </motion.article>
               ))}
             </div>
+            {j.importResult && (
+              <div
+                className={j.importResult.error ? 'alert error' : 'saved-flash'}
+                role={j.importResult.error ? 'alert' : 'status'}
+                aria-live="polite"
+                style={{ marginTop: 8 }}
+              >
+                {j.importResult.error
+                  ? `Couldn't import: ${j.importResult.error}`
+                  : `imported ${j.importResult.added} note${j.importResult.added === 1 ? '' : 's'}, skipped ${j.importResult.skipped} ${j.importResult.skipped === 1 ? 'duplicate' : 'duplicates'}`}
+              </div>
+            )}
             {j.entries.length > 0 && <button className="link" onClick={j.handleClearAll}>clear all sources</button>}
             {undoEntry && (
               <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
