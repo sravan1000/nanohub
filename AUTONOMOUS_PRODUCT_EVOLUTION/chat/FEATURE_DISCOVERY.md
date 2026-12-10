@@ -163,9 +163,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-023. bun test + typecheck green.
 
-- [ ] FEAT-024: Unreact import prune2.
+- [x] FEAT-024: Unreact import prune2.
   - Problem: import in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for FEAT-024. bun test + typecheck green.
