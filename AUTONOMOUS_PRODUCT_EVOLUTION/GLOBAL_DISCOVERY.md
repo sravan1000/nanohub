@@ -77,9 +77,9 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.
 
-- [ ] GLOBAL-014: Theme persistence.
+- [x] GLOBAL-014: Theme persistence.
   - Problem: theme persistence
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Theme persistence slice. bun test + typecheck + build green.
