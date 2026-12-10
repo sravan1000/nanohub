@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PERF-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] PERF-011: Memo archive list.
+- [x] PERF-011: Memo archive list.
   - Problem: archive list heavy in performance_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Memo archived list. bun test 69.

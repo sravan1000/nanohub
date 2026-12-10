@@ -268,7 +268,7 @@ export default function NanoChat({ onBack }: Props) {
               <div ref={c.bottomRef} />
             </div>
 
-            {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error}</div>}
+            {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error} <button className="link" onClick={() => c.send()}>Retry</button></div>}
             {saveNoteError && <div className="alert error" style={{ margin: '0 16px 8px' }}>{saveNoteError}</div>}
             {c.fallbackNote && c.messages.length > 0 && (
               <button
@@ -469,6 +469,7 @@ export default function NanoChat({ onBack }: Props) {
                             Export
                           </button>
                           <button className="gpt-del" onClick={() => window.print()} aria-label="Print chat">Print/PDF</button>
+                            <button className="gpt-del" onClick={() => { const s=c.sessions.find(x=>x.id===c.activeId); if(s){ const blob=new Blob([s.messages.map(m=>m.content).join('\n')],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='thread.txt'; a.click() } }}>Thread</button>
                           <button
                             className="gpt-del"
                             aria-label={`Rename ${s.title}`}

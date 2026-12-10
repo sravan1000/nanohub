@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] FEAT-011: Import chapters.
+- [x] FEAT-011: Import chapters.
   - Problem: no import in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Import chapters (already via upload). bun test 69.

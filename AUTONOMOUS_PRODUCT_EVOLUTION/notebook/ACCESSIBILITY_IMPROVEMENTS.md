@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for A11Y-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] A11Y-011: Archive focus after action.
+- [x] A11Y-011: Archive focus after action.
   - Problem: archive loses focus in accessibility_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Archive focus after action via heading focus. bun test 69.

@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] PROD-011: Reaction persist.
+- [x] PROD-011: Reaction persist.
   - Problem: reactions ephemeral in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Reaction persist via repo. bun test 69.

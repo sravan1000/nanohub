@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] UX-011: Chapter toast.
+- [x] UX-011: Chapter toast.
   - Problem: chapter silent in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Chapter toast status. bun test 69.

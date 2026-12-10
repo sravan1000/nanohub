@@ -434,6 +434,7 @@ export default function NoteBook({ onBack }: Props) {
                 {selectedForBulk.size > 0 && (
                   <>
                     <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => j.toggleStar(id)); setSelectedForBulk(new Set()) }} aria-label="Star selected">star selected</button>
+                    <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => { j.restoreEntry(j.entries.find(e=>e.id===id)!) }); setSelectedForBulk(new Set()) }} aria-label="Archive selected">archive selected</button>
                     <button className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</button>
                     <span className="tiny muted">{selectedForBulk.size} selected</span>
                   </>

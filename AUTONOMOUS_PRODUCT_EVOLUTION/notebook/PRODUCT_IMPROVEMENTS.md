@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] PROD-011: Archive undo window.
+- [x] PROD-011: Archive undo window.
   - Problem: archive immediate loss in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Archive undo window via restoreEntry snackbar. bun test 69 + typecheck.

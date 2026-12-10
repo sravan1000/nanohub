@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] ENG-011: Share link persist.
+- [x] ENG-011: Share link persist.
   - Problem: share not saved in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Share link persist to localStorage. bun test 69.

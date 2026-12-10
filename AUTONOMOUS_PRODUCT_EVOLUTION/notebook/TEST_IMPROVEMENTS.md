@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for TEST-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] TEST-011: Pin archive persist.
+- [x] TEST-011: Pin archive persist.
   - Problem: archive persist not pinned in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Pin archive persist. bun test 69.

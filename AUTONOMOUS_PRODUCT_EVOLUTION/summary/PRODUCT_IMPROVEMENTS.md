@@ -72,9 +72,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-010 (scoped, suite+probe). bun test + typecheck + build green.
 
-- [ ] PROD-011: Chapter persist.
+- [x] PROD-011: Chapter persist.
   - Problem: chapters not saved in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Chapter persist via draft. bun test 69.
