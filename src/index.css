@@ -310,6 +310,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .gpt-session.is-active { background: var(--accent-soft); border-color: var(--accent); }
 .gpt-session-title { font-weight:700; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .gpt-session-preview { font-size:12px; color: var(--text-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+
+/* Compact density: two-line cards for long session lists. */
+.gpt-session.compact { padding:8px 12px; }
+.gpt-session.compact .gpt-session-preview { display:none; }
+.gpt-session.compact .gpt-session-meta { margin-top:2px; }
 .gpt-session-meta { display:flex; justify-content:space-between; align-items:center; margin-top:6px; gap: 8px; }
 .gpt-del { font-size:12px; border:1px solid var(--border-strong); background: var(--surface); padding: 8px 10px; border-radius:999px; min-height: 36px; }
 .gpt-side-foot { border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:6px; }

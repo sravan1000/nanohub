@@ -27,6 +27,17 @@ export default function NanoChat({ onBack }: Props) {
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
   const [saveNoteError, setSaveNoteError] = useState('')
   const [showChatReason, setShowChatReason] = useState(false)
+  const [density, setDensity] = useState<'full' | 'compact'>(() => {
+    try { return localStorage.getItem('nano-hub:chat:density') === 'compact' ? 'compact' : 'full' } catch { return 'full' }
+  })
+
+  const toggleDensity = () => {
+    setDensity((d) => {
+      const next = d === 'compact' ? 'full' : 'compact'
+      try { localStorage.setItem('nano-hub:chat:density', next) } catch { /* noop */ }
+      return next
+    })
+  }
 
   // Cross-app handoff: Summary can send a saved note here to improve it.
   // Mount-only reads miss handoffs that arrive while chat is already open
@@ -258,18 +269,30 @@ export default function NanoChat({ onBack }: Props) {
       {tab === 'chats' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chats">
           <aside className="gpt-sidebar" style={{ position: 'static', height: 'auto', maxHeight: 'none' }}>
-            <button className="gpt-new" onClick={handleNewChat}>
-              <Plus size={16} aria-hidden="true" /> New chat
-            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="gpt-new" onClick={handleNewChat} style={{ flex: 1 }}>
+                <Plus size={16} aria-hidden="true" /> New chat
+              </button>
+              <button
+                className="gpt-del"
+                onClick={toggleDensity}
+                aria-pressed={density === 'compact'}
+                title={density === 'compact' ? 'Show full cards' : 'Show compact cards'}
+              >
+                {density === 'compact' ? 'full' : 'compact'}
+              </button>
+            </div>
             <div className="gpt-sessions">
               {c.sessions.length === 0 && <p className="muted small" style={{ padding: 10 }}>No chats yet.</p>}
-              {c.sessions.map((s) => {
+              {[...c.sessions]
+                .sort((a, b) => Number(b.id === c.activeId) - Number(a.id === c.activeId) || +new Date(b.updatedAt) - +new Date(a.updatedAt))
+                .map((s) => {
                 const active = s.id === c.activeId
                 const preview = s.messages[s.messages.length - 1]?.content?.slice(0, 64) || s.title
                 return (
                   <div
                     key={s.id}
-                    className={`gpt-session ${active ? 'is-active' : ''}`}
+                    className={`gpt-session ${active ? 'is-active' : ''} ${density === 'compact' ? 'compact' : ''}`}
                   >
                     {renamingId === s.id ? (
                       <div>
