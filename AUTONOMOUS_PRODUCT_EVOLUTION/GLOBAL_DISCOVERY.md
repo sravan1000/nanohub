@@ -147,9 +147,9 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Prune toast slice. bun test + typecheck.
 
-- [ ] GLOBAL-024: Global archive toast.
+- [x] GLOBAL-024: Global archive toast.
   - Problem: global archive toast
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Archive toast slice. bun test + typecheck.
