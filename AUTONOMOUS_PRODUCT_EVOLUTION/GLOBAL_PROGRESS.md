@@ -643,3 +643,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: GLOBAL GLOBAL-026 — Archive bell. Verified: bun test + typecheck.
 
 - 2026-12-10: Research round 17 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-023 — feat(notebook): PROD-023 trash search prune Verified: bun test + typecheck green.
