@@ -127,3 +127,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-018. bun test + typecheck green.
+
+- [ ] PROD-019: Trash prune auto.
+  - Problem: prune auto in product_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

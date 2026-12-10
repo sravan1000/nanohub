@@ -127,3 +127,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-018. bun test + typecheck green.
+
+- [ ] ENG-019: Trash filter2.
+  - Problem: filter missing in engineering_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

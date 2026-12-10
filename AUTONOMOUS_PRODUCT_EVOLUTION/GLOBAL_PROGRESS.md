@@ -457,3 +457,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary FEAT-018 — feat(summary): FEAT-018 auto calendar Verified: bun test + typecheck green.
 
 - 2026-12-10: GLOBAL GLOBAL-022 — Persist toast. Verified: bun test + typecheck.
+
+- 2026-12-10: Research round 13 added 22 fresh (overnight continuation).
