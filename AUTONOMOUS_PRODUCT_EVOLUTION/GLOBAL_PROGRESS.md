@@ -353,3 +353,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary PROD-016 — feat(summary): PROD-016 auto-tag persist Verified: bun test + typecheck green.
 
 - 2026-12-10: summary UX-016 — feat(summary): UX-016 auto chip Verified: bun test + typecheck green.
+
+- 2026-12-10: summary ENG-016 — fix(summary): ENG-016 auto guard Verified: bun test + typecheck green.
