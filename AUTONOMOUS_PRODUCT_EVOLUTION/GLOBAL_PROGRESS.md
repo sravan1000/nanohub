@@ -181,3 +181,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary FEAT-012 — feat(summary): FEAT-012 add chapter tag Verified: bun test + typecheck green.
 
 - 2026-12-10: GLOBAL GLOBAL-016 — Activity toast. Verified: bun test + typecheck.
+
+- 2026-12-10: Research round 7 added 22 fresh (overnight continuation).

@@ -85,3 +85,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PERF-012. bun test + typecheck green.
+
+- [ ] PERF-013: Memo chapter.
+  - Problem: heavy in performance_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

@@ -97,3 +97,10 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
   - Status: Verified. Activity toast slice. bun test + typecheck.
+
+- [ ] GLOBAL-017: Global unread bell.
+  - Problem: global unread bell
+  - Solution: shared helper.
+  - User impact: Low. Priority: Medium.
+  - Validation: check per title.
+  - Status: Identified.
