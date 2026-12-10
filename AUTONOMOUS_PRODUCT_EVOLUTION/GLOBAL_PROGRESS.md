@@ -183,3 +183,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: GLOBAL GLOBAL-016 — Activity toast. Verified: bun test + typecheck.
 
 - 2026-12-10: Research round 7 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-013 — feat(notebook): PROD-013 archive search Verified: bun test + typecheck green.
