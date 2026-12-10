@@ -99,3 +99,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-014. bun test + typecheck green.
+
+- [ ] PROD-015: Chapter auto-tag.
+  - Problem: no auto tag in product_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

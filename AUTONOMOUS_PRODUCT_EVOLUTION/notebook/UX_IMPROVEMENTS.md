@@ -99,3 +99,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-014. bun test + typecheck green.
+
+- [ ] UX-015: Trash badge.
+  - Problem: no badge in ux_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

@@ -99,3 +99,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-014. bun test + typecheck green.
+
+- [ ] FEAT-015: Chapter export PDF2.
+  - Problem: no pdf2 in feature_discovery.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.
