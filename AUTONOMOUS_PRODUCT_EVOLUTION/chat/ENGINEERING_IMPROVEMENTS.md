@@ -71,3 +71,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-010 (scoped, suite+probe). bun test + typecheck + build green.
+
+- [ ] ENG-011: Chat error retry UI.
+  - Problem: no retry in engineering_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

@@ -83,3 +83,10 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
   - Status: Verified. Theme persistence slice. bun test + typecheck + build green.
+
+- [ ] GLOBAL-015: Global sort by activity.
+  - Problem: global sort by activity
+  - Solution: shared helper.
+  - User impact: Low. Priority: Medium.
+  - Validation: check per title.
+  - Status: Identified.

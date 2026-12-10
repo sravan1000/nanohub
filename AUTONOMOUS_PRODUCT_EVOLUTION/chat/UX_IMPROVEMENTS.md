@@ -71,3 +71,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-010 (scoped, suite+probe). bun test + typecheck + build green.
+
+- [ ] UX-011: Voice transcript edit.
+  - Problem: voice not editable in ux_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.
