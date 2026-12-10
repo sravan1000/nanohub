@@ -148,3 +148,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-021. bun test + typecheck green.
+
+- [ ] FEAT-022: Auto import2.
+  - Problem: import in feature_discovery.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

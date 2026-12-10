@@ -148,3 +148,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-021. bun test + typecheck green.
+
+- [ ] ENG-022: Auto save guard.
+  - Problem: guard in engineering_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

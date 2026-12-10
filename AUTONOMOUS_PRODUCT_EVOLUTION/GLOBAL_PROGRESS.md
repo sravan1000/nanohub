@@ -595,3 +595,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary FEAT-021 — feat(summary): FEAT-021 auto import Verified: bun test + typecheck green.
 
 - 2026-12-10: GLOBAL GLOBAL-025 — Trash bell. Verified: bun test + typecheck.
+
+- 2026-12-10: Research round 16 added 22 fresh (overnight continuation).

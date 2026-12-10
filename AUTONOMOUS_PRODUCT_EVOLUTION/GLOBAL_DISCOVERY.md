@@ -160,3 +160,10 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
   - Status: Verified. Trash bell slice. bun test + typecheck.
+
+- [ ] GLOBAL-026: Global archive bell.
+  - Problem: global archive bell
+  - Solution: shared helper.
+  - User impact: Low. Priority: Medium.
+  - Validation: check per title.
+  - Status: Identified.
