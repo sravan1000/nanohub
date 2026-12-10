@@ -134,3 +134,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-019. bun test + typecheck green.
+
+- [ ] FEAT-020: Unreact filter3.
+  - Problem: filter in feature_discovery.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.
