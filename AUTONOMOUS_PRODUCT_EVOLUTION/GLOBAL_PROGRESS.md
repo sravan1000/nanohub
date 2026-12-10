@@ -845,3 +845,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat PROD-027 — feat(chat): PROD-027 unreact prune3 Verified: bun test + typecheck green.
 
 - 2026-12-10: chat UX-027 — feat(chat): UX-027 unreact badge prune2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat ENG-027 — fix(chat): ENG-027 unreact guard prune5 Verified: bun test + typecheck green.
