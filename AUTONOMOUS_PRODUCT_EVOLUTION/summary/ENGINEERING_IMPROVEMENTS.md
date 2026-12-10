@@ -121,9 +121,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-017. bun test + typecheck green.
 
-- [ ] ENG-018: Auto guard2.
+- [x] ENG-018: Auto guard2.
   - Problem: guard missing in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for ENG-018. bun test + typecheck green.
