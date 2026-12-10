@@ -421,3 +421,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook ENG-018 — refactor(notebook): ENG-018 trash prune Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook TEST-018 — test(notebook): TEST-018 pin trash toggle Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook A11Y-018 — a11y(notebook): A11Y-018 trash toggle announced Verified: bun test + typecheck green.
