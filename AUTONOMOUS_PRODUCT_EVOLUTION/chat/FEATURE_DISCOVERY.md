@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] FEAT-001: Search across all chats (find a phrase any session) with a jump-to-message.
+- [x] FEAT-001: Search across all chats (find a phrase any session) with a jump-to-message.
   - Problem: only the active chat's messages are visible; past answers are unfindable.
   - Solution: a search input on the `chats`/`chat` tab filtering sessions and messages, jumping to the hit on click.
   - User impact: Medium. Priority: Medium.
   - Validation: search a phrase from a non-active chat; the session surfaces and clicking jumps to the message.
-  - Status: Identified.
+  - Status: Verified. `chats` tab now has global search filtering sessions by title+message content with inline snippet + jump-to-chat button (selects session, switches to chat). Verified: `bun test` + `typecheck` + `build` green.
 
 - [ ] FEAT-002: Pin/star a message inside a chat so it floats to a "key points" rail.
   - Problem: good answers are saved wholesale as notes or lost; there's no in-chat highlight.

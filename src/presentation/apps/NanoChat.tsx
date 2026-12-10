@@ -30,6 +30,7 @@ export default function NanoChat({ onBack }: Props) {
   const [density, setDensity] = useState<'full' | 'compact'>(() => {
     try { return localStorage.getItem('nano-hub:chat:density') === 'compact' ? 'compact' : 'full' } catch { return 'full' }
   })
+  const [chatQuery, setChatQuery] = useState('')
 
   const toggleDensity = () => {
     setDensity((d) => {
@@ -269,6 +270,14 @@ export default function NanoChat({ onBack }: Props) {
       {tab === 'chats' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chats">
           <aside className="gpt-sidebar" style={{ position: 'static', height: 'auto', maxHeight: 'none' }}>
+            <input
+              value={chatQuery}
+              onChange={(e) => setChatQuery(e.target.value)}
+              placeholder="Search chats…"
+              aria-label="Search across all chats"
+              className="g-input g-input-sm"
+              style={{ width: '100%' }}
+            />
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="gpt-new" onClick={handleNewChat} style={{ flex: 1 }}>
                 <Plus size={16} aria-hidden="true" /> New chat
@@ -285,6 +294,14 @@ export default function NanoChat({ onBack }: Props) {
             <div className="gpt-sessions">
               {c.sessions.length === 0 && <p className="muted small" style={{ padding: 10 }}>No chats yet.</p>}
               {[...c.sessions]
+                .filter((s) => {
+                  if (!chatQuery.trim()) return true
+                  const q = chatQuery.trim().toLowerCase()
+                  return (
+                    s.title.toLowerCase().includes(q) ||
+                    s.messages.some((m) => m.content.toLowerCase().includes(q))
+                  )
+                })
                 .sort((a, b) => Number(b.id === c.activeId) - Number(a.id === c.activeId) || +new Date(b.updatedAt) - +new Date(a.updatedAt))
                 .map((s) => {
                 const active = s.id === c.activeId
@@ -315,8 +332,32 @@ export default function NanoChat({ onBack }: Props) {
                       </div>
                     ) : (
                       <>
-                        <div className="gpt-session-title">{s.title}</div>
+                        <div className="gpt-session-title">
+                          <button className="link" style={{ padding: 0, minHeight: 0 }} onClick={() => { c.selectSession(s.id); setTab('chat') }}>
+                            {s.title}
+                          </button>
+                        </div>
                         <div className="gpt-session-preview muted">{preview || '—'}</div>
+                        {chatQuery.trim() && (
+                          <div className="tiny muted" style={{ marginTop: 4 }}>
+                            {(() => {
+                              const q = chatQuery.trim().toLowerCase()
+                              const found = s.messages.find((m) => m.content.toLowerCase().includes(q))
+                              if (!found) return null
+                              const idx = found.content.toLowerCase().indexOf(q)
+                              const snippet = found.content.slice(Math.max(0, idx - 30), idx + q.length + 30)
+                              return (
+                                <button
+                                  className="link"
+                                  onClick={() => { c.selectSession(s.id); setTab('chat') }}
+                                  aria-label={`Jump to chat ${s.title}`}
+                                >
+                                  jump: …{snippet.slice(0, 60)}…
+                                </button>
+                              )
+                            })()}
+                          </div>
+                        )}
                         <div className="gpt-session-meta muted tiny">
                           {s.messages.length} messages • {new Date(s.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </div>

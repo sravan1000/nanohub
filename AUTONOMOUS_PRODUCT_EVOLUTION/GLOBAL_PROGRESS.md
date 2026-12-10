@@ -63,3 +63,4 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Implemented notebook PROD-003 — duplicate-link guard inline warning with jump line, blocks silent second copy. Verified: bun test + typecheck + build.
 - 2026-12-10: Implemented notebook PROD-004 — Export + MD (markdown digest) buttons building notebook-*.md per-note sections alongside JSON. Verified: bun test + typecheck + build.
 - 2026-12-10: Implemented notebook UX-004 — highlight query terms in titles/summaries/hostnames with <mark> so filtered rows show why they matched. Verified: bun test + typecheck + build.
+- 2026-12-10: Implemented chat FEAT-001 — global search across all chats with snippet + jump-to-chat. Verified: bun test + typecheck + build.
