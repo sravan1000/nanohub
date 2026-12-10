@@ -64,3 +64,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.
+
+- [ ] FEAT-010: Export chapters PDF.
+  - Problem: no pdf chapters in feature_discovery.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

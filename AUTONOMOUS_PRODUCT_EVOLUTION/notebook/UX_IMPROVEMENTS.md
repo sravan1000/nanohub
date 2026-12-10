@@ -64,3 +64,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.
+
+- [ ] UX-010: Archive row swipe hint.
+  - Problem: no archive hint in ux_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

@@ -64,3 +64,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.
+
+- [ ] TEST-010: Pin reaction.
+  - Problem: reaction not pinned in test_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.
