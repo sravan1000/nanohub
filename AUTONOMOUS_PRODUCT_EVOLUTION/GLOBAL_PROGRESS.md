@@ -867,3 +867,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary A11Y-027 — a11y(summary): A11Y-027 auto toast prune announced3 Verified: bun test + typecheck green.
 
 - 2026-12-10: summary PERF-027 — perf(summary): PERF-027 memo auto prune4 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary FEAT-027 — feat(summary): FEAT-027 auto folder prune3 Verified: bun test + typecheck green.
