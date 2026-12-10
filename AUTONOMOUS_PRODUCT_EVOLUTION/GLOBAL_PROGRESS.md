@@ -479,3 +479,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat UX-019 — feat(chat): UX-019 unreact badge Verified: bun test + typecheck green.
 
 - 2026-12-10: chat ENG-019 — fix(chat): ENG-019 unreact guard2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat TEST-019 — test(chat): TEST-019 pin unreact3 Verified: bun test + typecheck green.
