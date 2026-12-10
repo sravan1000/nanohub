@@ -217,3 +217,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary UX-013 — feat(summary): UX-013 chapter expand Verified: bun test + typecheck green.
 
 - 2026-12-10: summary ENG-013 — fix(summary): ENG-013 chapter export Verified: bun test + typecheck green.
+
+- 2026-12-10: summary TEST-013 — test(summary): TEST-013 pin chapter tag Verified: bun test + typecheck green.
