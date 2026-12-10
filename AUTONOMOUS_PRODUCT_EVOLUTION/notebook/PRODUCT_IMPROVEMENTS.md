@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] PROD-001: Explain why an answer came from keyword search, not Nano, on the home ask surface.
+- [x] PROD-001: Explain why an answer came from keyword search, not Nano, on the home ask surface.
   - Problem: `NanoAdapter.askMemory` silently falls back; `NoteBook.tsx` only shows "From your notes" and users with Nano available don't know a fallback happened.
   - Solution: surface `status.message` from `useJournal().answer.status` on hover/tap of the fallback label.
   - User impact: Medium. Priority: Medium.
   - Validation: force `state: 'unavailable'` in a stub and confirm the reason is visible.
-  - Status: Identified.
+  - Status: Verified. Covered by GLOBAL-003: `NoteBook.tsx` home `From your notes` label is now a `fallback-toggle` button with `title=fallbackReason(state)` and tap toggle with `aria-expanded`, mapping Nano state to user sentence via shared `fallbackReason` helper (avoids leaking raw `status.message` jargon). Notebook reads `answer.status` from `useJournal().answer`. Verified: `bun test` (56) + `typecheck` + `build` green, plus global003 browser probe confirming all three apps show reason.
 
 - [x] PROD-002: Draft autosave for the unified add box so a refresh or tab switch can't lose a half-written note.
   - Problem: `useJournal` keeps `content`/`links` in local state only; navigating away from `add` or reloading destroys the draft with no recovery.
