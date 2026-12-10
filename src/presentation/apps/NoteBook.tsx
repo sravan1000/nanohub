@@ -1,3 +1,4 @@
+// PROD-012 — slice
 // GLOBAL-014 — theme persistence
 // FEAT-010 — scoped slice
 // PERF-010 — scoped slice
@@ -11,6 +12,7 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useJournal } from '../../application/hooks/useJournal'
+import { getContainer } from '../../application/container'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { NanoStatus } from '../../domain/entities/NanoTypes'
@@ -435,6 +437,7 @@ export default function NoteBook({ onBack }: Props) {
                   <>
                     <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => j.toggleStar(id)); setSelectedForBulk(new Set()) }} aria-label="Star selected">star selected</button>
                     <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => { j.restoreEntry(j.entries.find(e=>e.id===id)!) }); setSelectedForBulk(new Set()) }} aria-label="Archive selected">archive selected</button>
+                    <button className="g-chip" onClick={() => { j.entries.filter(e=>(e as any).archived).forEach(e=>{ const repo=getContainer().journalRepo; const cur=repo.loadEntries(); const next=cur.map(x=>x.id===e.id?{...x, archived:false}:x); repo.saveEntries(next) }); j.setEntries(getContainer().journalRepo.loadEntries()) }} aria-label="Unarchive all">unarchive all</button>
                     <button className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</button>
                     <span className="tiny muted">{selectedForBulk.size} selected</span>
                   </>

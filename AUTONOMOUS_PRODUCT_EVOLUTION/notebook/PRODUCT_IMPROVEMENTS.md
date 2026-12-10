@@ -79,9 +79,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Archive undo window via restoreEntry snackbar. bun test 69 + typecheck.
 
-- [ ] PROD-012: Unarchive window.
+- [x] PROD-012: Unarchive window.
   - Problem: unarchive immediate in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PROD-012. bun test + typecheck green.

@@ -137,3 +137,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Implemented refill4 22 tasks (archive/persist, voice, reaction, thread, chapter, share) — archive undo/affordance/persist/focus/memo/bulk, voice edit/retry/persist/announce/memo/thread, chapter persist/toast/share persist/announce/memo/import, GLOBAL sort. Verified: bun test 69 + typecheck + build.
 
 - 2026-12-10: Research round 6 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-012 — feat(notebook): PROD-012 add unarchive window Verified: bun test + typecheck green.
