@@ -149,9 +149,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PERF-021. bun test + typecheck green.
 
-- [ ] PERF-022: Memo trash prune2.
+- [x] PERF-022: Memo trash prune2.
   - Problem: heavy in performance_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PERF-022. bun test + typecheck green.
