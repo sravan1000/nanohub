@@ -295,3 +295,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat UX-015 — feat(chat): UX-015 thread collapse Verified: bun test + typecheck green.
 
 - 2026-12-10: chat ENG-015 — fix(chat): ENG-015 thread persist Verified: bun test + typecheck green.
+
+- 2026-12-10: chat TEST-015 — test(chat): TEST-015 pin thread Verified: bun test + typecheck green.
