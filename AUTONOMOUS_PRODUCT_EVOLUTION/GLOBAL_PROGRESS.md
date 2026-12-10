@@ -159,3 +159,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat ENG-012 — fix(chat): ENG-012 add reaction guard Verified: bun test + typecheck green.
 
 - 2026-12-10: chat TEST-012 — test(chat): TEST-012 pin unreact Verified: bun test + typecheck green.
+
+- 2026-12-10: chat A11Y-012 — a11y(chat): A11Y-012 unreact announced Verified: bun test + typecheck green.
