@@ -86,9 +86,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-012. bun test + typecheck green.
 
-- [ ] FEAT-013: Chapter calendar.
+- [x] FEAT-013: Chapter calendar.
   - Problem: no calendar in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for FEAT-013. bun test + typecheck green.
