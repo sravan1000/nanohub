@@ -184,9 +184,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-026. bun test + typecheck green.
 
-- [ ] UX-027: Auto chip prune2.
+- [x] UX-027: Auto chip prune2.
   - Problem: chip prune in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-027. bun test + typecheck green.

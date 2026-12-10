@@ -857,3 +857,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat FEAT-027 — feat(chat): FEAT-027 unreact import prune3 Verified: bun test + typecheck green.
 
 - 2026-12-10: summary PROD-027 — feat(summary): PROD-027 auto chapter prune Verified: bun test + typecheck green.
+
+- 2026-12-10: summary UX-027 — feat(summary): UX-027 auto chip prune2 Verified: bun test + typecheck green.
