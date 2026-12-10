@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] FEAT-029: Real chapter segmentation (replaces fake slices)
+  - Problem: Chapters are currently hard-coded slices (lines 673-674); long meetings need navigable segments users can jump to before save.
+  - Solution: Segment on sentence/utterance boundaries with per-chunk headings; keep it local-only.
+  - User impact: Medium. Priority: Medium.
+  - Validation: 2+ heading transcript shows distinct, accurate part titles.
+  - Status: Identified.
+
+- [ ] FEAT-030: Multi-draft history (multiple unsaved listens)
+  - Problem: Single `SUMMARY_DRAFT` key (`keys.ts` line 7) overwrites on each listen; starting a second meeting loses the first unsaved transcript.
+  - Solution: Keep a small draft list with one-tap restore/discard per draft.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Record two short listens; both drafts restorable before any notebook save.
+  - Status: Identified.
+
+- [ ] FEAT-031: Export transcript + summary as .txt/.md
+  - Problem: NoteBook has JSON export but Summary review has no download; only Share (2000-char base64 slice) exists, so the full listen cannot leave the browser as a file.
+  - Solution: Add Download transcript (.txt) + Download summary (.md) in review, keeping local-only promise.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Download from review yields the full transcript and summary files.
+  - Status: Identified.
+
+- [ ] FEAT-032: Speaker-label heuristic (You/Other diarization)
+  - Problem: Copy promises labels (line 646) with no implementation; cheapest v1 is punctuation/turn-based labels users can correct.
+  - Solution: Add local heuristic labeling + editable speaker names in review.
+  - User impact: Medium. Priority: Low.
+  - Validation: Two-speaker sample renders correct alternating labels; names are editable.
+  - Status: Identified.
+
+- [ ] FEAT-033: Undo for Clear + Translate (draft snapshot stack)
+  - Problem: `clear()` lines 409-418 arms for 3s then wipes transcript/summary/title; Translate overwrites silently — neither has an undo, and gamification-free undo is the safe primitive.
+  - Solution: Keep a single-level undo snapshot restored via one button + ⌘Z.
+  - User impact: High. Priority: High.
+  - Validation: Clear or Translate, then Undo restores the prior transcript exactly.
+  - Status: Identified.

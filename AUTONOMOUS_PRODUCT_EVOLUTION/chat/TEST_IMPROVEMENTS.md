@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] TEST-029: Cover `ChatService.regenerateLast` (currently zero tests)
+  - Problem: `ChatService.test.ts` pins CRUD/send/windowing/title/ignore/edit but never calls `regenerateLast:93-127` — the exact method PROD-001 shipped can regress silently.
+  - Solution: tests for success replaces trailing assistant only, `Nothing to regenerate` when no reply, `Session not found`, fallback-on-throw, and history-window context (last user re-prompted, not duplicated).
+  - User impact: Low. Priority: High.
+  - Validation: `bun test` shows regenerate cases and fails if prompt is duplicated.
+  - Status: Identified.
+
+- [ ] TEST-030: Give `LocalStorageChatRepository` its first test file
+  - Problem: No test file covers load/sort/migration/create/rename/delete/clearLegacy/quota; real repo sorts on save (`42`) while `MemoryChatRepo` doesn’t, so ordering bugs are invisible.
+  - Solution: `bun:test` with jsdom-free localStorage stub: legacy migration creates one session + removes legacy key, `saveSessions` sorts by `updatedAt`, corrupt JSON returns `[]` or backup, quota returns `ok:false`, pinned round-trips.
+  - User impact: Low. Priority: High.
+  - Validation: new `LocalStorageChatRepository.test.ts` green; sorting pinned.
+  - Status: Identified.
+
+- [ ] TEST-031: Pin `useChat` contracts (first-send, no-starter, stale-active, clear)
+  - Problem: Hook has no tests; the AGENTS rule "no starter session — first message creates it" lives only in `send:91-96` and can regress via `newChat:49-56` or the `active:31` fallback.
+  - Solution: `renderHook`-style tests (or extracted pure reducers): first send on empty creates exactly one session, `New chat` doesn’t persist until send (after ENG-030), stale `activeId` heals, `clearActive`/`clearAll` are distinct.
+  - User impact: Low. Priority: Medium.
+  - Validation: empty→send yields 1 session; empty→new→no-send yields 0.
+  - Status: Identified.
+
+- [ ] TEST-032: Test `NanoAdapter.askMemory`/`keywordSearch`/`checkStatus` directly
+  - Problem: Only stubs exist (`ChatService.test:63-65` throws); the word-length `w.length>2` filter (drops "AI"), last-note "closest" fabrication, and 3-tier status mismatch have no pins.
+  - Solution: unit tests with stubbed `window.LanguageModel`: `available` → cited answer; `unsupported/unavailable` → keyword fallback with `fallback:true`; empty notebook → honest no-note; short-token query → documented behavior.
+  - User impact: Low. Priority: Medium.
+  - Validation: `NanoAdapter.test.ts` green; fallback text asserted.
+  - Status: Identified.
+
+- [ ] TEST-033: Pin dead-surface guards (memo, `__chatSetInput`, window constants)
+  - Problem: `ChatMessagesList` memo is defeated by per-render closures; `__chatSetInput` is never defined; `6` is hardcoded at `NanoChat:396` vs `ChatService:11`; none fails any suite.
+  - Solution: tests that (a) starter clicks actually set input, (b) the memo receives stable callbacks or is removed with a comment, (c) the long-history hint derives from `CONTEXT_MESSAGE_WINDOW`, and (d) `buildContext` budget tests.
+  - User impact: Low. Priority: Medium.
+  - Validation: removing `__chatSetInput` definition fails a test; constant drift fails a test.
+  - Status: Identified.

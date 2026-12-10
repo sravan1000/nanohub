@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] PERF-029: Live-summary interval recreated on every transcript change — never fires while speaking
+  - Problem: Lines 465-477 depend on `[listening, words, transcript]`, so each interim result tears down and recreates the 8s `setInterval`; continuous speech keeps pushing it out and `liveSummary` stays blank until the user pauses.
+  - Solution: Depend on `[listening, words>=100]` only and read the latest transcript via ref.
+  - User impact: Medium. Priority: High.
+  - Validation: Speak continuously for 10s; live preview updates within ~8s without pausing.
+  - Status: Identified.
+
+- [ ] PERF-030: Draft autosave writes full JSON per pause; <300ms close loses tail
+  - Problem: Lines 240-252 debounce 300ms then `saveDraft({transcript, summary, notesTitle})` writes the entire transcript each pause; closing within 300ms of the last word loses the tail, and quota failures are silent.
+  - Solution: Use `visibilitychange`/`beforeunload` flush + surface quota failure in the review panel.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Type then close within 300ms; tail survives; quota-full shows a visible note.
+  - Status: Identified.
+
+- [ ] PERF-031: New LanguageModel session per summarize chunk (N+1 creates)
+  - Problem: `NanoAdapter.prompt` lines 72-92 creates + destroys a session per call; `SummaryService` chunk loop calls `summarize` N+1 times sequentially, so a 2700-word listen pays 4 session setups.
+  - Solution: Reuse one session for the chunk loop or batch the summarize call.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Summarize a 2700-word transcript; session create count is 1.
+  - Status: Identified.
+
+- [ ] PERF-032: Word count recomputed repeatedly per interim frame
+  - Problem: `words` memo (line 461) + `minutes` memo (462) + `stop()` announce count (line 217) + home conditional (516) each traverse up to 20000 chars per rAF-coalesced frame; `scheduleTranscript` already batches renders but memos rerun per keystroke.
+  - Solution: Centralize one counted value per committed frame; reuse in stop/home/stats.
+  - User impact: Low. Priority: Low.
+  - Validation: Perf trace shows one `countWords` pass per committed transcript frame.
+  - Status: Identified.
+
+- [ ] PERF-033: Unbounded upload vs 20000-char review cap divergence
+  - Problem: Review textarea truncates to 20000 (line 594 `slice(0,20000)`) but upload line 624 appends the full `await f.text()` without cap; a 200k `.txt`/`.srt` blows up draft storage and summarize chunking.
+  - Solution: Cap/confirm uploads at the same 20000 budget (or chunk explicitly) and parse `.srt` timestamps.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Upload a 100k file; transcript is capped or explicitly chunked, draft stays writable.
+  - Status: Identified.

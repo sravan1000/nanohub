@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] TEST-029: No chunk-path coverage for `SummaryService.resolve` (>2000 words)
+  - Problem: `SummaryService.test.ts` covers only short/success/outage/empty; the >2000-word chunk loop, 12000-char middle-omit cap, and joined-fallback path are untested.
+  - Solution: Stub `INanoService` that records calls; assert 2-chunk merge, middle-omit, and joined fallback.
+  - User impact: Low. Priority: High.
+  - Validation: `bun test` includes a 2500-word resolve test with per-chunk success + final merge.
+  - Status: Identified.
+
+- [ ] TEST-030: No `LocalStorageSummaryDraftRepository` round-trip/corrupt tests
+  - Problem: `loadDraft/saveDraft/clearDraft` has zero tests; `loadDraft` returns null on non-string `transcript` and `saveDraft` silently swallows quota errors (both unpinned).
+  - Solution: Add repo tests for round-trip, corrupt JSON, missing transcript, and quota-throw.
+  - User impact: Low. Priority: High.
+  - Validation: New `LocalStorageSummaryDraftRepository.test.ts` covers the four cases.
+  - Status: Identified.
+
+- [ ] TEST-031: No component test for tab-stop, autosave debounce, silence auto-stop
+  - Problem: `NanoSummary` tab-change `stop()`, 300ms draft autosave (lines 240-252), and 5-minute silence auto-stop (line 372) live only in the component; `bun test` cannot catch a hot-mic regression.
+  - Solution: Extract recorder/draft hooks (see ENG-030) and test with fake timers + mock recognizer.
+  - User impact: Low. Priority: High.
+  - Validation: Test asserts mic stops on tab change and draft persists after debounce.
+  - Status: Identified.
+
+- [ ] TEST-032: Dedup/chunk edge pins incomplete; helper suites duplicated
+  - Problem: `summaryHelpers.test.ts` duplicates empty/floor suites (lines 46-54 repeat lines 6-44); `dedupeRepeatedWords` regex `b(\w+)( \1\b)+` single-space case and `chunkTextByWords` 900-boundary/empty path are unasserted.
+  - Solution: Consolidate duplicates; pin dedupe (case, punctuation-adjacent), chunk exact-900, and empty-input paths.
+  - User impact: Low. Priority: Medium.
+  - Validation: Helper suite has one authority per case and all boundary pins green.
+  - Status: Identified.
+
+- [ ] TEST-033: Fallback-reason copy untested in Summary context
+  - Problem: `fallbackReason()` maps every `NanoState` to user copy but has no test; `SummaryService` returns `status` on fallback yet `NanoSummary` fallback-toggle copy (lines 650-660) is unasserted.
+  - Solution: Add `fallbackReason.test.ts` pinning all 7 states; assert Summary fallback toggle shows mapped copy.
+  - User impact: Low. Priority: Medium.
+  - Validation: Each `NanoState` maps to its plain sentence in tests.
+  - Status: Identified.

@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] PROD-029: Undo window covers clear-all, not just single delete
+  - Problem: `NoteBook.tsx` `deleteWithUndo` gives single rows a 5s `restoreEntry` undo, but `handleClearAll` in `useJournal.ts` calls `journalRepo.clearAll()` with only a `confirm()` — a misclick wipes every note with no recovery, and `LocalStorageJournalRepository.clearAll` also drops `META` so seeded flag is lost.
+  - Solution: Snapshot entries before clear-all, restore via the same `restoreEntry`-style path, and surface "cleared N notes — undo" with the same `role=status` pattern used by `undoEntry` in `NoteBook.tsx`.
+  - User impact: High. Priority: High.
+  - Validation: `bun test` green; save 3 notes, clear all, tap undo within 5s, confirm all 3 return via `journalRepo.loadEntries()`.
+  - Status: Identified.
+
+- [ ] PROD-030: Fix bulk "archive selected" that actually un-archives
+  - Problem: `NoteBook.tsx` bulk bar `archive selected` calls `j.restoreEntry(j.entries.find(...))` which re-prepends the entry — the opposite of archiving — while `unarchive all` reaches into `getContainer().journalRepo` from presentation, bypassing `JournalService`.
+  - Solution: Route both through `JournalService.updateEntry(id,{archived:true/false})` + a `useJournal` bulk helper; label them "hide"/"show" in plain UI words and add the archived filter the `archived` field already supports.
+  - User impact: High. Priority: High.
+  - Validation: Select 2 notes, run bulk hide, confirm `archived:true` set and notes disappear from `visible` but remain searchable when un-hidden.
+  - Status: Identified.
+
+- [ ] PROD-031: Stop leaking raw error text into saved summaries
+  - Problem: `useJournal.handleSummarize` catch writes `[Local fallback] ${content.slice(0,180)}... (Nano summarize failed: ${e.message})` as the summary — persisted by `JournalService.createEntry` — exposing dev jargon and a raw exception string in the notes list.
+  - Solution: Persist only the plain slice (the `JournalService.summarizeContent` fallback already does this); keep any failure detail in transient `saveError` UI, never in `entry.summary`.
+  - User impact: Medium. Priority: High.
+  - Validation: Force `nano.summarize` to throw in a `JournalService` test; assert saved `summary` contains no "Nano"/"failed"/exception text.
+  - Status: Identified.
+
+- [ ] PROD-032: askMemory only consults the last 10 notes
+  - Problem: `NanoAdapter.askMemory` builds context from `memories.slice(-10)` yet the home ask surface promises "search your saved notes only" — older notes are silently unanswerable, and keyword fallback scans all entries so behavior diverges by Nano availability.
+  - Solution: Score-and-take top-N (extend `keywordSearch` scoring) or page the context by relevance + recency so answer coverage matches the "all saved notes" promise; disclose when context was truncated in the existing fallback-toggle language.
+  - User impact: High. Priority: Medium.
+  - Validation: Seed 15 notes, ask about #1; assert answer cites it when Nano is mocked unavailable (keyword path) and when Nano is mocked available (scored context).
+  - Status: Identified.
+
+- [ ] PROD-033: clear-all leaves a stale autosaved draft behind
+  - Problem: `LocalStorageJournalRepository.clearAll` removes `ENTRIES` + `META` but not `STORAGE_KEYS.DRAFT`, and `useJournal` rehydrates `content`/`links` from `loadDraft()` on mount — after "clear all sources" the next add box still shows the pre-clear draft.
+  - Solution: Clear `DRAFT` in `clearAll` (via the adapter) and reset `content`/`links` state when entries are cleared.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Type a draft, clear all, reload hook state; assert `loadDraft()==''` and textarea empty.
+  - Status: Identified.

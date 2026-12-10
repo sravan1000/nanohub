@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] UX-029: Mic-blocked recovery copy branches on fragile string includes
+  - Problem: Line 561 branches on `error.toLowerCase().includes('blocked' | 'not in this browser' | 'speech error')`; any new `SpeechRecognition.error` falls to generic copy with wrong steps.
+  - Solution: Carry typed recorder error code into the recovery message instead of substring matching.
+  - User impact: High. Priority: High.
+  - Validation: Block mic, deny permission, and use Firefox each show the correct next step.
+  - Status: Identified.
+
+- [ ] UX-030: No pause affordance; Stop discards restart state
+  - Problem: Record controls only toggle Start/Stop; Stop clears `wantListeningRef` + restart timer + silence timer (lines 206-220) so a brief pause forces a full restart with new `SR` construction.
+  - Solution: Add Pause/Resume that keeps the recognizer instance and accumulator.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Pause mid-sentence, resume, and confirm capture continues.
+  - Status: Identified.
+
+- [ ] UX-031: Saved panel dumps long transcript, no copy-summary action
+  - Problem: `savedSnap` block lines 688-702 scrolls full `content`; actions are Open/Improve only — no Copy summary / Download, though the summary is the save's payload.
+  - Solution: Add Copy summary + Download .txt next to Open/Improve; collapse transcript preview.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Save a 500-word listen, copy the summary from the saved panel.
+  - Status: Identified.
+
+- [ ] UX-032: Draft-restore cue only on home
+  - Problem: Home lines 516-520 show "(draft restored)" when `words>0`, but record/review panels never surface that the transcript came from draft; returning users cannot tell new vs restored capture.
+  - Solution: Surface a one-line restore note + Discard on record/review when `draftRestored`.
+  - User impact: Low. Priority: Medium.
+  - Validation: Reload mid-draft, land on record, restore cue + first CTA are clear.
+  - Status: Identified.
+
+- [ ] UX-033: Home CTA always goes to record, review link is low-salience
+  - Problem: Line 512 `start recording` always `setTab('record')`; the "review them" link for existing `words>0` is a tiny inline button; a user with a draft lands on the wrong surface to finish.
+  - Solution: Primary CTA becomes "review N words" when `words>0`, with record as secondary.
+  - User impact: Medium. Priority: Medium.
+  - Validation: With 300 words restored, home primary action opens review.
+  - Status: Identified.

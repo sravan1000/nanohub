@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] A11Y-029: `aria-live="polite"` on the whole message list re-announces history
+  - Problem: `NanoChat.tsx:368` wraps every row in `aria-live="polite"`; each new bubble re-announces the entire visible thread to screen readers.
+  - Solution: `role="log"` on the list with `aria-live` scoped to the newly-added row (or `aria-live="polite"` on a single status element: "new reply arrived"), keeping the existing `bottomRef` scroll behavior.
+  - User impact: High. Priority: High.
+  - Validation: screen-reader-only new-message announcement; full history not re-read.
+  - Status: Identified.
+
+- [ ] A11Y-030: Composer has no label, only a placeholder
+  - Problem: `NanoChat.tsx:406-414` `<input placeholder=…>` with no `<label>`/`aria-label` (only `aria-describedby="send-hint"` at 397). Placeholders vanish on input and AT users get no persistent name.
+  - Solution: visually-hidden `<label htmlFor>` + keep placeholder as hint (lowercase microcopy per AGENTS), preserve `disabled`/`title` semantics, verify focus ring and `send-hint` text stay in sync.
+  - User impact: High. Priority: High.
+  - Validation: screen reader names the field "message nano chat"; name survives typing.
+  - Status: Identified.
+
+- [ ] A11Y-031: Native `prompt`/`confirm`/`alert` break keyboard and AT flows
+  - Problem: Edit (`425`), delete (`useChat:73`), clear (`useChat:170`, `NanoChat:609`), and voice (`399`) all use blocking natives that trap focus, lack `Escape` handling, and don’t share the `AppHelp` dialog pattern (Escape + overflow lock).
+  - Solution: replace with inline edits and the `AppHelp`-style dialog/compose-sheet for confirms, with `aria-haspopup`/`aria-modal`, focus return, and `minHeight` targets.
+  - User impact: High. Priority: High.
+  - Validation: keyboard-only edit/delete/clear complete with Escape and focus return; no `prompt(/confirm(/alert(` in chat paths.
+  - Status: Identified.
+
+- [ ] A11Y-032: Charts and timestamps lack text equivalents
+  - Problem: `StatsPanel` bars carry only visual `width%` (+ numeric `%` but no role); `NanoChat.tsx:183-187` mixes locale strings inconsistently; `NanoChat.tsx:367` key-points `<strong aria-label="Key points rail">` without a role is ignored by AT.
+  - Solution: `role="img"`/`aria-label` with the percentage + label on bars, one consistent chat timestamp format, and `role="region" aria-label="Key points"` on the rail.
+  - User impact: Medium. Priority: Medium.
+  - Validation: AT reads bar value, date, and rail heading.
+  - Status: Identified.
+
+- [ ] A11Y-033: Heading order, row buttons, and unannounced search results
+  - Problem: Home uses `h1` (`345`), chat-empty uses `h2` (`156`) with no `h1` on `chat`/`chats`/`stats` tabs; per-message 12px `msg-copy` buttons (`190-200`) are hover-adjacent (CSS not inspected — verify visible focus + ≥44px targets); chats search (`464-471`) returns no count/`role="status"`.
+  - Solution: one `h1` per tab surface, visible focus + 44px targets for actions (no hover-only reveals), and `role="status"` ("3 chats found") + keep the existing jump snippet.
+  - User impact: Medium. Priority: Medium.
+  - Validation: keyboard tab-order audit; search announces count; CSS confirms targets.
+  - Status: Identified.

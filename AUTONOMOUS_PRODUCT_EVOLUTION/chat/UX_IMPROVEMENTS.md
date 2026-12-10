@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] UX-029: Replace blocking `prompt()` edit-last with an inline edit
+  - Problem: `NanoChat.tsx:418-433` uses `prompt('Edit last message:', …)` — native, unstyled, blocks the thread, and on cancel/empty does nothing visible. The service (`ChatService.editLastUserAndResend`) already supports truncation+resend.
+  - Solution: inline edit field on the last user bubble (Enter save / Esc cancel, mirroring the session-rename pattern at `NanoChat.tsx:505-523`), wired to `c.editLastUser`, reusing existing chat input chrome.
+  - User impact: Medium. Priority: High.
+  - Validation: edit-save changes history tail; Esc cancels without resend; no `prompt(` remains in chat presentation.
+  - Status: Identified.
+
+- [ ] UX-030: Voice input uses emoji + `alert` jargon, picks Chrome only
+  - Problem: `NanoChat.tsx:399` renders `🎤` (AGENTS: no emoji as icons) and `alert('Mic not supported — try Chrome')` — Chrome-only copy violates user-perspective/plain-copy; recognition has no stop, no interim feedback, and overwrites `c.setInput` wholesale.
+  - Solution: lucide icon (mic/stop) with `aria-label`, plain-language states (`voice input isn’t available here` / recording… / tap to stop), append-or-replace that preserves typed text, and move SpeechRecognition behind an adapter/port per domain purity.
+  - User impact: Medium. Priority: Medium.
+  - Validation: without SpeechRecognition → inline note, no `alert(`; during listen → visible recording state + stop.
+  - Status: Identified.
+
+- [ ] UX-031: Switching chats silently discards the typed draft
+  - Problem: `useChat.ts:58-61` `selectSession` does `setInput('')`, so typing in chat A then opening chat B loses A’s draft. AGENTS keeps sessions long-lived; losing drafts punishes the multi-session model.
+  - Solution: per-session draft map (in `useChat` state, optionally persisted like density) restored on `selectSession`; `newChat`/`send` clear only the affected draft.
+  - User impact: Medium. Priority: Medium.
+  - Validation: type, switch, switch back → draft intact; sending clears only that session’s draft.
+  - Status: Identified.
+
+- [ ] UX-032: Export/Print/Thread are scattered and Print prints the whole hub
+  - Problem: Export MD (`563-582`), `window.print()` (`583`, prints hub+rail+composer), and Thread TXT (`584`, loses role markers vs Export’s `**You:**/**Nano:**`) live as three look-alike buttons inside each session row; Thread blob is never revoked (URL leak).
+  - Solution: one "share/export" menu per session with three honestly-labelled actions (markdown / plain text with roles / print view), scoped print stylesheet that prints only the thread, and `revokeObjectURL` on all downloads.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Print preview shows only the chosen thread; all blobs revoked; Thread keeps roles.
+  - Status: Identified.
+
+- [ ] UX-033: "Key points" rail can never appear and truncates to 140 chars
+  - Problem: `Chat.ts:6 pinned?` exists but no service/hook ever sets it; `NanoChat.tsx:367` computes `pinned` via `useMemo` inside JSX (hook called conditionally — rules violation) and renders `content.slice(0,140)` with no expand. Dead surface that reads broken to readers.
+  - Solution: add `ChatService.toggleMessagePinned(id, msgId)`, a pin/unpin action on assistant bubbles mirroring copy/save, lift `pinned` `useMemo` to component scope, and show full text with ellipsis + expand.
+  - User impact: Medium. Priority: Medium.
+  - Validation: pin → rail appears in chat tab; unpin → removed; `bun test` covers toggle.
+  - Status: Identified.

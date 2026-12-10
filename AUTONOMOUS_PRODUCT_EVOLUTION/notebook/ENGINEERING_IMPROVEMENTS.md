@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] ENG-029: Presentation bypasses the service for unarchive-all
+  - Problem: `NoteBook.tsx` `unarchive all` handler calls `getContainer().journalRepo.loadEntries/saveEntries` directly and then `j.setEntries(...)` — violates hexagonal layering (presentation → service) and skips `StorageResult` error handling.
+  - Solution: Add `JournalService.setArchivedMany(ids, archived)` + a `useJournal` hook, and make the UI call only that.
+  - User impact: Low. Priority: High.
+  - Validation: Grep shows zero `journalRepo` references in `NoteBook.tsx`; storage-failure test surfaces `.alert.error`.
+  - Status: Identified.
+
+- [ ] ENG-030: Two divergent title fallbacks can disagree
+  - Problem: `JournalEntry.toJournalEntry` and `LocalStorageJournalRepository.addEntry` duplicate `title: input.title?.trim() || \`Note ${date}\`` raw-date fallbacks, while `useJournal.handleSave`/`deriveAutoTitle` strips dates — two sources of truth for one invariant.
+  - Solution: Centralize entry construction in `toJournalEntry` (called by the repo) and delete the duplicated literal.
+  - User impact: Low. Priority: High.
+  - Validation: `grep -rn "Note \${" src` returns exactly one site; existing `deriveAutoTitle` tests still pass.
+  - Status: Identified.
+
+- [ ] ENG-031: Dead `handleSaveForce` + unused stat fields invite wrong reuse
+  - Problem: `useJournal.handleSaveForce` only delegates to `handleSave`; `JournalEntry` carries `history`/`collection`/`mood` and `JournalService.filterEntries`/`computeStats` still read `mood`/content-only words that no notebook UI sets — dead surface area future writers will cargo-cult.
+  - Solution: Remove `handleSaveForce` and either wire or explicitly document `history`/`collection`/`mood` as reserved; add a test pinning `computeStats` word-count semantics.
+  - User impact: Low. Priority: Medium.
+  - Validation: `grep -rn handleSaveForce src` zero hits; `JournalService.test.ts` asserts words ignore links/summary.
+  - Status: Identified.
+
+- [ ] ENG-032: `updateNote` resummarizes against stale links
+  - Problem: `useJournal.updateNote` builds summary context from `current.links`, but the detail editor exposes no links field (`draft`/`draftTitle` only), so "Save + new summary" silently re-summarizes old links even after the user expected link changes — and link edits are impossible from detail.
+  - Solution: Either expose editable links in detail (mirroring `allUrlsInText` on change) or include `updatedAt` + `history` push on every `updateNote` so the summary change is traceable.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Edit detail note, run Save+new summary; assert `repo` entry has new `updatedAt` and summary computed from current stored links (pinned by test).
+  - Status: Identified.
+
+- [ ] ENG-033: `allUrlsInText` double-normalizes `www.`
+  - Problem: `JournalEntry.allUrlsInText` chains `.replace(/^www\./i,'https://www.').replace(/^www\./,'https://www.')` — the second replace is dead but signals confusion about case handling, and `stripTrailingPunct` then runs twice.
+  - Solution: Single case-insensitive normalization pass; add a test for uppercase `WWW.example.com` and trailing `?`/`#` handling.
+  - User impact: Low. Priority: Medium.
+  - Validation: `allUrlsInText('WWW.EXAMPLE.COM and https://a.com,')` returns `['https://WWW.EXAMPLE.COM'→hostname 'example.com'…]` pinned in `JournalHelpers.test.ts`.
+  - Status: Identified.

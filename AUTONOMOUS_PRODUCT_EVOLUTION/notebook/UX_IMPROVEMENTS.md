@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] UX-029: "jump to it" duplicate banner filters by title prefix and can land on the wrong note
+  - Problem: `useJournal.dupWarning` + `NoteBook.tsx` `dupWarning` banner calls `j.setFilter(j.dupWarning.title.slice(0,12))` — a 12-char title prefix can match several notes, and `filterEntries` searches title/content/summary/links so it may miss the exact duplicate.
+  - Solution: Jump by id (`setSelectedId` + `openNote(dup.id)` into the detail view) instead of fuzzy filter text.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Save a note, re-save identical content, click "jump to it"; assert detail view opens on the original id.
+  - Status: Identified.
+
+- [ ] UX-030: Detail pager wraps silently and strands the reader at list ends
+  - Problem: `NoteBook.tsx` detail `← prev` / `next →` compute from `j.entries.map(x=>x.id)` with `(idx±1+len)%len`, so pressing prev on the newest note jumps to the oldest with no cue; order also ignores the current `visible` filter.
+  - Solution: Page within `visible` (filter-aware), disable at ends, and show "3 of 12" position text.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Filter to 3 notes, open middle, step prev/next to ends; assert disabled states and correct position label.
+  - Status: Identified.
+
+- [ ] UX-031: Two-tap Clear steals focus via direct DOM mutation
+  - Problem: `NoteBook.tsx` add-tab Clear uses `document.querySelector('[data-clear-btn]')` + `setAttribute('data-clear-armed')` + `textContent` rewrite on a timer — breaks React ownership, loses focus/caret, and the aria state is invisible to assistive tech.
+  - Solution: Keep an `armed` state in component state with an `aria-live` polite "tap again to clear" message and a proper cancel path.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Keyboard-only: focus Clear, Enter (arms, announcement appears), Enter (clears), Esc/blur cancels — no `textContent` mutation in code.
+  - Status: Identified.
+
+- [ ] UX-032: Copy-summary gives no confirmation the copy worked
+  - Problem: `NoteBook.tsx` detail "copy summary" calls `navigator.clipboard.writeText(...).catch(()=>{})` and shows nothing on success or failure (denied permission, non-secure context).
+  - Solution: Reuse the `role=status` flash pattern (`updateFlash`) with "copied" / "couldn't copy — select it manually" outcomes.
+  - User impact: Low. Priority: Medium.
+  - Validation: With clipboard denied (mock), assert a visible status message instead of silence.
+  - Status: Identified.
+
+- [ ] UX-033: Search hit shows title/summary marks but never the content match location distinctly
+  - Problem: `NoteBook.tsx` rows render `highlight(title|summary|content)` plus a separate `findSnippet` line, but `findSnippet` re-joins content+summary+title+links as one blob and highlights only the first occurrence, so multi-field or multi-occurrence matches look like one hit.
+  - Solution: Highlight every occurrence in `highlight()` (split loop) and make `findSnippet` prefer the field with the most hits, labeling which field matched.
+  - User impact: Medium. Priority: Low.
+  - Validation: Filter query appearing 3× in one note; assert 3 `<mark>` nodes in that row.
+  - Status: Identified.

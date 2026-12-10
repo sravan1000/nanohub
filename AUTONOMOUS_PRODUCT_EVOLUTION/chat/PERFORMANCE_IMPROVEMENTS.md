@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] PERF-029: One keystroke re-renders every bubble
+  - Problem: `input` lives in `useChat` so every keystroke re-renders `NanoChat` → `ChatMessagesList:138-218`; memo is defeated because `onCopy/onSave/onRegen:376-378` are fresh closures each render; `totalMessages`/`longest:272-273` rescan all sessions per keystroke.
+  - Solution: stabilize callbacks with `useCallback`, memoize totals, and scope composer input state so typing doesn’t re-render the list (split composer from list or debounce heavy sections).
+  - User impact: Medium. Priority: High.
+  - Validation: keystroke render counter shows list idle; `bun test` typecheck still green.
+  - Status: Identified.
+
+- [ ] PERF-030: No virtualization — long chats mount every row with motion
+  - Problem: `messages.map:171-207` renders all rows with per-row `motion.div` (`y:4` mount anims on session switch); timestamps allocate `new Date` per row per render; `Key points` filter scans all messages per render (after hook fix).
+  - Solution: windowing/virtual list for long histories (render last N + "show earlier"), `windowing` already exists for prompts (`CONTEXT_MESSAGE_WINDOW`) but not for DOM — mirror it for paint.
+  - User impact: Medium. Priority: Medium.
+  - Validation: 500-message chat mounts ≤ ~50 rows; session switch has no full-list animation.
+  - Status: Identified.
+
+- [ ] PERF-031: Redundant parses and whole-store writes on every turn
+  - Problem: Init parses twice (`useChat:7-15`), `createSession→save→load` thrice, `send` reloads notebook + sessions; `saveSessions` re-stringifies all sessions per message (`LocalStorageChatRepository:42-43`) — O(sessions × messages) per turn.
+  - Solution: single load per operation, pass the already-built `updated` session through instead of `loadSessions()` after `send`/`edit`/`regen`, and sync `Reply…`/`createEntry` paths in chat to the same pattern.
+  - User impact: Medium. Priority: Medium.
+  - Validation: count `loadSessions`/`saveSessions` calls per send in a probe; show reduction.
+  - Status: Identified.
+
+- [ ] PERF-032: Two Nano hops + uncached availability per send
+  - Problem: `NanoAdapter.prompt:72-92` creates a fresh `LanguageModel` session per call; `useChat.send:104` calls `checkStatus()` again after every fallback, and `checkStatus` re-checks 3 APIs. Session creation is the visible latency on-device.
+  - Solution: cache `checkStatus` for the tab session (invalidate on state change), reuse/destroy sessions per adapter contract, and fold the fallback-reason lookup into the same check.
+  - User impact: Medium. Priority: Medium.
+  - Validation: send records one `checkStatus`; fallback reason still shown.
+  - Status: Identified.
+
+- [ ] PERF-033: No timeout, no stream progress, no prompt budget
+  - Problem: `prompt` consumes `promptStreaming` into a single string so the UI shows `Thinking on-device…` until done; hangs never time out; `buildContext:135` has no total-char cap (8 notes × ~240 chars + links unbounded).
+  - Solution: stream chunks into the bubble progressively (keep `loading` honest), add timeout + cancel (coordinated with FEAT-032 stop), and enforce a total-context budget with the existing `CONTEXT SCOPE` line.
+  - User impact: High. Priority: Medium.
+  - Validation: tokens appear incrementally; hung prompt times out to fallback; oversize notebook still bounded.
+  - Status: Identified.

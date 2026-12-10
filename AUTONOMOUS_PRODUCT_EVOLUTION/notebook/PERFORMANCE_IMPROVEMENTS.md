@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] PERF-029: `findSnippet` + `highlight` run per-row per-keystroke
+  - Problem: `NoteBook.tsx` calls `findSnippet(e, filter)` for every `displayNotes` row on every render (plus 2–3 `highlight()` calls each doing `toLowerCase()` over title/summary/content), while `filtered` itself is memoized — the per-row work is not.
+  - Solution: Memoize the snippet/highlight render per `(entry.id, filter)` (e.g. `useMemo` map keyed by id) and skip snippet computation when filter is empty.
+  - User impact: Medium. Priority: High.
+  - Validation: Type in search over 500 seeded notes; React profiler shows row re-renders limited to affected rows only.
+  - Status: Identified.
+
+- [ ] PERF-030: Unbounded `hostnameCache` Map in `NoteBook.tsx`
+  - Problem: Module-level `hostnameCache` grows forever across all URLs ever rendered/exported — a long-lived tab importing large backups leaks entries for URLs never seen again.
+  - Solution: Bound it (e.g. LRU of Example 500) or derive hostname inside `JournalService`/`deriveAutoTitle` and reuse instead of a presentation cache.
+  - User impact: Low. Priority: Medium.
+  - Validation: Render 5k distinct URLs; cache size capped and no `hostnameOf` recomputation for repeated hosts.
+  - Status: Identified.
+
+- [ ] PERF-031: Detected-links word-count regex runs on every render
+  - Problem: `NoteBook.tsx` add-tab IIFE rebuilds an escaped `RegExp` per URL + strips `www.`/URL patterns on every keystroke (before the 120ms `setLinks` debounce settles), over the full textarea text.
+  - Solution: Extract `countWordsWithoutLinks(content, links)` into `JournalEntry.ts`, memoize on `(content, links)`, and debounce the count with the same timer as link detection.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Paste 10KB text with 50 URLs; typing latency stays within frame budget in profiler.
+  - Status: Identified.
+
+- [ ] PERF-032: Full-collection export string built on the render path
+  - Problem: `useJournal.handleExport` markdown path does `entries.map(...join('\n'))` synchronously over all entries with `JSON.stringify(entries)` for JSON — for large notebooks this blocks the UI thread on click with no yield or feedback.
+  - Solution: Chunk the digest build (yield per 200 entries) or defer with `requestAnimationFrame`, and show a transient "preparing…" state consistent with `savedFlash`.
+  - User impact: Low. Priority: Low.
+  - Validation: Export 5k notes; main-thread long-task count drops vs current.
+  - Status: Identified.
+
+- [ ] PERF-033: Ask path re-filters and re-strings the corpus on every keystroke
+  - Problem: Home ask + notes filter both lower-case and substring-scan every entry per keystroke (`JournalService.filterEntries`, `keywordSearch` re-join per word), while the ask input is un-debounced and `handleAsk` re-scans on each Enter/press.
+  - Solution: Precompute a single lowercase index string per entry in `JournalService` and debounce the ask input (matching the 150ms `debouncedFilter` pattern).
+  - User impact: Medium. Priority: Low.
+  - Validation: Type a 6-char query over 2k notes; no per-keystroke full-corpus string builds (profiler) and same results as before.
+  - Status: Identified.

@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] A11Y-029: Error alert is visual-only, no live region
+  - Problem: Record-tab error block lines 557-564 is a plain div; mic-blocked/unsupported messages never announce to screen readers, unlike the `sr-only role=status` announce line 491.
+  - Solution: Add `role="alert"` (or polite live) to the error block.
+  - User impact: Medium. Priority: High.
+  - Validation: Block mic with screen reader; error is announced once.
+  - Status: Identified.
+
+- [ ] A11Y-030: `role="timer"` + live word count causes screen-reader spam
+  - Problem: Pill line 537 `role="timer"` embeds `${words}w` which changes on every interim result while listening; SRs re-announce the count continuously.
+  - Solution: Keep live word count `aria-hidden` or move updates to the existing `announce` status only on stop.
+  - User impact: Medium. Priority: High.
+  - Validation: Listen with SR on; no per-word announcements, final count announced at stop.
+  - Status: Identified.
+
+- [ ] A11Y-031: Tab panels lack `aria-controls`; arrow keys auto-switch
+  - Problem: `AppTabs.tsx` tab buttons have `id=${storageId}-tab-${id}` but `NanoSummary` panels use only `aria-labelledby` with no `aria-controls`; `onKeyDown` lines 42-51 switches tabs on focus (no manual activation), which can strand SR users.
+  - Solution: Pair every `role=tab` with its `role=tabpanel` via `aria-controls`, and use manual activation for arrows.
+  - User impact: Medium. Priority: Medium.
+  - Validation: AT audit shows tab↔panel pairing; arrow moves focus without committing until Enter/Space.
+  - Status: Identified.
+
+- [ ] A11Y-032: Template chips use `aria-pressed` as one-shot actions
+  - Problem: Chips lines 552-556 are `button.g-chip[aria-pressed]` that silently set title + template; pressed state persists after the title is edited, so the control asserts a format the user may have left.
+  - Solution: Use a radio group for format + separate title input, with `aria-describedby` for the side effect.
+  - User impact: Low. Priority: Medium.
+  - Validation: Chip selection is a radio with a clear label; editing title does not break pressed semantics.
+  - Status: Identified.
+
+- [ ] A11Y-033: Review transcript textarea unlabeled
+  - Problem: Record textarea is labelled ("hearing you — live", line 566) but the review textarea lines 592-598 has no `label`/`aria-label`/`id` — placeholder only; AT users hear an unnamed edit field.
+  - Solution: Add `label htmlFor` + `id` mirroring the record panel.
+  - User impact: Medium. Priority: High.
+  - Validation: Review textarea announces "Transcript" in AT; placeholder remains as hint only.
+  - Status: Identified.

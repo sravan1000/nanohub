@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] A11Y-029: Dangling `aria-describedby="bulk-hint"`
+  - Problem: Every bulk checkbox in `NoteBook.tsx` sets `aria-describedby="bulk-hint"` but no element with `id="bulk-hint"` exists anywhere, so screen readers announce a missing description for all rows.
+  - Solution: Add the hint paragraph ("select notes to star or hide in bulk") with that id near the bulk bar, or remove the attribute.
+  - User impact: Medium. Priority: High.
+  - Validation: Screen-reader / axe check: zero dangling `describedby` ids on `notes` tab.
+  - Status: Identified.
+
+- [ ] A11Y-030: Stats bars have no text alternative for the trend
+  - Problem: `StatsPanel` bars render `bar-fill` widths + a percent label, but the visual proportion (the actual signal) is not exposed as `role="img"`/`aria-label` — counts-only summary lives in `NoteBook.tsx` stats (`avg len` bar divides by 2 with no explanation).
+  - Solution: Give each bar row `role="img"` + `aria-label="links: 40 percent of notes"` and label the `avg len` bar honestly ("average note length").
+  - User impact: Medium. Priority: Medium.
+  - Validation: Axe + voiceover pass on `stats` tab without loss of bar meaning.
+  - Status: Identified.
+
+- [ ] A11Y-031: Detail prev/next and "open" buttons lack accessible names
+  - Problem: `NoteBook.tsx` detail pager buttons render bare `← prev` / `next →` text and row "open" link uses link-style `aria-label="Open ${title}"` with `minHeight:0;padding:0` — low target size and inconsistent naming vs the `← all saved` back control.
+  - Solution: Add `aria-label`s ("previous note"/"next note"), minimum 32px targets, and consistent "back to saved notes" naming.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Keyboard + screen-reader walkthrough of detail pager announces position and destination.
+  - Status: Identified.
+
+- [ ] A11Y-032: `Escape` closes detail but does not return focus
+  - Problem: `NoteBook.tsx` registers `Escape → setSelectedId(null)` but, unlike the open path (`detailHeadingRef.current?.focus()`), it never moves focus back to the originating row/"open" button, stranding keyboard users at the top.
+  - Solution: Track the opener ref and `focus()` it on close (both `← all saved` and `Escape`).
+  - User impact: Medium. Priority: Medium.
+  - Validation: Open note via keyboard, press `Escape`, assert `document.activeElement` is the "open" button for that title.
+  - Status: Identified.
+
+- [ ] A11Y-033: Ask chips and add-tab links announce no pending state
+  - Problem: Home ask chips (`what links did I save?` etc.) fire `handleAsk` with only the Search button showing `asking` state, and add-tab "link kept" chips are `saved-flash` spans with no `aria-live` — screen-reader users get no acknowledgement that a search/summary started.
+  - Solution: Move `asking`/`summarizing` status to an `aria-live=polite` region covering chips, and announce link-detection once per batch.
+  - User impact: Low. Priority: Low.
+  - Validation: With screen reader, activate a chip; assert "Searching…" is announced before the answer arrives.
+  - Status: Identified.

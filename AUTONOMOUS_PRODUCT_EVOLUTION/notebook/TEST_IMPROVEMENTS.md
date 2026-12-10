@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] TEST-029: No hook tests for draft autosave/restore or save-error routing
+  - Problem: `useJournal` draft restore (`loadDraft` → `initialDraft` ref), 300ms autosave effect, and the `saveError → setTab('add')` jump in `NoteBook.tsx` have zero tests — the exact regression class this project already burned on (silent save failures).
+  - Solution: Add `src/application/hooks/__tests__/useJournal.test.ts` with an in-memory repo: type → autosave fires; reload → draft restored; `saveEntries` failure → `saveError` set.
+  - User impact: Medium. Priority: High.
+  - Validation: `bun test` covers all three cases; break the draft effect and watch a test fail.
+  - Status: Identified.
+
+- [ ] TEST-030: No adapter tests for migration, import dedupe, or export round-trip
+  - Problem: `migrateLinks` (legacy `link` field), `handleImport` id/title|content|links dedupe, and `handleExport` JSON/MD builders in `useJournal`/`LocalStorageJournalRepository` are untested — corrupt import data (`raw` without `id`/`createdAt`) can inject malformed entries.
+  - Solution: Add `LocalStorageJournalRepository.test.ts` (legacy link migration, `safeParse` fallback) + `useJournal` import tests (id collision, content dup skip, malformed rows skipped).
+  - User impact: Medium. Priority: High.
+  - Validation: Legacy payload `[{link:'https://a.com',content:'x'}]` loads as `links:['https://a.com']`; double-import adds 0 the second time.
+  - Status: Identified.
+
+- [ ] TEST-031: `keywordSearch` fallback has no test coverage
+  - Problem: `NanoAdapter.keywordSearch` scoring (words len>2, content+links join, best-match vs closest-note paths) and the `askMemory` status branch (only `unsupported`/`unavailable` fall back) are untested, yet this is the main path in headless CI and non-Nano browsers.
+  - Solution: Add `NanoAdapter.test.ts` for scoring order, no-match closest-note, and every `NanoStatus.state` branch including `error`/`checking`.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Mock `checkStatus` per state; assert `fallback:true` return shapes and cited title/date.
+  - Status: Identified.
+
+- [ ] TEST-032: `restoreEntry` id-collision and storage-failure paths untested
+  - Problem: `useJournal.restoreEntry` silently returns `{ok:true}` when the id already exists and sets `saveError` on persist failure — the undo window in `NoteBook.tsx` (`deleteWithUndo`/`applyUndo`) depends on both behaviors with no test.
+  - Solution: Test duplicate-id restore no-op, failed-restore `saveError`, and single-entry undo→restore round-trip via `JournalService`.
+  - User impact: Low. Priority: Medium.
+  - Validation: New tests fail if `restoreEntry` is changed to force-insert duplicates.
+  - Status: Identified.
+
+- [ ] TEST-033: Export filename/date and markdown escaping untested
+  - Problem: `handleExport` builds `notebook-YYYY-MM-DD.json/.md` from `entries.map` with raw title/link interpolation — titles with newlines or `##` break the digest, and the Firefox attach-to-DOM fix (ENG-002) has no regression pin.
+  - Solution: Extract a pure `buildMarkdownDigest(entries)` (domain or helper) and test escaping + filename date; assert the anchor append/click/revoke sequence via DOM mock.
+  - User impact: Low. Priority: Low.
+  - Validation: Entry titled `# Evil\ntitle` produces a single-line `##` heading; JSON export parses back to identical entries.
+  - Status: Identified.

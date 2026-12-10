@@ -209,3 +209,10 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
   - Status: Identified.
+
+- [ ] GLOBAL-033: Presentation-port purity + fallback copy is a three-app sweep: notebook unarchive bypass, chat browser APIs in NanoChat, summary localStorage in NanoSummary, plus raw Nano jargon and stats bars without text alternatives in all three.
+  - Problem: notebook ENG-029, chat ENG-029, summary ENG-029 all bypass ports from presentation; notebook PROD-031, chat ENG-033, summary TEST-033 all leak adapter/Nano jargon into user copy; notebook A11Y-030 and chat A11Y-032 both ship stats bars with no role/aria text.
+  - Solution: one sweep that routes every presentation browser-API call through ports, maps every adapter message through fallbackReason-style user sentences, and adds role=img/aria-label to every bar; each per-app task (notebook/chat/summary *-029-033) stays the implementation carrier, this GLOBAL entry only tracks the shared sweep.
+  - User impact: Medium. Priority: High.
+  - Validation: grep shows zero localStorage/navigator/SpeechRecognition/prompt/alert/confirm/window.print in NoteBook/NanoChat/NanoSummary except via ports, and axe passes on all three stats tabs.
+  - Status: Identified.

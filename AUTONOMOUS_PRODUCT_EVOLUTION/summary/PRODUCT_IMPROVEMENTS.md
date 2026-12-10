@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] PROD-029: Fake fixed-slice chapters mislead users
+  - Problem: `src/presentation/apps/NanoSummary.tsx` review tab lines 673-674 shows `transcript.slice(0,200)` / `slice(1000,1200)` as "Part 1/2" plus "chapters ready — 2 parts" for any >2000 chars; no segmentation exists.
+  - Solution: Replace with sentence-boundary chunking or remove chapters until real segmentation exists; never claim ready parts.
+  - User impact: High. Priority: High.
+  - Validation: Paste a 2001-char meeting transcript; chapters reflect actual content or are absent.
+  - Status: Identified.
+
+- [ ] PROD-030: Speakers promise with no labeling
+  - Problem: Line 646 says "Speakers: You / Other — auto-labeled from transcript" but transcript is raw `finalAccumRef` concatenation; no diarization code exists.
+  - Solution: Implement cheap turn heuristic or change copy to not promise auto-labels.
+  - User impact: Medium. Priority: High.
+  - Validation: Record a 2-speaker passage; labels appear or copy no longer claims them.
+  - Status: Identified.
+
+- [ ] PROD-031: Translate destructively overwrites dictation
+  - Problem: Line 600 replaces `transcript` via `summaryService.resolve('Translate to English: '+...)` with no backup; draft autosave persists the overwrite within 300ms.
+  - Solution: Keep original + translated side-by-side or add single-level undo before overwrite.
+  - User impact: High. Priority: High.
+  - Validation: Translate a transcript, then restore original in one click.
+  - Status: Identified.
+
+- [ ] PROD-032: Share link is write-only (no load path)
+  - Problem: Line 683 writes `btoa(unescape(encodeURIComponent(transcript.slice(0,2000))))` to `nano-hub:summary:share` + clipboard; nothing reads that key on load, so reload/deep-link restores nothing and truncates to 2000 chars silently.
+  - Solution: Add a hash/deep-link reader that restores the shared slice or remove the button.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Share, reload via the link, transcript restores.
+  - Status: Identified.
+
+- [ ] PROD-033: Template chips couple title + template, no free reset
+  - Problem: Chips lines 552-556 set `notesTitle` + `template` (standup/idea/1:1) but no chip returns to `free`; `makeSummary` lines 268 only prefixes those three; user cannot clear format without clearing title.
+  - Solution: Add a `free` chip and decouple title from format selection.
+  - User impact: Low. Priority: Medium.
+  - Validation: Pick standup then free; prefix disappears, title independently editable.
+  - Status: Identified.

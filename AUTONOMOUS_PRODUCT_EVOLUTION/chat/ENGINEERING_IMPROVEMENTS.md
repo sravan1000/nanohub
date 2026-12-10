@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] ENG-029: Move all browser APIs out of chat presentation behind ports/adapters
+  - Problem: `NanoChat.tsx` directly uses `localStorage` density (`231-243`), `HANDOFF_KEY` storage events (`248-268`), `navigator.clipboard` (`284,435`), `webkitSpeechRecognition`+`alert`+`prompt` (`399,425`), `URL.createObjectURL` (`571-578`), `window.print` (`583`), `confirm` (via `useChat:73,170`), and `window.innerWidth` (`412`). AGENTS: `NanoAdapter` is the only browser-API caller; `domain/` imports nothing; direct `window` from presentation violates purity and degree-hiding.
+  - Solution: ports for clipboard, speech, print/share, handoff, and composer-focus; register keys (`nano-hub:chat:density`) in `keys.ts`; sync `AGENTS.md`+`CLAUDE.md` in the same commit after the move.
+  - User impact: Medium. Priority: High.
+  - Validation: `grep -n localStorage|navigator|SpeechRecognition|prompt\\(|alert\\(|confirm\\(|window.print` in `src/presentation/apps/NanoChat.tsx` is empty except via ports; `bun test && typecheck` green.
+  - Status: Identified.
+
+- [ ] ENG-030: Unify session targeting so a send can’t land in the wrong thread
+  - Problem: `useChat.send:98-99` reloads sessions and force-selects the sent session after `await`; `active:31` falls back to `sessions[0]` without fixing `activeId` when it’s stale; `sortedSessions:271` depends on `activeId` it never uses — three sources of truth for "current thread."
+  - Solution: capture `targetId` at send start, ignore results if `activeId` changed (or surface "still in chat X"), make `active` derived purely from `activeId` with an explicit stale-id heal, and depend the memo on what it sorts.
+  - User impact: Medium. Priority: High.
+  - Validation: switching mid-send doesn’t yank; stale `activeId` heals once; memo deps minimal.
+  - Status: Identified.
+
+- [ ] ENG-031: Restore layering — clear/edit/regenerate must go through `ChatService` with one toggle contract
+  - Problem: `useChat.clearActive:172-177` reaches past the service into `chatRepo` and hand-builds the cleared session; `ChatService.clearAll` exists but no `clearSession`; `editLastUser:117-139` has an `as any` opts try + retry-without-opts ("fallback to older signature") double path; `regenerate:150` drops `withNotebook` (server signature lacks `opts` at `ChatService:93` and always injects notebook), unlike `send`.
+  - Solution: add `ChatService.clearSession(id)`, thread `ignoreNotebook` through `regenerateLast`/`editLastUserAndResend` consistently, delete the retry branch, and keep hooks on services only.
+  - User impact: Low. Priority: High.
+  - Validation: `grep chatRepo\\.saveSessions` empty in hooks; `regenerate` honors toggle off (no NOTEBOOK in prompt); no `as any` on edit path.
+  - Status: Identified.
+
+- [ ] ENG-032: Harden chat persistence — corrupt JSON, quota, and double parses
+  - Problem: `LocalStorageChatRepository.safeParse→[]` (`6-9`) silently wipes all chats on one bad byte; `saveSessions` stringifies every session per message; `createSession:57-60` loads+saves while `useChat` then `loadSessions` again (3 parses per new chat); `sendInSession:54-55` throws after generation when quota fails, losing the reply.
+  - Solution: keep a versioned backup, distinguish `corrupt/quota/empty` in `ChatStorageResult`, surface quota as inline `.alert.error` with retry (never fabricate success), and funnel `createSession→sessions+active` through one write.
+  - User impact: High. Priority: High.
+  - Validation: corrupt bytes → prior backup restored + visible note; quota-full → inline error, no false check; init does one parse.
+  - Status: Identified.
+
+- [ ] ENG-033: One grounding path: chat ignores `askMemory` and leaks adapter jargon
+  - Problem: `ChatService` uses `nano.prompt(buildContext)` while `NanoAdapter.askMemory:112-132` (notes-only + cite + `keywordSearch` fallback) is reachable only via `JournalService.askMemory` (Notebook home). `checkStatus:50` messages (`chrome://flags… Gemini Nano enabled`) must never reach faces, yet `prompt:56-69` throws raw `No Nano session API…` surfaced via `useChat.error` → `.alert.error` verbatim.
+  - Solution: extract grounding/fallback into the service (or call `askMemory` for chat turns), map all raw `NanoAdapter` messages through `fallbackReason.ts`-style user sentences, and document why chat ≠ notebook-home with a comment.
+  - User impact: Medium. Priority: Medium.
+  - Validation: no `chrome://flags`, `Session not found`, or `Save failed` reaches the composer; chat fallback cites notes or says no match.
+  - Status: Identified.

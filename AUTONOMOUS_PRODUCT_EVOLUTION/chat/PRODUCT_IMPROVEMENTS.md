@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] PROD-029: Retire or wire the dead "starter" prompts on chat-empty
+  - Problem: `NanoChat.tsx:159-167` starters call `(window as any).__chatSetInput?.(...)` but nothing in the repo assigns `__chatSetInput`, so the three starters are silent no-ops; via `?.` they fail silently.
+  - Solution: assign the input setter on mount (or better, call `c.setInput(...)` + `setTab('chat')`) and add a regression check that each starter inserts its prompt; keep copy user-perspective and human.
+  - User impact: Medium. Priority: High.
+  - Validation: click each starter → input contains prompt; `grep __chatSetInput` finds a definition.
+  - Status: Identified.
+
+- [ ] PROD-030: "New chat" violates the no-starter-session rule and "send" steals focus across sessions
+  - Problem: `useChat.ts:49-56` (`c.newChat()` via `NanoChat.handleNewChat`) persists an empty session on click, contradicting AGENTS "no starter session — first message creates it" (only `send` at 91-96 honors it). Also `send:98-99` force-sets `activeId=session.id` after `await`, so switching chats while a send is in flight yanks the user back.
+  - Solution: make New-chat only switch to an ephemeral draft (persist on first send), and guard send completion with a session token so late results don't re-target a session the user left.
+  - User impact: High. Priority: High.
+  - Validation: click New chat → no stored session until sent; switch session mid-send → user stays.
+  - Status: Identified.
+
+- [ ] PROD-031: Chat fallback claims "this answer is from your notebook" but contains zero notebook content
+  - Problem: `ChatService.ts:38-42,76-81,112-117` catch path returns the static string `Nano isn't ready yet — this answer is from your notebook…` regardless of notebook matches. Tests only assert `length>0` (`ChatService.test.ts:110-118`), so the misleading copy is pinned.
+  - Solution: on catch, answer via `INanoService` keyword/refusal path (reuse `NanoAdapter.keywordSearch` contract: cite title/links or honest "no strong match") and only set the "from your notebook" banner when a note was actually used; update fallback tests to assert grounding, not just length.
+  - User impact: High. Priority: High.
+  - Validation: stub `prompt` to throw + notebook with a matching note → reply cites note title; empty notebook → honest no-note reply.
+  - Status: Identified.
+
+- [ ] PROD-032: Handoff + confirm labels promise more than the code does
+  - Problem: `NanoChat.tsx:609` asks `confirm('Clear all chats?')` then calls `c.clearActive()` (clears only the active thread, `useChat.ts:168-185`); `useChat.ts:73,170` also uses blocking native `confirm('Delete this chat?')` inconsistent with the chat-empty starter language and other `.alert` patterns.
+  - Solution: separate "clear this chat" (keeps session, empties messages) from "delete all chats" (`chatService.clearAll` + repo `clearAll`), with matching confirm copy and in-flow `.alert`/modal instead of native `confirm` where feasible.
+  - User impact: Medium. Priority: Medium.
+  - Validation: each confirm text matches the mutation performed; `bun test` covers clear-active vs clear-all.
+  - Status: Identified.
+
+- [ ] PROD-033: Stats bar + long-history hint both misstate the window contract
+  - Problem: `NanoChat.tsx:625-627` bar `active chat: longest/total*100` is presented as a percent but has no bounded meaning across chats; `NanoChat.tsx:396` hardcodes `6` while `ChatService.ts:11 CONTEXT_MESSAGE_WINDOW=6` and `buildContext` also drops notes silently except `CONTEXT SCOPE`. All three can drift independently.
+  - Solution: single source of truth — derive the hint from `CONTEXT_MESSAGE_WINDOW` export, replace the bar with an honest per-chat share (or drop it), and surface dropped-note/turn counts from `buildContext.scope` in the same line instead of three numbers.
+  - User impact: Low. Priority: Medium.
+  - Validation: changing `CONTEXT_MESSAGE_WINDOW` changes the hint; stats bar unit is labelled.
+  - Status: Identified.

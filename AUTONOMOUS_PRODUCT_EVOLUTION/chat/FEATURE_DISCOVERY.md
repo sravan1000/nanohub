@@ -197,3 +197,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Identified.
+
+- [ ] FEAT-029: Pin/unpin for the Key-points rail (finish the data model)
+  - Problem: `Chat.ts:6 pinned?`, `ChatService` has no writer, `NanoChat:367` rail exists but `pinned` is always empty. Users who ask "what did you just say?" have no way to keep the useful line.
+  - Solution: pin/unpin on assistant bubbles (menu or `BookmarkCheck`-style lucide action consistent with save-as-note), persisted via repo, rail shows full lines with expand.
+  - User impact: Medium. Priority: High.
+  - Validation: pin survives reload; rail counts correctly; `bun test` covers toggle.
+  - Status: Identified.
+
+- [ ] FEAT-030: Duplicate chat + undo-delete + bulk export
+  - Problem: Only rename/delete exist (`IChatRepository`); delete is irreversible (`confirm` → gone, `LocalStorageChatRepository:69-72`); notebook exports JSON but chats have no all-chats path; users who retry a prompt want a fork, not a loss.
+  - Solution: `Duplicate` (copies messages with new id + "copy of" title), undo-delete toast (session restore window), and `Export all chats` as `chats-YYYY-MM-DD.json` alongside per-session MD — all plain-language, no new routes.
+  - User impact: Medium. Priority: Medium.
+  - Validation: duplicate preserves messages; undo restores in window; export JSON contains all sessions.
+  - Status: Identified.
+
+- [ ] FEAT-031: Clickable link chips inside assistant answers
+  - Problem: Notebook harvests every URL (`allUrlsInText`, chips on detail view) but chat bubbles render `m.content` as plain `<p>` (`NanoChat:181`) even when Nano cites links — users must copy-paste.
+  - Solution: detect URLs in assistant content with `allUrlsInText`, render inline `<a target="_blank" rel="noreferrer">` chips under the bubble (mirror `deriveAutoTitle` site naming for display), no domain-layer import from presentation.
+  - User impact: Medium. Priority: Medium.
+  - Validation: assistant reply with a URL shows a clickable chip; user bubbles stay plain.
+  - Status: Identified.
+
+- [ ] FEAT-032: Stop generation + offline send queue
+  - Problem: No cancel exists (`loading` blocks send at `useChat:83` but the Nano call can’t be aborted); when Nano is unreachable the turn fails and the typed text is the only record — reopening loses momentum.
+  - Solution: stop button wired to adapter abort/ignore-late-result (guard `send:98-99` yank), plus a persisted pending-queue entry that replays when Nano becomes `available`, listed as "queued" in plain copy.
+  - User impact: High. Priority: Medium.
+  - Validation: stop prevents late result from appending; offline send replays when ready.
+  - Status: Identified.
+
+- [ ] FEAT-033: Keyboard-navigable session list with announced results
+  - Problem: Chats search (`487-495`) filters but is mouse-only; the tab rail already has `↑/↓` roving focus (`AppTabs:42-51`) — sessions (the most-used list) lack the same affordance, and results aren’t announced.
+  - Solution: `↑/↓` + Enter open in the sessions list, `aria-activedescendant` or roving tabindex mirroring `AppTabs`, count announce via `role="status"`, keep existing jump-to-snippet (`532-551`).
+  - User impact: Medium. Priority: Medium.
+  - Validation: keyboard-only search→open works; AT announces count + position.
+  - Status: Identified.

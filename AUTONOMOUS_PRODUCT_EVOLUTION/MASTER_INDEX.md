@@ -38,3 +38,7 @@ Every idea must satisfy AGENTS.md/CLAUDE.md before it enters a checklist (no sta
 ## History
 
 Backlog is append-only forever: never delete, uncheck, regenerate, renumber, or silently change scope. Only flip `[ ]` → `[x]` once Status is Verified.
+
+## Status 2026-12-10 (research round 23)
+
+Paths verified against `src/presentation/apps/NoteBook.tsx` (notebook/), `src/presentation/apps/NanoChat.tsx` (chat/), `src/presentation/apps/NanoSummary.tsx` (summary/). Counts after append: notebook 35 new (PROD/UX/ENG/TEST/A11Y/PERF/FEAT-029-033, 5 each; 6 unchecked per category file incl. *-028), chat 35 new (same ranges), summary 35 new (same ranges), plus GLOBAL-033 cross-cutting (2 unchecked in GLOBAL_DISCOVERY incl. GLOBAL-032). Total unchecked tasks: 128 incl. prose line in this index (127 real; 126 per-app *-028-033 + 2 GLOBAL-032-033). Next free IDs: *-034 per app per prefix, GLOBAL-034.
