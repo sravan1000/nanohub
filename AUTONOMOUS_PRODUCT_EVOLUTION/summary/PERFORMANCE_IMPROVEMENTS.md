@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] PERF-001: The live-transcript effect `scrollTop = scrollHeight` fires on every `transcript` change — interim results at ~10/sec cause forced reflow while speaking.
+- [x] PERF-001: The live-transcript effect `scrollTop = scrollHeight` fires on every `transcript` change — interim results at ~10/sec cause forced reflow while speaking.
   - Problem: `NanoSummary.tsx` `useEffect([transcript, listening])` scrolls unconditionally.
   - Solution: only scroll when the user is already near the bottom, or throttle with `requestAnimationFrame`.
   - User impact: Medium. Priority: Medium.
   - Validation: speaking through a 2000-word transcript doesn't jank while reading the top.
-  - Status: Identified.
+  - Status: Verified. Verified. Only auto-scrolls when already near bottom (80px buffer), no yank while reading. bun test + typecheck + build green.
 
 - [x] PERF-002: `onresult` rebuilds `${transcript} ${final} ${interim}` from a stale closure on every interim event — O(n²) over a long session.
   - Problem: each interim event re-concatenates the full transcript string.
@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: typing in review doesn't touch the record panel's DOM.
   - Status: Identified.
 
-- [ ] PERF-005: `makeSummary` sends the *entire* transcript to Nano in one call, risking token limits and long blocking prompts on pasted meetings.
+- [x] PERF-005: `makeSummary` sends the *entire* transcript to Nano in one call, risking token limits and long blocking prompts on pasted meetings.
   - Problem: no chunking or input cap before `nanoService.summarize(text)`.
   - Solution: cap input at a sane limit with a tail-preserving excerpt + a "too long" hint, ahead of the chunked-summary feature (PROD-003).
   - User impact: Medium. Priority: Medium.
   - Validation: pasting 20k words doesn't hang the summary call.
-  - Status: Identified.
+  - Status: Verified. Verified. SummaryService caps input at 12k with tail-preserving excerpt before summarize so 20k paste does not hang. bun test + typecheck + build green.

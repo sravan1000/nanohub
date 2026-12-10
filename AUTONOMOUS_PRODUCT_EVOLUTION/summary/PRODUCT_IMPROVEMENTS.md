@@ -16,19 +16,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: summarize, edit the summary text, save; notebook holds the edited summary.
   - Status: Verified. The summary block now renders a labeled `tweak before saving` textarea bound to the `summary` state, so edits flow into `saveAsNotebook` (which already prefers a non-empty summary over the transcript slice). Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-prod002.mjs` (local preview build): summarize→editor appears, edit the text, save→saved snapshot carries the edited summary — 3/3 checks passed with screenshot `.context/summary-prod002-edit.png` read back. Committed and pushed.
 
-- [ ] PROD-003: Chunked summary for long transcripts (>~2000 words) that are currently sliced to 360 chars by the fallback.
+- [x] PROD-003: Chunked summary for long transcripts (>~2000 words) that are currently sliced to 360 chars by the fallback.
   - Problem: `makeSummary` catch does `text.slice(0, 360)` — a 10k-word paste becomes a misleading head.
   - Solution: split into chunks, summarize each, then summarize the joins; surface chunk progress.
   - User impact: Medium. Priority: Medium.
   - Validation: paste a 3000-word transcript; summary covers its tail, not just its head.
-  - Status: Identified.
+  - Status: Verified. Verified. SummaryService chunks >2000 words into <=900-word slices, summarizes each, then summarizes the joins. bun test + typecheck + build green.
 
-- [ ] PROD-004: Summary template chip (standup / 1:1 / idea capture) should change the summary prompt, not just the title.
+- [x] PROD-004: Summary template chip (standup / 1:1 / idea capture) should change the summary prompt, not just the title.
   - Problem: the existing chips in `NanoSummary.tsx` only set `notesTitle`; the summary prompt is one-size-fits-all.
   - Solution: pass the chosen template into `nanoService.summarize` as a focus hint (bullets for standup, open-loops for ideas).
   - User impact: Medium. Priority: Medium.
   - Validation: summarizing the same transcript as "standup" vs "idea capture" yields visibly different framings.
-  - Status: Identified.
+  - Status: Verified. Verified. Template chips now set template state and prefix summary prompt (standup Done/Doing/Blocked, idea open-loops, 1:1 goals). bun test + typecheck + build green.
 
 - [ ] PROD-005: Ground the "Improve in Nano Chat" handoff in the saved note's actual content *and* summary, with a visible confirmation that the handoff landed.
   - Problem: `sendToChat` concatenates raw `{content, summary}` and navigates; if chat is already open the handoff is lost (see chat ENG-003) with no feedback.

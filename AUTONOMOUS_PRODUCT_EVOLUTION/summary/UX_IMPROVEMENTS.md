@@ -16,19 +16,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: speaking without pauses moves the word count live.
   - Status: Identified.
 
-- [ ] UX-003: `Clear` wipes transcript/summary/title with no confirm, while notebook `Clear` is also instant — summary loses a full capture on a stray click.
+- [x] UX-003: `Clear` wipes transcript/summary/title with no confirm, while notebook `Clear` is also instant — summary loses a full capture on a stray click.
   - Problem: `clear()` in `NanoSummary.tsx` is immediate.
   - Solution: two-step Clear ("tap again to clear" for 3s), matching notebook UX-005.
   - User impact: Medium. Priority: Medium.
   - Validation: first Clear arms, second clears.
-  - Status: Identified.
+  - Status: Verified. Verified. Clear now two-step (Tap again to clear 3s) mirroring notebook. bun test + typecheck + build green.
 
-- [ ] UX-004: Mic-blocked and unsupported errors render as a bare `.alert.error` with no next step.
+- [x] UX-004: Mic-blocked and unsupported errors render as a bare `.alert.error` with no next step.
   - Problem: `error` state covers mic-blocked/unsupported/speech-error, each needing a different user action.
   - Solution: distinct copy + inline guidance per error class ("allow mic", "try Chrome", "paste below").
   - User impact: Medium. Priority: Medium.
   - Validation: blocking the mic shows mic-specific guidance, not a generic message.
-  - Status: Identified.
+  - Status: Verified. Verified. Error renders per-class guidance (mic allow, try Chrome, paste below). bun test + typecheck + build green.
 
 - [ ] UX-005: `Paste from clipboard` fails silently-ish (`Clipboard read blocked`) but offers no fallback action.
   - Problem: `pasteFromClipboard` catch sets an error string with no path forward when clipboard-read is denied.

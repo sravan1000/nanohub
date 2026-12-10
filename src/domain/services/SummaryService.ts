@@ -17,14 +17,34 @@ export interface SummaryResolution {
  * The resolution carries the Nano state behind a fallback so the UI can
  * explain it in plain words.
  */
+export function chunkTextByWords(text: string, chunkWords = 900): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  const chunks: string[] = []
+  for (let i = 0; i < words.length; i += chunkWords) {
+    chunks.push(words.slice(i, i + chunkWords).join(' '))
+  }
+  return chunks.length ? chunks : [text]
+}
+
 export class SummaryService {
   constructor(private readonly nano: INanoService) {}
 
   async resolve(text: string): Promise<SummaryResolution> {
     const trimmed = text.trim()
     if (!trimmed) return { summary: '', fallback: false }
+    const capped = trimmed.length > 12000 ? `${trimmed.slice(0, 6000)}\n\n…[middle omitted for length]…\n\n${trimmed.slice(-6000)}` : trimmed
+    const wordCount = capped.split(/\s+/).filter(Boolean).length
     try {
-      return { summary: await this.nano.summarize(trimmed), fallback: false }
+      if (wordCount > 2000) {
+        const chunks = chunkTextByWords(capped, 900)
+        const partSummaries: string[] = []
+        for (const ch of chunks) {
+          try { partSummaries.push(await this.nano.summarize(ch)) } catch { partSummaries.push(ch.slice(0, 500)) }
+        }
+        const joined = partSummaries.join('\n\n')
+        try { return { summary: await this.nano.summarize(joined), fallback: false } } catch { return { summary: joined.slice(0, 1200), fallback: true } }
+      }
+      return { summary: await this.nano.summarize(capped), fallback: false }
     } catch {
       let status: NanoState | undefined
       try {

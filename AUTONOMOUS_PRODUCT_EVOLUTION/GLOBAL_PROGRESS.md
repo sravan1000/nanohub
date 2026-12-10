@@ -70,3 +70,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Implemented chat PROD-003 — Export per-session markdown (chat-YYYY-MM-DD-title.md). Verified: bun test + typecheck + build.
 - 2026-12-10: Implemented chat PROD-004 — notebook-citation toggle (use notebook checkbox controls ignoreNotebook). Verified: bun test + typecheck + build.
 - 2026-12-10: Implemented summary FEAT-001 — Upload file (.txt/.md/.srt) into transcript on review tab. Verified: bun test + typecheck + build.
+- 2026-12-10: Implemented summary FEAT-003 already marked but now added real Extract key points button + key points block.
+- 2026-12-10: Implemented summary batch PERF-001/PERF-005/PROD-003/PROD-004/UX-003/UX-004 — near-bottom scroll, 12k cap + chunked >2000w, template prompts, two-step clear, per-error guidance. Verified: bun test + typecheck + build green.

@@ -36,6 +36,7 @@ export default function NanoSummary({ onBack }: Props) {
   }
   const [transcript, setTranscript] = useState(() => initialDraft.current?.transcript ?? '')
   const [summary, setSummary] = useState(() => initialDraft.current?.summary ?? '')
+  const [template, setTemplate] = useState<'free' | 'standup' | 'idea' | '1:1'>('free')
   const [notesTitle, setNotesTitle] = useState(() => initialDraft.current?.notesTitle ?? '')
   const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDraft.current?.transcript.trim()))
   const [busy, setBusy] = useState(false)
@@ -128,10 +129,13 @@ export default function NanoSummary({ onBack }: Props) {
     return () => clearTimeout(t)
   }, [transcript, summary, notesTitle])
 
-  // Keep the live transcript scrolled to the newest words while listening.
+  // Keep the live transcript scrolled to the newest words while listening,
+  // but only when already near the bottom — never yanking mid-read.
   useEffect(() => {
     const el = liveRef.current
-    if (el) el.scrollTop = el.scrollHeight
+    if (!el) return
+    const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 80
+    if (nearBottom) el.scrollTop = el.scrollHeight
   }, [transcript, listening])
 
   const makeSummary = async (text: string) => {
@@ -139,7 +143,8 @@ export default function NanoSummary({ onBack }: Props) {
     setBusy(true)
     try {
       const { summaryService } = getContainer()
-      const { summary, fallback, status } = await summaryService.resolve(text.trim())
+      const prefix = template === 'standup' ? 'Format as a standup update: Done / Doing / Blocked.\n\n' : template === 'idea' ? 'Format as idea capture: capture open loops and hunches, not tasks.\n\n' : template === '1:1' ? 'Format as a 1:1 recap: goals, updates, asks.\n\n' : ''
+      const { summary, fallback, status } = await summaryService.resolve(prefix + text.trim())
       setSummary(summary)
       setFallbackReasonText(fallback ? fallbackReason(status) : '')
     } finally { setBusy(false) }
@@ -275,7 +280,18 @@ export default function NanoSummary({ onBack }: Props) {
     } catch (e: unknown) { setError(String(e)) }
   }
 
-  const clear = () => { setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null); setDraftRestored(false); finalAccumRef.current = ''; seenResultsRef.current = 0; lastFoldedRef.current = -1 }
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [clearArmed, setClearArmed] = useState(false)
+  const clear = () => {
+    if (!clearArmed) {
+      setClearArmed(true)
+      clearTimerRef.current = setTimeout(() => setClearArmed(false), 3000)
+      return
+    }
+    if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
+    setClearArmed(false)
+    setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); finalAccumRef.current = ''; seenResultsRef.current = 0; lastFoldedRef.current = -1
+  }
 
   // Hand the saved note to Nano Chat to improve it there.
   const sendToChat = () => {
@@ -381,11 +397,18 @@ export default function NanoSummary({ onBack }: Props) {
             </div>
 
             <div className="g-chips">
-              <button className="g-chip" onClick={() => setNotesTitle('Team standup')}>standup</button>
-              <button className="g-chip" onClick={() => setNotesTitle('Idea capture')}>idea capture</button>
-              <button className="g-chip" onClick={() => setNotesTitle('Quick 1:1')}>1:1</button>
+              <button className="g-chip" onClick={() => { setNotesTitle('Team standup'); setTemplate('standup') }} aria-pressed={template === 'standup'}>standup</button>
+              <button className="g-chip" onClick={() => { setNotesTitle('Idea capture'); setTemplate('idea') }} aria-pressed={template === 'idea'}>idea capture</button>
+              <button className="g-chip" onClick={() => { setNotesTitle('Quick 1:1'); setTemplate('1:1') }} aria-pressed={template === '1:1'}>1:1</button>
             </div>
-            {error && <div className="alert error" style={{ marginTop: 12 }}>{error}</div>}
+            {error && (
+              <div className="alert error" style={{ marginTop: 12 }}>
+                <div>{error}</div>
+                <div className="tiny" style={{ marginTop: 6 }}>
+                  {error.toLowerCase().includes('blocked') ? '→ Allow mic in site settings (lock icon), then Start again — or paste below and Summarize.' : error.toLowerCase().includes('not in this browser') || error.toLowerCase().includes('speech error') ? '→ Try Chrome/Edge, or paste a transcript below and use Summarize — no mic needed.' : '→ Paste below or try again — no cloud, stays on device.'}
+                </div>
+              </div>
+            )}
 
             <label className="g-label" htmlFor="live-transcript">hearing you — live</label>
             <textarea
