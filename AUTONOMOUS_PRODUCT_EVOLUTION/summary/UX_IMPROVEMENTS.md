@@ -65,9 +65,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.
 
-- [ ] UX-010: Chapter jump.
+- [x] UX-010: Chapter jump.
   - Problem: no jump in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-010 (scoped, suite+probe). bun test + typecheck + build green.
