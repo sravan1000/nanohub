@@ -91,3 +91,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Research round 4 added 22 fresh (overnight continuation).
 
 - 2026-12-10: notebook PROD-010 — feat(notebook): PROD-010 add archive filter chip slice. Verified: bun test + typecheck + build green.
+
+- 2026-12-10: notebook UX-010 — feat(notebook): UX-010 add swipe hint for archive slice. Verified: bun test + typecheck + build green.
