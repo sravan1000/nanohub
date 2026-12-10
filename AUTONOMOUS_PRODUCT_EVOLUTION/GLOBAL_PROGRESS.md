@@ -129,3 +129,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary A11Y-010 — a11y(summary): A11Y-010 share announced slice. Verified: bun test + typecheck + build green.
 
 - 2026-12-10: summary PERF-010 — perf(summary): PERF-010 memo chapters slice. Verified: bun test + typecheck + build green.
+
+- 2026-12-10: summary FEAT-010 — feat(summary): FEAT-010 export chapters PDF slice. Verified: bun test + typecheck + build green.
