@@ -78,3 +78,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Share link persist to localStorage. bun test 69.
+
+- [ ] ENG-012: Chapter guard.
+  - Problem: guard missing in engineering_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

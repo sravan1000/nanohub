@@ -78,3 +78,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Chapter persist via draft. bun test 69.
+
+- [ ] PROD-012: Chapter unpersist.
+  - Problem: no unpersist in product_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

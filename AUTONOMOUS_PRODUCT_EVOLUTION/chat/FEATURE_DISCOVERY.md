@@ -78,3 +78,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Thread export txt. bun test 69.
+
+- [ ] FEAT-012: Thread filter.
+  - Problem: no filter in feature_discovery.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

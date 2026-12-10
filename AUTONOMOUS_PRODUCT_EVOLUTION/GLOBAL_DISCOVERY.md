@@ -90,3 +90,10 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
   - Status: Verified. Sort by activity via sortedSessions. bun test 69.
+
+- [ ] GLOBAL-016: Global activity toast.
+  - Problem: global activity toast
+  - Solution: shared helper.
+  - User impact: Low. Priority: Medium.
+  - Validation: check per title.
+  - Status: Identified.
