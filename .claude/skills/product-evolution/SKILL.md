@@ -100,12 +100,21 @@ Log the round in `GLOBAL_PROGRESS.md` (date, how many tasks added per sub-app) b
 
 Repeat until there is no unchecked task left in any file under `AUTONOMOUS_PRODUCT_EVOLUTION/` — every file in `notebook/`, `chat/`, `summary/`, `GLOBAL_DISCOVERY.md`, and any `shared/` dir. Do not stop after one task; "one at a time" is about commit granularity only:
 
-1. Across all three sub-apps combined, pick the **single highest-priority, feasible, unchecked** task — weigh user impact, severity, and implementation risk. Prefer a confirmed bug or data-loss/correctness issue over a nice-to-have.
+Order is strict and known up front: **Priority High → Medium → Low**, and within a band, **User impact High → Medium → Low**. Pick the next unchecked task in that order — High-priority gaps first, then solve every non-High task one by one down the list. Never skim the top of one file and skip the rest; a run is done only when zero unchecked tasks remain in every file.
+
+1. Scan every `.md` under `AUTONOMOUS_PRODUCT_EVOLUTION/` (all three sub-apps, `GLOBAL_DISCOVERY.md`, any `shared/` dir), and pick the **highest-priority feasible** unchecked task per the order above. Prefer a confirmed bug or data-loss/correctness issue over a nice-to-have within the same band.
 2. Implement it. Keep the change scoped to that one task — no bundled "while I'm here" cleanup.
-3. Run `bun test && bun run typecheck && bun run build`. Manually verify the actual UX for anything UI-facing (dev server + browser, not just green tests).
+3. Verify at the tier the task needs — no more, no less (see **Verification tiers** below): a full browser probe for behavior changes, a DOM probe for attribute/structure changes, the suite alone for test-only or pure-logic changes.
 4. Update that task's Status to Verified and check its box. Append a one-line entry to `GLOBAL_PROGRESS.md` (date, task ID, what changed).
 5. Commit everything from this task (code + the backlog/doc files you touched) in one commit, formatted as below. Push it.
 6. Go back to step 1 and pick the next task **immediately, in this same run**. Do not batch multiple tasks into one commit, do not wait to push until several are done, and do not end your turn here while unchecked tasks remain anywhere.
+
+#### Verification tiers (match cost to the change)
+
+- **Test-only or pure-logic** (new/updated tests, domain math, copy-only): `bun test && bun run typecheck && bun run build` only. No browser.
+- **Structure/attribute-only UI** (roles, focus, live regions, copy): suite + one DOM probe asserting the attribute/state in a real browser. Skip the screenshot read — assert pixels via DOM only when the task changes layout.
+- **Behavior UI** (new control, flow, state transition): suite + one browser probe exercising the public path + one screenshot read back.
+- Probes are first-pass: write the probe assuming the fix works, assert, and iterate at most twice on probe bugs before treating it as a product bug. One preview server for the whole run (`--strictPort` on one fixed port); never start/stop it per task. A task whose verification needs an environment you don't have is marked **Blocked** with the reason and the run moves on to the next task — it must not burn the rest of the run.
 
 #### Commit message format — Conventional Commits, always
 
@@ -148,7 +157,8 @@ Any sentence shaped like those, written while `[ ]` tasks remain, is the failure
 | Treating the hub shell as a 4th app, or the repo as "one app" | Loses per-sub-app tracking the backlog depends on; use the three directories above. |
 | Stopping after one task "since that's a full cycle" | This is a standing loop — keep picking the next unchecked task until the backlog is empty, then research again. |
 | Reading 'one task at a time' as 'verify one task, then halt' | 'One at a time' governs commit granularity (one task per commit, never batched), not loop length. Drain every unchecked task in every file, then research and append again, until explicitly stopped. |
-| Ending the turn with "next scheduled run / next `/loop` wakeup will pick up the next task" while tasks are still unchecked | The backlog decides when to stop, not the scheduler. A recurring trigger is a resume-after-interruption safety net, not a one-task-per-invocation cadence — see **Never defer to "the next run."** |
+| Ending the turn with "next scheduled run / next `/loop` wakeup will pick up the next task" while tasks are still unchecked | Only an explicit stop or true context exhaustion ends a run — not a scheduler, not a wakeup interval. A recurring trigger is a resume-after-interruption safety net, not a one-task-per-invocation cadence — see **Never defer to "the next run."** |
+| Giving every task the full browser-probe-plus-screenshot treatment | Test-only, pure-logic, and attribute-only tasks verify cheaply (suite alone, or one DOM probe). Over-verifying small tasks is what throttles a run to a few tasks per hour — match cost to the change per **Verification tiers**. |
 | Commit subject without a `type(scope):` prefix, or cramming the "why" into a parenthetical instead of the body | Not a Conventional Commit — breaks changelog tooling and makes history unscannable. Use the format in **Commit message format** every time. |
 | Leaving a verified task uncommitted, or batching several tasks into one commit | Every single task gets its own commit and push immediately, before picking the next one — don't let work pile up unpushed. |
 | Deleting, unchecking, or rewriting a completed task once marked `[x]` | Completed tasks are permanent history — never touch them again, even across many research rounds. |
