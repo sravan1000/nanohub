@@ -411,6 +411,31 @@ export default function NanoSummary({ onBack }: Props) {
                   {busy ? 'Summarizing…' : 'Summarize'}
                 </button>
                 <button className="g-btn g-btn-light" onClick={() => void pasteFromClipboard()}>Paste from clipboard</button>
+                <label
+                  className="g-btn g-btn-light"
+                  style={{ cursor: 'pointer' }}
+                  title="Upload a .txt / .md / .srt transcript file"
+                >
+                  Upload file
+                  <input
+                    type="file"
+                    accept=".txt,.md,.srt,text/plain"
+                    aria-label="Upload transcript file"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0]
+                      if (!f) return
+                      try {
+                        const t = await f.text()
+                        if (t.trim()) setTranscript((prev) => (prev ? `${prev} ${t}` : t))
+                        setError('')
+                      } catch {
+                        setError('Could not read that file')
+                      }
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
                 <button className="g-btn g-btn-text" onClick={clear} disabled={!transcript}>Clear</button>
               </div>
             </div>

@@ -69,3 +69,4 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Implemented chat PROD-002 — edit last user message and resend (ChatService.editLastUserAndResend + UI button). Verified: bun test + typecheck + build.
 - 2026-12-10: Implemented chat PROD-003 — Export per-session markdown (chat-YYYY-MM-DD-title.md). Verified: bun test + typecheck + build.
 - 2026-12-10: Implemented chat PROD-004 — notebook-citation toggle (use notebook checkbox controls ignoreNotebook). Verified: bun test + typecheck + build.
+- 2026-12-10: Implemented summary FEAT-001 — Upload file (.txt/.md/.srt) into transcript on review tab. Verified: bun test + typecheck + build.

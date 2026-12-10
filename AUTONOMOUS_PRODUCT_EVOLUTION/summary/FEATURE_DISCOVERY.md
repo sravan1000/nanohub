@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] FEAT-001: File upload for transcripts (`.txt`/`.md`/`.srt`) in addition to paste-from-clipboard.
+- [x] FEAT-001: File upload for transcripts (`.txt`/`.md`/`.srt`) in addition to paste-from-clipboard.
   - Problem: `pasteFromClipboard` is the only import; a saved Zoom transcript on disk has no path in.
   - Solution: an `Upload` button on `review` that reads the file as text into `transcript`.
   - User impact: Medium. Priority: Medium.
   - Validation: uploading a `.txt` fills the transcript textarea.
-  - Status: Identified.
+  - Status: Verified. `review` tab now has Upload file (accept .txt/.md/.srt) reading via file.text into transcript. Verified: bun test + typecheck + build green.
 
 - [ ] FEAT-002: Live (streaming) summary that updates *during* recording, not only after Stop.
   - Problem: a summary only appears from the `review` tab action; long meetings get no live feedback.
