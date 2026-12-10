@@ -797,3 +797,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook FEAT-026 — feat(notebook): FEAT-026 trash import prune2 Verified: bun test + typecheck green.
 
 - 2026-12-10: chat PROD-026 — feat(chat): PROD-026 unreact prune2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat UX-026 — feat(chat): UX-026 unreact toast prune Verified: bun test + typecheck green.
