@@ -142,9 +142,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-020. bun test + typecheck green.
 
-- [ ] PROD-021: Trash prune auto.
+- [x] PROD-021: Trash prune auto.
   - Problem: auto trash in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PROD-021. bun test + typecheck green.
