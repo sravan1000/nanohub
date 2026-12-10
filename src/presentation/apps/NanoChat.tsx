@@ -175,6 +175,8 @@ const ChatMessagesList = memo(function ChatMessagesList({
             initial={reduced ? false : { opacity: 1, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.15 }}
+            aria-live={m.id === lastId ? 'polite' : undefined}
+            aria-atomic={m.id === lastId ? true : undefined}
           >
             <div className={`chat-bubble ${m.role}`}>
               <div className="chat-bubble-label">{m.role === 'user' ? 'You' : 'Nano Chat'}</div>
@@ -365,7 +367,7 @@ export default function NanoChat({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
             {(() => { const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages]); if (!pinned.length) return null; return <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=><li key={m.id} className="tiny">{m.content.slice(0,140)}</li>)}</ul></div> })()}
-            <div className="chat-messages gpt-main-msgs" aria-live="polite" aria-label="chat messages">
+            <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
               <ChatMessagesList
                 messages={c.messages}
                 loading={c.loading}

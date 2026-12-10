@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] A11Y-029: `aria-live="polite"` on the whole message list re-announces history
+- [x] A11Y-029: `aria-live="polite"` on the whole message list re-announces history
   - Problem: `NanoChat.tsx:368` wraps every row in `aria-live="polite"`; each new bubble re-announces the entire visible thread to screen readers.
   - Solution: `role="log"` on the list with `aria-live` scoped to the newly-added row (or `aria-live="polite"` on a single status element: "new reply arrived"), keeping the existing `bottomRef` scroll behavior.
   - User impact: High. Priority: High.
   - Validation: screen-reader-only new-message announcement; full history not re-read.
-  - Status: Identified.
+  - Status: Verified. `NanoChat.tsx` container now `role="log" aria-relevant="additions"` (no `aria-live` on whole list), `ChatMessagesList` scoped `aria-live="polite" aria-atomic` to `lastId` only, preserving `bottomRef` scroll. Verified: bun test 73/73 + typecheck + build green, greps confirm whole-list aria-live removed and `role="log"` + scoped `lastId` live present.
 
 - [ ] A11Y-030: Composer has no label, only a placeholder
   - Problem: `NanoChat.tsx:406-414` `<input placeholder=…>` with no `<label>`/`aria-label` (only `aria-describedby="send-hint"` at 397). Placeholders vanish on input and AT users get no persistent name.
