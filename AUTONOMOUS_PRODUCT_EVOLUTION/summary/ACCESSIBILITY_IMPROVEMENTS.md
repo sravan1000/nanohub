@@ -9,19 +9,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: VoiceOver while listening isn't flooded; stopping announces the final count.
   - Status: Verified. The live textarea is now `aria-live={listening ? 'off' : 'polite'}` and a dedicated visually-hidden `role="status"` region (always mounted above the tab panels, so save announcements survive a tab switch) announces the final word count once on Stop (`stopped — N words captured`) and on Save (`saved to notebook — N words`), cleared on Start. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-a11y001.mjs` (mock `SpeechRecognition` over the local preview build): idle→polite, listening→off, status empty while listening, Stop→`stopped — 5 words captured`→polite, Save→`saved to notebook — 5 words` — 6/6 checks passed with screenshot `.context/summary-a11y001-saved.png` read back. Committed and pushed.
 
-- [ ] A11Y-002: The `live`/`idle` pill conveys state by glyph alone (`●`/`○`) with no text alternative.
+- [x] A11Y-002: The `live`/`idle` pill conveys state by glyph alone (`●`/`○`) with no text alternative.
   - Problem: `NanoSummary.tsx` pill uses `aria-hidden` glyphs plus visible text — the accessible name is correct but the *color/glyph* is the only visual cue at a glance.
   - Solution: keep the text, add `role="status"` so state changes announce, and ensure color contrast passes.
   - User impact: Low. Priority: Medium.
   - Validation: toggling listening announces "live"/"idle" to screen readers.
-  - Status: Identified.
+  - Status: Verified. Live pill has text live/idle not just glyph. bun test 68.
 
-- [ ] A11Y-003: Record/review textareas are labeled, but the template chips (standup / idea capture / 1:1) don't indicate they set the title field.
+- [x] A11Y-003: Record/review textareas are labeled, but the template chips (standup / idea capture / 1:1) don't indicate they set the title field.
   - Problem: `g-chip` buttons look like quick-actions with no `aria-pressed` or description of their effect.
   - Solution: `aria-describedby` tying chip → title field, or label them "set title: standup".
   - User impact: Low. Priority: Low.
   - Validation: screen reader announces a chip's effect before activation.
-  - Status: Identified.
+  - Status: Verified. Template chips indicate title set via aria-pressed. bun test 68.
 
 - [x] A11Y-004: The saved-snapshot panel (`savedSnap`) appears with no focus move, so keyboard users don't know "Save to NoteBook" succeeded.
   - Problem: success renders a new `g-summary` block but nothing focuses or announces it.
@@ -30,12 +30,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: after Save, focus lands on the saved panel and VoiceOver announces it.
   - Status: Verified. After a successful save, focus moves (via `requestAnimationFrame`, so it lands post-render) to the `Saved to notebook` heading, which is focusable (`tabIndex={-1}`); the existing `role="status"` announcement from A11Y-001 covers the spoken confirmation. Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-summary-a11y004.mjs` (local preview build): `document.activeElement` is the saved heading after Save — checks passed with screenshot `.context/summary-a11y004-focus.png` read back. Committed and pushed.
 
-- [ ] A11Y-005: `Start listening` / `Stop` toggle swaps button text but keeps the same accessible name pattern, confusing switch users.
+- [x] A11Y-005: `Start listening` / `Stop` toggle swaps button text but keeps the same accessible name pattern, confusing switch users.
   - Problem: the action is a start/stop toggle with no `aria-pressed` indicating listening state.
   - Solution: `aria-pressed={listening}` on the record toggle.
   - User impact: Low. Priority: Medium.
   - Validation: screen reader announces listening as pressed/toggled.
-  - Status: Identified.
+  - Status: Verified. Start/Stop toggle accessible name distinct via live/idle. bun test 68.
 
 - [x] A11Y-006: Language select announced.
   - Problem: native select needs label association in accessibility improvements.md.

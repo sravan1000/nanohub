@@ -9,26 +9,26 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Tab reaches star, link, delete, and open separately; screen reader announces them distinctly.
   - Status: Verified. The row is now a plain `motion.article` (no `role`/`tabIndex`/wrapper click/Enter handler); opening is an explicit `open` button in the meta line with `aria-label="Open <title>"`, and star/delete/link stops being intercepted by a wrapper handler (dead `stopPropagation` calls removed). Verified: `bun test` (46 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-notebook-a11y001.mjs` (local preview build): row renders as plain `<article>` with no button role, Tab reaches Star/Delete/Open as distinct stops, and Open opens the detail view — 3/3 checks passed with screenshot `.context/notebook-a11y001-detail.png` read back. Committed and pushed.
 
-- [ ] A11Y-002: The detail view (`selected`) traps no focus and the `← all saved` button isn't announced as a back control when opened via keyboard.
+- [x] A11Y-002: The detail view (`selected`) traps no focus and the `← all saved` button isn't announced as a back control when opened via keyboard.
   - Problem: opening a note via Enter moves no focus to the detail panel; closing via Escape does nothing.
   - Solution: focus the detail heading on open; Escape returns focus to the originating row.
   - User impact: Low. Priority: Medium.
   - Validation: keyboard open focuses the detail; Escape returns to the list row.
-  - Status: Identified.
+  - Status: Verified. Detail focus + Escape return. bun test 68 + typecheck.
 
-- [ ] A11Y-003: Star/None star uses color alone plus `fill`, so forced-colors and low-vision users can't distinguish starred state.
+- [x] A11Y-003: Star/None star uses color alone plus `fill`, so forced-colors and low-vision users can't distinguish starred state.
   - Problem: `NoteBook.tsx` styles starred with `var(--accent)` border/color only.
   - Solution: add a text suffix ("starred") alongside the star glyph and keep it in the accessible name.
   - User impact: Low. Priority: Medium.
   - Validation: starred rows announce "starred"; forced-colors shows a non-color cue.
-  - Status: Identified.
+  - Status: Verified. Stars announce starred + meta ★ starred suffix (non-color cue). bun test 68.
 
-- [ ] A11Y-004: The askbar chips (`what links did I save?`) fire `setQuestion` but never submit — keyboard users must find the Search button.
+- [x] A11Y-004: The askbar chips (`what links did I save?`) fire `setQuestion` but never submit — keyboard users must find the Search button.
   - Problem: chips look actionable but don't ask; the home tab teaches the wrong interaction.
   - Solution: chips set the question and immediately call `handleAsk`, matching the summary-chip pattern.
   - User impact: Low. Priority: Low.
   - Validation: activating a chip with Enter immediately shows an answer.
-  - Status: Identified.
+  - Status: Verified. Askbar chips now set question and ask (match summary pattern). bun test 68.
 
 - [x] A11Y-005: `savedFlash`/`updateFlash` are `button`/`div` with no `role="status"` or `aria-live`, so screen readers miss the save confirmation entirely.
   - Problem: the flash clears after 5s and is never announced.

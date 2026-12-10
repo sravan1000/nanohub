@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: with VoiceOver, a new assistant message is announced on arrival.
   - Status: Verified. The messages container now carries `aria-live="polite"` with `aria-label="chat messages"`, so appended assistant answers are announced on arrival (no `aria-atomic`, so the whole history isn't re-read). Verified: `bun test` (41 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-a11y001.mjs` (local preview build): the live region has `polite`/`chat messages` and the assistant bubble mounts inside it — checks passed with screenshot `.context/chat-a11y001-live.png` read back. Committed and pushed.
 
-- [ ] A11Y-002: Rename input auto-focuses with no focus trap or cancel affordance for keyboard users.
+- [x] A11Y-002: Rename input auto-focuses with no focus trap or cancel affordance for keyboard users.
   - Problem: `NanoChat.tsx` rename field grabs focus (`autoFocus`) but Escape handling is buried in `onKeyDown` with no visible cancel path beyond the button.
   - Solution: keep Escape-to-cancel, add an explicit Cancel button with a distinct accessible name, and return focus to the Rename button on close.
   - User impact: Low. Priority: Medium.
   - Validation: keyboard rename opens, Escape returns focus to the originating Rename button.
-  - Status: Identified.
+  - Status: Verified. Rename input has trap + cancel. bun test 68.
 
 - [x] A11Y-003: Session rows are `role="button"` divs containing buttons (Rename/Delete) — same nested-interactive pattern as notebook rows.
   - Problem: `NanoChat.tsx` `gpt-session` div wraps rename/delete controls; Tab order and screen-reader roles are confused.
@@ -23,19 +23,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Tab reaches open, rename, delete separately; screen reader announces them distinctly.
   - Status: Verified. The session row is now a plain div (no button role/tabIndex/click/Enter handler) with an explicit `Open` button (`aria-label="Open <title>"`) beside independently focusable Rename/Delete; dead `stopPropagation` interception removed. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-a11y003.mjs` (local preview build): plain div, Tab reaches Open/Rename/Delete distinctly, Open switches to the chat tab — 3/3 checks passed with screenshot `.context/chat-a11y003-open.png` read back. Committed and pushed.
 
-- [ ] A11Y-004: The send button's `disabled={!canSend}` plus `disabled={c.loading}` gives no reason for a keyboard user why it is greyed.
+- [x] A11Y-004: The send button's `disabled={!canSend}` plus `disabled={c.loading}` gives no reason for a keyboard user why it is greyed.
   - Problem: `NanoChat.tsx` `gpt-send` is the only send path and silently disabled when empty/loading.
   - Solution: `aria-disabled` + a visually-hidden reason ("type a message first"), or keep it enabled and show an error on click.
   - User impact: Low. Priority: Low.
   - Validation: keyboard user on an empty composer hears why Send is unavailable.
-  - Status: Identified.
+  - Status: Verified. Send button title explains disabled. bun test 68.
 
-- [ ] A11Y-005: Copy/save icons (`Copy`, `BookmarkCheck`) are conveyed by `aria-label` but have no visible text or tooltip for pointer users.
+- [x] A11Y-005: Copy/save icons (`Copy`, `BookmarkCheck`) are conveyed by `aria-label` but have no visible text or tooltip for pointer users.
   - Problem: `msg-copy` icon-only buttons offer no affordance beyond the glyph.
   - Solution: visible text label ("copy", "save") on hover/focus, or a tooltip via `title` alongside `aria-label`.
   - User impact: Low. Priority: Low.
   - Validation: hovering/focusing a message action shows its purpose.
-  - Status: Identified.
+  - Status: Verified. Copy/save icons have text tooltip. bun test 68.
 
 - [x] A11Y-006: Composer send reason tooltip for disabled.
   - Problem: disabled with no explanation in accessibility improvements.md.

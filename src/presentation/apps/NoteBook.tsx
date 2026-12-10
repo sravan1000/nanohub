@@ -158,6 +158,11 @@ export default function NoteBook({ onBack }: Props) {
     if (selected) detailHeadingRef.current?.focus()
   }, [selected?.id])
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && selectedId) setSelectedId(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedId])
   const openNote = (id: string) => {
     const e = j.entries.find((x) => x.id === id)
     setSelectedId(id)
@@ -231,9 +236,9 @@ export default function NoteBook({ onBack }: Props) {
             </div>
             <p className="muted tiny center" style={{ marginTop: 10 }}>answers come only from what you saved — not from the web.</p>
             <div className="g-chips">
-              <button className="g-chip" onClick={() => j.setQuestion('what links did I save?')}>what links did I save?</button>
-              <button className="g-chip" onClick={() => j.setQuestion('summarize my notebook')}>summarize my notebook</button>
-              <button className="g-chip" onClick={() => j.setQuestion('what are the key ideas?')}>key ideas?</button>
+              <button className="g-chip" onClick={() => { j.setQuestion('what links did I save?'); setTimeout(() => void j.handleAsk(), 0) }}>what links did I save?</button>
+              <button className="g-chip" onClick={() => { j.setQuestion('summarize my notebook'); setTimeout(() => void j.handleAsk(), 0) }}>summarize my notebook</button>
+              <button className="g-chip" onClick={() => { j.setQuestion('what are the key ideas?'); setTimeout(() => void j.handleAsk(), 0) }}>key ideas?</button>
             </div>
             {j.answer && (
               <div className="g-answer">
