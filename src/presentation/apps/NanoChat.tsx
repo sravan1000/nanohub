@@ -4,7 +4,7 @@ import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useChat } from '../../application/hooks/useChat'
 import { getContainer } from '../../application/container'
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ArrowUp, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 
@@ -15,6 +15,84 @@ interface Props {
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
 
 const HANDOFF_KEY = 'nano-hub:handoff:v1'
+
+const ChatMessagesList = memo(function ChatMessagesList({
+  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen,
+}: {
+  messages: ReturnType<typeof useChat>['messages']
+  loading: boolean
+  reduced: boolean
+  copiedId: string | null
+  savedNoteId: string | null
+  lastId: string | undefined
+  onCopy: (id: string, text: string) => void
+  onSave: (id: string, text: string) => void
+  onRegen: () => void
+}) {
+  return (
+    <>
+      {messages.length === 0 ? (
+        <div className="chat-empty">
+          <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>
+          <h2>How can I help?</h2>
+          <p>Chatting with Gemini Nano on this device. I see your notebook (links + notes) so answers feel personal.</p>
+          <div className="gpt-starters">
+            <button className="gpt-starter" onClick={() => (window as any).__chatSetInput?.('What links did I save about Nano?')}>
+              <strong>Notebook</strong><span>what links did I save?</span>
+            </button>
+            <button className="gpt-starter" onClick={() => (window as any).__chatSetInput?.('Summarize what I saved today')}>
+              <strong>Summarize</strong><span>what I saved today</span>
+            </button>
+            <button className="gpt-starter" onClick={() => (window as any).__chatSetInput?.('Help me plan tomorrow')}>
+              <strong>Plan</strong><span>help me plan tomorrow</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        messages.map((m) => (
+          <motion.div
+            key={m.id}
+            className={`chat-row ${m.role}`}
+            initial={reduced ? false : { opacity: 1, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.15 }}
+          >
+            <div className={`chat-bubble ${m.role}`}>
+              <div className="chat-bubble-label">{m.role === 'user' ? 'You' : 'Nano Chat'}</div>
+              <p>{m.content}</p>
+              <div className="chat-bubble-time muted tiny">
+                {new Date(m.createdAt).toLocaleTimeString()}
+                {m.role === 'assistant' && (
+                  <>
+                    <button className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
+                      {copiedId === m.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                    </button>
+                    <button className="msg-copy" onClick={() => onSave(m.id, m.content)} aria-label="Save as note" title="Save as note">
+                      {savedNoteId === m.id ? <Check size={12} aria-hidden="true" /> : <BookmarkCheck size={12} aria-hidden="true" />}
+                    </button>
+                    {m.id === lastId && (
+                      <button className="msg-copy" onClick={onRegen} aria-label="Regenerate answer" title="Regenerate answer" disabled={loading}>
+                        <RotateCcw size={12} aria-hidden="true" />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        ))
+      )}
+      {loading && (
+        <div className="chat-row assistant">
+          <div className="chat-bubble assistant">
+            <div className="chat-bubble-label">Nano Chat</div>
+            <p className="typing">Thinking on-device<span className="typing-dots"><span /><span /><span /></span></p>
+          </div>
+        </div>
+      )}
+    </>
+  )
+})
 
 export default function NanoChat({ onBack }: Props) {
   const c = useChat()
@@ -159,81 +237,17 @@ export default function NanoChat({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
             <div className="chat-messages gpt-main-msgs" aria-live="polite" aria-label="chat messages">
-              {c.messages.length === 0 ? (
-                <div className="chat-empty">
-                  <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>
-                  <h2>How can I help?</h2>
-                  <p>Chatting with Gemini Nano on this device. I see your notebook (links + notes) so answers feel personal.</p>
-                  <div className="gpt-starters">
-                    <button className="gpt-starter" onClick={() => c.setInput('What links did I save about Nano?')}>
-                      <strong>Notebook</strong><span>what links did I save?</span>
-                    </button>
-                    <button className="gpt-starter" onClick={() => c.setInput('Summarize what I saved today')}>
-                      <strong>Summarize</strong><span>what I saved today</span>
-                    </button>
-                    <button className="gpt-starter" onClick={() => c.setInput('Help me plan tomorrow')}>
-                      <strong>Plan</strong><span>help me plan tomorrow</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                c.messages.map((m) => (
-                  <motion.div
-                    key={m.id}
-                    className={`chat-row ${m.role}`}
-                    initial={reduced ? false : { opacity: 1, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.15 }}
-                  >
-                    <div className={`chat-bubble ${m.role}`}>
-                      <div className="chat-bubble-label">{m.role === 'user' ? 'You' : 'Nano Chat'}</div>
-                      <p>{m.content}</p>
-                      <div className="chat-bubble-time muted tiny">
-                        {new Date(m.createdAt).toLocaleTimeString()}
-                        {m.role === 'assistant' && (
-                          <>
-                            <button
-                              className="msg-copy"
-                              onClick={() => void copyMessage(m.id, m.content)}
-                              aria-label="Copy message"
-                            >
-                              {copiedId === m.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                            </button>
-                            <button
-                              className="msg-copy"
-                              onClick={() => void saveAsNote(m.id, m.content)}
-                              aria-label="Save as note"
-                              title="Save as note"
-                            >
-                              {savedNoteId === m.id ? <Check size={12} aria-hidden="true" /> : <BookmarkCheck size={12} aria-hidden="true" />}
-                            </button>
-                            {m.id === c.messages[c.messages.length - 1]?.id && (
-                              <button
-                                className="msg-copy"
-                                onClick={() => void c.regenerate()}
-                                aria-label="Regenerate answer"
-                                title="Regenerate answer"
-                                disabled={c.loading}
-                              >
-                                <RotateCcw size={12} aria-hidden="true" />
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </motion.div>
-                ))
-              )}
-
-              {c.loading && (
-                <div className="chat-row assistant">
-                  <div className="chat-bubble assistant">
-                    <div className="chat-bubble-label">Nano Chat</div>
-                    <p className="typing">Thinking on-device<span className="typing-dots"><span /><span /><span /></span></p>
-                  </div>
-                </div>
-              )}
+              <ChatMessagesList
+                messages={c.messages}
+                loading={c.loading}
+                reduced={reduced ?? false}
+                copiedId={copiedId}
+                savedNoteId={savedNoteId}
+                lastId={c.messages[c.messages.length - 1]?.id}
+                onCopy={copyMessage}
+                onSave={saveAsNote}
+                onRegen={() => void c.regenerate()}
+              />
               <div ref={c.bottomRef} />
             </div>
 

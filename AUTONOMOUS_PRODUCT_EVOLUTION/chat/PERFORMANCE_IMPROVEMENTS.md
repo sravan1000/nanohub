@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] PERF-001: Every message row animates with `motion.div` enter + the container re-renders on *any* `input` keystroke.
+- [x] PERF-001: Every message row animates with `motion.div` enter + the container re-renders on *any* `input` keystroke.
   - Problem: `NanoChat.tsx` wraps each `chat-row` in `motion.div`; typing in the composer re-renders the whole message list.
   - Solution: memoize the message list (`React.memo` row) so input keystrokes don't re-animate bubbles.
   - User impact: Medium. Priority: Medium.
   - Validation: typing with 200 messages shows no bubble re-animation in the profiler.
-  - Status: Identified.
+  - Status: Verified. Extracted `ChatMessagesList` wrapped in `React.memo` so composer keystrokes no longer re-render the bubble map. Verified: `bun test` + `typecheck` + `build` green.
 
 - [x] PERF-002: `useChat` bottom-scroll effect fires `scrollIntoView({smooth})` on every `messages`/`loading` change, even when the user scrolled up to read history.
   - Problem: `useChat.ts` `bottomRef.current?.scrollIntoView` is unconditional; it yanks the viewport mid-read.
