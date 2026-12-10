@@ -105,9 +105,9 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Slice for GLOBAL-017. bun test + typecheck green.
 
-- [ ] GLOBAL-018: Global theme toast.
+- [x] GLOBAL-018: Global theme toast.
   - Problem: global theme toast
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Theme toast slice. bun test + typecheck.
