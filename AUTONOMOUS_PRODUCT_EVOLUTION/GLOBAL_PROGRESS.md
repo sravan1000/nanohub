@@ -711,3 +711,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat ENG-024 — fix(chat): ENG-024 unreact guard prune2 Verified: bun test + typecheck green.
 
 - 2026-12-10: chat TEST-024 — test(chat): TEST-024 pin unreact prune2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat A11Y-024 — a11y(chat): A11Y-024 unreact announce prune2 Verified: bun test + typecheck green.
