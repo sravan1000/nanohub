@@ -26,6 +26,7 @@ export default function NanoChat({ onBack }: Props) {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
   const [saveNoteError, setSaveNoteError] = useState('')
+  const [showChatReason, setShowChatReason] = useState(false)
 
   // Cross-app handoff: Summary can send a saved note here to improve it.
   // Mount-only reads miss handoffs that arrive while chat is already open
@@ -226,7 +227,14 @@ export default function NanoChat({ onBack }: Props) {
             {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error}</div>}
             {saveNoteError && <div className="alert error" style={{ margin: '0 16px 8px' }}>{saveNoteError}</div>}
             {c.fallbackNote && c.messages.length > 0 && (
-              <div className="chat-note">Nano isn’t ready yet — this answer is from your notebook so you can keep chatting.</div>
+              <button
+                className="chat-note fallback-toggle"
+                title={c.fallbackReasonText || undefined}
+                aria-expanded={showChatReason}
+                onClick={() => setShowChatReason((v) => !v)}
+              >
+                {showChatReason && c.fallbackReasonText ? c.fallbackReasonText : 'Nano isn’t ready yet — this answer is from your notebook so you can keep chatting.'}
+              </button>
             )}
 
             <form className="gpt-composer" onSubmit={(e) => { e.preventDefault(); void c.send() }}>

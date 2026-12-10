@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatSession } from '../../domain/entities/Chat'
+import { fallbackReason } from '../../domain/entities/fallbackReason'
 import { getContainer } from '../container'
 
 export function useChat() {
@@ -16,6 +17,7 @@ export function useChat() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fallbackNote, setFallbackNote] = useState(false)
+  const [fallbackReasonText, setFallbackReasonText] = useState('')
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
   // No starter session is created — empty means empty until the user chats.
@@ -95,6 +97,16 @@ export function useChat() {
       setActiveId(session.id)
       setInput('')
       setFallbackNote(fallback)
+      if (fallback) {
+        try {
+          const status = await getContainer().nanoService.checkStatus()
+          setFallbackReasonText(fallbackReason(status.state))
+        } catch {
+          setFallbackReasonText(fallbackReason('error'))
+        }
+      } else {
+        setFallbackReasonText('')
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
@@ -112,6 +124,16 @@ export function useChat() {
       const { fallback } = await chatService.regenerateLast(activeId, notebook)
       setSessions(chatService.loadSessions())
       setFallbackNote(fallback)
+      if (fallback) {
+        try {
+          const status = await getContainer().nanoService.checkStatus()
+          setFallbackReasonText(fallbackReason(status.state))
+        } catch {
+          setFallbackReasonText(fallbackReason('error'))
+        }
+      } else {
+        setFallbackReasonText('')
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
@@ -136,5 +158,5 @@ export function useChat() {
     setError('')
   }, [activeId])
 
-  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh }
+  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh }
 }

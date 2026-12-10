@@ -4,6 +4,8 @@ import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useJournal } from '../../application/hooks/useJournal'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
+import { fallbackReason } from '../../domain/entities/fallbackReason'
+import type { NanoStatus } from '../../domain/entities/NanoTypes'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ChartColumn, House, Link2, NotebookPen, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
@@ -33,6 +35,7 @@ export default function NoteBook({ onBack }: Props) {
   const [draft, setDraft] = useState('')
   const [updating, setUpdating] = useState(false)
   const [updateFlash, setUpdateFlash] = useState<string | null>(null)
+  const [showReason, setShowReason] = useState(false)
   const [undoEntry, setUndoEntry] = useState<typeof j.entries[number] | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevCount = useRef(j.entries.length)
@@ -174,7 +177,18 @@ export default function NoteBook({ onBack }: Props) {
             </div>
             {j.answer && (
               <div className="g-answer">
-                <div className="g-answer-label">{j.answer.fallback ? 'From your notes' : 'From Nano • on-device'}</div>
+                {j.answer.fallback ? (
+                  <button
+                    className="g-answer-label fallback-toggle"
+                    title={fallbackReason((j.answer.status as NanoStatus | undefined)?.state)}
+                    aria-expanded={showReason}
+                    onClick={() => setShowReason((v) => !v)}
+                  >
+                    {showReason ? fallbackReason((j.answer.status as NanoStatus | undefined)?.state) : 'From your notes'}
+                  </button>
+                ) : (
+                  <div className="g-answer-label">From Nano</div>
+                )}
                 <p>{j.answer.answer}</p>
               </div>
             )}

@@ -5,6 +5,7 @@ import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { getContainer } from '../../application/container'
 import { countWords, estimateMinutes } from '../../domain/services/summaryHelpers'
+import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ChartColumn, FileText, House, Mic, Square } from 'lucide-react'
@@ -38,6 +39,8 @@ export default function NanoSummary({ onBack }: Props) {
   const [notesTitle, setNotesTitle] = useState(() => initialDraft.current?.notesTitle ?? '')
   const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDraft.current?.transcript.trim()))
   const [busy, setBusy] = useState(false)
+  const [fallbackReasonText, setFallbackReasonText] = useState('')
+  const [showSummaryReason, setShowSummaryReason] = useState(false)
   const [error, setError] = useState('')
   const [savedSnap, setSavedSnap] = useState<{ title: string; content: string; summary: string } | null>(null)
   const recRef = useRef<any | null>(null)
@@ -134,8 +137,9 @@ export default function NanoSummary({ onBack }: Props) {
     setBusy(true)
     try {
       const { summaryService } = getContainer()
-      const { summary } = await summaryService.resolve(text.trim())
+      const { summary, fallback, status } = await summaryService.resolve(text.trim())
       setSummary(summary)
+      setFallbackReasonText(fallback ? fallbackReason(status) : '')
     } finally { setBusy(false) }
   }
 
@@ -423,6 +427,17 @@ export default function NanoSummary({ onBack }: Props) {
               {summary ? (
                 <div className="g-summary">
                   <strong>Summary (Nano)</strong>
+                  {fallbackReasonText && (
+                    <button
+                      className="muted tiny center fallback-toggle"
+                      title={fallbackReasonText}
+                      aria-expanded={showSummaryReason}
+                      onClick={() => setShowSummaryReason((v) => !v)}
+                      style={{ display: 'block', margin: '4px auto 0' }}
+                    >
+                      {showSummaryReason ? fallbackReasonText : 'from your transcript'}
+                    </button>
+                  )}
                   <label className="g-label" htmlFor="summary-edit">tweak before saving</label>
                   <textarea
                     id="summary-edit"

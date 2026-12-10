@@ -35,6 +35,8 @@ describe('SummaryService.resolve', () => {
     expect(r.fallback).toBe(true)
     expect(r.summary).toBe(long.slice(0, SUMMARY_FALLBACK_CHARS))
     expect(r.summary.length).toBe(SUMMARY_FALLBACK_CHARS)
+    // The resolution carries the Nano state so the UI can explain the fallback.
+    expect(r.status).toBe('unavailable')
   })
 
   test('short text falls back to the whole text', async () => {

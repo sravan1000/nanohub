@@ -19,10 +19,11 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Solution: add a DOM backend + minimal renderHook helper, then port scenarios mirroring `ChatService.test.ts` for the hook layer.
   - User impact: Low. Priority: Medium. Status: Identified.
 
-- [ ] GLOBAL-003: The Nano fallback message is inconsistent across apps (`From your notes` vs `On-device Nano isn't downloaded yet` vs silent slice) and no app explains why a fallback happened when Nano *is* available.
+- [x] GLOBAL-003: The Nano fallback message is inconsistent across apps (`From your notes` vs `On-device Nano isn't downloaded yet` vs silent slice) and no app explains why a fallback happened when Nano *is* available.
   - Problem: `askMemory`/`prompt`/`summarize` each fall back differently; users can't tell "you're on local mirror" from "Nano failed".
   - Solution: surface `status.message` from `INanoService.checkStatus()` on hover/tap of the fallback label in every app, with one shared fallback style.
-  - User impact: Medium. Priority: Medium. Status: Identified.
+  - User impact: Medium. Priority: Medium.
+  - Status: Verified. One shared affordance (hover title + tap toggle with `aria-expanded`, one `fallback-toggle` button reset) in all three apps: Notebook `From your notes` label, Chat banner, and Summary's new `from your transcript` note — all reveal the reason on hover/tap. Reframed per the jargon rule: raw `status.message` strings carry dev jargon (build/API names), so a pure `fallbackReason(state)` helper maps state→user sentence instead of surfacing the message verbatim. Plumbing: `SummaryService.resolve` carries `status` on fallback; `useChat` fetches `checkStatus()` on fallback and exposes `fallbackReasonText`; Notebook reads `answer.status`. Also dropped the adjacent `From Nano • on-device` jargon on the same label element. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-global003.mjs` (local preview build): all three apps show the short text + reason title and reveal the reason on tap — 7/7 checks passed with screenshots `.context/global003-*.png` read back. Committed and pushed.
 
 - [x] GLOBAL-004: `AppHelp` copy says `On-device AI — Google Nano (Chrome Built-in)` while AGENTS.md forbids dev jargon (`On-device`, model names) in user faces; the modal is one of the few user-visible spots still carrying it.
   - Problem: `AppHelp.tsx` help-list-simple leaks `On-device AI`, `Google Nano`, `Chrome Built-in`.
