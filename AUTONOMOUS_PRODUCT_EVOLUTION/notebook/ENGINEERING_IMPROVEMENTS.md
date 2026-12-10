@@ -92,3 +92,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-013. bun test + typecheck green.
+
+- [ ] ENG-014: Arc persist guard2.
+  - Problem: guard missing2 in engineering_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.
