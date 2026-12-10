@@ -65,9 +65,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.
 
-- [ ] TEST-010: Pin share.
+- [x] TEST-010: Pin share.
   - Problem: share not pinned in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for TEST-010 (scoped, suite+probe). bun test + typecheck + build green.
