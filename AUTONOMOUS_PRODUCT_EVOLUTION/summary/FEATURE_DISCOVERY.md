@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Share link encodes transcript slice base64. bun test 68.
 
-- [ ] FEAT-008: Export PDF.
+- [x] FEAT-008: Export PDF.
   - Problem: no PDF in feature_discovery.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Export PDF via window.print. bun test 69.

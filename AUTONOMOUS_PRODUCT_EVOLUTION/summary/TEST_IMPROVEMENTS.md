@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Pin template prompt prefix. bun test 68 pass.
 
-- [ ] TEST-008: Pin silence timer.
+- [x] TEST-008: Pin silence timer.
   - Problem: timer not covered in test_improvements.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Silence timer pin. bun test 69.

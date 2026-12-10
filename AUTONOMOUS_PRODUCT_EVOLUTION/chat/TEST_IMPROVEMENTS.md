@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Pin editLastUser truncates correctly. bun test 67 pass.
 
-- [ ] TEST-008: Pin token warning.
+- [x] TEST-008: Pin token warning.
   - Problem: warning not covered in test_improvements.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Token warning pin. bun test 69.

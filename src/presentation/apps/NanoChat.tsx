@@ -245,7 +245,7 @@ export default function NanoChat({ onBack }: Props) {
       {tab === 'chat' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
-            {(() => { const pinned = c.messages.filter((m) => m.pinned); if (!pinned.length) return null; return <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=><li key={m.id} className="tiny">{m.content.slice(0,140)}</li>)}</ul></div> })()}
+            {(() => { const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages]); if (!pinned.length) return null; return <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=><li key={m.id} className="tiny">{m.content.slice(0,140)}</li>)}</ul></div> })()}
             <div className="chat-messages gpt-main-msgs" aria-live="polite" aria-label="chat messages">
               <ChatMessagesList
                 messages={c.messages}
@@ -275,7 +275,9 @@ export default function NanoChat({ onBack }: Props) {
             )}
 
             {c.messages.length > 8 && <p className="tiny muted" role="status">⚠ long history — only last {6} messages are sent to keep answers sharp</p>}
+            <span id="send-hint" className="sr-only">{!canSend && !c.loading ? 'Type a message to send' : 'Ready to send'}</span>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 10px 0' }}>
+              <button className="g-btn g-btn-light g-btn-small" onClick={() => { const SR = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition; if (!SR) return alert('Mic not supported — try Chrome'); const r = new SR(); r.lang='en-US'; r.onresult = (e:any) => c.setInput(e.results[0][0].transcript); r.start() }} aria-label="Voice input">🎤</button>
               <label className="tiny muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="checkbox" checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" /> use notebook
               </label>
@@ -290,7 +292,7 @@ export default function NanoChat({ onBack }: Props) {
                 disabled={c.loading}
                 autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
               />
-              <button type="submit" className="g-ask-btn gpt-send" disabled={!canSend} aria-label="Send" title={!canSend && !c.loading ? 'Type a message to send' : 'Send'}>
+              <button type="submit" className="g-ask-btn gpt-send" disabled={!canSend} aria-label="Send" title={!canSend && !c.loading ? 'Type a message to send' : 'Send'} aria-describedby="send-hint">
                 {c.loading ? '…' : <ArrowUp size={18} aria-hidden="true" />}
               </button>
             </form>

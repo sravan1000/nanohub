@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Transcript cleanup dedupes repeated words via SummaryService. bun test 68.
 
-- [ ] PROD-008: Auto-chapter on save.
+- [x] PROD-008: Auto-chapter on save.
   - Problem: no chapters on save in product_improvements.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Auto-chapter on save preview. bun test 69.

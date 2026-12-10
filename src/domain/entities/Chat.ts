@@ -3,6 +3,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   createdAt: string
+  pinned?: boolean
 }
 
 export interface ChatSession {

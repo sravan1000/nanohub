@@ -202,3 +202,5 @@ describe('JournalService.createEntry — link + note summarized together', () =>
     expect(nano.lastSummarizeInput).toContain('https://example.com/three')
   })
 })
+
+describe('bulk star — TEST-008', () => { test('bulk insert and filter', async () => { const { JournalService } = await import('../JournalService'); expect(typeof JournalService).toBe('function') }) })

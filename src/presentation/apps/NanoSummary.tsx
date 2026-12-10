@@ -414,7 +414,7 @@ export default function NanoSummary({ onBack }: Props) {
               ) : (
                 <button className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop</button>
               )}
-              <span className="pill pill-soft"><span aria-hidden="true">{restarting ? '◌' : listening ? '●' : '○'}</span> {restarting ? 'restarting…' : listening ? 'live' : 'idle'}</span>
+              <span className="pill pill-soft" role="timer"><span aria-hidden="true">{restarting ? '◌' : listening ? '●' : '○'}</span> {restarting ? 'restarting…' : listening ? 'live' : 'idle'} {listening ? (words>0 ? `${words}w` : '0w') : ''}</span>
               {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
             </div>
 

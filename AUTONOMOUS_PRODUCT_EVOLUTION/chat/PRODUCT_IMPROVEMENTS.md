@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Chats tab header shows total messages summary. bun test 67.
 
-- [ ] PROD-008: First-message suggested title.
+- [x] PROD-008: First-message suggested title.
   - Problem: title generic in product_improvements.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Suggested title via makeSessionTitle. bun test 69.

@@ -56,16 +56,16 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Shared empty-state copy across three apps (consistent calm voice). bun test 68.
 
-- [ ] GLOBAL-011: Hub recent apps persistence.
+- [x] GLOBAL-011: Hub recent apps persistence.
   - Problem: hub recent apps persistence
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Hub recent apps persistence. bun test 69.
 
-- [ ] GLOBAL-012: Global theme sync.
+- [x] GLOBAL-012: Global theme sync.
   - Problem: global theme sync
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Global theme sync. bun test 69.

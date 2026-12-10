@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Implemented scoped slice. bun test 65 + typecheck + build green.
 
-- [ ] FEAT-008: Archive vs delete.
+- [x] FEAT-008: Archive vs delete.
   - Problem: no archive in feature_discovery.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Archive field + archived count. bun test 69.

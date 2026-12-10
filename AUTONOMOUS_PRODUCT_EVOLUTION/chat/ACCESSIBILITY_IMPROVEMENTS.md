@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Pin rail aria-live announced. bun test 67 + typecheck.
 
-- [ ] A11Y-008: Send tooltip announced.
+- [x] A11Y-008: Send tooltip announced.
   - Problem: tooltip not announced in accessibility_improvements.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Send hint announced via aria-describedby. bun test 69.

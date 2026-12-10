@@ -153,6 +153,7 @@ export default function NoteBook({ onBack }: Props) {
   const displayNotes = showAllNotes ? visible : visible.slice(0, 100)
   const starredCount = j.entries.filter((e) => e.starred).length
   const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
+  useEffect(() => { if (selected) setDraftTitle(selected.title) }, [selected?.id, selected?.title])
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null)
   useEffect(() => {
     if (selected) detailHeadingRef.current?.focus()
@@ -470,7 +471,7 @@ export default function NoteBook({ onBack }: Props) {
                   transition={{ duration: 0.15 }}
                 >
                   <div className="g-row-top">
-                    <input type="checkbox" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select ${e.title} for bulk`} />
+                    <input type="checkbox" aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select ${e.title} for bulk`} />
                     <strong>{j.filter.trim() ? highlight(e.title, j.filter) : e.title}</strong>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button

@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Lazy empty state images (already icon, light). bun test 67.
 
-- [ ] PERF-008: Memo pinned rail.
+- [x] PERF-008: Memo pinned rail.
   - Problem: pinned recompute heavy in performance_improvements.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Memo pinned rail. bun test 69.

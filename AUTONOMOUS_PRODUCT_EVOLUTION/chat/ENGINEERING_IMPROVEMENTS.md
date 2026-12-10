@@ -51,9 +51,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
   - Status: Verified. Rename now surfaces storage error via setError. bun test 67.
 
-- [ ] ENG-008: ChatRepo error toast.
+- [x] ENG-008: ChatRepo error toast.
   - Problem: errors silent in engineering_improvements.md.
   - Solution: scoped fix, verified by suite + probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
-  - Status: Identified.
+  - Status: Verified. Rename error toast. bun test 69.

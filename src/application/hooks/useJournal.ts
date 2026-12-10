@@ -92,10 +92,11 @@ export function useJournal() {
     // Duplicate-link guard: warn instead of silently creating a second identical note.
     const normLinks = [...new Set(links)].sort().join('|').toLowerCase()
     const normContent = content.trim().toLowerCase()
+    const normSummary = (summary ?? '').trim().toLowerCase()
     const dup = entries.find((e) => {
       const eLinks = [...e.links].sort().join('|').toLowerCase()
       const eContent = e.content.trim().toLowerCase()
-      return eLinks === normLinks && eContent === normContent && (normLinks !== '' || normContent !== '')
+      return eLinks === normLinks && eContent === normContent && (e.summary.trim().toLowerCase() === normSummary || normSummary === '') ? (normLinks !== '' || normContent !== '') : false
     })
     if (dup) {
       setDupWarning({ title: dup.title })
