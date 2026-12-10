@@ -493,3 +493,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary UX-019 — feat(summary): UX-019 auto toast2 Verified: bun test + typecheck green.
 
 - 2026-12-10: summary ENG-019 — fix(summary): ENG-019 auto guard3 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary TEST-019 — test(summary): TEST-019 pin auto3 Verified: bun test + typecheck green.
