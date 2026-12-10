@@ -319,3 +319,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary FEAT-015 — feat(summary): FEAT-015 chapter export PDF2 Verified: bun test + typecheck green.
 
 - 2026-12-10: GLOBAL GLOBAL-019 — Sync toast. Verified: bun test + typecheck.
+
+- 2026-12-10: Research round 10 added 22 fresh (overnight continuation).
