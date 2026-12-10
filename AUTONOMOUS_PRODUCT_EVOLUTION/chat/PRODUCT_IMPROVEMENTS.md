@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: export a multi-turn chat; markdown contains title and all messages in order.
   - Status: Verified. Chat tab/chats tab now have Export markdown creating `chat-YYYY-MM-DD-regular-.md` with title + messages in order. Verified: bun test + typecheck + build green.
 
-- [ ] PROD-004: Notebook-citation toggle: let the user ask chat to ignore the notebook for one turn ("don't use my notes").
+- [x] PROD-004: Notebook-citation toggle: let the user ask chat to ignore the notebook for one turn ("don't use my notes").
   - Problem: `buildContext` always injects the last 8 notes; brainstorming prompts get notebook noise with no opt-out.
   - Solution: a per-send toggle (default on) that strips the `NOTEBOOK:` block from the prompt context for that turn.
   - User impact: Medium. Priority: Medium.
   - Validation: with toggle off, the prompt contains no notebook lines; toggle on restores them.
-  - Status: Identified.
+  - Status: Verified. Added `withNotebook` toggle in useChat + checkbox on chat composer controlling `ignoreNotebook` in ChatService.buildContext (NOTEBOOK block becomes `Skipped by user for this turn`). Verified: bun test + typecheck + build green.
 
 - [ ] PROD-005: Surface the on-device fallback reason (`status.message`) next to "answer is from local mirror" instead of the static string.
   - Problem: `fallbackNote` renders one static sentence; users can't tell *why* Nano is unavailable on their device.
