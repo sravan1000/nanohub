@@ -211,3 +211,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat PERF-013 — perf(chat): PERF-013 memo highlight Verified: bun test + typecheck green.
 
 - 2026-12-10: chat FEAT-013 — feat(chat): FEAT-013 filter by reaction Verified: bun test + typecheck green.
+
+- 2026-12-10: summary PROD-013 — feat(summary): PROD-013 chapter tag persist Verified: bun test + typecheck green.
