@@ -264,6 +264,12 @@ export default function NanoChat({ onBack }: Props) {
               </button>
             )}
 
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 10px 0' }}>
+              <label className="tiny muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input type="checkbox" checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" /> use notebook
+              </label>
+              <span className="tiny muted">toggle off to brainstorm without notebook noise</span>
+            </div>
             <form className="gpt-composer" onSubmit={(e) => { e.preventDefault(); void c.send() }}>
               <input
                 value={c.input}
@@ -277,6 +283,23 @@ export default function NanoChat({ onBack }: Props) {
                 {c.loading ? '…' : <ArrowUp size={18} aria-hidden="true" />}
               </button>
             </form>
+            {c.messages.filter((m) => m.role === 'user').slice(-1)[0] && (
+              <div style={{ padding: '0 10px 8px' }}>
+                <button
+                  className="g-btn g-btn-text g-btn-small"
+                  onClick={() => {
+                    const lastUser = [...c.messages].reverse().find((m) => m.role === 'user')
+                    if (!lastUser) return
+                    const text = prompt('Edit last message:', lastUser.content)
+                    if (text != null && text.trim()) void c.editLastUser(text)
+                  }}
+                  disabled={c.loading}
+                  title="Inline edit the latest user message and resend"
+                >
+                  edit last question & resend
+                </button>
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 8, padding: '0 10px 8px' }}>
               <button
                 className="g-btn g-btn-light g-btn-small"

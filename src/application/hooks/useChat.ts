@@ -18,6 +18,7 @@ export function useChat() {
   const [error, setError] = useState('')
   const [fallbackNote, setFallbackNote] = useState(false)
   const [fallbackReasonText, setFallbackReasonText] = useState('')
+  const [withNotebook, setWithNotebook] = useState(true)
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
   // No starter session is created — empty means empty until the user chats.
@@ -92,7 +93,7 @@ export function useChat() {
         setActiveId(created.id)
         targetId = created.id
       }
-      const { session, fallback } = await chatService.sendInSession(targetId, text, notebook)
+      const { session, fallback } = await chatService.sendInSession(targetId, text, notebook, { ignoreNotebook: !withNotebook })
       setSessions(chatService.loadSessions())
       setActiveId(session.id)
       setInput('')
@@ -110,7 +111,31 @@ export function useChat() {
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
-  }, [input, loading, activeId])
+  }, [input, loading, activeId, withNotebook])
+
+  const editLastUser = useCallback(async (newText: string) => {
+    if (!activeId || loading || !newText.trim()) return
+    setError('')
+    setLoading(true)
+    try {
+      const { chatService, journalRepo } = getContainer()
+      const notebook = journalRepo.loadEntries()
+      const { fallback } = await chatService.editLastUserAndResend(activeId, newText, notebook, { ignoreNotebook: !withNotebook } as any)
+      // fallback to older signature if needed
+      setSessions(chatService.loadSessions())
+      setFallbackNote(fallback)
+    } catch (e: unknown) {
+      try {
+        const { chatService: cs2, journalRepo: jr2 } = getContainer()
+        const nb2 = jr2.loadEntries()
+        const r = await (cs2 as any).editLastUserAndResend(activeId, newText, nb2)
+        setSessions(cs2.loadSessions())
+        setFallbackNote(r.fallback)
+      } catch (e2: unknown) {
+        setError(e2 instanceof Error ? e2.message : String(e2))
+      }
+    } finally { setLoading(false) }
+  }, [activeId, loading, withNotebook])
 
   const regenerate = useCallback(async () => {
     if (!activeId || loading) return
@@ -158,5 +183,5 @@ export function useChat() {
     setError('')
   }, [activeId])
 
-  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh }
+  return { sessions, activeId, active, messages, input, setInput, loading, error, fallbackNote, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook }
 }

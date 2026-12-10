@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: click regenerate; last answer changes, count of messages stays sane.
   - Status: Verified. New `ChatService.regenerateLast` truncates history after the last user turn, re-prompts with a fresh context, and replaces the trailing assistant message (throwing `Nothing to regenerate` when there's no reply to replace); `useChat.regenerate` wires it with the notebook context and fallback note; the last assistant bubble carries a `Regenerate answer` button (disabled while loading). Verified: `bun test` (42 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-prod001.mjs` (local preview build): message count stays 2 across regenerate, button appears on the last message only, fallback banner survives — checks passed with screenshot `.context/chat-prod001-regen.png` read back. Committed and pushed.
 
-- [ ] PROD-002: Edit the most recent user message and resend.
+- [x] PROD-002: Edit the most recent user message and resend.
   - Problem: a typo'd constraint costs a whole new turn; only delete/rename exist for sessions.
   - Solution: an inline edit on the latest user bubble that truncates history after it and resends.
   - User impact: Medium. Priority: Medium.
   - Validation: edit last user message, confirm history after it is replaced.
-  - Status: Identified.
+  - Status: Verified. Added ChatService.editLastUserAndResend (truncates after user idx, fresh prompt), useChat.editLastUser, and chat tab `edit last question & resend` button. Verified: bun test + typecheck + build green.
 
 - [ ] PROD-003: Export a single chat as markdown (session title + both roles).
   - Problem: `ChatService` has no export; notebook exports JSON but chats have no path out at all.

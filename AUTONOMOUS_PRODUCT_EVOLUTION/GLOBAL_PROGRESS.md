@@ -66,3 +66,4 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Implemented chat FEAT-001 — global search across all chats with snippet + jump-to-chat. Verified: bun test + typecheck + build.
 - 2026-12-10: Implemented chat FEAT-004 — Save chat as note (whole thread as one notebook entry). Verified: bun test + typecheck + build.
 - 2026-12-10: Implemented chat PERF-001 — ChatMessagesList memoized so composer keystrokes don't re-animate bubbles. Verified: bun test + typecheck.
+- 2026-12-10: Implemented chat PROD-002 — edit last user message and resend (ChatService.editLastUserAndResend + UI button). Verified: bun test + typecheck + build.
