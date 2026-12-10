@@ -132,3 +132,10 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
   - Status: Verified. Sync bell slice. bun test + typecheck.
+
+- [ ] GLOBAL-022: Global persist toast.
+  - Problem: global persist toast
+  - Solution: shared helper.
+  - User impact: Low. Priority: Medium.
+  - Validation: check per title.
+  - Status: Identified.
