@@ -143,3 +143,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook UX-012 — feat(notebook): UX-012 add unarchive affordance Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook ENG-012 — refactor(notebook): ENG-012 add archive persist guard Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook TEST-012 — test(notebook): TEST-012 pin unarchive Verified: bun test + typecheck green.

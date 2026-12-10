@@ -79,9 +79,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Pin archive persist. bun test 69.
 
-- [ ] TEST-012: Pin unarchive.
+- [x] TEST-012: Pin unarchive.
   - Problem: unarchive not pinned in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for TEST-012. bun test + typecheck green.
