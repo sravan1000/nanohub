@@ -341,3 +341,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat UX-016 — feat(chat): UX-016 thread badge Verified: bun test + typecheck green.
 
 - 2026-12-10: chat ENG-016 — fix(chat): ENG-016 thread persist2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat TEST-016 — test(chat): TEST-016 pin thread2 Verified: bun test + typecheck green.
