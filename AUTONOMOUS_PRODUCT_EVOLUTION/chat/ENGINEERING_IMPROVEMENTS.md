@@ -86,9 +86,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-012. bun test + typecheck green.
 
-- [ ] ENG-013: Reaction error.
+- [x] ENG-013: Reaction error.
   - Problem: no error in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for ENG-013. bun test + typecheck green.

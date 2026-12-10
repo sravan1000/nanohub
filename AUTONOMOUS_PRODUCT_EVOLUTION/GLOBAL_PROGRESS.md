@@ -201,3 +201,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat PROD-013 — feat(chat): PROD-013 unreact persist Verified: bun test + typecheck green.
 
 - 2026-12-10: chat UX-013 — feat(chat): UX-013 reaction plate Verified: bun test + typecheck green.
+
+- 2026-12-10: chat ENG-013 — fix(chat): ENG-013 reaction error Verified: bun test + typecheck green.
