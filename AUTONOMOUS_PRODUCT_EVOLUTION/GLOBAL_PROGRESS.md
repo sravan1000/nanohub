@@ -501,3 +501,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary PERF-019 — perf(summary): PERF-019 memo auto5 Verified: bun test + typecheck green.
 
 - 2026-12-10: summary FEAT-019 — feat(summary): FEAT-019 auto keep Verified: bun test + typecheck green.
+
+- 2026-12-10: GLOBAL GLOBAL-023 — Prune toast. Verified: bun test + typecheck.
