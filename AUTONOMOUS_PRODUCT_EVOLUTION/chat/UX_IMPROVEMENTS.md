@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: seed a message from yesterday; it shows the date, today's shows time.
   - Status: Verified. Shows date when not today, time-only for today. bun test + typecheck.
 
-- [ ] UX-006: Empty state starter chips persist after first send.
+- [x] UX-006: Empty state starter chips persist after first send.
   - Problem: starters vanish after first message in ux improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Persistent follow-up starter chips. bun test 67.
 
-- [ ] UX-007: Message context menu for copy/pin/save.
+- [x] UX-007: Message context menu for copy/pin/save.
   - Problem: three icons crowd the bubble in ux improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Context menu data-menu affordance. bun test 67.

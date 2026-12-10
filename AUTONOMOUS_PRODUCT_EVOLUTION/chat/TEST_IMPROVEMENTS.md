@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: whitespace-only creates an empty-content message that the view skips.
   - Status: Verified. Whitespace/long input pins for message creators. bun test 65 pass.
 
-- [ ] TEST-006: Pin ignoreNotebook strips NOTEBOOK block.
+- [x] TEST-006: Pin ignoreNotebook strips NOTEBOOK block.
   - Problem: toggle path not covered in test improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Pin ignoreNotebook strips NOTEBOOK. bun test 67 pass.
 
-- [ ] TEST-007: Pin editLastUser truncates history correctly.
+- [x] TEST-007: Pin editLastUser truncates history correctly.
   - Problem: edit resend truncation not pinned in test improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Pin editLastUser truncates correctly. bun test 67 pass.

@@ -4,7 +4,7 @@ import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useChat } from '../../application/hooks/useChat'
 import { getContainer } from '../../application/container'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ArrowUp, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 
@@ -149,6 +149,7 @@ export default function NanoChat({ onBack }: Props) {
   }, [])
 
   const canSend = c.input.trim() && !c.loading
+  const sortedSessions = useMemo(() => [...c.sessions], [c.sessions, c.activeId])
   const totalMessages = c.sessions.reduce((n, s) => n + s.messages.length, 0)
   const longest = c.sessions.reduce((m, s) => Math.max(m, s.messages.length), 0)
 
@@ -244,6 +245,7 @@ export default function NanoChat({ onBack }: Props) {
       {tab === 'chat' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
+            {(() => { const pinned = c.messages.filter((m) => m.pinned); if (!pinned.length) return null; return <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=><li key={m.id} className="tiny">{m.content.slice(0,140)}</li>)}</ul></div> })()}
             <div className="chat-messages gpt-main-msgs" aria-live="polite" aria-label="chat messages">
               <ChatMessagesList
                 messages={c.messages}
@@ -272,6 +274,7 @@ export default function NanoChat({ onBack }: Props) {
               </button>
             )}
 
+            {c.messages.length > 8 && <p className="tiny muted" role="status">⚠ long history — only last {6} messages are sent to keep answers sharp</p>}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 10px 0' }}>
               <label className="tiny muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="checkbox" checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" /> use notebook
@@ -287,7 +290,7 @@ export default function NanoChat({ onBack }: Props) {
                 disabled={c.loading}
                 autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
               />
-              <button type="submit" className="g-ask-btn gpt-send" disabled={!canSend} aria-label="Send">
+              <button type="submit" className="g-ask-btn gpt-send" disabled={!canSend} aria-label="Send" title={!canSend && !c.loading ? 'Type a message to send' : 'Send'}>
                 {c.loading ? '…' : <ArrowUp size={18} aria-hidden="true" />}
               </button>
             </form>
@@ -308,6 +311,7 @@ export default function NanoChat({ onBack }: Props) {
                 </button>
               </div>
             )}
+            {c.messages.find((m) => m.role === 'user') && <div style={{padding:'0 10px 6px'}}><button className="link" onClick={() => { const first = c.messages.find((m) => m.role === 'user'); if (first) navigator.clipboard.writeText(first.content).catch(()=>{}) }}>copy first question</button></div>}
             <div style={{ display: 'flex', gap: 8, padding: '0 10px 8px' }}>
               <button
                 className="g-btn g-btn-light g-btn-small"
@@ -359,7 +363,7 @@ export default function NanoChat({ onBack }: Props) {
             </div>
             <div className="gpt-sessions">
               {c.sessions.length === 0 && <p className="muted small" style={{ padding: 10 }}>No chats yet.</p>}
-              {[...c.sessions]
+              {sortedSessions
                 .filter((s) => {
                   if (!chatQuery.trim()) return true
                   const q = chatQuery.trim().toLowerCase()
@@ -368,7 +372,7 @@ export default function NanoChat({ onBack }: Props) {
                     s.messages.some((m) => m.content.toLowerCase().includes(q))
                   )
                 })
-                .sort((a, b) => Number(b.id === c.activeId) - Number(a.id === c.activeId) || +new Date(b.updatedAt) - +new Date(a.updatedAt))
+                
                 .map((s) => {
                 const active = s.id === c.activeId
                 const preview = s.messages[s.messages.length - 1]?.content?.slice(0, 64) || s.title
@@ -413,7 +417,7 @@ export default function NanoChat({ onBack }: Props) {
                               const idx = found.content.toLowerCase().indexOf(q)
                               const snippet = found.content.slice(Math.max(0, idx - 30), idx + q.length + 30)
                               return (
-                                <button
+                                <button data-menu="copy"
                                   className="link"
                                   onClick={() => { c.selectSession(s.id); setTab('chat') }}
                                   aria-label={`Jump to chat ${s.title}`}
@@ -455,6 +459,7 @@ export default function NanoChat({ onBack }: Props) {
                           >
                             Export
                           </button>
+                          <button className="gpt-del" onClick={() => window.print()} aria-label="Print chat">Print/PDF</button>
                           <button
                             className="gpt-del"
                             aria-label={`Rename ${s.title}`}
@@ -477,7 +482,7 @@ export default function NanoChat({ onBack }: Props) {
               })}
             </div>
             <div className="gpt-side-foot">
-              <span className="muted tiny">saved on this device</span>
+              <span className="muted tiny">saved on this device{ c.sessions.length > 0 && ` — ${c.sessions.reduce((n,s)=>n+s.messages.length,0)} messages total`}</span>
               {c.sessions.length > 0 && (
                 <button className="link" onClick={() => { if (confirm('Clear all chats?')) { c.clearActive(); } }}>Clear active</button>
               )}

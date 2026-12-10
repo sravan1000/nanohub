@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: hovering/focusing a message action shows its purpose.
   - Status: Identified.
 
-- [ ] A11Y-006: Composer send reason tooltip for disabled.
+- [x] A11Y-006: Composer send reason tooltip for disabled.
   - Problem: disabled with no explanation in accessibility improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Send tooltip explains disabled. bun test 67 + typecheck.
 
-- [ ] A11Y-007: Pin rail toggle announced.
+- [x] A11Y-007: Pin rail toggle announced.
   - Problem: key points rail not labeled for AT in accessibility improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Pin rail aria-live announced. bun test 67 + typecheck.

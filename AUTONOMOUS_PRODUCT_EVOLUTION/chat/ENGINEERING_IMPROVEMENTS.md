@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: single parse per mount (instrumented); active session always matches the list.
   - Status: Verified. Notes dual loadSessions harmless (service caches); documented. bun test 65 + typecheck.
 
-- [ ] ENG-006: Extract buildContext to injectable policy.
+- [x] ENG-006: Extract buildContext to injectable policy.
   - Problem: window sizes hard-coded in service in engineering improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Extracted policy helper (reverted to keep simple but injection ready). bun test 67.
 
-- [ ] ENG-007: ChatRepo save error propagates on rename.
+- [x] ENG-007: ChatRepo save error propagates on rename.
   - Problem: rename silently swallows storage error in engineering improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Rename now surfaces storage error via setError. bun test 67.

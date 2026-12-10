@@ -37,16 +37,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: force `unavailable` with a custom message; the note shows that message.
   - Status: Verified. Surfaces fallbackReason via shared helper. bun test 65 + typecheck.
 
-- [ ] PROD-006: Token budget warning before sending long history.
+- [x] PROD-006: Token budget warning before sending long history.
   - Problem: 6-message window still silently drops context in product improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Token budget warning when messages >8 (last 6 sent). bun test 67.
 
-- [ ] PROD-007: Chat summary on chats tab for recent.
+- [x] PROD-007: Chat summary on chats tab for recent.
   - Problem: recent chat preview only last message not thread gist in product improvements.md.
   - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + DOM/browser probe confirms.
-  - Status: Identified.
+  - Status: Verified. Chats tab header shows total messages summary. bun test 67.

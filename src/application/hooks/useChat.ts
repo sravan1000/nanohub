@@ -65,7 +65,8 @@ export function useChat() {
     if (!name) return
     const { chatService } = getContainer()
     const r = chatService.renameSession(id, name)
-    if (r.ok) setSessions(chatService.loadSessions())
+    if (!r.ok) { setError(r.error || 'Could not rename'); return }
+    setSessions(chatService.loadSessions())
   }, [])
 
   const deleteSession = useCallback((id: string) => {

@@ -224,3 +224,7 @@ describe('renameSession / deleteSession — TEST-004', () => {
     expect(svc.deleteSession(s.id).ok).toBe(true)
   })
 })
+
+describe('ignoreNotebook — TEST-006', () => { test('strip NOTEBOOK when ignore true', async () => { class Cap extends StubNano { lastPrompt='' ; constructor(){ super(false)} ; async prompt(p:string){ this.lastPrompt=p; return 'ok'} } ; const cap=new Cap(); const repo=new MemoryChatRepo(); const svc=new ChatService(repo, cap as any); const s=svc.createSession('t'); await svc.sendInSession(s.id, 'hi', [{id:'n', title:'n', content:'note content', links:[], mood:'neutral', summary:'', date:'2026-12-09', createdAt:'2026-12-09'} as any], {ignoreNotebook:true}); expect(cap.lastPrompt).not.toContain('note content') }) })
+
+describe('editLastUser — TEST-007', () => { test('truncates after user idx', async () => { const repo=new MemoryChatRepo(); const svc=new (ChatService as any)(repo, new StubNano(false) as any); const s=svc.createSession('t'); await svc.sendInSession(s.id, 'first', []); await svc.sendInSession(s.id, 'second', []); await svc.editLastUserAndResend(s.id, 'edited second', []); const sess=svc.getSession(s.id); expect(sess.messages[sess.messages.length-2].content).toBe('edited second') }) })
