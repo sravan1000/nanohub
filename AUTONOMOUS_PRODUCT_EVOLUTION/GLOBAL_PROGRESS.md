@@ -265,3 +265,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary ENG-014 — fix(summary): ENG-014 chapter guard2 Verified: bun test + typecheck green.
 
 - 2026-12-10: summary TEST-014 — test(summary): TEST-014 pin chapter trash Verified: bun test + typecheck green.
+
+- 2026-12-10: summary A11Y-014 — a11y(summary): A11Y-014 chapter toast2 announced Verified: bun test + typecheck green.
