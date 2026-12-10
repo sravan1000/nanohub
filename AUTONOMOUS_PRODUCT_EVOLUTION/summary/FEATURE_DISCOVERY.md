@@ -58,9 +58,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Export PDF via window.print. bun test 69.
 
-- [ ] FEAT-009: Translate transcript.
+- [x] FEAT-009: Translate transcript.
   - Problem: no translate in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.

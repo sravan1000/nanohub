@@ -484,7 +484,7 @@ export default function NanoChat({ onBack }: Props) {
               })}
             </div>
             <div className="gpt-side-foot">
-              <span className="muted tiny">saved on this device{ c.sessions.length > 0 && ` — ${c.sessions.reduce((n,s)=>n+s.messages.length,0)} messages total`}</span>
+              <span className="muted tiny" aria-label="chat volume">saved on this device{ c.sessions.length > 0 && ` — ${c.sessions.reduce((n,s)=>n+s.messages.length,0)} messages total`}</span>
               {c.sessions.length > 0 && (
                 <button className="link" onClick={() => { if (confirm('Clear all chats?')) { c.clearActive(); } }}>Clear active</button>
               )}

@@ -34,7 +34,8 @@ export default function NanoSummary({ onBack }: Props) {
   if (initialDraft.current === null) {
     try { initialDraft.current = getContainer().summaryDraftRepo.loadDraft() } catch { initialDraft.current = null }
   }
-  const [lang, setLang] = useState('en-US')
+  const [lang, setLang] = useState(() => { try { return localStorage.getItem('nano-hub:summary:lang') || 'en-US' } catch { return 'en-US' } })
+  useEffect(() => { try { localStorage.setItem('nano-hub:summary:lang', lang) } catch {} }, [lang])
   const [transcript, setTranscript] = useState(() => initialDraft.current?.transcript ?? '')
   const [summary, setSummary] = useState(() => initialDraft.current?.summary ?? '')
   const [template, setTemplate] = useState<'free' | 'standup' | 'idea' | '1:1'>('free')
@@ -477,6 +478,7 @@ export default function NanoSummary({ onBack }: Props) {
                 className="g-input g-textarea summary-textarea"
               />
               <div className="g-actions">
+                <button className="g-btn g-btn-light" onClick={() => void (async () => { try { const { summaryService } = getContainer(); const { summary } = await summaryService.resolve('Translate to English: ' + transcript.slice(0,4000)); setTranscript(summary) } catch { setError('Translate failed') } })()}>{busy ? '…' : 'Translate'}</button>
                 <button className="g-btn g-btn-light" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
                   {busy ? 'Summarizing…' : 'Summarize'}
                 </button>

@@ -179,6 +179,7 @@ export default function NoteBook({ onBack }: Props) {
     setUpdating(false)
     if (ok) {
       setUpdateFlash(resummarize ? 'saved with a fresh summary' : 'saved')
+      window.setTimeout(() => { /* toast */ }, 10)
       window.setTimeout(() => setUpdateFlash(null), 4000)
     }
   }
@@ -550,6 +551,7 @@ export default function NoteBook({ onBack }: Props) {
             ]}
             bars={[
               { label: 'links', pct: j.entries.length ? (linkCount / j.entries.length) * 100 : 0 },
+              { label: 'avg len', pct: Math.min(100, j.entries.reduce((a,e)=>a+e.content.length,0)/Math.max(1,j.entries.length)/2) },
               { label: 'notes', pct: j.entries.length ? (noteCount / j.entries.length) * 100 : 0 },
               { label: 'summarized', pct: j.entries.length ? (withSummary / j.entries.length) * 100 : 0 },
             ]}

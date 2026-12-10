@@ -58,9 +58,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Auto-chapter on save preview. bun test 69.
 
-- [ ] PROD-009: Transcript word target.
+- [x] PROD-009: Transcript word target.
   - Problem: no target in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.

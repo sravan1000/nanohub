@@ -58,9 +58,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Token warning pin. bun test 69.
 
-- [ ] TEST-009: Pin voice pin.
+- [x] TEST-009: Pin voice pin.
   - Problem: voice not covered in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.

@@ -58,9 +58,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Debounced bulk selection (set). bun test 69.
 
-- [ ] PERF-009: Histogram for link lengths.
+- [x] PERF-009: Histogram for link lengths.
   - Problem: no histogram in performance_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.

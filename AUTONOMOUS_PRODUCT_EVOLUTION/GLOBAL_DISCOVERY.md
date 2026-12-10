@@ -70,9 +70,9 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Global theme sync. bun test 69.
 
-- [ ] GLOBAL-013: Empty hub toast.
+- [x] GLOBAL-013: Empty hub toast.
   - Problem: empty hub toast
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.

@@ -259,7 +259,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .g-link { font-size:13px; color: var(--accent); text-decoration:none; display:inline-block; margin:6px 0; overflow-wrap: anywhere; }
 .g-link:hover { text-decoration:underline; }
 .g-row-summary { font-size:13px; line-height:1.5; background: var(--bg); border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin:0 0 8px; color: var(--text-2); overflow-wrap: anywhere; }
-.g-row-body { font-size:13px; line-height:1.55; color: var(--text-2); margin:0; white-space:pre-wrap; overflow-wrap: anywhere; }
+.g-row-body { font-size:13px; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; line-height:1.55; color: var(--text-2); margin:0; white-space:pre-wrap; overflow-wrap: anywhere; }
 .g-row-meta { font-size:11px; color: var(--text-3); margin-top:8px; }
 .muted { color: var(--text-3); }
 .small { font-size:13px; }

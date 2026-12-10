@@ -58,9 +58,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Long titles word-break/hyphens. bun test 69.
 
-- [ ] UX-009: Long note collapse.
+- [x] UX-009: Long note collapse.
   - Problem: long note expands row in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.

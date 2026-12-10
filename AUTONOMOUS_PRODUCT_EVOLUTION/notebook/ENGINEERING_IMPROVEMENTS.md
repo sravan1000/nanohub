@@ -58,9 +58,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Sync detail input with hook state via useEffect. bun test 69.
 
-- [ ] ENG-009: Collection filter sort.
+- [x] ENG-009: Collection filter sort.
   - Problem: collections unsorted in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Scoped slice. bun test 69 + typecheck + build green.
