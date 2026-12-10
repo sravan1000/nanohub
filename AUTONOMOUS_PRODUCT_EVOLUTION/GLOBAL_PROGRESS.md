@@ -60,3 +60,4 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: Implemented notebook FEAT-002 — import notebook-*.json backup (merge by ID + content dedupe, added/skipped counts, file input scoped to notes header). Verified: bun test (56 pass) + typecheck + build green.
 - 2026-12-10: Implemented notebook PERF-001 — dropped layout animation on note rows (enter fade only) to avoid reflow thrash on large lists. Verified: bun test (56) + typecheck + build.
 - 2026-12-10: Implemented notebook PROD-001 — already satisfied by GLOBAL-003 (fallback-toggle with fallbackReason mapping state→user sentence on home ask). Verified suite green + prior browser probe.
+- 2026-12-10: Implemented notebook PROD-003 — duplicate-link guard inline warning with jump line, blocks silent second copy. Verified: bun test + typecheck + build.

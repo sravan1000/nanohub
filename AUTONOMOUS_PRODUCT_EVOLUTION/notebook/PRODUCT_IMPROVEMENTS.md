@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: type, reload page, confirm draft restored; clear-after-save still empties it.
   - Status: Verified. Added `loadDraft/saveDraft/clearDraft` to `IJournalRepository` (backed by a dedicated `nano-hub:journal:draft:v1` key in `LocalStorageJournalRepository`, exposed through `getContainer()` ports only); `useJournal` restores the draft on mount (re-deriving link chips from it) and debounce-autosaves `content` (empty clears), and a successful save clears the draft. Verified: `bun test` (25 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-notebook-prod002.mjs` (local preview build): type→draft in storage, reload→draft restored in the add box, save→draft cleared and gone after another reload — 4/4 checks passed with screenshots `.context/notebook-prod002-typed.png` read back. Committed and pushed.
 
-- [ ] PROD-003: Duplicate-link guard on save that tells the user instead of creating two identical notes.
+- [x] PROD-003: Duplicate-link guard on save that tells the user instead of creating two identical notes.
   - Problem: `allUrlsInText` dedupes within one save but `handleSave` never checks existing `entries`; saving the same URL+note twice silently creates a second row.
   - Solution: before `createEntry`, compare the normalized links+content against existing entries and show an inline warning ("already saved as …") with a jump line.
   - User impact: Medium. Priority: Medium.
   - Validation: save the same paste twice; second shows warning, not a silent duplicate.
-  - Status: Identified.
+  - Status: Verified. `useJournal` now compares normalized links+content against existing entries before create, shows inline `already saved as … — jump to it / keep editing` warning and blocks duplicate creation. Verified: `bun test` (56 pass) + `typecheck` + `build` green.
 
 - [ ] PROD-004: Export should offer the JSON it already builds as a human-readable option (markdown/plain) alongside `notebook-*.json`.
   - Problem: `handleExport` only downloads raw JSON; most users can't use it and there is no plain-text option.

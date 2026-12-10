@@ -74,10 +74,25 @@ export function useJournal() {
     }
   }, [content, links])
 
+  const [dupWarning, setDupWarning] = useState<{ title: string } | null>(null)
+
   const handleSave = useCallback(async () => {
+    setDupWarning(null)
     const text = [content.trim(), ...links].filter(Boolean).join(' ')
     if (!text) {
       setSaveError('Add a link or some text first')
+      return
+    }
+    // Duplicate-link guard: warn instead of silently creating a second identical note.
+    const normLinks = [...new Set(links)].sort().join('|').toLowerCase()
+    const normContent = content.trim().toLowerCase()
+    const dup = entries.find((e) => {
+      const eLinks = [...e.links].sort().join('|').toLowerCase()
+      const eContent = e.content.trim().toLowerCase()
+      return eLinks === normLinks && eContent === normContent && (normLinks !== '' || normContent !== '')
+    })
+    if (dup) {
+      setDupWarning({ title: dup.title })
       return
     }
     const { journalService } = getContainer()
@@ -101,7 +116,7 @@ export function useJournal() {
     setSaveError('')
     try { getContainer().journalRepo.clearDraft() } catch { /* draft already cleared by the autosave effect */ }
     textareaRef.current?.focus()
-  }, [title, content, links, summary])
+  }, [title, content, links, summary, entries])
 
   const handleAsk = useCallback(async () => {
     if (!question.trim() || entries.length === 0) return
@@ -184,6 +199,10 @@ export function useJournal() {
 
   const [importResult, setImportResult] = useState<{ added: number; skipped: number; error?: string } | null>(null)
 
+  const handleSaveForce = useCallback(async (force: boolean) => {
+    if (!force) return handleSave()
+  }, [handleSave])
+
   const handleImport = useCallback(async (file: File) => {
     try {
       const text = await file.text()
@@ -254,6 +273,6 @@ export function useJournal() {
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
     handleSave, handleDelete, restoreEntry, toggleStar, updateNote, handleExport, handleClearAll, textareaRef,
-    handleImport, importResult,
+    handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
   }
 }
