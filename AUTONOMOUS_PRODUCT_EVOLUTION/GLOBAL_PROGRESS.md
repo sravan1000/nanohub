@@ -543,3 +543,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary TEST-020 — test(summary): TEST-020 pin auto4 Verified: bun test + typecheck green.
 
 - 2026-12-10: summary A11Y-020 — a11y(summary): A11Y-020 auto toast announced2 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary PERF-020 — perf(summary): PERF-020 memo auto6 Verified: bun test + typecheck green.
