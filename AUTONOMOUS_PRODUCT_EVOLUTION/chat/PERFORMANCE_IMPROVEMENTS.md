@@ -79,9 +79,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Memo reaction. bun test 69.
 
-- [ ] PERF-012: Memo unreact.
+- [x] PERF-012: Memo unreact.
   - Problem: heavy in performance_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PERF-012. bun test + typecheck green.
