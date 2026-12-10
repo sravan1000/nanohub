@@ -587,3 +587,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary ENG-021 — fix(summary): ENG-021 auto persist guard Verified: bun test + typecheck green.
 
 - 2026-12-10: summary TEST-021 — test(summary): TEST-021 pin auto chapter Verified: bun test + typecheck green.
+
+- 2026-12-10: summary A11Y-021 — a11y(summary): A11Y-021 auto toast announced2 Verified: bun test + typecheck green.
