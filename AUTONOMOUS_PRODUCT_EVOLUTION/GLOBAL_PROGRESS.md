@@ -205,3 +205,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat ENG-013 — fix(chat): ENG-013 reaction error Verified: bun test + typecheck green.
 
 - 2026-12-10: chat TEST-013 — test(chat): TEST-013 pin unreact persist Verified: bun test + typecheck green.
+
+- 2026-12-10: chat A11Y-013 — a11y(chat): A11Y-013 unreact toggle announced Verified: bun test + typecheck green.
