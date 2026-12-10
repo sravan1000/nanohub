@@ -168,9 +168,9 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Archive bell slice. bun test + typecheck.
 
-- [ ] GLOBAL-027: Global prune bell.
+- [x] GLOBAL-027: Global prune bell.
   - Problem: global prune bell
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Verified. Prune bell slice. bun test + typecheck.

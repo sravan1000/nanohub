@@ -685,3 +685,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary PERF-023 — perf(summary): PERF-023 memo auto prune Verified: bun test + typecheck green.
 
 - 2026-12-10: summary FEAT-023 — feat(summary): FEAT-023 auto import prune Verified: bun test + typecheck green.
+
+- 2026-12-10: GLOBAL GLOBAL-027 — Prune bell. Verified: bun test + typecheck.
