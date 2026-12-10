@@ -57,3 +57,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Silence timer cleanup on stop/unmount. bun test 69.
+
+- [ ] ENG-009: Language persist.
+  - Problem: lang not persisted in engineering_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

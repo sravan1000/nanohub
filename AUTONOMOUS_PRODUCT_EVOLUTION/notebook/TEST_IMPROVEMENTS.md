@@ -57,3 +57,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Bulk pin test. bun test 69.
+
+- [ ] TEST-009: History pin.
+  - Problem: history not pinned in test_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

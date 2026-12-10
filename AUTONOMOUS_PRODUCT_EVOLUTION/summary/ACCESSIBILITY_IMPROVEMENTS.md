@@ -57,3 +57,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Timer role=timer announced. bun test 69.
+
+- [ ] A11Y-009: Chapter nav announced.
+  - Problem: chapters not announced in accessibility_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

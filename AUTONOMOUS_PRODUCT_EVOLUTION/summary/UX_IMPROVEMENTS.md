@@ -57,3 +57,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Record timer UI word count. bun test 69.
+
+- [ ] UX-009: Chapter nav past.
+  - Problem: no past nav in ux_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

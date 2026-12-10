@@ -57,3 +57,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title; suite + probe confirms.
   - Status: Verified. Send hint announced via aria-describedby. bun test 69.
+
+- [ ] A11Y-009: Pin button announced.
+  - Problem: pin not announced in accessibility_improvements.md.
+  - Solution: scoped fix.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title.
+  - Status: Identified.

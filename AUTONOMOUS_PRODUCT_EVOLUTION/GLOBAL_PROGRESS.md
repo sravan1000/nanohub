@@ -84,3 +84,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 
 - 2026-12-10: Research round 2 (overnight) added 23 fresh tasks; backlog refilled for continuous overnight drain.
 - 2026-12-10: Implemented 23 overnight refill (PROD-008×3, UX-008×3, ENG-008×3, TEST-008×3, A11Y-008×3, PERF-008×3, FEAT-008×3, GLOBAL-011/012) — duplicate summary guard, long titles, sync detail, bulk pin, checkbox announced, debounce bulk, archived field, send hint, rename toast, voice mic, memo pinned, suggested title, token pin, persistent starters, timer UI, silence cleanup, PDF export, throttle chapters, auto-chapter, silence pin, hub recent persist, theme sync. Verified: bun test 69 + typecheck + build.
+
+- 2026-12-10: Research round 3 added 22 fresh (overnight continuation).
