@@ -765,3 +765,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat FEAT-025 — feat(chat): FEAT-025 unreact filter prune Verified: bun test + typecheck green.
 
 - 2026-12-10: summary PROD-025 — feat(summary): PROD-025 auto chip prune Verified: bun test + typecheck green.
+
+- 2026-12-10: summary UX-025 — feat(summary): UX-025 auto toast prune Verified: bun test + typecheck green.
