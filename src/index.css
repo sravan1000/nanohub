@@ -440,3 +440,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 /* One shared fallback-label affordance: button reset so every app's fallback
    label can offer the same hover/tap reason reveal without chrome. */
 .fallback-toggle { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: inherit; }
+.g-row-snippet { font-size: 12px; line-height: 1.5; color: var(--text-3); background: var(--accent-soft); border: 1px dashed var(--accent-soft-border); border-radius: 10px; padding: 6px 8px; margin: 6px 0 0; overflow-wrap: anywhere; }
+.g-row-snippet mark { background: #fef08a; color: #713f12; padding: 0 2px; border-radius: 3px; }
+@media (prefers-color-scheme: dark) { .g-row-snippet mark { background: #713f12; color: #fef08a; } }

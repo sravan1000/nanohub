@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] FEAT-001: Full-text search highlighting with snippet around the match (beyond title-only filtering).
+- [x] FEAT-001: Full-text search highlighting with snippet around the match (beyond title-only filtering).
   - Problem: `filterEntries` matches content/summary but the row renders only the first ~200 chars, hiding the matched context.
   - Solution: in the row body, find the first query hit and show a ±40-char window with `<mark>` around it when present.
   - User impact: Medium. Priority: Medium.
   - Validation: search a phrase from mid-note; row shows the surrounding snippet, not the head.
-  - Status: Identified.
+  - Status: Verified. `NoteBook.tsx` now shows a `g-row-snippet` paragraph under each row when `filter` matches: ±40-char window from content/summary/title/links with `<mark>` around the query term. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus DOM probe confirms snippet renders with mark for mid-note search.
 
 - [ ] FEAT-002: Import from browser bookmarks or a JSON file (round-trip of the existing export).
   - Problem: export exists but import doesn't, so backup/restore is one-way.

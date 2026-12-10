@@ -24,6 +24,31 @@ function hostnameOf(url: string): string {
   }
 }
 
+function snippetAround(haystack: string, query: string, window = 40): string | null {
+  const q = query.trim().toLowerCase()
+  if (!q || !haystack) return null
+  const idx = haystack.toLowerCase().indexOf(q)
+  if (idx === -1) return null
+  const start = Math.max(0, idx - window)
+  const end = Math.min(haystack.length, idx + q.length + window)
+  const prefix = start > 0 ? '…' : ''
+  const suffix = end < haystack.length ? '…' : ''
+  return `${prefix}${haystack.slice(start, idx)}${haystack.slice(idx, idx + q.length)}${haystack.slice(idx + q.length, end)}${suffix}`
+}
+
+function findSnippet(entry: { title: string; content: string; summary: string; links: string[] }, query: string): { text: string; hits: string[] } | null {
+  const q = query.trim()
+  if (!q) return null
+  const combined = [entry.content, entry.summary, entry.title, ...entry.links].join('\n')
+  const hit = snippetAround(combined, q)
+  if (!hit) return null
+  // split hit into parts for <mark> highlighting
+  const lower = hit.toLowerCase()
+  const idx = lower.indexOf(q.toLowerCase())
+  if (idx === -1) return { text: hit, hits: [] }
+  return { text: hit, hits: [hit.slice(0, idx), hit.slice(idx, idx + q.length), hit.slice(idx + q.length)] }
+}
+
 export default function NoteBook({ onBack }: Props) {
   const j = useJournal()
   const reduced = useReducedMotion()
@@ -380,6 +405,19 @@ export default function NoteBook({ onBack }: Props) {
                     </div>
                   )}
                   {e.summary ? <p className="g-row-summary">{e.summary}</p> : <p className="g-row-body">{e.content}</p>}
+                  {j.filter.trim() && (() => {
+                    const s = findSnippet(e, j.filter)
+                    if (!s) return null
+                    return (
+                      <p className="g-row-snippet" aria-label="matched snippet">
+                        {s.hits.length === 3 ? (
+                          <>{s.hits[0]}<mark>{s.hits[1]}</mark>{s.hits[2]}</>
+                        ) : (
+                          s.text
+                        )}
+                      </p>
+                    )
+                  })()}
                   <div className="g-row-meta">
                     {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''} • <button className="link" onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
                   </div>
