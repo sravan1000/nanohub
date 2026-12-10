@@ -379,3 +379,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook A11Y-017 — a11y(notebook): A11Y-017 trash auto announced Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook PERF-017 — perf(notebook): PERF-017 memo trash auto Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook FEAT-017 — feat(notebook): FEAT-017 trash bulk unarchive Verified: bun test + typecheck green.
