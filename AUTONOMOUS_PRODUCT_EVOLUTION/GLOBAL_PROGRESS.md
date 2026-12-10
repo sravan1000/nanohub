@@ -387,3 +387,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat UX-017 — feat(chat): UX-017 thread chip Verified: bun test + typecheck green.
 
 - 2026-12-10: chat ENG-017 — fix(chat): ENG-017 thread guard2 Verified: bun test + typecheck green.
+
+- 2026-12-10: chat TEST-017 — test(chat): TEST-017 pin thread3 Verified: bun test + typecheck green.
