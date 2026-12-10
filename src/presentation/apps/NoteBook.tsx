@@ -393,7 +393,6 @@ export default function NoteBook({ onBack }: Props) {
                 <motion.article
                   key={e.id}
                   className="g-row"
-                  layout={!reduced}
                   initial={reduced ? false : { opacity: 1, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.15 }}

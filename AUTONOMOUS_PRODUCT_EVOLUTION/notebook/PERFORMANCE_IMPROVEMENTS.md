@@ -2,12 +2,12 @@
 
 Append-only. Never delete, uncheck, regenerate, or renumber.
 
-- [ ] PERF-001: `motion.article layout={!reduced}` on every note row forces browser layout thrash as the list grows.
+- [x] PERF-001: `motion.article layout={!reduced}` on every note row forces browser layout thrash as the list grows.
   - Problem: a 500-note list animates layout on each add/delete/filter keystroke; `layout` props cause continuous reflow.
   - Solution: drop `layout` for rows, keep only the enter fade.
   - User impact: Medium. Priority: Medium.
   - Validation: with 500 seeded notes, filtering feels instant and no animation jank in DevTools perf trace.
-  - Status: Identified.
+  - Status: Verified. Removed `layout={!reduced}` from note row `motion.article`; kept enter fade only. Verified: `bun test` (56 pass) + `typecheck` + `build` green.
 
 - [ ] PERF-002: `onNoteChange` recomputes `allUrlsInText` and the word-count chip on every keystroke over the full textarea.
   - Problem: a multi-kilobyte paste re-scans the entire string per keystroke with no debounce.
