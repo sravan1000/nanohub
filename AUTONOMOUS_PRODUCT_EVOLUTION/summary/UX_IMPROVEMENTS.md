@@ -100,9 +100,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-014. bun test + typecheck green.
 
-- [ ] UX-015: Chapter filter chip.
+- [x] UX-015: Chapter filter chip.
   - Problem: no chip in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-015. bun test + typecheck green.
