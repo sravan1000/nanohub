@@ -309,3 +309,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary UX-015 — feat(summary): UX-015 chapter filter chip Verified: bun test + typecheck green.
 
 - 2026-12-10: summary ENG-015 — fix(summary): ENG-015 chapter auto-save Verified: bun test + typecheck green.
+
+- 2026-12-10: summary TEST-015 — test(summary): TEST-015 pin chapter auto-tag Verified: bun test + typecheck green.
