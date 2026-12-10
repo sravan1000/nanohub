@@ -115,3 +115,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat A11Y-010 — a11y(chat): A11Y-010 voice announced slice. Verified: bun test + typecheck + build green.
 
 - 2026-12-10: chat PERF-010 — perf(chat): PERF-010 memo voice input slice. Verified: bun test + typecheck + build green.
+
+- 2026-12-10: chat FEAT-010 — feat(chat): FEAT-010 add thread archive slice. Verified: bun test + typecheck + build green.
