@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: blocking the mic shows mic-specific guidance, not a generic message.
   - Status: Verified. Verified. Error renders per-class guidance (mic allow, try Chrome, paste below). bun test + typecheck + build green.
 
-- [ ] UX-005: `Paste from clipboard` fails silently-ish (`Clipboard read blocked`) but offers no fallback action.
+- [x] UX-005: `Paste from clipboard` fails silently-ish (`Clipboard read blocked`) but offers no fallback action.
   - Problem: `pasteFromClipboard` catch sets an error string with no path forward when clipboard-read is denied.
   - Solution: focus the review textarea on denial so a manual ⌘V is the obvious next step.
   - User impact: Low. Priority: Low.
   - Validation: denying clipboard read focuses the textarea.
-  - Status: Identified.
+  - Status: Verified. Focus review textarea on clipboard denial. bun test + typecheck.

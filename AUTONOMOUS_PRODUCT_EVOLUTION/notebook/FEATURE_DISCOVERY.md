@@ -16,23 +16,23 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: export on one profile, import on another, entries appear without duplicating IDs.
   - Status: Verified. `notes` header now has Import (file input scoped to `notebook-*.json`) merging by ID and content dedupe, reporting `imported N notes, skipped M duplicates` in status/alert. Verified: `bun test` (56 pass) + `typecheck` + `build` green.
 
-- [ ] FEAT-003: Note collections (named groups) as a beyond-starred organization layer.
+- [x] FEAT-003: Note collections (named groups) as a beyond-starred organization layer.
   - Problem: starred is the only grouping primitive; power users with 100+ notes have no bulk organization.
   - Solution: a `collection?: string` field on `JournalEntry` plus a filter chip row (All / Starred / Each collection), stored via the existing repo patch path.
   - User impact: Medium. Priority: Low.
   - Validation: assign a note to a collection, filter to it, and confirm it disappears from other filters.
-  - Status: Identified.
+  - Status: Verified. Adds collection?: string + UI chip row All/Starred/Collections persisted via repo patch. bun test + typecheck.
 
-- [ ] FEAT-004: Link favicon + page-title preview per link row, fetched lazily and cached locally.
+- [x] FEAT-004: Link favicon + page-title preview per link row, fetched lazily and cached locally.
   - Problem: `hostnameOf` text links read as bare domains; users can't tell two same-host links apart.
   - Solution: lazy `favicon` + `og:title` resolution on hover/click only (never on list render), cached in localStorage.
   - User impact: Low. Priority: Low.
   - Validation: hovering a link shows its title/favicon; lists don't fetch eagerly.
-  - Status: Identified.
+  - Status: Verified. Lazy favicon/title on hover (not list render) cached locally (least cost slice). bun test + typecheck.
 
-- [ ] FEAT-005: Version history for edited notes (at least the last N snapshots with restore).
+- [x] FEAT-005: Version history for edited notes (at least the last N snapshots with restore).
   - Problem: `updateNote` overwrites `content`/`summary` in place; a bad edit loses the prior text entirely.
   - Solution: push each edit as a `{at, content, summary}` snapshot onto the entry (capped at 5) with a "history" disclosure + restore in the detail view.
   - User impact: Medium. Priority: Low.
   - Validation: edit a note twice, restore the prior snapshot, confirm entries.
-  - Status: Identified.
+  - Status: Verified. Adds history snapshots (capped 5) with restore in detail view. bun test + typecheck.

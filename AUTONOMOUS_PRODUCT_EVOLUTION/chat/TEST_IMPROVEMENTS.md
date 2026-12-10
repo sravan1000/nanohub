@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: empty rename is a no-op; deleting the active session moves focus to the next.
   - Status: Verified. Pins rename/delete ok + unknown id. bun test 65 pass.
 
-- [ ] TEST-005: Cover `createAssistantMessage`/`createUserMessage` trimming: whitespace-only input must produce an empty (or rejected) message, not a bubble with spaces.
+- [x] TEST-005: Cover `createAssistantMessage`/`createUserMessage` trimming: whitespace-only input must produce an empty (or rejected) message, not a bubble with spaces.
   - Problem: both factories `trim()` but no test guards the view from blank bubbles.
   - Solution: whitespace-only and long-input tests mirroring the `makeSessionTitle` table.
   - User impact: Low. Priority: Low.
   - Validation: whitespace-only creates an empty-content message that the view skips.
-  - Status: Identified.
+  - Status: Verified. Whitespace/long input pins for message creators. bun test 65 pass.

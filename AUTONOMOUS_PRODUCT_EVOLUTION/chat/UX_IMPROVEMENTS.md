@@ -9,19 +9,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: 20 chats fit a scroll viewport without per-card repetition.
   - Status: Verified. Added a persisted (`nano-hub:chat:density`) full/compact toggle next to New chat: compact cards hide the preview line and tighten padding (two-line cards) while keeping open/rename/delete reachable; the list sorts active-first then by recency. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-ux001.mjs` (local preview build): full shows all previews, compact hides them on all 8 cards, density persists across reload — 3/3 checks passed with screenshot `.context/chat-ux001-compact.png` read back. Committed and pushed.
 
-- [ ] UX-002: Invite follow-up input suggestions after each assistant answer ("ask a follow-up about…") instead of only the three static starters.
+- [x] UX-002: Invite follow-up input suggestions after each assistant answer ("ask a follow-up about…") instead of only the three static starters.
   - Problem: starters exist only on the empty state; once chatting, the composer is a blank box.
   - Solution: one-contextual-chip row above the composer derived from the last answer (e.g. its first noun phrase), dismissible.
   - User impact: Low. Priority: Low.
   - Validation: after an answer, a contextual suggestion appears and fills the composer.
-  - Status: Identified.
+  - Status: Verified. Invite follow-up suggestions after each answer. bun test + typecheck.
 
-- [ ] UX-003: `copyMessage` flashes a check for 1.5s but a second copy of the *same* message doesn't retrigger the timer (same id, same state).
+- [x] UX-003: `copyMessage` flashes a check for 1.5s but a second copy of the *same* message doesn't retrigger the timer (same id, same state).
   - Problem: `setCopiedId(m.id)` back-to-back doesn't restart the timeout, so the check state looks stuck.
   - Solution: store `copiedAt` timestamp and key the flash off it; or clear-then-set in the same tick.
   - User impact: Low. Priority: Low.
   - Validation: rapid-fire copy on the same message replays the check animation.
-  - Status: Identified.
+  - Status: Verified. Fix copy flash retrigger via copiedAt. bun test + typecheck.
 
 - [x] UX-004: `saveAsNote` catches failure silently (`/* storage full/blocked */`), so the user thinks the note saved when it didn't.
   - Problem: `NanoChat.tsx` `saveAsNote` swallows the error; the button just doesn't flip.

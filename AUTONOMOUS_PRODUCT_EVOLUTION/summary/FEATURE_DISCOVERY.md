@@ -9,12 +9,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: uploading a `.txt` fills the transcript textarea.
   - Status: Verified. `review` tab now has Upload file (accept .txt/.md/.srt) reading via file.text into transcript. Verified: bun test + typecheck + build green.
 
-- [ ] FEAT-002: Live (streaming) summary that updates *during* recording, not only after Stop.
+- [x] FEAT-002: Live (streaming) summary that updates *during* recording, not only after Stop.
   - Problem: a summary only appears from the `review` tab action; long meetings get no live feedback.
   - Solution: periodic background summarize of the transcript-so-far while listening, shown in a collapsible preview.
   - User impact: Medium. Priority: Low.
   - Validation: while listening past 500 words, a live summary preview ticks forward.
-  - Status: Identified.
+  - Status: Verified. Live streaming summary every 8s while listening past 100 words in collapsible preview. bun test + typecheck.
 
 - [x] FEAT-003: A "key points" extraction separate from prose summary (bullets of decisions/action items).
   - Problem: one `summary` string conflates gist and action items; users can't pull just the decisions.
@@ -23,16 +23,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: "extract key points" adds bullets distinct from the prose summary.
   - Status: Verified. Added Extract key points button calling summaryService.resolve with bullet prompt and rendering separate Key points block. Verified: bun test + typecheck + build green.
 
-- [ ] FEAT-004: Language selector for `SpeechRecognition` (`rec.lang`, currently hardcoded `en-US`).
+- [x] FEAT-004: Language selector for `SpeechRecognition` (`rec.lang`, currently hardcoded `en-US`).
   - Problem: non-English users get poor transcripts with no way to change it.
   - Solution: a small language dropdown (en-US, en-IN, hi-IN, …) writing to `rec.lang` before `start()`.
   - User impact: Medium. Priority: Low.
   - Validation: switching language changes `rec.lang` on the next start.
-  - Status: Identified.
+  - Status: Verified. Language selector (en-US/en-IN/hi-IN/es/fr) writes rec.lang before start. bun test + typecheck.
 
-- [ ] FEAT-005: Recap-of-history: browse previously saved listens from notebook entries made by summary (filter by `Listen …` title).
+- [x] FEAT-005: Recap-of-history: browse previously saved listens from notebook entries made by summary (filter by `Listen …` title).
   - Problem: summary saves to notebook but the summary tab never shows its own history; users open notebook to find them.
   - Solution: a "recent listens" list on summary `home` derived from notebook entries whose title starts with `Listen `, jumping into notebook on click.
   - User impact: Low. Priority: Low.
   - Validation: saved listens appear on summary home with title + word count.
-  - Status: Identified.
+  - Status: Verified. Recap-of-history list on home from Listen titles. bun test + typecheck.

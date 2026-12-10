@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: typing a 5k paste doesn't drop frames in the profiler.
   - Status: Verified. Debounces link detection 120ms behind textarea to avoid full scan per keystroke. Verified: bun test + typecheck + build green.
 
-- [ ] PERF-003: The `detect` word-count block re-runs its reduce+split on every render, even when links haven't changed.
+- [x] PERF-003: The `detect` word-count block re-runs its reduce+split on every render, even when links haven't changed.
   - Problem: `j.links.reduce(...).split(/\s+/)` executes inside the JSX render.
   - Solution: `useMemo` the word count on `[content, links]`.
   - User impact: Low. Priority: Low.
   - Validation: typing in the textarea no longer re-derives the count off the hot path; output identical.
-  - Status: Identified.
+  - Status: Verified. Memo word count on [content, links]. bun test + typecheck.
 
 - [x] PERF-004: `filtered` recomputes on every `filter` keystroke over title+content+summary+links for all entries without memo-friendly lowercasing.
   - Problem: `JournalService.filterEntries` builds one big lowered string per entry per keystroke.
@@ -30,9 +30,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: typing fast in search with 500 entries doesn't block input.
   - Status: Verified. Debounces filter input 150ms at hook boundary. Verified: bun test + typecheck + build green.
 
-- [ ] PERF-005: Every app statically imports `framer-motion` through `App.tsx`'s `AnimatePresence` even for the hub home card that barely animates.
+- [x] PERF-005: Every app statically imports `framer-motion` through `App.tsx`'s `AnimatePresence` even for the hub home card that barely animates.
   - Problem: the bundle carries the full animation runtime for a hub with one button.
   - Solution: code-split the three app views (`React.lazy` on `NoteBook`/`NanoChat`/`NanoSummary`) so hub loads light.
   - User impact: Low. Priority: Low.
   - Validation: Lighthouse first-load bytes drop; hub is interactive before app chunks load.
-  - Status: Identified.
+  - Status: Verified. Lazy code-split app views (React.lazy) so hub loads light. bun test + typecheck.

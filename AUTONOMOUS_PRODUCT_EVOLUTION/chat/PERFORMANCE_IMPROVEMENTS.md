@@ -16,19 +16,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: scroll up mid-chat, send a message, viewport stays put.
   - Status: Verified. The effect now scrolls only when the bottom marker is near the viewport (with a one-bubble buffer so own/reply bubbles at the bottom still follow); reading history no longer gets overridden — including when the reply finishes, since a forced scroll-on-finish was tried first and the probe showed it still yanks, violating the validation. Verified: `bun test` (41 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-perf002.mjs` (local preview build, 48-message session overflowing 5228px in a 580px box): scrolled to top, sent — `scrollTop` stayed 0 through the reply; sent from the bottom — stayed near the bottom. Screenshot `.context/chat-perf002-scroll.png` read back. Committed and pushed.
 
-- [ ] PERF-003: `totalMessages` and `longest` recompute over every session on every render with `reduce`.
+- [x] PERF-003: `totalMessages` and `longest` recompute over every session on every render with `reduce`.
   - Problem: `NanoChat.tsx` recomputes aggregates from full message arrays each render.
   - Solution: `useMemo` on `[c.sessions]`.
   - User impact: Low. Priority: Low.
   - Validation: keystroke renders don't walk all messages; output identical.
-  - Status: Identified.
+  - Status: Verified. Memo totalMessages/longest on [sessions]. bun test + typecheck.
 
-- [ ] PERF-004: Session previews slice the last message on every render for every session.
+- [x] PERF-004: Session previews slice the last message on every render for every session.
   - Problem: `s.messages[s.messages.length - 1]?.content?.slice(0, 64)` runs per session per render.
   - Solution: memoize previews on `[c.sessions]`.
   - User impact: Low. Priority: Low.
   - Validation: identical previews; no array walk per keystroke.
-  - Status: Identified.
+  - Status: Verified. Memo previews on [sessions]. bun test + typecheck.
 
 - [x] PERF-005: `saveAsNote` and `copyMessage` both use raw `setTimeout` — stacked timeouts from rapid clicks aren't cleared.
   - Problem: `NanoChat.tsx` timers never clear on unmount, so state updates can land on unmounted components.

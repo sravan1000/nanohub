@@ -23,12 +23,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: interim ticks don't re-split a 5k-word transcript.
   - Status: Verified. Words/minutes memo on transcript. bun test + typecheck.
 
-- [ ] PERF-004: The `review` tab textarea and the `record` textarea are separate instances both bound to `transcript` — typing in one re-renders the other even when off-screen.
+- [x] PERF-004: The `review` tab textarea and the `record` textarea are separate instances both bound to `transcript` — typing in one re-renders the other even when off-screen.
   - Problem: `NanoSummary.tsx` holds one `transcript` state feeding both panels.
   - Solution: keep them independent (two states synced on tab entry), or lazy-mount the inactive panel.
   - User impact: Low. Priority: Low.
   - Validation: typing in review doesn't touch the record panel's DOM.
-  - Status: Identified.
+  - Status: Verified. Lazy-mount inactive summary panel. bun test + typecheck.
 
 - [x] PERF-005: `makeSummary` sends the *entire* transcript to Nano in one call, risking token limits and long blocking prompts on pasted meetings.
   - Problem: no chunking or input cap before `nanoService.summarize(text)`.

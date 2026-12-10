@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: paste `https://a.com. hello world`; chip shows 2 words, not 3.
   - Status: Verified. Word count strips punctuation-aware URLs via allUrlsInText. bun test + typecheck + build.
 
-- [ ] UX-003: Empty `notes` state still shows the Export button and `clear all` link chrome even when there is nothing to export or clear.
+- [x] UX-003: Empty `notes` state still shows the Export button and `clear all` link chrome even when there is nothing to export or clear.
   - Problem: the header tools (`Export`, `starred`) and footer (`clear all sources`) render regardless of `entries.length === 0`.
   - Solution: hide Export/clear-all when the list is empty; keep them visible with entries present.
   - User impact: Low. Priority: Low.
   - Validation: empty state shows only `add something`; with one note both are visible.
-  - Status: Identified.
+  - Status: Verified. Hides Export/clear-all when empty. bun test + typecheck.
 
 - [x] UX-004: `notes` rows have no search highlight — matching terms in title/summary are invisible in a long list.
   - Problem: `j.filtered` filters but never highlights; users can't see *why* a row matched.
