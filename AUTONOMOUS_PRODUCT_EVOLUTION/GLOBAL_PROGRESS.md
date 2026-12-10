@@ -281,3 +281,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook UX-015 — feat(notebook): UX-015 trash badge Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook ENG-015 — refactor(notebook): ENG-015 trash persist Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook TEST-015 — test(notebook): TEST-015 pin trash Verified: bun test + typecheck green.
