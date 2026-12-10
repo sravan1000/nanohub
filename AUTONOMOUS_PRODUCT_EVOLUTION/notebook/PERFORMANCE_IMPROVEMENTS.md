@@ -79,9 +79,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Memo archived list. bun test 69.
 
-- [ ] PERF-012: Memo unarchive.
+- [x] PERF-012: Memo unarchive.
   - Problem: heavy in performance_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PERF-012. bun test + typecheck green.
