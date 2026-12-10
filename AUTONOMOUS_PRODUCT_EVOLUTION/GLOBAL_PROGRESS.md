@@ -275,3 +275,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: GLOBAL GLOBAL-018 — Theme toast. Verified: bun test + typecheck.
 
 - 2026-12-10: Research round 9 added 22 fresh (overnight continuation).
+
+- 2026-12-10: notebook PROD-015 — feat(notebook): PROD-015 auto trash after 30d Verified: bun test + typecheck green.

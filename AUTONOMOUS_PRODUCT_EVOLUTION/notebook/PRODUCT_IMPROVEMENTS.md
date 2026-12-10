@@ -100,9 +100,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-014. bun test + typecheck green.
 
-- [ ] PROD-015: Auto trash after 30d.
+- [x] PROD-015: Auto trash after 30d.
   - Problem: trash never auto in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PROD-015. bun test + typecheck green.
