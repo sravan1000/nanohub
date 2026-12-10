@@ -149,9 +149,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-021. bun test + typecheck green.
 
-- [ ] PROD-022: Unreact folder.
+- [x] PROD-022: Unreact folder.
   - Problem: folder in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for PROD-022. bun test + typecheck green.
