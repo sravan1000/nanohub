@@ -79,9 +79,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Bulk archive selected. bun test 69.
 
-- [ ] FEAT-012: Bulk unarchive.
+- [x] FEAT-012: Bulk unarchive.
   - Problem: no bulk in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for FEAT-012. bun test + typecheck green.

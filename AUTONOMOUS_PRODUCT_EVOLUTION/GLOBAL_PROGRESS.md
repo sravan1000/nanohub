@@ -149,3 +149,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook A11Y-012 — a11y(notebook): A11Y-012 unarchive announced Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook PERF-012 — perf(notebook): PERF-012 memo unarchive Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook FEAT-012 — feat(notebook): FEAT-012 add bulk unarchive Verified: bun test + typecheck green.
