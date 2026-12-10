@@ -36,3 +36,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: unmount mid-flash logs no set-state-on-unmounted warning.
   - Status: Verified. Timers cleared on rapid clicks (copyTimer/saveTimer refs). bun test 65 + typecheck + build.
+
+- [ ] PERF-006: Memo session list on sessions change only.
+  - Problem: sort + filter rerun per keystroke in performance improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.
+
+- [ ] PERF-007: Lazy image/avatar for empty states.
+  - Problem: static icons cause layout shift in performance improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.

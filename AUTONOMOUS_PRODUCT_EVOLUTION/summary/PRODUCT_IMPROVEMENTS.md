@@ -36,3 +36,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: handoff text in chat reads `Improve this note: … summary: …`; a confirmation is shown.
   - Status: Verified. Handoff now shows sent to chat — open it confirmation. bun test + typecheck.
+
+- [ ] PROD-006: Auto-stop after 5 min of silence.
+  - Problem: continuous listens eat mic forever in product improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.
+
+- [ ] PROD-007: Transcript cleanup pass (repeated words).
+  - Problem: interim repeats remain in final in product improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.

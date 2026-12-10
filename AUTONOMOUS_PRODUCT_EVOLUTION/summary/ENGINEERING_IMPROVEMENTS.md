@@ -36,3 +36,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: navigating to notebook/chat from summary updates `view` and hash atomically; no stale view.
   - Status: Verified. Routes via pushState + hashchange event for atomic view/hash. bun test + typecheck.
+
+- [ ] ENG-006: Draft repo debounced already but double-writes on tab switch.
+  - Problem: autosave fires on every keystroke blur+input in engineering improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.
+
+- [ ] ENG-007: Normalize mic error mapping to product states.
+  - Problem: raw Speech error strings leak to UI in engineering improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.

@@ -36,3 +36,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: force `unavailable` with a custom message; the note shows that message.
   - Status: Verified. Surfaces fallbackReason via shared helper. bun test 65 + typecheck.
+
+- [ ] PROD-006: Token budget warning before sending long history.
+  - Problem: 6-message window still silently drops context in product improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.
+
+- [ ] PROD-007: Chat summary on chats tab for recent.
+  - Problem: recent chat preview only last message not thread gist in product improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.

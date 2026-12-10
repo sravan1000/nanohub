@@ -36,3 +36,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: single parse per mount (instrumented); active session always matches the list.
   - Status: Verified. Notes dual loadSessions harmless (service caches); documented. bun test 65 + typecheck.
+
+- [ ] ENG-006: Extract buildContext to injectable policy.
+  - Problem: window sizes hard-coded in service in engineering improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.
+
+- [ ] ENG-007: ChatRepo save error propagates on rename.
+  - Problem: rename silently swallows storage error in engineering improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.

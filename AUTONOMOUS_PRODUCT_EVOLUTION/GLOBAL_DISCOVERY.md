@@ -41,3 +41,17 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Solution: reword to the user-perspective voice (e.g. `Nano isn't ready yet — this answer is from your notebook so you can keep chatting.`), matching the fallback-label style used in notebook's `From your notes`.
   - User impact: Low. Priority: Medium.
   - Status: Verified. Reworded the chat-note to `Nano isn't ready yet — this answer is from your notebook so you can keep chatting.` Verified: `bun test` (25 pass) + `typecheck` + `build` green; banned-string grep over the user-visible files is now empty; browser probe over the preview build confirms the fallback banner renders the new copy (screenshot `.context/chat-global006-fallback.png` read back). The `ChatService.ts` fallback string still carries the same jargon plus verbatim user text — out of this task's scope, tracked as chat ENG-004. Committed and pushed.
+
+- [ ] GLOBAL-009: Hub tab order should be app-agnostic and remember tab across reloads.
+  - Problem: Hard-coded home-first per app
+  - Solution: shared component/helper, verified by suite + probe.
+  - User impact: Low. Priority: Medium.
+  - Validation: check per title.
+  - Status: Identified.
+
+- [ ] GLOBAL-010: Shared empty-state copy across three apps.
+  - Problem: Each empty has different voice
+  - Solution: shared component/helper, verified by suite + probe.
+  - User impact: Low. Priority: Medium.
+  - Validation: check per title.
+  - Status: Identified.

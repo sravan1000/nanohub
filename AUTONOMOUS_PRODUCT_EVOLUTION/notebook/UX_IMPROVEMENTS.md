@@ -36,3 +36,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: click Clear, see the two-step confirm, confirm contents empty only after second click.
   - Status: Verified. Clear now two-step Tap again to clear 3s. bun test + typecheck + build.
+
+- [ ] UX-006: Detail prev/next navigation to flip between notes.
+  - Problem: detail view is one-at-a-time with no quick next in ux improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.
+
+- [ ] UX-007: Copy summary button on row for quick paste.
+  - Problem: summary text needs manual select to copy in ux improvements.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.

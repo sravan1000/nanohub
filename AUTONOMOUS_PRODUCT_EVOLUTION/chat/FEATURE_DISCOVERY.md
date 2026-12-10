@@ -36,3 +36,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Low.
   - Validation: branching produces a new session whose history matches up to the branch point.
   - Status: Verified. Branch-from-here creates new session seeded up to chosen message. bun test + typecheck.
+
+- [ ] FEAT-006: Chat export as PDF via print CSS.
+  - Problem: markdown only is limiting in feature discovery.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.
+
+- [ ] FEAT-007: Quick jump to first user question.
+  - Problem: long chats hide origin in feature discovery.md.
+  - Solution: scoped fix in the relevant file, verified by suite + targeted probe.
+  - User impact: Medium. Priority: Medium.
+  - Validation: reproduce per title; suite + DOM/browser probe confirms.
+  - Status: Identified.
