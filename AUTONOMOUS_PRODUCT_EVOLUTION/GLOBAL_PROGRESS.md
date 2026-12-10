@@ -235,3 +235,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: notebook UX-014 — feat(notebook): UX-014 archive toast Verified: bun test + typecheck green.
 
 - 2026-12-10: notebook ENG-014 — refactor(notebook): ENG-014 arc persist guard2 Verified: bun test + typecheck green.
+
+- 2026-12-10: notebook TEST-014 — test(notebook): TEST-014 pin arc trash Verified: bun test + typecheck green.

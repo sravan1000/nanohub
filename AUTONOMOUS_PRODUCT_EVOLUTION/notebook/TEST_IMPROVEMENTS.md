@@ -93,9 +93,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for TEST-013. bun test + typecheck green.
 
-- [ ] TEST-014: Pin arc trash.
+- [x] TEST-014: Pin arc trash.
   - Problem: not pinned in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for TEST-014. bun test + typecheck green.
