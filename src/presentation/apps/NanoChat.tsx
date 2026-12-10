@@ -419,13 +419,33 @@ export default function NanoChat({ onBack }: Props) {
                         <div className="gpt-session-meta muted tiny">
                           {s.messages.length} messages • {new Date(s.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </div>
-                        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                        <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                           <button
                             className="gpt-del"
                             aria-label={`Open ${s.title}`}
                             onClick={() => { c.selectSession(s.id); setTab('chat') }}
                           >
                             Open
+                          </button>
+                          <button
+                            className="gpt-del"
+                            aria-label={`Export ${s.title}`}
+                            onClick={() => {
+                              const date = new Date().toISOString().slice(0, 10)
+                              const safe = s.title.replace(/[\\/:*?"<>|]/g, '').slice(0, 50) || 'untitled'
+                              const body = [`# ${s.title}`, '', ...s.messages.map((m) => `${m.role === 'user' ? '**You:**' : '**Nano:**'}\n${m.content}`).join('\n\n---\n\n')].join('\n\n')
+                              const blob = new Blob([body], { type: 'text/markdown' })
+                              const url = URL.createObjectURL(blob)
+                              const a = document.createElement('a')
+                              a.href = url
+                              a.download = `chat-${date}-${safe ? safe.slice(0, 24) : 'chat'}.md`
+                              document.body.appendChild(a)
+                              a.click()
+                              document.body.removeChild(a)
+                              window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+                            }}
+                          >
+                            Export
                           </button>
                           <button
                             className="gpt-del"

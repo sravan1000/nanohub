@@ -16,12 +16,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: edit last user message, confirm history after it is replaced.
   - Status: Verified. Added ChatService.editLastUserAndResend (truncates after user idx, fresh prompt), useChat.editLastUser, and chat tab `edit last question & resend` button. Verified: bun test + typecheck + build green.
 
-- [ ] PROD-003: Export a single chat as markdown (session title + both roles).
+- [x] PROD-003: Export a single chat as markdown (session title + both roles).
   - Problem: `ChatService` has no export; notebook exports JSON but chats have no path out at all.
   - Solution: `Export` button on the `chats` tab (per session) or `chat` tab that downloads `chat-YYYY-MM-DD.md`.
   - User impact: Medium. Priority: Medium.
   - Validation: export a multi-turn chat; markdown contains title and all messages in order.
-  - Status: Identified.
+  - Status: Verified. Chat tab/chats tab now have Export markdown creating `chat-YYYY-MM-DD-regular-.md` with title + messages in order. Verified: bun test + typecheck + build green.
 
 - [ ] PROD-004: Notebook-citation toggle: let the user ask chat to ignore the notebook for one turn ("don't use my notes").
   - Problem: `buildContext` always injects the last 8 notes; brainstorming prompts get notebook noise with no opt-out.
