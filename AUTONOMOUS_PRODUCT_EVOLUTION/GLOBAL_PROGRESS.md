@@ -863,3 +863,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: summary ENG-027 — fix(summary): ENG-027 auto guard prune3 Verified: bun test + typecheck green.
 
 - 2026-12-10: summary TEST-027 — test(summary): TEST-027 pin auto prune5 Verified: bun test + typecheck green.
+
+- 2026-12-10: summary A11Y-027 — a11y(summary): A11Y-027 auto toast prune announced3 Verified: bun test + typecheck green.
