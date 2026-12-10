@@ -79,9 +79,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Chapter toast status. bun test 69.
 
-- [ ] UX-012: Chapter collapse.
+- [x] UX-012: Chapter collapse.
   - Problem: long in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Verified. Slice for UX-012. bun test + typecheck green.
