@@ -275,3 +275,42 @@ describe("PROD-031 — summarize failure never leaks error text", () => {
     expect(entry.summary).not.toContain("weird")
   })
 })
+
+describe('JournalService.selectImportCandidates — TEST-030', () => {
+  const svc = () => new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const existing = [{ id: 'a', title: 'Alpha', content: 'hello', links: ['https://x.com'], mood: 'neutral' as const, summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]
+
+  test('id collision is skipped', () => {
+    const { toAdd, skipped } = svc().selectImportCandidates([{ id: 'a', title: 'New', content: 'different', links: [] }], existing)
+    expect(toAdd).toEqual([])
+    expect(skipped).toBe(1)
+  })
+
+  test('content dup (title+content+links) is skipped case-insensitively', () => {
+    const { toAdd, skipped } = svc().selectImportCandidates([{ id: 'b', title: 'ALPHA', content: 'HELLO', links: ['https://x.com'] }], existing)
+    expect(toAdd).toEqual([])
+    expect(skipped).toBe(1)
+  })
+
+  test('malformed rows are skipped', () => {
+    const { toAdd, skipped } = svc().selectImportCandidates([null, 42, {}, { title: '', content: '', links: [] }], [])
+    expect(toAdd).toEqual([])
+    expect(skipped).toBe(4)
+  })
+
+  test('double-import of the same file adds 0 the second time', () => {
+    const s = svc()
+    const parsed = [{ id: 'n1', title: 'New', content: 'fresh', links: ['https://n.com'] }]
+    const first = s.selectImportCandidates(parsed, existing)
+    expect(first.toAdd).toHaveLength(1)
+    const merged = [...first.toAdd, ...existing]
+    const second = s.selectImportCandidates(parsed, merged)
+    expect(second.toAdd).toEqual([])
+    expect(second.skipped).toBe(1)
+  })
+
+  test('legacy link field folds into links', () => {
+    const { toAdd } = svc().selectImportCandidates([{ id: 'l', title: '', content: 'x', link: 'https://a.com' }], [])
+    expect(toAdd[0]?.links).toEqual(['https://a.com'])
+  })
+})

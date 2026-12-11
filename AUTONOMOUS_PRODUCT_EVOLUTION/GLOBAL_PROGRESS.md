@@ -903,3 +903,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: notebook PROD-031 — fix(notebook): PROD-031 stop leaking error text into summaries. Verified: bun test 89/89 + typecheck + build green, grep confirms leak gone.
 
 - 2026-12-11: notebook TEST-029 — docs(notebook): TEST-029 mark Blocked, no DOM runtime for hook tests (install blocked).
+
+- 2026-12-11: notebook TEST-030 — test(notebook): TEST-030 cover migration/import dedupe via selectImportCandidates. Verified: bun test 98/98 + typecheck + build green.

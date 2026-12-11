@@ -72,4 +72,49 @@ export class JournalService {
   askMemory(question: string, memories: JournalEntry[]) {
     return this.nano.askMemory(question, memories)
   }
+
+  // TEST-030 — import candidate selection, pure so the hook's dedupe /
+  // malformed-row rules are unit-testable without a DOM renderer. Returns
+  // normalized rows to add plus skipped count (id collision, content dup,
+  // and malformed rows without id/createdAt-derived identity).
+  selectImportCandidates(
+    parsed: unknown,
+    existing: JournalEntry[],
+  ): { toAdd: JournalEntry[]; skipped: number } {
+    const rows = Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : []
+    const existingIds = new Set(existing.map((e) => e.id))
+    const existingKeys = new Set(existing.map((e) => `${e.title}|${e.content}|${(e.links ?? []).join('|')}`.toLowerCase()))
+    const toAdd: JournalEntry[] = []
+    let skipped = 0
+    for (const raw of rows) {
+      if (!raw || typeof raw !== 'object') { skipped++; continue }
+      const title = typeof (raw as any).title === 'string' ? ((raw as any).title as string) : ''
+      const content = typeof (raw as any).content === 'string' ? ((raw as any).content as string) : ''
+      const linksRaw = Array.isArray((raw as any).links) ? ((raw as any).links as unknown[]) : []
+      const stringLinks = linksRaw.filter((l): l is string => typeof l === 'string')
+      // Fold the legacy single-link field the same way adapter migration does.
+      const legacyLink = typeof (raw as any).link === 'string' && (raw as any).link ? ((raw as any).link as string) : ''
+      const links = stringLinks.length > 0 ? stringLinks : legacyLink ? [legacyLink] : []
+      if (!content && !title && links.length === 0) { skipped++; continue }
+      const id = typeof (raw as any).id === 'string' && (raw as any).id ? ((raw as any).id as string) : ''
+      if (id && existingIds.has(id)) { skipped++; continue }
+      const dupKey = `${title.toLowerCase()}|${content.toLowerCase()}|${links.join('|').toLowerCase()}`
+      if (existingKeys.has(dupKey)) { skipped++; continue }
+      const now = new Date().toISOString()
+      toAdd.push({
+        ...(raw as object),
+        id: id || `imported-${toAdd.length}-${Date.now()}`,
+        title,
+        content,
+        links,
+        mood: (typeof (raw as any).mood === 'string' ? (raw as any).mood : 'neutral') as JournalEntry['mood'],
+        summary: typeof (raw as any).summary === 'string' ? ((raw as any).summary as string) : '',
+        date: typeof (raw as any).date === 'string' && (raw as any).date ? ((raw as any).date as string) : now.slice(0, 10),
+        createdAt: typeof (raw as any).createdAt === 'string' && (raw as any).createdAt ? ((raw as any).createdAt as string) : now,
+      } as JournalEntry)
+      existingKeys.add(dupKey)
+      existingIds.add(id || toAdd[toAdd.length - 1]!.id)
+    }
+    return { toAdd, skipped }
+  }
 }

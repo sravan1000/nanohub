@@ -289,36 +289,18 @@ export function useJournal() {
       const text = await file.text()
       const parsed = JSON.parse(text)
       if (!Array.isArray(parsed)) throw new Error('expected a JSON array')
-      const { journalRepo } = getContainer()
+      const { journalRepo, journalService } = getContainer()
       const existing = journalRepo.loadEntries()
-      const existingIds = new Set(existing.map((e) => e.id))
-      const existingTitles = new Set(existing.map((e) => `${e.title}|${e.content}|${(e.links ?? []).join('|')}`.toLowerCase()))
-      let added = 0
-      let skipped = 0
-      const toAdd: JournalEntry[] = []
-      for (const raw of parsed) {
-        if (!raw?.content && !raw?.title && !raw?.links) { skipped++; continue }
-        const e = raw as JournalEntry
-        if (existingIds.has(e.id)) { skipped++; continue }
-        const dupKey = `${(e.title ?? '').toLowerCase()}|${(e.content ?? '').toLowerCase()}|${(e.links ?? []).join('|').toLowerCase()}`
-        if (existingTitles.has(dupKey)) { skipped++; continue }
-        toAdd.push(e)
-        added++
-      }
+      // TEST-030 — dedupe / malformed-row rules live in the service so they
+      // are unit-testable without a DOM renderer; the hook only persists.
+      const { toAdd, skipped } = journalService.selectImportCandidates(parsed, existing)
       if (toAdd.length > 0) {
-        const merged = [...toAdd.map((e) => ({
-          ...e,
-          links: e.links ?? [],
-          mood: e.mood ?? 'neutral',
-          summary: e.summary ?? '',
-          date: e.date ?? new Date().toISOString().slice(0, 10),
-          createdAt: e.createdAt ?? new Date().toISOString(),
-        })), ...existing]
+        const merged = [...toAdd, ...existing]
         const r = journalRepo.saveEntries(merged)
         if (!r.ok) throw new Error(r.error)
         setEntries(merged)
       }
-      setImportResult({ added, skipped })
+      setImportResult({ added: toAdd.length, skipped })
       window.setTimeout(() => setImportResult(null), 6000)
     } catch (e: unknown) {
       setImportResult({ added: 0, skipped: 0, error: e instanceof Error ? e.message : String(e) })

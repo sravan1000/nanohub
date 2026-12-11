@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` covers all three cases; break the draft effect and watch a test fail.
   - Status: Blocked — no usable DOM runtime for hook tests in this sandbox: Bun has no document, no jsdom/happy-dom in node_modules, and `bun add -d happy-dom` fails with "unable to write files to tempdir: PermissionDenied" (package install blocked); browser probe also unavailable (headless Chrome no-file, preview EADDRINUSE). Needs a DOM test env (happy-dom/jsdom + act) before flipping to Verified.
 
-- [ ] TEST-030: No adapter tests for migration, import dedupe, or export round-trip
+- [x] TEST-030: No adapter tests for migration, import dedupe, or export round-trip
   - Problem: `migrateLinks` (legacy `link` field), `handleImport` id/title|content|links dedupe, and `handleExport` JSON/MD builders in `useJournal`/`LocalStorageJournalRepository` are untested — corrupt import data (`raw` without `id`/`createdAt`) can inject malformed entries.
   - Solution: Add `LocalStorageJournalRepository.test.ts` (legacy link migration, `safeParse` fallback) + `useJournal` import tests (id collision, content dup skip, malformed rows skipped).
   - User impact: Medium. Priority: High.
   - Validation: Legacy payload `[{link:'https://a.com',content:'x'}]` loads as `links:['https://a.com']`; double-import adds 0 the second time.
-  - Status: Identified.
+  - Status: Verified. Extracted import rules into JournalService.selectImportCandidates (hook delegates); adapter tests cover migration + safeParse; service tests cover id-collision/dup/malformed/double-import/legacy-link; bun test 98/98 + typecheck + build green.
 
 - [ ] TEST-031: `keywordSearch` fallback has no test coverage
   - Problem: `NanoAdapter.keywordSearch` scoring (words len>2, content+links join, best-match vs closest-note paths) and the `askMemory` status branch (only `unsupported`/`unavailable` fall back) are untested, yet this is the main path in headless CI and non-Nano browsers.

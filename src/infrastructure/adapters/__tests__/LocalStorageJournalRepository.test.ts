@@ -47,3 +47,30 @@ describe('LocalStorageJournalRepository.clearAll — PROD-029', () => {
     expect(repo.loadMeta()).toEqual({ seeded: '1' })
   })
 })
+
+describe('LocalStorageJournalRepository migration + safeParse — TEST-030', () => {
+  test('legacy payload [{link, content}] loads as links array', () => {
+    const repo = new LocalStorageJournalRepository()
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([{ id: 'x', title: '', content: 'x', link: 'https://a.com', mood: 'neutral', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]))
+    const loaded = repo.loadEntries() as any[]
+    expect(loaded[0].links).toEqual(['https://a.com'])
+    expect(loaded[0].link).toBeUndefined()
+  })
+
+  test('entries that already have links keep them', () => {
+    const repo = new LocalStorageJournalRepository()
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([{ id: 'y', title: 't', content: 'c', links: ['https://b.com'], mood: 'neutral', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]))
+    expect((repo.loadEntries() as any[])[0].links).toEqual(['https://b.com'])
+  })
+
+  test('corrupt JSON falls back to empty array', () => {
+    const repo = new LocalStorageJournalRepository()
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', '{not json')
+    expect(repo.loadEntries()).toEqual([])
+  })
+
+  test('missing key falls back to empty array', () => {
+    const repo = new LocalStorageJournalRepository()
+    expect(repo.loadEntries()).toEqual([])
+  })
+})
