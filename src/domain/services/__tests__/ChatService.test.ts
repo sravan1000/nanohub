@@ -63,8 +63,31 @@ class StubNano implements INanoService {
   async summarize() {
     return ''
   }
-  async askMemory(): Promise<AskResult> {
-    throw new Error('no ask in test')
+  async askMemory(question: string, memories: JournalEntry[]): Promise<AskResult> {
+    // PROD-031 — mimic NanoAdapter.keywordSearch: grounded "Based on" when
+    // a word matches, otherwise honest "No strong match".
+    const qLower = question.toLowerCase()
+    const scored = memories
+      .map((m) => {
+        const combined = `${m.title} ${m.content} ${m.summary} ${m.links.join(' ')}`.toLowerCase()
+        const score = qLower.split(/\s+/).filter((w) => w.length > 2 && combined.includes(w)).length
+        return { m, score }
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+    if (scored.length === 0) {
+      const last = memories[memories.length - 1]
+      return {
+        answer: `No strong match in your notebook for "${question}". Closest note:\n\n${last?.title || 'No notes yet'} - ${(last?.summary || last?.content || '').slice(0, 200)}`,
+        fallback: true,
+      }
+    }
+    const best = scored[0]!.m
+    const linkLine = best.links.length ? `\nLinks: ${best.links.join(', ')}` : ''
+    return {
+      answer: `Based on "${best.title}" (${best.date})${linkLine}:\n${best.summary || best.content.slice(0, 400)}`,
+      fallback: true,
+    }
   }
 }
 
@@ -113,11 +136,50 @@ describe('ChatService.sendInSession', () => {
   test('fallback path when nano.prompt throws', async () => {
     const { svc } = make(true)
     const s = svc.createSession('New chat')
-    const { session, fallback, assistantMsg } = await svc.sendInSession(s.id, 'hello', [])
+    const { session, fallback, usedNotebook, assistantMsg } = await svc.sendInSession(s.id, 'hello', [])
     expect(fallback).toBe(true)
+    expect(usedNotebook).toBe(false)
     expect(assistantMsg.role).toBe('assistant')
-    expect(assistantMsg.content.length).toBeGreaterThan(0)
+    expect(assistantMsg.content).toContain('No strong match')
+    expect(assistantMsg.content).not.toContain('from your notebook')
     expect(session.messages).toHaveLength(2)
+  })
+
+  test('PROD-031 — fallback cites a matching note title', async () => {
+    const { svc } = make(true)
+    const s = svc.createSession('New chat')
+    const nb: JournalEntry[] = [{
+      id: 'n1', title: 'seaside photos', content: 'the beach sunset we shot last summer', links: ['https://example.com/beach'],
+      mood: 'neutral', summary: 'beach sunset photos', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z',
+    }]
+    const { fallback, usedNotebook, assistantMsg } = await svc.sendInSession(s.id, 'what about the beach sunset?', nb)
+    expect(fallback).toBe(true)
+    expect(usedNotebook).toBe(true)
+    expect(assistantMsg.content).toContain('seaside photos')
+    expect(assistantMsg.content).toContain('https://example.com/beach')
+  })
+
+  test('PROD-031 — empty notebook gives honest no-note reply', async () => {
+    const { svc } = make(true)
+    const s = svc.createSession('New chat')
+    const { fallback, usedNotebook, assistantMsg } = await svc.sendInSession(s.id, 'what is the meaning of life?', [])
+    expect(fallback).toBe(true)
+    expect(usedNotebook).toBe(false)
+    expect(assistantMsg.content).toContain('No strong match')
+    expect(assistantMsg.content).toContain('No notes yet')
+  })
+
+  test('PROD-031 — ignoreNotebook fallback never cites a note', async () => {
+    const { svc } = make(true)
+    const s = svc.createSession('New chat')
+    const nb: JournalEntry[] = [{
+      id: 'n1', title: 'seaside photos', content: 'the beach sunset we shot last summer', links: [],
+      mood: 'neutral', summary: 'beach sunset photos', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z',
+    }]
+    const { usedNotebook, assistantMsg } = await svc.sendInSession(s.id, 'tell me about the beach', nb, { ignoreNotebook: true })
+    expect(usedNotebook).toBe(false)
+    expect(assistantMsg.content).not.toContain('seaside photos')
+    expect(assistantMsg.content).toContain('No strong match')
   })
 
   test('sending to a missing session throws Session not found', async () => {

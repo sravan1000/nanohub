@@ -439,7 +439,7 @@ export default function NanoChat({ onBack }: Props) {
                 aria-expanded={showChatReason}
                 onClick={() => setShowChatReason((v) => !v)}
               >
-                {showChatReason && c.fallbackReasonText ? c.fallbackReasonText : 'Nano isn’t ready yet — this answer is from your notebook so you can keep chatting.'}
+                {showChatReason && c.fallbackReasonText ? c.fallbackReasonText : c.fallbackUsedNotebook ? 'Nano isn’t ready yet — this answer is from your notebook so you can keep chatting.' : 'Nano isn’t ready yet — no matching note found, so this isn’t from your notebook.'}
               </button>
             )}
 

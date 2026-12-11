@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatSession } from '../../domain/entities/Chat'
 import type { ChatLoadMeta } from '../../domain/ports/IChatRepository'
-import { fallbackReason } from '../../domain/entities/fallbackReason'
+import { fallbackNoMatchReason, fallbackReason } from '../../domain/entities/fallbackReason'
 import { getContainer } from '../container'
 
 export function useChat() {
@@ -27,6 +27,9 @@ export function useChat() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fallbackNote, setFallbackNote] = useState(false)
+  // PROD-031 — whether the fallback answer actually cited a note. The
+  // "from your notebook" banner must only appear when this is true.
+  const [fallbackUsedNotebook, setFallbackUsedNotebook] = useState(false)
   const [fallbackReasonText, setFallbackReasonText] = useState('')
   const [withNotebook, setWithNotebook] = useState(true)
   // ENG-032 — distinguish quota/corrupt/empty: quota surfaces as inline
@@ -204,12 +207,17 @@ export function useChat() {
         setInput('')
       }
       setFallbackNote(result.fallback)
+      setFallbackUsedNotebook(result.usedNotebook)
       if (result.fallback) {
-        try {
-          const status = await getContainer().nanoService.checkStatus()
-          setFallbackReasonText(fallbackReason(status.state))
-        } catch {
-          setFallbackReasonText(fallbackReason('error'))
+        if (result.usedNotebook) {
+          try {
+            const status = await getContainer().nanoService.checkStatus()
+            setFallbackReasonText(fallbackReason(status.state))
+          } catch {
+            setFallbackReasonText(fallbackReason('error'))
+          }
+        } else {
+          setFallbackReasonText(fallbackNoMatchReason())
         }
       } else {
         setFallbackReasonText('')
@@ -236,6 +244,18 @@ export function useChat() {
       setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
       if (result.quotaError) setStorageError(result.quotaError)
       setFallbackNote(result.fallback)
+      setFallbackUsedNotebook(result.usedNotebook ?? false)
+      if (result.fallback) {
+        setFallbackReasonText(result.usedNotebook ? fallbackReason('error') : fallbackNoMatchReason())
+        if (result.usedNotebook) {
+          try {
+            const status = await getContainer().nanoService.checkStatus()
+            setFallbackReasonText(fallbackReason(status.state))
+          } catch {
+            setFallbackReasonText(fallbackReason('error'))
+          }
+        }
+      }
     } catch (e: unknown) {
       try {
         const { chatService: cs2, journalRepo: jr2 } = getContainer()
@@ -244,6 +264,8 @@ export function useChat() {
         setSessions((prev) => prev.map((s) => (s.id === r.session.id ? r.session : s)))
         if (r.quotaError) setStorageError(r.quotaError)
         setFallbackNote(r.fallback)
+        setFallbackUsedNotebook(r.usedNotebook ?? false)
+        if (r.fallback && !(r.usedNotebook ?? false)) setFallbackReasonText(fallbackNoMatchReason())
       } catch (e2: unknown) {
         setError(e2 instanceof Error ? e2.message : String(e2))
       }
@@ -264,12 +286,17 @@ export function useChat() {
       setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
       if (result.quotaError) setStorageError(result.quotaError)
       setFallbackNote(result.fallback)
+      setFallbackUsedNotebook(result.usedNotebook)
       if (result.fallback) {
-        try {
-          const status = await getContainer().nanoService.checkStatus()
-          setFallbackReasonText(fallbackReason(status.state))
-        } catch {
-          setFallbackReasonText(fallbackReason('error'))
+        if (result.usedNotebook) {
+          try {
+            const status = await getContainer().nanoService.checkStatus()
+            setFallbackReasonText(fallbackReason(status.state))
+          } catch {
+            setFallbackReasonText(fallbackReason('error'))
+          }
+        } else {
+          setFallbackReasonText(fallbackNoMatchReason())
         }
       } else {
         setFallbackReasonText('')
@@ -336,5 +363,5 @@ export function useChat() {
     setError('')
   }, [])
 
-  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }

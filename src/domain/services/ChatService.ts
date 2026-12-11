@@ -16,6 +16,28 @@ export class ChatService {
     private readonly nano: INanoService,
   ) {}
 
+  // PROD-031 — grounded fallback. When nano.prompt throws we ask the same
+  // port for a keyword-grounded answer instead of returning a static
+  // "from your notebook" lie. usedNotebook is true only when askMemory
+  // actually cited a note (its grounded answer starts with "Based on").
+  private async fallbackAnswer(
+    question: string,
+    notebook: JournalEntry[],
+    opts?: { ignoreNotebook?: boolean },
+  ): Promise<{ text: string; usedNotebook: boolean }> {
+    const corpus = opts?.ignoreNotebook ? [] : notebook
+    try {
+      const r = await this.nano.askMemory(question, corpus)
+      const text = (r.answer ?? '').trim()
+      if (!text) {
+        return { text: "I couldn't find a matching note yet — try wording it closer to your note, or add the note first.", usedNotebook: false }
+      }
+      return { text, usedNotebook: text.startsWith('Based on') }
+    } catch {
+      return { text: "Nano isn't ready yet — I couldn't find a matching note for that.", usedNotebook: false }
+    }
+  }
+
   loadSessions(): ChatSession[] { return this.repo.loadSessions() }
   getSession(id: string): ChatSession | undefined { return this.repo.getSession(id) }
   createSession(title = 'New chat'): ChatSession { return this.repo.createSession(title) }
@@ -28,6 +50,7 @@ export class ChatService {
     userMsg: ChatMessage
     assistantMsg: ChatMessage
     fallback: boolean
+    usedNotebook: boolean
     storage: ChatStorageResult
     quotaError?: string
   }> {
@@ -41,10 +64,13 @@ export class ChatService {
     const promptContext = this.buildContext(history, notebook, opts)
     let assistantText = ''
     let fallback = false
+    let usedNotebook = false
     try {
       assistantText = await this.nano.prompt(promptContext)
     } catch {
-      assistantText = "Nano isn't ready yet — this answer is from your notebook so you can keep chatting."
+      const fb = await this.fallbackAnswer(userText, notebook, opts)
+      assistantText = fb.text
+      usedNotebook = fb.usedNotebook
       fallback = true
     }
     const assistantMsg = createAssistantMessage(assistantText)
@@ -70,13 +96,14 @@ export class ChatService {
           userMsg,
           assistantMsg,
           fallback,
+          usedNotebook,
           storage: r,
           quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
         }
       }
       throw new Error(r.error || 'Save failed')
     }
-    return { session: updated, userMsg, assistantMsg, fallback, storage: r }
+    return { session: updated, userMsg, assistantMsg, fallback, usedNotebook, storage: r }
   }
 
   async editLastUserAndResend(
@@ -84,7 +111,7 @@ export class ChatService {
     newText: string,
     notebook: JournalEntry[],
     opts?: { ignoreNotebook?: boolean },
-  ): Promise<{ session: ChatSession; fallback: boolean; storage: ChatStorageResult; quotaError?: string }> {
+  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; storage: ChatStorageResult; quotaError?: string }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)
     if (idx === -1) throw new Error('Session not found')
@@ -101,10 +128,13 @@ export class ChatService {
     const promptContext = this.buildContext(history, notebook, opts)
     let assistantText = ''
     let fallback = false
+    let usedNotebook = false
     try {
       assistantText = await this.nano.prompt(promptContext)
     } catch {
-      assistantText = "Nano isn't ready yet — this answer is from your notebook so you can keep chatting."
+      const fb = await this.fallbackAnswer(editedUser.content, notebook, opts)
+      assistantText = fb.text
+      usedNotebook = fb.usedNotebook
       fallback = true
     }
     const updated: ChatSession = {
@@ -120,19 +150,20 @@ export class ChatService {
         return {
           session: updated,
           fallback,
+          usedNotebook,
           storage: r,
           quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
         }
       }
       throw new Error(r.error || 'Save failed')
     }
-    return { session: updated, fallback, storage: r }
+    return { session: updated, fallback, usedNotebook, storage: r }
   }
 
   async regenerateLast(
     sessionId: string,
     notebook: JournalEntry[],
-  ): Promise<{ session: ChatSession; fallback: boolean; storage: ChatStorageResult; quotaError?: string }> {
+  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; storage: ChatStorageResult; quotaError?: string }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)
     if (idx === -1) throw new Error('Session not found')
@@ -151,10 +182,14 @@ export class ChatService {
     const promptContext = this.buildContext(history, notebook)
     let assistantText = ''
     let fallback = false
+    let usedNotebook = false
     try {
       assistantText = await this.nano.prompt(promptContext)
     } catch {
-      assistantText = "Nano isn't ready yet — this answer is from your notebook so you can keep chatting."
+      const question = (history[history.length - 1]?.content ?? '').trim() || 'hello'
+      const fb = await this.fallbackAnswer(question, notebook)
+      assistantText = fb.text
+      usedNotebook = fb.usedNotebook
       fallback = true
     }
     const updated: ChatSession = {
@@ -170,13 +205,14 @@ export class ChatService {
         return {
           session: updated,
           fallback,
+          usedNotebook,
           storage: r,
           quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
         }
       }
       throw new Error(r.error || 'Save failed')
     }
-    return { session: updated, fallback, storage: r }
+    return { session: updated, fallback, usedNotebook, storage: r }
   }
 
   /** Expose load diagnostic for UI (corrupt backup recovery). */

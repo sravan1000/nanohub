@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: click New chat → no stored session until sent; switch session mid-send → user stays.
   - Status: Blocked — implemented + unit-verified (bun test 80/80, typecheck + build green; grep confirms newChat no longer calls createSession — only send creates on first message — and send completion is guarded by the activeId token so a mid-send switch stays), but the behavior probe + screenshot could not run in this sandboxed session: puppeteer launch fails (Code null) and direct `--headless --screenshot` exits 0 with no file for file:// targets. Needs a browser re-verify (New chat leaves stored count unchanged; draft first-send persists; mid-send switch stays on the chosen session) before flipping to Verified. Probe kept at /tmp/verify-chat-prod030.mjs.
 
-- [ ] PROD-031: Chat fallback claims "this answer is from your notebook" but contains zero notebook content
+- [x] PROD-031: Chat fallback claims "this answer is from your notebook" but contains zero notebook content
   - Problem: `ChatService.ts:38-42,76-81,112-117` catch path returns the static string `Nano isn't ready yet — this answer is from your notebook…` regardless of notebook matches. Tests only assert `length>0` (`ChatService.test.ts:110-118`), so the misleading copy is pinned.
   - Solution: on catch, answer via `INanoService` keyword/refusal path (reuse `NanoAdapter.keywordSearch` contract: cite title/links or honest "no strong match") and only set the "from your notebook" banner when a note was actually used; update fallback tests to assert grounding, not just length.
   - User impact: High. Priority: High.
   - Validation: stub `prompt` to throw + notebook with a matching note → reply cites note title; empty notebook → honest no-note reply.
-  - Status: Identified.
+  - Status: Verified. ChatService fallbackAnswer routes through nano.askMemory with usedNotebook flag (Based on = grounded); useChat gates fallbackUsedNotebook banner and fallbackNoMatchReason; 3 new grounding tests + bun test 83/83 + typecheck + build green; grep probe confirms static lie gone and banner conditional.
 
 - [ ] PROD-032: Handoff + confirm labels promise more than the code does
   - Problem: `NanoChat.tsx:609` asks `confirm('Clear all chats?')` then calls `c.clearActive()` (clears only the active thread, `useChat.ts:168-185`); `useChat.ts:73,170` also uses blocking native `confirm('Delete this chat?')` inconsistent with the chat-empty starter language and other `.alert` patterns.
