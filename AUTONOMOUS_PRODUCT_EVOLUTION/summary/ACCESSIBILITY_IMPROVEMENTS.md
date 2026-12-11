@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] A11Y-029: Error alert is visual-only, no live region
+- [x] A11Y-029: Error alert is visual-only, no live region
   - Problem: Record-tab error block lines 557-564 is a plain div; mic-blocked/unsupported messages never announce to screen readers, unlike the `sr-only role=status` announce line 491.
   - Solution: Add `role="alert"` (or polite live) to the error block.
   - User impact: Medium. Priority: High.
   - Validation: Block mic with screen reader; error is announced once.
-  - Status: Identified.
+  - Status: Verified. Error block now has role=alert so mic-blocked/unsupported messages announce; bun test 101/101 + typecheck + build green; grep confirms role=alert.
 
 - [ ] A11Y-030: `role="timer"` + live word count causes screen-reader spam
   - Problem: Pill line 537 `role="timer"` embeds `${words}w` which changes on every interim result while listening; SRs re-announce the count continuously.

@@ -917,3 +917,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: chat PROD-029 — fix(chat): PROD-029 wire starter prompts to composer. Verified: bun test 101/101 + typecheck + build green, grep retired.
 
 - 2026-12-11: chat UX-029 — docs(chat): UX-029 mark Blocked, inline edit already shipped via A11Y-031 (needs browser re-verify).
+
+- 2026-12-11: summary A11Y-029 — a11y(summary): A11Y-029 announce error alert via role=alert. Verified: bun test 101/101 + typecheck + build green.

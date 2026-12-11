@@ -606,7 +606,7 @@ export default function NanoSummary({ onBack }: Props) {
               <button className="g-chip" onClick={() => { setNotesTitle('Quick 1:1'); setTemplate('1:1') }} aria-pressed={template === '1:1'}>1:1</button>
             </div>
             {error && (
-              <div className="alert error" style={{ marginTop: 12 }}>
+              <div className="alert error" role="alert" style={{ marginTop: 12 }}>
                 <div>{error}</div>
                 <div className="tiny" style={{ marginTop: 6 }}>
                   {micRecoveryHint(errorCode)}
