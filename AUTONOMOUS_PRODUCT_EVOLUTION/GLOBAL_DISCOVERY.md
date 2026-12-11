@@ -215,4 +215,4 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Solution: one sweep that routes every presentation browser-API call through ports, maps every adapter message through fallbackReason-style user sentences, and adds role=img/aria-label to every bar; each per-app task (notebook/chat/summary *-029-033) stays the implementation carrier, this GLOBAL entry only tracks the shared sweep.
   - User impact: Medium. Priority: High.
   - Validation: grep shows zero localStorage/navigator/SpeechRecognition/prompt/alert/confirm/window.print in NoteBook/NanoChat/NanoSummary except via ports, and axe passes on all three stats tabs.
-  - Status: Identified.
+  - Status: Blocked — sweep tracker (chat ENG-029 verified, grep clean); not green until notebook ENG-029 + summary ENG-029 carriers land and axe passes on all three stats tabs (axe needs browser, unavailable in this sandbox: headless Chrome no-file, preview EADDRINUSE). Next carrier to implement is notebook ENG-029.
