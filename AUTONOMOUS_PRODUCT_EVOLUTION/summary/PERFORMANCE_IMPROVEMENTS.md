@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] PERF-029: Live-summary interval recreated on every transcript change — never fires while speaking
+- [x] PERF-029: Live-summary interval recreated on every transcript change — never fires while speaking
   - Problem: Lines 465-477 depend on `[listening, words, transcript]`, so each interim result tears down and recreates the 8s `setInterval`; continuous speech keeps pushing it out and `liveSummary` stays blank until the user pauses.
   - Solution: Depend on `[listening, words>=100]` only and read the latest transcript via ref.
   - User impact: Medium. Priority: High.
   - Validation: Speak continuously for 10s; live preview updates within ~8s without pausing.
-  - Status: Identified.
+  - Status: Verified. Interval now deps [listening, enoughWords] + transcriptRef; bun test 103/103 + typecheck + build green; grep confirms ref + minimal deps.
 
 - [ ] PERF-030: Draft autosave writes full JSON per pause; <300ms close loses tail
   - Problem: Lines 240-252 debounce 300ms then `saveDraft({transcript, summary, notesTitle})` writes the entire transcript each pause; closing within 300ms of the last word loses the tail, and quota failures are silent.

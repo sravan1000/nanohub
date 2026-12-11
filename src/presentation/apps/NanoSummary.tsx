@@ -513,19 +513,24 @@ export default function NanoSummary({ onBack }: Props) {
   const minutes = React.useMemo(() => estimateMinutes(words), [words])
 
   const [liveSummary, setLiveSummary] = useState('')
+  // PERF-029 — latest transcript via ref so the 8s interval survives
+  // continuous interim results instead of restarting on every keystroke.
+  const transcriptRef = useRef(transcript)
+  transcriptRef.current = transcript
+  const enoughWords = words >= 100
   useEffect(() => {
-    if (!listening || words < 100) return
+    if (!listening || !enoughWords) return
     const t = setInterval(async () => {
       try {
         const { summaryService } = getContainer()
-        const { summary } = await summaryService.resolve(transcript.slice(0, 3000))
+        const { summary } = await summaryService.resolve(transcriptRef.current.slice(0, 3000))
         setLiveSummary(summary.slice(0, 600))
       } catch { /* best-effort */ }
     }, 8000)
     const onVis = () => { if (document.hidden) clearInterval(t!) }
     document.addEventListener('visibilitychange', onVis)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis) }
-  }, [listening, words, transcript])
+  }, [listening, enoughWords])
 
   return (
     <motion.div
