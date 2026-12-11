@@ -65,7 +65,21 @@ export function useChat() {
     }
   }, [sessions, activeId, isDraft])
 
-  const active = activeId ? sessions.find((s) => s.id === activeId) ?? sessions[0] ?? null : null
+  // ENG-030 — single source of truth for the current thread. If activeId
+  // points at a deleted/unknown session, heal it once to the newest stored
+  // session (or null) instead of silently rendering sessions[0] messages
+  // while sends still target the stale id.
+  useEffect(() => {
+    if (isDraft || !activeId || sessions.length === 0) return
+    if (!sessions.some((s) => s.id === activeId)) {
+      setActiveId(sessions[0]!.id)
+      activeIdRef.current = sessions[0]!.id
+    }
+  }, [sessions, activeId, isDraft])
+
+  // Pure derivation: active is exactly the activeId session (or null), so
+  // a stale id shows empty until the heal above lands — never a wrong thread.
+  const active = activeId ? sessions.find((s) => s.id === activeId) ?? null : null
   const messages = active?.messages ?? []
 
   // Only yank the viewport when the user is already near the bottom —
@@ -183,44 +197,50 @@ export function useChat() {
       const sendingTo = targetId
       const result = await chatService.sendInSession(targetId, text, notebook, { ignoreNotebook: !withNotebook })
       // Use the returned session directly (single write path) instead of reloading.
+      // The session merge always lands (data belongs to that thread), but
+      // composer/fallback UI below is gated on still being on sendingTo —
+      // a mid-send switch must not wipe the new thread's draft or banner.
       setSessions((prev) => {
         const exists = prev.some((s) => s.id === result.session.id)
         if (exists) return prev.map((s) => (s.id === result.session.id ? result.session : s))
         return [result.session, ...prev]
       })
-      if (activeIdRef.current === sendingTo) {
+      const stillThere = activeIdRef.current === sendingTo
+      if (stillThere) {
         setActiveId(result.session.id)
         activeIdRef.current = result.session.id
         setIsDraft(false)
         isDraftRef.current = false
       }
       // ENG-032 — quota keeps the reply visible; surface inline with retry.
-      if (result.quotaError) {
-        setStorageError(result.quotaError)
-        // Do not clear input on quota? Keep input for retry context but clear composer
-        // since message was already staged in memory.
-        setInput('')
-      } else if (result.storage && !result.storage.ok) {
-        setStorageError(result.storage.error || 'Could not save chat')
-        setInput('')
-      } else {
-        setInput('')
-      }
-      setFallbackNote(result.fallback)
-      setFallbackUsedNotebook(result.usedNotebook)
-      if (result.fallback) {
-        if (result.usedNotebook) {
-          try {
-            const status = await getContainer().nanoService.checkStatus()
-            setFallbackReasonText(fallbackReason(status.state))
-          } catch {
-            setFallbackReasonText(fallbackReason('error'))
+      if (stillThere) {
+        if (result.quotaError) {
+          setStorageError(result.quotaError)
+          // Do not clear input on quota? Keep input for retry context but clear composer
+          // since message was already staged in memory.
+          setInput('')
+        } else if (result.storage && !result.storage.ok) {
+          setStorageError(result.storage.error || 'Could not save chat')
+          setInput('')
+        } else {
+          setInput('')
+        }
+        setFallbackNote(result.fallback)
+        setFallbackUsedNotebook(result.usedNotebook)
+        if (result.fallback) {
+          if (result.usedNotebook) {
+            try {
+              const status = await getContainer().nanoService.checkStatus()
+              setFallbackReasonText(fallbackReason(status.state))
+            } catch {
+              setFallbackReasonText(fallbackReason('error'))
+            }
+          } else {
+            setFallbackReasonText(fallbackNoMatchReason())
           }
         } else {
-          setFallbackReasonText(fallbackNoMatchReason())
+          setFallbackReasonText('')
         }
-      } else {
-        setFallbackReasonText('')
       }
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e)

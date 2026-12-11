@@ -269,7 +269,7 @@ export default function NanoChat({ onBack }: Props) {
   }, [])
 
   const canSend = c.input.trim() && !c.loading
-  const sortedSessions = useMemo(() => [...c.sessions], [c.sessions, c.activeId])
+  const sortedSessions = useMemo(() => [...c.sessions], [c.sessions])
   const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages])
   const totalMessages = c.sessions.reduce((n, s) => n + s.messages.length, 0)
   const longest = c.sessions.reduce((m, s) => Math.max(m, s.messages.length), 0)

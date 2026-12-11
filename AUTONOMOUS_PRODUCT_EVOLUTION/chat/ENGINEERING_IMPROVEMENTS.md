@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `grep -n localStorage|navigator|SpeechRecognition|prompt\\(|alert\\(|confirm\\(|window.print` in `src/presentation/apps/NanoChat.tsx` is empty except via ports; `bun test && typecheck` green.
   - Status: Verified. Added IChatPrefs/IClipboard/ISpeechInput/IChatShare ports + 4 adapters + container wiring; all density/handoff/clipboard/voice/export/print/thread route via getContainer(); keys registered; docs synced; validation grep clean; bun test 98/98 + typecheck + build green.
 
-- [ ] ENG-030: Unify session targeting so a send can’t land in the wrong thread
+- [x] ENG-030: Unify session targeting so a send can’t land in the wrong thread
   - Problem: `useChat.send:98-99` reloads sessions and force-selects the sent session after `await`; `active:31` falls back to `sessions[0]` without fixing `activeId` when it’s stale; `sortedSessions:271` depends on `activeId` it never uses — three sources of truth for "current thread."
   - Solution: capture `targetId` at send start, ignore results if `activeId` changed (or surface "still in chat X"), make `active` derived purely from `activeId` with an explicit stale-id heal, and depend the memo on what it sorts.
   - User impact: Medium. Priority: High.
   - Validation: switching mid-send doesn’t yank; stale `activeId` heals once; memo deps minimal.
-  - Status: Identified.
+  - Status: Verified. Added stale-activeId heal effect, made active a pure activeId derivation, gated post-await composer/fallback UI on still-on-thread token, dropped dead activeId dep from sortedSessions; bun test 98/98 + typecheck + build green; grep confirms heal/pure-active/minimal deps.
 
 - [ ] ENG-031: Restore layering — clear/edit/regenerate must go through `ChatService` with one toggle contract
   - Problem: `useChat.clearActive:172-177` reaches past the service into `chatRepo` and hand-builds the cleared session; `ChatService.clearAll` exists but no `clearSession`; `editLastUser:117-139` has an `as any` opts try + retry-without-opts ("fallback to older signature") double path; `regenerate:150` drops `withNotebook` (server signature lacks `opts` at `ChatService:93` and always injects notebook), unlike `send`.

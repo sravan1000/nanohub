@@ -907,3 +907,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: notebook TEST-030 — test(notebook): TEST-030 cover migration/import dedupe via selectImportCandidates. Verified: bun test 98/98 + typecheck + build green.
 
 - 2026-12-11: chat ENG-029 — refactor(chat): ENG-029 move browser APIs behind ports. Verified: bun test 98/98 + typecheck + build green, grep clean.
+
+- 2026-12-11: chat ENG-030 — fix(chat): ENG-030 unify session targeting. Verified: bun test 98/98 + typecheck + build green, grep confirms.
