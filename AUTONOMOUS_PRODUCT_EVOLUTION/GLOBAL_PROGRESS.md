@@ -891,3 +891,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: summary FEAT-033 — feat(summary): FEAT-033 add single-level undo for Clear + Translate (Blocked: browser probe env).
 
 - 2026-12-11: summary PROD-029 — fix(summary): PROD-029 remove fake fixed-slice chapters. Verified: bun test 83/83 + typecheck + build green, grep confirms absent.
+
+- 2026-12-11: summary PROD-031 — docs(summary): PROD-031 mark Blocked, fixed by FEAT-033 undo (needs browser re-verify).

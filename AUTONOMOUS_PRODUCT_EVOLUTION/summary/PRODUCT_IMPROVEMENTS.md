@@ -217,7 +217,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Keep original + translated side-by-side or add single-level undo before overwrite.
   - User impact: High. Priority: High.
   - Validation: Translate a transcript, then restore original in one click.
-  - Status: Identified.
+  - Status: Blocked — fixed by FEAT-033's single-level undo (translate now snapshots before overwrite, Undo button + ⌘Z restores original); needs the same browser re-verify as FEAT-033 before flipping to Verified (headless Chrome no-file, preview EADDRINUSE in this sandbox).
 
 - [ ] PROD-032: Share link is write-only (no load path)
   - Problem: Line 683 writes `btoa(unescape(encodeURIComponent(transcript.slice(0,2000))))` to `nano-hub:summary:share` + clipboard; nothing reads that key on load, so reload/deep-link restores nothing and truncates to 2000 chars silently.
