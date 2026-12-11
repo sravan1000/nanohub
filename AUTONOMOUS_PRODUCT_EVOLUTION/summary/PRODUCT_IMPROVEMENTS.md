@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] PROD-029: Fake fixed-slice chapters mislead users
+- [x] PROD-029: Fake fixed-slice chapters mislead users
   - Problem: `src/presentation/apps/NanoSummary.tsx` review tab lines 673-674 shows `transcript.slice(0,200)` / `slice(1000,1200)` as "Part 1/2" plus "chapters ready — 2 parts" for any >2000 chars; no segmentation exists.
   - Solution: Replace with sentence-boundary chunking or remove chapters until real segmentation exists; never claim ready parts.
   - User impact: High. Priority: High.
   - Validation: Paste a 2001-char meeting transcript; chapters reflect actual content or are absent.
-  - Status: Identified.
+  - Status: Verified. Removed both fake chapters lines (absent option); real segmentation deferred to FEAT-029; bun test 83/83 + typecheck + build green; grep confirms no "chapters ready"/"Part 1:" strings remain.
 
 - [ ] PROD-030: Speakers promise with no labeling
   - Problem: Line 646 says "Speakers: You / Other — auto-labeled from transcript" but transcript is raw `finalAccumRef` concatenation; no diarization code exists.

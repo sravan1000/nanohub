@@ -718,8 +718,9 @@ export default function NanoSummary({ onBack }: Props) {
               ) : (
                 <p className="muted small" style={{ padding: '12px 4px' }}>Summarize will appear here. Nano runs locally — no cloud.</p>
               )}
-              {transcript.length>2000 && <div className="g-summary"><strong>Chapters <span className="tiny muted">(tag: meeting)</span></strong><p className="tiny">Part 1: {transcript.slice(0,200)}…<br/>Part 2: {transcript.slice(1000,1200)}…</p></div>}
-              {transcript.length>2000 && <p className="tiny muted" role="status">chapters ready — 2 parts</p>}
+              {/* PROD-029 — fake fixed-slice chapters removed: no segmentation
+                  exists yet, so we never claim ready parts. Real chapter
+                  segmentation lands with FEAT-029. */}
               {keyPoints && (
                 <div className="g-summary" style={{ marginTop: 10 }}>
                   <strong>Key points — decisions & actions</strong>

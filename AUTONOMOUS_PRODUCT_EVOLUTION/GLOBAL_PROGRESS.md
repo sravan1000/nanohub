@@ -889,3 +889,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: chat PROD-031 — fix(chat): PROD-031 ground chat fallback in askMemory and gate from-notebook banner on usedNotebook. Verified: bun test 83/83 + typecheck + build green, grep probe confirms static lie gone, banner conditional, honest no-match copy.
 
 - 2026-12-11: summary FEAT-033 — feat(summary): FEAT-033 add single-level undo for Clear + Translate (Blocked: browser probe env).
+
+- 2026-12-11: summary PROD-029 — fix(summary): PROD-029 remove fake fixed-slice chapters. Verified: bun test 83/83 + typecheck + build green, grep confirms absent.
