@@ -69,6 +69,23 @@ export class JournalService {
     return { entries, ok: result.ok, error: result.error }
   }
 
+  // ENG-029 — bulk archive in a single write (presentation never touches
+  // the repo directly; the hook surfaces failures via saveError).
+  setArchivedMany(ids: string[], archived: boolean): { entries: JournalEntry[]; ok: boolean; error?: string } {
+    const all = this.repo.loadEntries()
+    if (ids.length === 0) return { entries: all, ok: true }
+    const idSet = new Set(ids)
+    let changed = false
+    const next = all.map((e) => {
+      if (!idSet.has(e.id) || e.archived === archived) return e
+      changed = true
+      return { ...e, archived }
+    })
+    if (!changed) return { entries: all, ok: true }
+    const r = this.repo.saveEntries(next)
+    return { entries: next, ok: r.ok, error: r.error }
+  }
+
   askMemory(question: string, memories: JournalEntry[]) {
     return this.nano.askMemory(question, memories)
   }

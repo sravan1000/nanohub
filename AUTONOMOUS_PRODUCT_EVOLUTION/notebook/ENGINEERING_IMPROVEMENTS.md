@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] ENG-029: Presentation bypasses the service for unarchive-all
+- [x] ENG-029: Presentation bypasses the service for unarchive-all
   - Problem: `NoteBook.tsx` `unarchive all` handler calls `getContainer().journalRepo.loadEntries/saveEntries` directly and then `j.setEntries(...)` — violates hexagonal layering (presentation → service) and skips `StorageResult` error handling.
   - Solution: Add `JournalService.setArchivedMany(ids, archived)` + a `useJournal` hook, and make the UI call only that.
   - User impact: Low. Priority: High.
   - Validation: Grep shows zero `journalRepo` references in `NoteBook.tsx`; storage-failure test surfaces `.alert.error`.
-  - Status: Identified.
+  - Status: Verified. Added JournalService.setArchivedMany single-write helper, hook delegates with saveError on failure; presentation grep zero journalRepo; bun test 105/105 + typecheck + build green.
 
 - [ ] ENG-030: Two divergent title fallbacks can disagree
   - Problem: `JournalEntry.toJournalEntry` and `LocalStorageJournalRepository.addEntry` duplicate `title: input.title?.trim() || \`Note ${date}\`` raw-date fallbacks, while `useJournal.handleSave`/`deriveAutoTitle` strips dates — two sources of truth for one invariant.

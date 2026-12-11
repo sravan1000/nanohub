@@ -931,3 +931,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: summary PROD-030 — fix(summary): PROD-030 stop promising auto speaker labels. Verified: bun test 103/103 + typecheck + build green.
 
 - 2026-12-11: GLOBAL GLOBAL-033 — docs(shared): GLOBAL-033 mark Blocked, sweep pending notebook/summary carriers + axe.
+
+- 2026-12-11: notebook ENG-029 — fix(notebook): ENG-029 route bulk archive via service. Verified: bun test 105/105 + typecheck + build green, grep clean.

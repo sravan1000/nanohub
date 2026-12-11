@@ -314,3 +314,30 @@ describe('JournalService.selectImportCandidates — TEST-030', () => {
     expect(toAdd[0]?.links).toEqual(['https://a.com'])
   })
 })
+
+describe('JournalService.setArchivedMany — ENG-029', () => {
+  test('single-write bulk hide shows archived flag', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    await svc.createEntry({ title: 'Alpha', content: 'a', links: [], summary: '' })
+    await svc.createEntry({ title: 'Beta', content: 'b', links: [], summary: '' })
+    const all = svc.loadEntries()
+    const res = svc.setArchivedMany(all.map((e) => e.id), true)
+    expect(res.ok).toBe(true)
+    expect(res.entries.every((e) => e.archived)).toBe(true)
+    // no-op when already archived: still ok, same entries
+    const res2 = svc.setArchivedMany(all.map((e) => e.id), true)
+    expect(res2.ok).toBe(true)
+  })
+  test('storage failure returns ok:false for the hook alert', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    await svc.createEntry({ title: 'Gamma', content: 'g', links: [], summary: '' })
+    const orig = repo.saveEntries.bind(repo)
+    repo.saveEntries = (_e: any) => ({ ok: false, error: 'store blocked' })
+    const res = svc.setArchivedMany(svc.loadEntries().map((e) => e.id), true)
+    expect(res.ok).toBe(false)
+    expect(res.error).toBe('store blocked')
+    repo.saveEntries = orig
+  })
+})

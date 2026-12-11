@@ -163,17 +163,11 @@ export function useJournal() {
   const setArchived = useCallback((ids: string[], archived: boolean) => {
     if (ids.length === 0) return
     const { journalService } = getContainer()
-    let latest = journalService.loadEntries()
-    for (const id of ids) {
-      const res = journalService.updateEntry(id, { archived })
-      if (!res.ok) {
-        setSaveError(`Couldn't ${archived ? 'hide' : 'show'}: ${res.error}`)
-        setEntries(res.entries)
-        return
-      }
-      latest = res.entries
+    const res = journalService.setArchivedMany(ids, archived)
+    if (!res.ok) {
+      setSaveError(`Couldn't ${archived ? 'hide' : 'show'}: ${res.error}`)
     }
-    setEntries(latest)
+    setEntries(res.entries)
   }, [])
 
   const handleDelete = useCallback((id: string) => {
