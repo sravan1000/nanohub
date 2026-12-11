@@ -203,7 +203,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Add `src/application/hooks/__tests__/useJournal.test.ts` with an in-memory repo: type → autosave fires; reload → draft restored; `saveEntries` failure → `saveError` set.
   - User impact: Medium. Priority: High.
   - Validation: `bun test` covers all three cases; break the draft effect and watch a test fail.
-  - Status: Identified.
+  - Status: Blocked — no usable DOM runtime for hook tests in this sandbox: Bun has no document, no jsdom/happy-dom in node_modules, and `bun add -d happy-dom` fails with "unable to write files to tempdir: PermissionDenied" (package install blocked); browser probe also unavailable (headless Chrome no-file, preview EADDRINUSE). Needs a DOM test env (happy-dom/jsdom + act) before flipping to Verified.
 
 - [ ] TEST-030: No adapter tests for migration, import dedupe, or export round-trip
   - Problem: `migrateLinks` (legacy `link` field), `handleImport` id/title|content|links dedupe, and `handleExport` JSON/MD builders in `useJournal`/`LocalStorageJournalRepository` are untested — corrupt import data (`raw` without `id`/`createdAt`) can inject malformed entries.
