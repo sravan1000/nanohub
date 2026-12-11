@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Block mic with screen reader; error is announced once.
   - Status: Verified. Error block now has role=alert so mic-blocked/unsupported messages announce; bun test 101/101 + typecheck + build green; grep confirms role=alert.
 
-- [ ] A11Y-030: `role="timer"` + live word count causes screen-reader spam
+- [x] A11Y-030: `role="timer"` + live word count causes screen-reader spam
   - Problem: Pill line 537 `role="timer"` embeds `${words}w` which changes on every interim result while listening; SRs re-announce the count continuously.
   - Solution: Keep live word count `aria-hidden` or move updates to the existing `announce` status only on stop.
   - User impact: Medium. Priority: High.
   - Validation: Listen with SR on; no per-word announcements, final count announced at stop.
-  - Status: Identified.
+  - Status: Verified. Dropped role=timer, hid live counts via aria-hidden (sr-only final count when idle); stop still announces via setAnnounce; bun test 101/101 + typecheck + build green; grep confirms no role=timer.
 
 - [ ] A11Y-031: Tab panels lack `aria-controls`; arrow keys auto-switch
   - Problem: `AppTabs.tsx` tab buttons have `id=${storageId}-tab-${id}` but `NanoSummary` panels use only `aria-labelledby` with no `aria-controls`; `onKeyDown` lines 42-51 switches tabs on focus (no manual activation), which can strand SR users.

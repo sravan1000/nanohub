@@ -585,7 +585,7 @@ export default function NanoSummary({ onBack }: Props) {
               ) : (
                 <button className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop</button>
               )}
-              <span className="pill pill-soft" role="timer"><span aria-hidden="true">{restarting ? '◌' : listening ? '●' : '○'}</span> {restarting ? 'restarting…' : listening ? 'live' : 'idle'} {listening ? (words>0 ? `${words}w` : '0w') : ''}</span>
+              <span className="pill pill-soft"><span aria-hidden="true">{restarting ? '◌' : listening ? '●' : '○'}</span> {restarting ? 'restarting…' : listening ? 'live' : 'idle'} {listening ? <span aria-hidden="true">{words>0 ? `${words}w` : '0w'}</span> : ''}</span>
               {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
             </div>
 
@@ -625,7 +625,7 @@ export default function NanoSummary({ onBack }: Props) {
               className="g-input g-textarea"
               aria-live={listening ? 'off' : 'polite'}
             />
-            {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}>{words} words captured{listening ? ' …hearing' : ''}</p>}
+            {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}><span aria-hidden="true">{words} words captured{listening ? ' …hearing' : ''}</span>{!listening && <span className="sr-only"> — {words} words captured</span>}</p>}
             {liveSummary && <div className="g-summary" style={{marginTop:10}}><strong>live preview</strong><p className="tiny">{liveSummary}</p></div>}
             <p className="muted tiny center">private — mic, transcript, and summary stay in this browser.</p>
           </div>
