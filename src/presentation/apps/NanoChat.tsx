@@ -133,8 +133,6 @@ interface Props {
 
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
 
-const HANDOFF_KEY = 'nano-hub:handoff:v1'
-
 const ChatMessagesList = memo(function ChatMessagesList({
   messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen,
 }: {
@@ -231,7 +229,7 @@ export default function NanoChat({ onBack }: Props) {
   const [saveNoteError, setSaveNoteError] = useState('')
   const [showChatReason, setShowChatReason] = useState(false)
   const [density, setDensity] = useState<'full' | 'compact'>(() => {
-    try { return localStorage.getItem('nano-hub:chat:density') === 'compact' ? 'compact' : 'full' } catch { return 'full' }
+    try { return getContainer().chatPrefs.loadDensity() } catch { return 'full' }
   })
   const [chatQuery, setChatQuery] = useState('')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
@@ -245,7 +243,7 @@ export default function NanoChat({ onBack }: Props) {
   const toggleDensity = () => {
     setDensity((d) => {
       const next = d === 'compact' ? 'full' : 'compact'
-      try { localStorage.setItem('nano-hub:chat:density', next) } catch { /* noop */ }
+      try { getContainer().chatPrefs.saveDensity(next) } catch { /* noop */ }
       return next
     })
   }
@@ -254,24 +252,19 @@ export default function NanoChat({ onBack }: Props) {
   // Mount-only reads miss handoffs that arrive while chat is already open
   // (e.g. from another tab), so also listen for `storage` events.
   useEffect(() => {
-    const consumeHandoff = () => {
-      try {
-        const raw = localStorage.getItem(HANDOFF_KEY)
-        if (!raw) return
-        localStorage.removeItem(HANDOFF_KEY)
-        const parsed = JSON.parse(raw) as { text?: string }
-        if (parsed.text) {
-          c.setInput(parsed.text)
-          setTab('chat')
-        }
-      } catch { /* no handoff — normal mount */ }
+    const applyHandoff = (text: string) => {
+      c.setInput(text)
+      setTab('chat')
     }
-    consumeHandoff()
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === HANDOFF_KEY) consumeHandoff()
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+    try {
+      const initial = getContainer().chatPrefs.consumeHandoff()
+      if (initial) applyHandoff(initial)
+    } catch { /* no handoff — normal mount */ }
+    let unsub: () => void = () => {}
+    try {
+      unsub = getContainer().chatPrefs.onHandoff(applyHandoff)
+    } catch { /* storage events unavailable */ }
+    return () => unsub()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -328,12 +321,11 @@ export default function NanoChat({ onBack }: Props) {
     return () => document.removeEventListener('keydown', onKey)
   }, [editingLast])
   const copyMessage = async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopiedId(id)
-      if (copyTimer.current) clearTimeout(copyTimer.current)
-      copyTimer.current = window.setTimeout(() => setCopiedId(null), 1500)
-    } catch { /* clipboard unavailable — copy manually */ }
+    const ok = await getContainer().clipboard.writeText(text)
+    if (!ok) return
+    setCopiedId(id)
+    if (copyTimer.current) clearTimeout(copyTimer.current)
+    copyTimer.current = window.setTimeout(() => setCopiedId(null), 1500)
   }
 
   // Keep good answers: save one straight into the notebook (auto-title).
@@ -447,7 +439,7 @@ export default function NanoChat({ onBack }: Props) {
             <span id="send-hint" className="sr-only">{!canSend && !c.loading ? 'Type a message to send' : 'Ready to send'}</span>
             {voiceError && <div className="alert error" style={{ margin: '0 16px 8px' }} role="status"><span>{voiceError}</span> <button className="link" onClick={() => setVoiceError('')}>got it</button></div>}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 10px 0' }}>
-              <button className="g-btn g-btn-light g-btn-small" onClick={() => { const SR = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition; if (!SR) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return } setVoiceError(''); const r = new SR(); r.lang='en-US'; r.onresult = (e:any) => c.setInput(e.results[0][0].transcript); r.start() }} aria-label="Voice input">🎤</button>
+              <button className="g-btn g-btn-light g-btn-small" onClick={() => { const speech = getContainer().speechInput; if (!speech.isSupported()) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return } setVoiceError(''); speech.startListening((t) => c.setInput(t)) }} aria-label="Voice input">🎤</button>
               <label className="tiny muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="checkbox" checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" /> use notebook
               </label>
@@ -537,7 +529,7 @@ export default function NanoChat({ onBack }: Props) {
                 )}
               </div>
             )}
-            {c.messages.find((m) => m.role === 'user') && <div style={{padding:'0 10px 6px'}}><button className="link" onClick={() => { const first = c.messages.find((m) => m.role === 'user'); if (first) navigator.clipboard.writeText(first.content).catch(()=>{}) }}>copy first question</button></div>}
+            {c.messages.find((m) => m.role === 'user') && <div style={{padding:'0 10px 6px'}}><button className="link" onClick={() => { const first = c.messages.find((m) => m.role === 'user'); if (first) void getContainer().clipboard.writeText(first.content) }}>copy first question</button></div>}
             <div style={{ display: 'flex', gap: 8, padding: '0 10px 8px' }}>
               <button
                 className="g-btn g-btn-light g-btn-small"
@@ -672,21 +664,13 @@ export default function NanoChat({ onBack }: Props) {
                               const date = new Date().toISOString().slice(0, 10)
                               const safe = s.title.replace(/[\\/:*?"<>|]/g, '').slice(0, 50) || 'untitled'
                               const body = [`# ${s.title}`, '', ...s.messages.map((m) => `${m.role === 'user' ? '**You:**' : '**Nano:**'}\n${m.content}`).join('\n\n---\n\n')].join('\n\n')
-                              const blob = new Blob([body], { type: 'text/markdown' })
-                              const url = URL.createObjectURL(blob)
-                              const a = document.createElement('a')
-                              a.href = url
-                              a.download = `chat-${date}-${safe ? safe.slice(0, 24) : 'chat'}.md`
-                              document.body.appendChild(a)
-                              a.click()
-                              document.body.removeChild(a)
-                              window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+                              getContainer().chatShare.downloadText(`chat-${date}-${safe ? safe.slice(0, 24) : 'chat'}.md`, body, 'text/markdown')
                             }}
                           >
                             Export
                           </button>
-                          <button className="gpt-del" onClick={() => window.print()} aria-label="Print chat">Print/PDF</button>
-                            <button className="gpt-del" onClick={() => { const s=c.sessions.find(x=>x.id===c.activeId); if(s){ const blob=new Blob([s.messages.map(m=>m.content).join('\n')],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='thread.txt'; a.click() } }}>Thread</button>
+                          <button className="gpt-del" onClick={() => getContainer().chatShare.print()} aria-label="Print chat">Print/PDF</button>
+                            <button className="gpt-del" onClick={() => { const s=c.sessions.find(x=>x.id===c.activeId); if(s){ getContainer().chatShare.downloadText('thread.txt', s.messages.map(m=>m.content).join('\n'), 'text/plain') } }}>Thread</button>
                           <button
                             className="gpt-del"
                             aria-label={`Rename ${s.title}`}

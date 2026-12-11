@@ -5,10 +5,18 @@ import { LocalStorageJournalRepository } from '../infrastructure/adapters/LocalS
 import { LocalStorageChatRepository } from '../infrastructure/adapters/LocalStorageChatRepository'
 import { LocalStorageSummaryDraftRepository } from '../infrastructure/adapters/LocalStorageSummaryDraftRepository'
 import { NanoAdapter } from '../infrastructure/adapters/NanoAdapter'
+import { LocalStorageChatPrefs } from '../infrastructure/adapters/LocalStorageChatPrefs'
+import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
+import { BrowserSpeech } from '../infrastructure/adapters/BrowserSpeech'
+import { BrowserChatShare } from '../infrastructure/adapters/BrowserChatShare'
 import type { IJournalRepository } from '../domain/ports/IJournalRepository'
 import type { IChatRepository } from '../domain/ports/IChatRepository'
 import type { INanoService } from '../domain/ports/INanoService'
 import type { ISummaryDraftRepository } from '../domain/ports/ISummaryDraftRepository'
+import type { IChatPrefs } from '../domain/ports/IChatPrefs'
+import type { IClipboard } from '../domain/ports/IClipboard'
+import type { ISpeechInput } from '../domain/ports/ISpeechInput'
+import type { IChatShare } from '../domain/ports/IChatShare'
 
 export interface AppContainer {
   journalRepo: IJournalRepository
@@ -18,6 +26,11 @@ export interface AppContainer {
   chatService: ChatService
   summaryService: SummaryService
   summaryDraftRepo: ISummaryDraftRepository
+  // ENG-029 — chat browser services behind ports.
+  chatPrefs: IChatPrefs
+  clipboard: IClipboard
+  speechInput: ISpeechInput
+  chatShare: IChatShare
 }
 
 let _container: AppContainer | null = null
@@ -31,7 +44,11 @@ export function getContainer(): AppContainer {
   const chatService = new ChatService(chatRepo, nanoService)
   const summaryService = new SummaryService(nanoService)
   const summaryDraftRepo = new LocalStorageSummaryDraftRepository()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo }
+  const chatPrefs = new LocalStorageChatPrefs()
+  const clipboard = new BrowserClipboard()
+  const speechInput = new BrowserSpeech()
+  const chatShare = new BrowserChatShare()
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, chatPrefs, clipboard, speechInput, chatShare }
   return _container
 }
 

@@ -49,7 +49,7 @@ src/presentation/  App.tsx (hash shell), components/AppHelp, apps/DayN
 ```
 
 - `domain/` imports nothing from other layers or `react`. `presentation/hooks` only via `getContainer()` ports.
-- `NanoAdapter` is the only caller of `window.LanguageModel`/`Summarizer`. `useJournal` never touches `window`/`localStorage` directly.
+- `NanoAdapter` is the only caller of `window.LanguageModel`/`Summarizer`. `useJournal` never touches `window`/`localStorage` directly. Chat browser APIs (density/handoff storage, clipboard, speech, print/download) go through container ports (`chatPrefs`/`clipboard`/`speechInput`/`chatShare`) and their `infrastructure/adapters` — never directly from `NanoChat`.
 - `vercel.json` is the deploy script: `framework: vite`, `buildCommand: bun run build`, `installCommand: bun install`, `output: dist`, `git.deploymentEnabled` for `main` + `sravan1000/google-nano-browser-workflows` + `*`. Vercel auto-deploys on push — don't create CI scripts or GitHub Actions for deploy unless requested.
 - Bun: `bun.lock` is tracked (fast `bun install --frozen-lockfile` on Vercel), `bun.lockb` ignored, `.env` ignored — never commit secrets. Scripts are `bun --bun vite` / `tsc --noEmit` / `bun test`.
 - Alias `@/` → `src/` in `vite.config.ts` (using `import.meta.dirname` via `fileURLToPath`, not `__dirname`).

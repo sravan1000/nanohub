@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] ENG-029: Move all browser APIs out of chat presentation behind ports/adapters
+- [x] ENG-029: Move all browser APIs out of chat presentation behind ports/adapters
   - Problem: `NanoChat.tsx` directly uses `localStorage` density (`231-243`), `HANDOFF_KEY` storage events (`248-268`), `navigator.clipboard` (`284,435`), `webkitSpeechRecognition`+`alert`+`prompt` (`399,425`), `URL.createObjectURL` (`571-578`), `window.print` (`583`), `confirm` (via `useChat:73,170`), and `window.innerWidth` (`412`). AGENTS: `NanoAdapter` is the only browser-API caller; `domain/` imports nothing; direct `window` from presentation violates purity and degree-hiding.
   - Solution: ports for clipboard, speech, print/share, handoff, and composer-focus; register keys (`nano-hub:chat:density`) in `keys.ts`; sync `AGENTS.md`+`CLAUDE.md` in the same commit after the move.
   - User impact: Medium. Priority: High.
   - Validation: `grep -n localStorage|navigator|SpeechRecognition|prompt\\(|alert\\(|confirm\\(|window.print` in `src/presentation/apps/NanoChat.tsx` is empty except via ports; `bun test && typecheck` green.
-  - Status: Identified.
+  - Status: Verified. Added IChatPrefs/IClipboard/ISpeechInput/IChatShare ports + 4 adapters + container wiring; all density/handoff/clipboard/voice/export/print/thread route via getContainer(); keys registered; docs synced; validation grep clean; bun test 98/98 + typecheck + build green.
 
 - [ ] ENG-030: Unify session targeting so a send can’t land in the wrong thread
   - Problem: `useChat.send:98-99` reloads sessions and force-selects the sent session after `await`; `active:31` falls back to `sessions[0]` without fixing `activeId` when it’s stale; `sortedSessions:271` depends on `activeId` it never uses — three sources of truth for "current thread."

@@ -25,7 +25,7 @@ src/presentation/    App.tsx, components/AppHelp, apps/Day1Journal
 ```
 
 1. `domain/` never imports `application/`, `infrastructure/`, `presentation/`, or `react`.
-2. Adapters implement ports. Never put `localStorage` / `window.LanguageModel` outside adapters. UI gets data via `getContainer()` hooks.
+2. Adapters implement ports. Never put `localStorage` / `window.LanguageModel` outside adapters. UI gets data via `getContainer()` hooks. Chat browser APIs (density/handoff, clipboard, speech, print/download) sit behind `chatPrefs`/`clipboard`/`speechInput`/`chatShare` ports — `NanoChat` never calls them directly.
 3. `vite.config.ts` owns `@/` aliases (uses `fileURLToPath`, not `__dirname`).
 4. Day N = separate file under `presentation/apps/DayN.tsx`. Don't cram.
 

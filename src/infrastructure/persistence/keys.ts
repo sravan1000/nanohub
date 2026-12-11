@@ -6,6 +6,8 @@ export const STORAGE_KEYS = {
   CHAT_SESSIONS: 'nano-hub:chat:sessions:v1',
   CHAT_BACKUP: 'nano-hub:chat:sessions:backup:v1',
   CHAT_META: 'nano-hub:chat:meta:v1',
+  CHAT_DENSITY: 'nano-hub:chat:density',
+  HANDOFF: 'nano-hub:handoff:v1',
   DRAFT: 'nano-hub:journal:draft:v1',
   SUMMARY_DRAFT: 'nano-hub:summary:draft:v1',
 } as const
