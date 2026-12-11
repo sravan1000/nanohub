@@ -125,7 +125,7 @@ import { useChat } from '../../application/hooks/useChat'
 import { getContainer } from '../../application/container'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ArrowUp, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -134,7 +134,7 @@ interface Props {
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
 
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen,
+  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen, onTogglePin,
 }: {
   messages: ReturnType<typeof useChat>['messages']
   loading: boolean
@@ -145,6 +145,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
   onCopy: (id: string, text: string) => void
   onSave: (id: string, text: string) => void
   onRegen: () => void
+  onTogglePin: (id: string) => void
 }) {
   return (
     <>
@@ -193,6 +194,9 @@ const ChatMessagesList = memo(function ChatMessagesList({
                     <button className="msg-copy" onClick={() => onSave(m.id, m.content)} aria-label="Save as note" title="Save as note">
                       {savedNoteId === m.id ? <Check size={12} aria-hidden="true" /> : <BookmarkCheck size={12} aria-hidden="true" />}
                     </button>
+                    <button className="msg-copy" onClick={() => onTogglePin(m.id)} aria-label={m.pinned ? 'Unpin message' : 'Pin to key points'} aria-pressed={Boolean(m.pinned)} title={m.pinned ? 'Remove from key points' : 'Keep in key points'} style={m.pinned ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}>
+                      <Bookmark size={12} aria-hidden="true" fill={m.pinned ? 'currentColor' : 'none'} />
+                    </button>
                     {m.id === lastId && (
                       <button className="msg-copy" onClick={onRegen} aria-label="Regenerate answer" title="Regenerate answer" disabled={loading}>
                         <RotateCcw size={12} aria-hidden="true" />
@@ -228,6 +232,8 @@ export default function NanoChat({ onBack }: Props) {
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
   const [saveNoteError, setSaveNoteError] = useState('')
   const [showChatReason, setShowChatReason] = useState(false)
+  // FEAT-029 — expanded key-point line (full text vs 140-char preview).
+  const [expandedPinId, setExpandedPinId] = useState<string | null>(null)
   const [density, setDensity] = useState<'full' | 'compact'>(() => {
     try { return getContainer().chatPrefs.loadDensity() } catch { return 'full' }
   })
@@ -404,7 +410,7 @@ export default function NanoChat({ onBack }: Props) {
       {tab === 'chat' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
-            {pinned.length > 0 && <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=><li key={m.id} className="tiny">{m.content.slice(0,140)}</li>)}</ul></div>}
+            {pinned.length > 0 && <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <button className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</button>}</li> })}</ul></div>}
             <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
               <ChatMessagesList
                 messages={c.messages}
@@ -416,6 +422,7 @@ export default function NanoChat({ onBack }: Props) {
                 onCopy={copyMessage}
                 onSave={saveAsNote}
                 onRegen={() => void c.regenerate()}
+                onTogglePin={(id) => c.togglePinned(id)}
               />
               <div ref={c.bottomRef} />
             </div>

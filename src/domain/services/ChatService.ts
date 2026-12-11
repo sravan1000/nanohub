@@ -45,6 +45,32 @@ export class ChatService {
   deleteSession(id: string) { return this.repo.deleteSession(id) }
   clearAll() { return this.repo.clearAll() }
 
+  // FEAT-029 — finish the pinned model: toggle one message's key-points
+  // pin in a single saveSessions() write so it survives reload.
+  togglePinned(sessionId: string, messageId: string): { session: ChatSession; pinned: boolean; storage: ChatStorageResult; quotaError?: string } {
+    const sessions = this.loadSessions()
+    const idx = sessions.findIndex((s) => s.id === sessionId)
+    if (idx === -1) throw new Error('Session not found')
+    const session = sessions[idx]!
+    const midx = session.messages.findIndex((m) => m.id === messageId)
+    if (midx === -1) throw new Error('Message not found')
+    const pinned = !(session.messages[midx]!.pinned ?? false)
+    const updated: ChatSession = {
+      ...session,
+      messages: session.messages.map((m, i) => (i === midx ? { ...m, pinned } : m)),
+      updatedAt: new Date().toISOString(),
+    }
+    const nextAll = sessions.map((s) => (s.id === sessionId ? updated : s))
+    const r = this.repo.saveSessions(nextAll)
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        return { session: updated, pinned, storage: r, quotaError: r.error || 'Storage quota exceeded — pin is kept in memory, tap Retry when storage is free' }
+      }
+      throw new Error(r.error || 'Save failed')
+    }
+    return { session: updated, pinned, storage: r }
+  }
+
   async sendInSession(sessionId: string, userText: string, notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): Promise<{
     session: ChatSession
     userMsg: ChatMessage

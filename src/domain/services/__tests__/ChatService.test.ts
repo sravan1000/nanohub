@@ -323,3 +323,40 @@ describe('ENG-032 — quota keeps reply, never fabricates success', () => {
     await expect(svc.sendInSession('x', 'hi', [])).rejects.toThrow('disk error')
   })
 })
+
+describe('ChatService.togglePinned — FEAT-029', () => {
+  test('toggle flips pinned and persists across load', async () => {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo, new StubNano(false) as any)
+    const s = svc.createSession('t')
+    await svc.sendInSession(s.id, 'hello', [])
+    const mid = svc.getSession(s.id)!.messages[1]!.id
+    const r1 = svc.togglePinned(s.id, mid)
+    expect(r1.pinned).toBe(true)
+    expect(svc.getSession(s.id)!.messages[1]!.pinned).toBe(true)
+    // survives reload (repo round-trip)
+    expect(svc.loadSessions()[0]!.messages[1]!.pinned).toBe(true)
+    const r2 = svc.togglePinned(s.id, mid)
+    expect(r2.pinned).toBe(false)
+    expect(svc.getSession(s.id)!.messages[1]!.pinned).toBe(false)
+  })
+  test('unknown session and message throw', () => {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo, new StubNano(false) as any)
+    expect(() => svc.togglePinned('nope', 'm')).toThrow('Session not found')
+    const s = svc.createSession('t')
+    expect(() => svc.togglePinned(s.id, 'nope')).toThrow('Message not found')
+  })
+  test('quota keeps the pin in memory with quotaError', () => {
+    class QuotaRepo extends MemoryChatRepo {
+      override saveSessions(_s: any[]): any { return { ok: false, error: 'QuotaExceededError', kind: 'quota' as const } }
+    }
+    const repo = new QuotaRepo()
+    const svc = new ChatService(repo as any, new StubNano(false) as any)
+    ;(repo as any).sessions = [{ id: 'x', title: 't', messages: [{ id: 'm', role: 'assistant', content: 'hi', createdAt: '2026-12-09' }], createdAt: '2026-12-09', updatedAt: '2026-12-09' }]
+    const r = svc.togglePinned('x', 'm')
+    expect(r.pinned).toBe(true)
+    expect(r.quotaError).toBeDefined()
+    expect(r.session.messages[0]!.pinned).toBe(true)
+  })
+})

@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] FEAT-029: Pin/unpin for the Key-points rail (finish the data model)
+- [x] FEAT-029: Pin/unpin for the Key-points rail (finish the data model)
   - Problem: `Chat.ts:6 pinned?`, `ChatService` has no writer, `NanoChat:367` rail exists but `pinned` is always empty. Users who ask "what did you just say?" have no way to keep the useful line.
   - Solution: pin/unpin on assistant bubbles (menu or `BookmarkCheck`-style lucide action consistent with save-as-note), persisted via repo, rail shows full lines with expand.
   - User impact: Medium. Priority: High.
   - Validation: pin survives reload; rail counts correctly; `bun test` covers toggle.
-  - Status: Identified.
+  - Status: Verified. Added ChatService.togglePinned + useChat.togglePinned + bubble pin/unpin button; rail shows full lines with show more/less expand; bun test 101/101 incl. 3 toggle pins + typecheck + build green; grep confirms toggle + expand wiring.
 
 - [ ] FEAT-030: Duplicate chat + undo-delete + bulk export
   - Problem: Only rename/delete exist (`IChatRepository`); delete is irreversible (`confirm` → gone, `LocalStorageChatRepository:69-72`); notebook exports JSON but chats have no all-chats path; users who retry a prompt want a fork, not a loss.

@@ -136,6 +136,20 @@ export function useChat() {
     setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: name, updatedAt: new Date().toISOString() } : s)))
   }, [])
 
+  // FEAT-029 — pin/unpin one bubble into the key-points rail (persisted via
+  // the service; quota keeps the pin visible with retry, like rename).
+  const togglePinned = useCallback((messageId: string) => {
+    if (!activeId) return
+    try {
+      const { chatService } = getContainer()
+      const r = chatService.togglePinned(activeId, messageId)
+      setSessions((prev) => prev.map((s) => (s.id === r.session.id ? r.session : s)))
+      if (r.quotaError) setStorageError(r.quotaError)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }, [activeId])
+
   // A11Y-031 — confirmation lives in presentation (inline dialog with
   // Escape + focus return), never a blocking native here.
   const deleteSession = useCallback((id: string) => {
@@ -383,5 +397,5 @@ export function useChat() {
     setError('')
   }, [])
 
-  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }
