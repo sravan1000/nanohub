@@ -895,3 +895,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: summary PROD-031 — docs(summary): PROD-031 mark Blocked, fixed by FEAT-033 undo (needs browser re-verify).
 
 - 2026-12-11: summary UX-029 — fix(summary): UX-029 carryMicErrorCode into recovery hint. Verified: bun test 87/87 + typecheck + build green, grep confirms no substring branching.
+
+- 2026-12-11: notebook A11Y-029 — a11y(notebook): A11Y-029 add missing bulk-hint describedby target. Verified: bun test 87/87 + typecheck + build green, grep confirms id defined.

@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] A11Y-029: Dangling `aria-describedby="bulk-hint"`
+- [x] A11Y-029: Dangling `aria-describedby="bulk-hint"`
   - Problem: Every bulk checkbox in `NoteBook.tsx` sets `aria-describedby="bulk-hint"` but no element with `id="bulk-hint"` exists anywhere, so screen readers announce a missing description for all rows.
   - Solution: Add the hint paragraph ("select notes to star or hide in bulk") with that id near the bulk bar, or remove the attribute.
   - User impact: Medium. Priority: High.
   - Validation: Screen-reader / axe check: zero dangling `describedby` ids on `notes` tab.
-  - Status: Identified.
+  - Status: Verified. Added sr-only span with id="bulk-hint" before the list; bun test 87/87 + typecheck + build green; grep confirms one definition + the describedby reference match.
 
 - [ ] A11Y-030: Stats bars have no text alternative for the trend
   - Problem: `StatsPanel` bars render `bar-fill` widths + a percent label, but the visual proportion (the actual signal) is not exposed as `role="img"`/`aria-label` — counts-only summary lives in `NoteBook.tsx` stats (`avg len` bar divides by 2 with no explanation).

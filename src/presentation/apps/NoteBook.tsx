@@ -654,6 +654,7 @@ export default function NoteBook({ onBack }: Props) {
               </div>
             </div>
 
+            <span id="bulk-hint" className="sr-only">select notes to star or hide in bulk</span>
             <div className="g-list" >
               {visible.length > 100 && !showAllNotes && <button className="link" onClick={() => setShowAllNotes(true)}>show all {visible.length} notes</button>}
               {displayNotes.length === 0 && (
