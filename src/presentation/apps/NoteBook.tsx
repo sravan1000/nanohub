@@ -142,7 +142,7 @@ import { useJournal } from '../../application/hooks/useJournal'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { NanoStatus } from '../../domain/entities/NanoTypes'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ChartColumn, House, Link2, NotebookPen, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
 
@@ -316,10 +316,36 @@ export default function NoteBook({ onBack }: Props) {
   // Hidden (archived) notes stay out of the list by default; the
   // hidden filter brings them back so they stay searchable (PROD-030).
   const hiddenCount = j.entries.filter((e) => e.archived).length
-  const baseVisible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
-  const visible = showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
   const [showAllNotes, setShowAllNotes] = useState(false)
-  const displayNotes = showAllNotes ? visible : visible.slice(0, 100)
+  // PERF-029 — stabilize the rendered set so snippet/highlight memoization
+  // keyed by (entries, filter) survives unrelated parent renders.
+  const visible = useMemo(() => {
+    const baseVisible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
+    return showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
+  }, [j.filtered, starredOnly, showHidden])
+  const displayNotes = useMemo(() => (showAllNotes ? visible : visible.slice(0, 100)), [visible, showAllNotes])
+  // PERF-029 — findSnippet + highlight do full toLowerCase scans per row.
+  // Memoize them per (display set, filter) in id-keyed maps and skip all
+  // work when the filter is empty, so selection/armed renders don't rescan.
+  const filter = j.filter
+  const rowDecor = useMemo(() => {
+    const snippetById = new Map<string, ReturnType<typeof findSnippet>>()
+    const titleById = new Map<string, React.ReactNode>()
+    const summaryById = new Map<string, React.ReactNode>()
+    const bodyById = new Map<string, React.ReactNode>()
+    const hostByUrl = new Map<string, React.ReactNode>()
+    if (!filter.trim()) return { snippetById, titleById, summaryById, bodyById, hostByUrl }
+    for (const e of displayNotes) {
+      snippetById.set(e.id, findSnippet(e, filter))
+      titleById.set(e.id, highlight(e.title, filter))
+      summaryById.set(e.id, e.summary ? highlight(e.summary, filter) : null)
+      bodyById.set(e.id, highlight(e.content, filter))
+      for (const url of e.links) {
+        if (!hostByUrl.has(url)) hostByUrl.set(url, highlightHostname(url, filter))
+      }
+    }
+    return { snippetById, titleById, summaryById, bodyById, hostByUrl }
+  }, [displayNotes, filter])
   const starredCount = j.entries.filter((e) => e.starred).length
   const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
   useEffect(() => { if (selected) setDraftTitle(selected.title) }, [selected?.id, selected?.title])
@@ -675,7 +701,7 @@ export default function NoteBook({ onBack }: Props) {
                 >
                   <div className="g-row-top">
                     <input type="checkbox" aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select ${e.title} for bulk`} />
-                    <strong>{j.filter.trim() ? highlight(e.title, j.filter) : e.title}</strong>
+                    <strong>{filter.trim() ? (rowDecor.titleById.get(e.id) ?? e.title) : e.title}</strong>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button
                         className="g-x"
@@ -693,14 +719,14 @@ export default function NoteBook({ onBack }: Props) {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       {e.links.map((url) => (
                         <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer">
-                          {j.filter.trim() ? highlightHostname(url, j.filter) : hostnameOf(url)}
+                          {filter.trim() ? (rowDecor.hostByUrl.get(url) ?? hostnameOf(url)) : hostnameOf(url)}
                         </a>
                       ))}
                     </div>
                   )}
-                  {e.summary ? <p className="g-row-summary">{j.filter.trim() ? highlight(e.summary, j.filter) : e.summary}</p> : <p className="g-row-body">{j.filter.trim() ? highlight(e.content, j.filter) : e.content}</p>}
-                  {j.filter.trim() && (() => {
-                    const s = findSnippet(e, j.filter)
+                  {e.summary ? <p className="g-row-summary">{filter.trim() ? (rowDecor.summaryById.get(e.id) ?? e.summary) : e.summary}</p> : <p className="g-row-body">{filter.trim() ? (rowDecor.bodyById.get(e.id) ?? e.content) : e.content}</p>}
+                  {filter.trim() && (() => {
+                    const s = rowDecor.snippetById.get(e.id)
                     if (!s) return null
                     return (
                       <p className="g-row-snippet" aria-label="matched snippet">

@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] PERF-029: `findSnippet` + `highlight` run per-row per-keystroke
+- [x] PERF-029: `findSnippet` + `highlight` run per-row per-keystroke
   - Problem: `NoteBook.tsx` calls `findSnippet(e, filter)` for every `displayNotes` row on every render (plus 2–3 `highlight()` calls each doing `toLowerCase()` over title/summary/content), while `filtered` itself is memoized — the per-row work is not.
   - Solution: Memoize the snippet/highlight render per `(entry.id, filter)` (e.g. `useMemo` map keyed by id) and skip snippet computation when filter is empty.
   - User impact: Medium. Priority: High.
   - Validation: Type in search over 500 seeded notes; React profiler shows row re-renders limited to affected rows only.
-  - Status: Identified.
+  - Status: Verified. Added rowDecor useMemo (snippet/title/summary/body/host maps keyed by id, early-return when filter empty) + stabilized visible/displayNotes; bun test 87/87 + typecheck + build green; grep confirms memoized maps and no direct per-row findSnippet/highlight calls remain.
 
 - [ ] PERF-030: Unbounded `hostnameCache` Map in `NoteBook.tsx`
   - Problem: Module-level `hostnameCache` grows forever across all URLs ever rendered/exported — a long-lived tab importing large backups leaks entries for URLs never seen again.
