@@ -887,3 +887,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-10: chat ENG-032 — fix(chat): ENG-032 harden chat persistence — corrupt JSON backup, quota vs empty kinds, single-parse funnel. Verified: bun test 80/80 (5 new LocalStorageChatRepository pins + 2 ChatService quota pins) + typecheck + build green, grep confirms versioned backup, single-parse cache, and inline quota retry with no false success.
 
 - 2026-12-11: chat PROD-031 — fix(chat): PROD-031 ground chat fallback in askMemory and gate from-notebook banner on usedNotebook. Verified: bun test 83/83 + typecheck + build green, grep probe confirms static lie gone, banner conditional, honest no-match copy.
+
+- 2026-12-11: summary FEAT-033 — feat(summary): FEAT-033 add single-level undo for Clear + Translate (Blocked: browser probe env).

@@ -231,4 +231,4 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Keep a single-level undo snapshot restored via one button + ⌘Z.
   - User impact: High. Priority: High.
   - Validation: Clear or Translate, then Undo restores the prior transcript exactly.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 83/83, typecheck + build green; grep confirms undoSnap snapshot on both clear and translate, Undo button + ⌘Z handler), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits 0 with no file (file:// and about:blank), and vite preview fails EADDRINUSE on every port. Needs a browser re-verify (type transcript, Clear, Undo restores; Translate, Undo restores) before flipping to Verified.

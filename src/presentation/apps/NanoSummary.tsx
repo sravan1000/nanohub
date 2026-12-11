@@ -117,7 +117,7 @@
 // ENG-010 — scoped slice
 // UX-010 — scoped slice
 // PROD-010 — scoped slice
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
@@ -408,6 +408,49 @@ export default function NanoSummary({ onBack }: Props) {
 
   const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [clearArmed, setClearArmed] = useState(false)
+  // FEAT-033 — single-level undo snapshot for Clear + Translate. Restored via
+  // one Undo button or ⌘Z / Ctrl+Z. Only one level is kept so the next
+  // destructive action replaces it.
+  const [undoSnap, setUndoSnap] = useState<{ transcript: string; summary: string; notesTitle: string } | null>(null)
+  const undoSnapRef = useRef<{ transcript: string; summary: string; notesTitle: string } | null>(null)
+  const pushUndoSnap = useCallback((snap: { transcript: string; summary: string; notesTitle: string }) => {
+    undoSnapRef.current = snap
+    setUndoSnap(snap)
+  }, [])
+  const undo = useCallback(() => {
+    const snap = undoSnapRef.current
+    if (!snap) return
+    undoSnapRef.current = null
+    setUndoSnap(null)
+    setTranscript(snap.transcript)
+    setSummary(snap.summary)
+    setNotesTitle(snap.notesTitle)
+    setAnnounce('restored — undo applied')
+  }, [])
+  // ⌘Z / Ctrl+Z triggers the same undo outside of text entry (inside a
+  // textarea/input the browser's native text undo wins).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) return
+      if (!undoSnapRef.current) return
+      e.preventDefault()
+      undo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [undo])
+  const translate = useCallback(async () => {
+    const before = transcript
+    try {
+      const { summaryService } = getContainer()
+      const { summary } = await summaryService.resolve('Translate to English: ' + transcript.slice(0,4000))
+      pushUndoSnap({ transcript: before, summary, notesTitle })
+      setTranscript(summary)
+      setAnnounce('translated — undo available')
+    } catch { setError('Translate failed') }
+  }, [transcript, summary, notesTitle, pushUndoSnap])
   const clear = () => {
     if (!clearArmed) {
       setClearArmed(true)
@@ -416,7 +459,9 @@ export default function NanoSummary({ onBack }: Props) {
     }
     if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
     setClearArmed(false)
+    pushUndoSnap({ transcript, summary, notesTitle })
     setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); finalAccumRef.current = ''; seenResultsRef.current = 0; lastFoldedRef.current = -1
+    setAnnounce('cleared — undo available')
   }
 
   // Hand the saved note to Nano Chat to improve it there.
@@ -599,7 +644,8 @@ export default function NanoSummary({ onBack }: Props) {
                 className="g-input g-textarea summary-textarea"
               />
               <div className="g-actions">
-                <button className="g-btn g-btn-light" onClick={() => void (async () => { try { const { summaryService } = getContainer(); const { summary } = await summaryService.resolve('Translate to English: ' + transcript.slice(0,4000)); setTranscript(summary) } catch { setError('Translate failed') } })()}>{busy ? '…' : 'Translate'}</button>
+                <button className="g-btn g-btn-light" onClick={() => void translate()} disabled={!transcript}>{busy ? '…' : 'Translate'}</button>
+                {undoSnap && <button className="g-btn g-btn-light" onClick={undo} title="Undo clear or translate — ⌘Z">Undo</button>}
                 <button className="g-btn g-btn-light" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
                   {busy ? 'Summarizing…' : 'Summarize'}
                 </button>
