@@ -927,3 +927,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: summary ENG-031 — fix(summary): ENG-031 propagate chunk fallback with head+tail join. Verified: bun test 103/103 + typecheck + build green.
 
 - 2026-12-11: summary PERF-029 — perf(summary): PERF-029 stabilize live-summary interval via ref. Verified: bun test 103/103 + typecheck + build green.
+
+- 2026-12-11: summary PROD-030 — fix(summary): PROD-030 stop promising auto speaker labels. Verified: bun test 103/103 + typecheck + build green.

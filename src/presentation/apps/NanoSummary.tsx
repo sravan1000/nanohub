@@ -703,7 +703,7 @@ export default function NanoSummary({ onBack }: Props) {
               <label className="g-label">save as note title</label>
               <input value={notesTitle} onChange={(e) => setNotesTitle(e.target.value)} placeholder="e.g. Standup — Dec 8" className="g-input" />
 
-              <p className="tiny muted">Speakers: You / Other — auto-labeled from transcript</p>
+              <p className="tiny muted">add speaker labels yourself if you like, like you: … / other: …</p>
               {summary ? (
                 <div className="g-summary">
                   <strong>Summary (Nano)</strong>
