@@ -915,3 +915,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: chat PERF-029 — perf(chat): PERF-029 stabilize callbacks and memoize totals. Verified: bun test 101/101 + typecheck + build green.
 
 - 2026-12-11: chat PROD-029 — fix(chat): PROD-029 wire starter prompts to composer. Verified: bun test 101/101 + typecheck + build green, grep retired.
+
+- 2026-12-11: chat UX-029 — docs(chat): UX-029 mark Blocked, inline edit already shipped via A11Y-031 (needs browser re-verify).

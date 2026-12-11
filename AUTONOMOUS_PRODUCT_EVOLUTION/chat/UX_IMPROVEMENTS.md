@@ -203,7 +203,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: inline edit field on the last user bubble (Enter save / Esc cancel, mirroring the session-rename pattern at `NanoChat.tsx:505-523`), wired to `c.editLastUser`, reusing existing chat input chrome.
   - User impact: Medium. Priority: High.
   - Validation: edit-save changes history tail; Esc cancels without resend; no `prompt(` remains in chat presentation.
-  - Status: Identified.
+  - Status: Blocked — already implemented by A11Y-031 (inline editLast field with save/cancel + Esc, no prompt() in chat); needs the same browser re-verify as A11Y-031 before flipping to Verified (edit-save changes tail, Esc cancels, headless Chrome no-file in this sandbox).
 
 - [ ] UX-030: Voice input uses emoji + `alert` jargon, picks Chrome only
   - Problem: `NanoChat.tsx:399` renders `🎤` (AGENTS: no emoji as icons) and `alert('Mic not supported — try Chrome')` — Chrome-only copy violates user-perspective/plain-copy; recognition has no stop, no interim feedback, and overwrites `c.setInput` wholesale.
