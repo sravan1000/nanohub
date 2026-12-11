@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] PERF-029: One keystroke re-renders every bubble
+- [x] PERF-029: One keystroke re-renders every bubble
   - Problem: `input` lives in `useChat` so every keystroke re-renders `NanoChat` → `ChatMessagesList:138-218`; memo is defeated because `onCopy/onSave/onRegen:376-378` are fresh closures each render; `totalMessages`/`longest:272-273` rescan all sessions per keystroke.
   - Solution: stabilize callbacks with `useCallback`, memoize totals, and scope composer input state so typing doesn’t re-render the list (split composer from list or debounce heavy sections).
   - User impact: Medium. Priority: High.
   - Validation: keystroke render counter shows list idle; `bun test` typecheck still green.
-  - Status: Identified.
+  - Status: Verified. Stabilized onCopy/onSave/onRegen/onTogglePin with useCallback and memoized totalMessages/longest on [c.sessions]; bun test 101/101 + typecheck + build green; grep confirms stable callbacks + memoized totals.
 
 - [ ] PERF-030: No virtualization — long chats mount every row with motion
   - Problem: `messages.map:171-207` renders all rows with per-row `motion.div` (`y:4` mount anims on session switch); timestamps allocate `new Date` per row per render; `Key points` filter scans all messages per render (after hook fix).

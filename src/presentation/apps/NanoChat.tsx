@@ -123,7 +123,7 @@ import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useChat } from '../../application/hooks/useChat'
 import { getContainer } from '../../application/container'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 
@@ -277,8 +277,10 @@ export default function NanoChat({ onBack }: Props) {
   const canSend = c.input.trim() && !c.loading
   const sortedSessions = useMemo(() => [...c.sessions], [c.sessions])
   const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages])
-  const totalMessages = c.sessions.reduce((n, s) => n + s.messages.length, 0)
-  const longest = c.sessions.reduce((m, s) => Math.max(m, s.messages.length), 0)
+  // PERF-029 — totals rescan every session; memoize so typing (input state)
+  // doesn't rescan on each keystroke.
+  const totalMessages = useMemo(() => c.sessions.reduce((n, s) => n + s.messages.length, 0), [c.sessions])
+  const longest = useMemo(() => c.sessions.reduce((m, s) => Math.max(m, s.messages.length), 0), [c.sessions])
 
   const handleNewChat = () => {
     c.newChat()
@@ -326,18 +328,20 @@ export default function NanoChat({ onBack }: Props) {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [editingLast])
-  const copyMessage = async (id: string, text: string) => {
+  // PERF-029 — stable list callbacks so memo(ChatMessagesList) survives
+  // composer keystrokes (input lives above and re-renders this parent).
+  const copyMessage = useCallback(async (id: string, text: string) => {
     const ok = await getContainer().clipboard.writeText(text)
     if (!ok) return
     setCopiedId(id)
     if (copyTimer.current) clearTimeout(copyTimer.current)
     copyTimer.current = window.setTimeout(() => setCopiedId(null), 1500)
-  }
+  }, [])
 
   // Keep good answers: save one straight into the notebook (auto-title).
   // createEntry never throws on storage failure — it returns `ok: false` — so that
   // must be checked explicitly, or a failed save would still flash a "saved" check.
-  const saveAsNote = async (id: string, text: string) => {
+  const saveAsNote = useCallback(async (id: string, text: string) => {
     try {
       const { journalService } = getContainer()
       const { ok, error } = await journalService.createEntry({ content: text, summary: '' })
@@ -352,7 +356,9 @@ export default function NanoChat({ onBack }: Props) {
     } catch (e) {
       setSaveNoteError(`Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
     }
-  }
+  }, [])
+  const handleRegen = useCallback(() => void c.regenerate(), [c.regenerate])
+  const handleTogglePin = useCallback((id: string) => c.togglePinned(id), [c.togglePinned])
 
   const lastSession = c.sessions[0] ?? null
 
@@ -421,8 +427,8 @@ export default function NanoChat({ onBack }: Props) {
                 lastId={c.messages[c.messages.length - 1]?.id}
                 onCopy={copyMessage}
                 onSave={saveAsNote}
-                onRegen={() => void c.regenerate()}
-                onTogglePin={(id) => c.togglePinned(id)}
+                onRegen={handleRegen}
+                onTogglePin={handleTogglePin}
               />
               <div ref={c.bottomRef} />
             </div>

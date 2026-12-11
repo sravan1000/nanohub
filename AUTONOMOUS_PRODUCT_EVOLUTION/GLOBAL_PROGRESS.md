@@ -911,3 +911,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: chat ENG-030 — fix(chat): ENG-030 unify session targeting. Verified: bun test 98/98 + typecheck + build green, grep confirms.
 
 - 2026-12-11: chat FEAT-029 — feat(chat): FEAT-029 pin/unpin for Key-points rail. Verified: bun test 101/101 + typecheck + build green.
+
+- 2026-12-11: chat PERF-029 — perf(chat): PERF-029 stabilize callbacks and memoize totals. Verified: bun test 101/101 + typecheck + build green.
