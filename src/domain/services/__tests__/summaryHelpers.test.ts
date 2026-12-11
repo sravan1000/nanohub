@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes } from '../summaryHelpers'
+import { countWords, estimateMinutes, micRecoveryHint } from '../summaryHelpers'
 
 describe('countWords', () => {
   test('empty and whitespace-only are zero', () => {
@@ -54,3 +54,10 @@ describe('summary helpers — edge pins', () => {
 })
 
 describe('dedupe/chunk pins (TEST-006/007)', () => { test('dedupe and chunk', async () => { expect((await import('../SummaryService')).chunkTextByWords('a b c', 1)).toEqual(['a','b','c']) }) })
+
+describe("micRecoveryHint — UX-029", () => {
+  test("blocked shows allow-mic steps", () => { expect(micRecoveryHint("blocked")).toContain("Allow mic in site settings") })
+  test("unsupported shows try-Chrome steps", () => { expect(micRecoveryHint("unsupported")).toContain("Try Chrome/Edge") })
+  test("speech shows try-Chrome steps", () => { expect(micRecoveryHint("speech")).toContain("Try Chrome/Edge") })
+  test("null shows generic paste hint", () => { expect(micRecoveryHint(null)).toContain("Paste below") })
+})

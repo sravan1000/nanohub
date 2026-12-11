@@ -123,7 +123,7 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { getContainer } from '../../application/container'
-import { countWords, estimateMinutes } from '../../domain/services/summaryHelpers'
+import { countWords, estimateMinutes, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -164,6 +164,10 @@ export default function NanoSummary({ onBack }: Props) {
   const [fallbackReasonText, setFallbackReasonText] = useState('')
   const [showSummaryReason, setShowSummaryReason] = useState(false)
   const [error, setError] = useState('')
+  // UX-029 — typed mic code so recovery copy never branches on substrings.
+  const [errorCode, setErrorCode] = useState<MicErrorCode | null>(null)
+  const clearError = useCallback(() => { setError(''); setErrorCode(null) }, [])
+  const setMicError = useCallback((msg: string, code: MicErrorCode | null) => { setError(msg); setErrorCode(code) }, [])
   const [savedSnap, setSavedSnap] = useState<{ title: string; content: string; summary: string } | null>(null)
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
@@ -277,10 +281,10 @@ export default function NanoSummary({ onBack }: Props) {
   const start = async () => {
     // Every Start begins a fresh note — never append to the previous listen.
     setTranscript(''); setSummary(''); setNotesTitle(''); setSavedSnap(null); setKeyPoints(''); setLiveSummary(''); setDraftRestored(false)
-    setError('')
+    clearError()
     setAnnounce('')
     if (!supported) {
-      setError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.')
+      setMicError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
       return
     }
     try {
@@ -322,14 +326,14 @@ export default function NanoSummary({ onBack }: Props) {
       rec.onerror = (e: any) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           wantListeningRef.current = false
-          setError('Microphone blocked — allow mic, or paste a transcript below.')
+          setMicError('Microphone blocked — allow mic, or paste a transcript below.', 'blocked')
           setRestarting(false)
           setListening(false)
         } else if (e.error === 'no-speech') {
           // keep listening — Chrome fires this when quiet
         } else {
           wantListeningRef.current = false
-          setError(`Speech error: ${e.error}`)
+          setMicError(`Speech error: ${e.error}`, 'speech')
           setRestarting(false)
           setListening(false)
         }
@@ -350,7 +354,7 @@ export default function NanoSummary({ onBack }: Props) {
               setRestarting(false)
             } catch (e: unknown) {
               wantListeningRef.current = false
-              setError(e instanceof Error ? e.message : String(e))
+              setMicError(e instanceof Error ? e.message : String(e), null)
               setRestarting(false)
               setListening(false)
             }
@@ -376,14 +380,14 @@ export default function NanoSummary({ onBack }: Props) {
       setListening(true)
     } catch (e: unknown) {
       wantListeningRef.current = false
-      setError(e instanceof Error ? e.message : String(e))
+      setMicError(e instanceof Error ? e.message : String(e), null)
       setListening(false)
     }
   }
 
   const saveAsNotebook = async () => {
     if (!transcript.trim()) return
-    setError('')
+    clearError()
     try {
       const { journalService } = getContainer()
       const title = notesTitle.trim() || `Listen ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
@@ -403,7 +407,7 @@ export default function NanoSummary({ onBack }: Props) {
       requestAnimationFrame(() => savedHeadingRef.current?.focus())
       const n = countWords(transcript)
       setAnnounce(`saved to notebook — ${n} words`)
-    } catch (e: unknown) { setError(e instanceof Error ? e.message : 'Could not save') }
+    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save', null) }
   }
 
   const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -449,7 +453,7 @@ export default function NanoSummary({ onBack }: Props) {
       pushUndoSnap({ transcript: before, summary, notesTitle })
       setTranscript(summary)
       setAnnounce('translated — undo available')
-    } catch { setError('Translate failed') }
+    } catch { setMicError('Translate failed', null) }
   }, [transcript, summary, notesTitle, pushUndoSnap])
   const clear = () => {
     if (!clearArmed) {
@@ -460,7 +464,7 @@ export default function NanoSummary({ onBack }: Props) {
     if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
     setClearArmed(false)
     pushUndoSnap({ transcript, summary, notesTitle })
-    setTranscript(''); setSummary(''); setNotesTitle(''); setError(''); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); finalAccumRef.current = ''; seenResultsRef.current = 0; lastFoldedRef.current = -1
+    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); finalAccumRef.current = ''; seenResultsRef.current = 0; lastFoldedRef.current = -1
     setAnnounce('cleared — undo available')
   }
 
@@ -495,9 +499,9 @@ export default function NanoSummary({ onBack }: Props) {
     try {
       const text = await navigator.clipboard.readText()
       if (text) setTranscript((t) => (t ? `${t} ${text}` : text))
-      setError('')
+      clearError()
     } catch {
-      setError('Clipboard read blocked — paste manually in the review tab.')
+      setMicError('Clipboard read blocked — paste manually in the review tab.', null)
     }
   }
 
@@ -605,7 +609,7 @@ export default function NanoSummary({ onBack }: Props) {
               <div className="alert error" style={{ marginTop: 12 }}>
                 <div>{error}</div>
                 <div className="tiny" style={{ marginTop: 6 }}>
-                  {error.toLowerCase().includes('blocked') ? '→ Allow mic in site settings (lock icon), then Start again — or paste below and Summarize.' : error.toLowerCase().includes('not in this browser') || error.toLowerCase().includes('speech error') ? '→ Try Chrome/Edge, or paste a transcript below and use Summarize — no mic needed.' : '→ Paste below or try again — no cloud, stays on device.'}
+                  {micRecoveryHint(errorCode)}
                 </div>
               </div>
             )}
@@ -670,9 +674,9 @@ export default function NanoSummary({ onBack }: Props) {
                       try {
                         const t = await f.text()
                         if (t.trim()) setTranscript((prev) => (prev ? `${prev} ${t}` : t))
-                        setError('')
+                        clearError()
                       } catch {
-                        setError('Could not read that file')
+                        setMicError('Could not read that file', null)
                       }
                       e.target.value = ''
                     }}

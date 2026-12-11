@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] UX-029: Mic-blocked recovery copy branches on fragile string includes
+- [x] UX-029: Mic-blocked recovery copy branches on fragile string includes
   - Problem: Line 561 branches on `error.toLowerCase().includes('blocked' | 'not in this browser' | 'speech error')`; any new `SpeechRecognition.error` falls to generic copy with wrong steps.
   - Solution: Carry typed recorder error code into the recovery message instead of substring matching.
   - User impact: High. Priority: High.
   - Validation: Block mic, deny permission, and use Firefox each show the correct next step.
-  - Status: Identified.
+  - Status: Verified. Added MicErrorCode (blocked/unsupported/speech) + micRecoveryHint helper; all mic sites set typed code, render uses code not substring; bun test 87/87 incl. 4 hint pins + typecheck + build green; grep confirms no toLowerCase().includes branching remains.
 
 - [ ] UX-030: No pause affordance; Stop discards restart state
   - Problem: Record controls only toggle Start/Stop; Stop clears `wantListeningRef` + restart timer + silence timer (lines 206-220) so a brief pause forces a full restart with new `SR` construction.
