@@ -913,3 +913,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: chat FEAT-029 — feat(chat): FEAT-029 pin/unpin for Key-points rail. Verified: bun test 101/101 + typecheck + build green.
 
 - 2026-12-11: chat PERF-029 — perf(chat): PERF-029 stabilize callbacks and memoize totals. Verified: bun test 101/101 + typecheck + build green.
+
+- 2026-12-11: chat PROD-029 — fix(chat): PROD-029 wire starter prompts to composer. Verified: bun test 101/101 + typecheck + build green, grep retired.

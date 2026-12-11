@@ -134,7 +134,7 @@ interface Props {
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
 
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen, onTogglePin,
+  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen, onTogglePin, onStarter,
 }: {
   messages: ReturnType<typeof useChat>['messages']
   loading: boolean
@@ -146,6 +146,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
   onSave: (id: string, text: string) => void
   onRegen: () => void
   onTogglePin: (id: string) => void
+  onStarter: (prompt: string) => void
 }) {
   return (
     <>
@@ -155,13 +156,13 @@ const ChatMessagesList = memo(function ChatMessagesList({
           <h2>How can I help?</h2>
           <p>Chatting with Gemini Nano on this device. I see your notebook (links + notes) so answers feel personal.</p>
           <div className="gpt-starters">
-            <button className="gpt-starter" onClick={() => (window as any).__chatSetInput?.('What links did I save about Nano?')}>
+            <button className="gpt-starter" onClick={() => onStarter('What links did I save about Nano?')}>
               <strong>Notebook</strong><span>what links did I save?</span>
             </button>
-            <button className="gpt-starter" onClick={() => (window as any).__chatSetInput?.('Summarize what I saved today')}>
+            <button className="gpt-starter" onClick={() => onStarter('Summarize what I saved today')}>
               <strong>Summarize</strong><span>what I saved today</span>
             </button>
-            <button className="gpt-starter" onClick={() => (window as any).__chatSetInput?.('Help me plan tomorrow')}>
+            <button className="gpt-starter" onClick={() => onStarter('Help me plan tomorrow')}>
               <strong>Plan</strong><span>help me plan tomorrow</span>
             </button>
           </div>
@@ -359,6 +360,9 @@ export default function NanoChat({ onBack }: Props) {
   }, [])
   const handleRegen = useCallback(() => void c.regenerate(), [c.regenerate])
   const handleTogglePin = useCallback((id: string) => c.togglePinned(id), [c.togglePinned])
+  // PROD-029 — starters draft the prompt and land in chat (retires the dead
+  // window starter hook that never had a definition).
+  const handleStarter = useCallback((prompt: string) => { c.setInput(prompt); setTab('chat') }, [c, setTab])
 
   const lastSession = c.sessions[0] ?? null
 
@@ -429,6 +433,7 @@ export default function NanoChat({ onBack }: Props) {
                 onSave={saveAsNote}
                 onRegen={handleRegen}
                 onTogglePin={handleTogglePin}
+                onStarter={handleStarter}
               />
               <div ref={c.bottomRef} />
             </div>

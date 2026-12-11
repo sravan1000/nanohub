@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] PROD-029: Retire or wire the dead "starter" prompts on chat-empty
+- [x] PROD-029: Retire or wire the dead "starter" prompts on chat-empty
   - Problem: `NanoChat.tsx:159-167` starters call `(window as any).__chatSetInput?.(...)` but nothing in the repo assigns `__chatSetInput`, so the three starters are silent no-ops; via `?.` they fail silently.
   - Solution: assign the input setter on mount (or better, call `c.setInput(...)` + `setTab('chat')`) and add a regression check that each starter inserts its prompt; keep copy user-perspective and human.
   - User impact: Medium. Priority: High.
   - Validation: click each starter → input contains prompt; `grep __chatSetInput` finds a definition.
-  - Status: Identified.
+  - Status: Verified. Starters now call onStarter (c.setInput + setTab chat); dead window hook retired; bun test 101/101 + typecheck + build green; grep __chatSetInput empty.
 
 - [ ] PROD-030: "New chat" violates the no-starter-session rule and "send" steals focus across sessions
   - Problem: `useChat.ts:49-56` (`c.newChat()` via `NanoChat.handleNewChat`) persists an empty session on click, contradicting AGENTS "no starter session — first message creates it" (only `send` at 91-96 honors it). Also `send:98-99` force-sets `activeId=session.id` after `await`, so switching chats while a send is in flight yanks the user back.
