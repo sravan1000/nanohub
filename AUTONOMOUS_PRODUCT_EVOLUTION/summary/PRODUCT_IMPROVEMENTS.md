@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Paste a 2001-char meeting transcript; chapters reflect actual content or are absent.
   - Status: Verified. Removed both fake chapters lines (absent option); real segmentation deferred to FEAT-029; bun test 83/83 + typecheck + build green; grep confirms no "chapters ready"/"Part 1:" strings remain.
 
-- [ ] PROD-030: Speakers promise with no labeling
+- [x] PROD-030: Speakers promise with no labeling
   - Problem: Line 646 says "Speakers: You / Other — auto-labeled from transcript" but transcript is raw `finalAccumRef` concatenation; no diarization code exists.
   - Solution: Implement cheap turn heuristic or change copy to not promise auto-labels.
   - User impact: Medium. Priority: High.
   - Validation: Record a 2-speaker passage; labels appear or copy no longer claims them.
-  - Status: Identified.
+  - Status: Verified. Changed copy to honest manual-labeling hint (no auto-label promise); real diarization tracked in FEAT-032; bun test 103/103 + typecheck + build green; grep confirms promise gone.
 
 - [ ] PROD-031: Translate destructively overwrites dictation
   - Problem: Line 600 replaces `transcript` via `summaryService.resolve('Translate to English: '+...)` with no backup; draft autosave persists the overwrite within 300ms.
