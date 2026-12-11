@@ -73,8 +73,12 @@ export function useJournal() {
       const { journalService } = getContainer()
       const s = await journalService.summarizeContent(text)
       setSummary(s)
-    } catch (e: unknown) {
-      setSummary(`[Local fallback] ${content.slice(0, 180)}... (Nano summarize failed: ${e instanceof Error ? e.message : String(e)})`)
+    } catch {
+      // PROD-031 — never persist a raw exception into a saved summary.
+      // Keep the plain slice the service fallback would produce; any
+      // failure detail stays in transient saveError UI, not entry.summary.
+      setSummary(text.slice(0, 180) + (text.length > 180 ? '...' : ''))
+      setSaveError('summarize isn’t ready — kept a plain preview. you can still save.')
     } finally {
       setSummarizing(false)
     }

@@ -251,3 +251,27 @@ describe('JournalService — PROD-030 bulk hide/show', () => {
     expect(svc.filterEntries(visible, 'cats').map((e) => e.title)).toEqual(['Alpha note'])
   })
 })
+
+describe("PROD-031 — summarize failure never leaks error text", () => {
+  test("summarizeContent slices plain text when nano.summarize throws", async () => {
+    class ThrowNano extends EchoNano { override async summarize(_t: string): Promise<string> { throw new Error("TypeError: Nano build 42 exploded \u0026 boom") } }
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new ThrowNano() as any)
+    const content = "my note about the article ".repeat(10)
+    const s = await svc.summarizeContent(content)
+    expect(s).toBe(content.slice(0, 180) + "...")
+    expect(s).not.toContain("Nano")
+    expect(s).not.toContain("failed")
+    expect(s).not.toContain("boom")
+  })
+  test("createEntry saves a clean summary when summarize throws", async () => {
+    class ThrowNano2 extends EchoNano { override async summarize(_t: string): Promise<string> { throw new Error("weird internal failure") } }
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new ThrowNano2() as any)
+    const content = "my note about the article ".repeat(10)
+    const { entry } = await svc.createEntry({ title: "t", content, links: [], summary: "" })
+    expect(entry.summary).not.toContain("Nano")
+    expect(entry.summary).not.toContain("failed")
+    expect(entry.summary).not.toContain("weird")
+  })
+})

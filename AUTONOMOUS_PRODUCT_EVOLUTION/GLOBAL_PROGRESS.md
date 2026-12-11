@@ -899,3 +899,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: notebook A11Y-029 — a11y(notebook): A11Y-029 add missing bulk-hint describedby target. Verified: bun test 87/87 + typecheck + build green, grep confirms id defined.
 
 - 2026-12-11: notebook PERF-029 — perf(notebook): PERF-029 memoize snippet/highlight per entry+filter. Verified: bun test 87/87 + typecheck + build green, grep confirms memoized maps.
+
+- 2026-12-11: notebook PROD-031 — fix(notebook): PROD-031 stop leaking error text into summaries. Verified: bun test 89/89 + typecheck + build green, grep confirms leak gone.

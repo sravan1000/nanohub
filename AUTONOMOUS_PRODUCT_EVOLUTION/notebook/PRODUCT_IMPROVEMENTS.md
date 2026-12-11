@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Select 2 notes, run bulk hide, confirm `archived:true` set and notes disappear from `visible` but remain searchable when un-hidden.
   - Status: Blocked — implemented + unit-verified (bun test 73/73 incl. 2 new PROD-030 bulk hide/show pins, typecheck + build green), but the behavior-UI probe + screenshot could not run in this sandboxed session: the network sandbox blocks all listening sockets (bind EPERM, so no dev/static server), and headless Chrome exits as a silent no-op (exit 0, no file, for both deployed and file:// targets). Needs a browser re-verify (select 2 → hide → archived:true + disappear from visible → show → searchable) before flipping to Verified.
 
-- [ ] PROD-031: Stop leaking raw error text into saved summaries
+- [x] PROD-031: Stop leaking raw error text into saved summaries
   - Problem: `useJournal.handleSummarize` catch writes `[Local fallback] ${content.slice(0,180)}... (Nano summarize failed: ${e.message})` as the summary — persisted by `JournalService.createEntry` — exposing dev jargon and a raw exception string in the notes list.
   - Solution: Persist only the plain slice (the `JournalService.summarizeContent` fallback already does this); keep any failure detail in transient `saveError` UI, never in `entry.summary`.
   - User impact: Medium. Priority: High.
   - Validation: Force `nano.summarize` to throw in a `JournalService` test; assert saved `summary` contains no "Nano"/"failed"/exception text.
-  - Status: Identified.
+  - Status: Verified. Hook catch now persists only text slice + plain saveError; 2 new JournalService pins assert no Nano/failed/exception; bun test 89/89 + typecheck + build green; grep confirms leak strings gone.
 
 - [ ] PROD-032: askMemory only consults the last 10 notes
   - Problem: `NanoAdapter.askMemory` builds context from `memories.slice(-10)` yet the home ask surface promises "search your saved notes only" — older notes are silently unanswerable, and keyword fallback scans all entries so behavior diverges by Nano availability.
