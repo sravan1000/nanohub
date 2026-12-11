@@ -39,11 +39,37 @@ export class SummaryService {
       if (wordCount > 2000) {
         const chunks = chunkTextByWords(capped, 900)
         const partSummaries: string[] = []
+        let sawChunkFallback = false
+        let chunkStatus: NanoState | undefined
         for (const ch of chunks) {
-          try { partSummaries.push(await this.nano.summarize(ch)) } catch { partSummaries.push(ch.slice(0, 500)) }
+          try { partSummaries.push(await this.nano.summarize(ch)) } catch {
+            sawChunkFallback = true
+            partSummaries.push(ch.slice(0, 500))
+          }
+        }
+        if (sawChunkFallback) {
+          try {
+            chunkStatus = (await this.nano.checkStatus()).state
+          } catch {
+            chunkStatus = 'error'
+          }
         }
         const joined = partSummaries.join('\n\n')
-        try { return { summary: await this.nano.summarize(joined), fallback: false } } catch { return { summary: joined.slice(0, 1200), fallback: true } }
+        try {
+          const final = await this.nano.summarize(joined)
+          return sawChunkFallback ? { summary: final, fallback: true, status: chunkStatus } : { summary: final, fallback: false }
+        } catch {
+          const excerpt = joined.length > 1200 ? `${joined.slice(0, 600)}\n\n…[middle omitted for length]…\n\n${joined.slice(-600)}` : joined
+          let status = chunkStatus
+          if (!status) {
+            try {
+              status = (await this.nano.checkStatus()).state
+            } catch {
+              status = 'error'
+            }
+          }
+          return { summary: excerpt, fallback: true, status }
+        }
       }
       return { summary: await this.nano.summarize(capped), fallback: false }
     } catch {

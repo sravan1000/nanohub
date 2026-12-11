@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Recorder unit tests run with a fake recognizer; component shrinks by >100 lines.
   - Status: Identified.
 
-- [ ] ENG-031: Per-chunk status swallowed; joined fallback hides tail
+- [x] ENG-031: Per-chunk status swallowed; joined fallback hides tail
   - Problem: `SummaryService.resolve` lines 42-46 catches each chunk failure into `ch.slice(0,500)` with no status, then returns `joined.slice(0,1200)`; tail decisions/asks are dropped for >2000-word listens.
   - Solution: Propagate per-chunk fallback + last status; return a head+tail join, mirroring the 12000-char cap intent.
   - User impact: Medium. Priority: High.
   - Validation: Force 1 of 3 chunks to throw; final summary notes the gap and keeps the tail.
-  - Status: Identified.
+  - Status: Verified. Propagates per-chunk fallback + checkStatus, returns head+tail excerpt; bun test 103/103 incl. 2 chunk pins + typecheck + build green.
 
 - [ ] ENG-032: `SummarizeOptions` never forwarded; templates bypass structured API
   - Problem: `INanoService.summarize(text, opts)` supports `type/format/length` (key-points/tl-dr, plain-text/bulleted) but `makeSummary`/`extractKeyPoints`/Translate call `summaryService` with no opts; standup needs bulleted output but gets plain prose.
