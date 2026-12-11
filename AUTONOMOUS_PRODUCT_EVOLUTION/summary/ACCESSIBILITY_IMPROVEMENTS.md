@@ -226,9 +226,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Chip selection is a radio with a clear label; editing title does not break pressed semantics.
   - Status: Identified.
 
-- [ ] A11Y-033: Review transcript textarea unlabeled
+- [x] A11Y-033: Review transcript textarea unlabeled
   - Problem: Record textarea is labelled ("hearing you — live", line 566) but the review textarea lines 592-598 has no `label`/`aria-label`/`id` — placeholder only; AT users hear an unnamed edit field.
   - Solution: Add `label htmlFor` + `id` mirroring the record panel.
   - User impact: Medium. Priority: High.
   - Validation: Review textarea announces "Transcript" in AT; placeholder remains as hint only.
-  - Status: Identified.
+  - Status: Verified. Added label htmlFor + id review-transcript + aria-label Transcript; bun test 101/101 + typecheck + build green; grep confirms label/id wiring.

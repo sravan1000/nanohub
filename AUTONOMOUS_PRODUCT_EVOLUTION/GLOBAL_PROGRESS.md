@@ -921,3 +921,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: summary A11Y-029 — a11y(summary): A11Y-029 announce error alert via role=alert. Verified: bun test 101/101 + typecheck + build green.
 
 - 2026-12-11: summary A11Y-030 — a11y(summary): A11Y-030 hide live word count from SR. Verified: bun test 101/101 + typecheck + build green.
+
+- 2026-12-11: summary A11Y-033 — a11y(summary): A11Y-033 label review transcript textarea. Verified: bun test 101/101 + typecheck + build green.

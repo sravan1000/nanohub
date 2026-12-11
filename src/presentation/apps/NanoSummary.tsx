@@ -640,11 +640,14 @@ export default function NanoSummary({ onBack }: Props) {
                 <h2>Transcript</h2>
                 <span>{transcript ? `${words} words` : 'paste or speak'}</span>
               </div>
+              <label className="g-label" htmlFor="review-transcript">transcript</label>
               <textarea
+                id="review-transcript"
                 value={transcript}
                 onChange={(e) => setTranscript(e.target.value.slice(0,20000))} data-live-highlight
                 rows={9}
                 placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
+                aria-label="Transcript"
                 className="g-input g-textarea summary-textarea"
               />
               <div className="g-actions">
