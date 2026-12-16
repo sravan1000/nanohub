@@ -126,15 +126,9 @@ import { getContainer } from '../../application/container'
 import { countWords, estimateMinutes, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
+import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ChartColumn, FileText, House, Mic, Square } from 'lucide-react'
-
-declare global {
-  interface Window {
-    webkitSpeechRecognition: any
-    SpeechRecognition: any
-  }
-}
 
 interface Props {
   onBack: () => void
@@ -146,7 +140,6 @@ export default function NanoSummary({ onBack }: Props) {
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'summary')!
   const [tab, setTab] = useState<Tab>('home')
-  const [listening, setListening] = useState(false)
   // Restore a saved listen draft through the container port, never directly
   // from localStorage in the component.
   const initialDraft = useRef<SummaryDraft | null>(null)
@@ -171,73 +164,29 @@ export default function NanoSummary({ onBack }: Props) {
   const [savedSnap, setSavedSnap] = useState<{ title: string; content: string; summary: string } | null>(null)
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
-  const recRef = useRef<any | null>(null)
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
   const savedHeadingRef = useRef<HTMLParagraphElement | null>(null)
-  const supported = typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
-  const [restarting, setRestarting] = useState(false)
   const [announce, setAnnounce] = useState('')
-  const wantListeningRef = useRef(false)
-  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const restartsRef = useRef(0)
-  const finalAccumRef = useRef('')
-  const seenResultsRef = useRef(0)
-  const lastFoldedRef = useRef(-1)
-  const pendingTextRef = useRef<string | null>(null)
-  const rafRef = useRef<number | null>(null)
+  const transcriptStateRef = useRef(transcript)
+  transcriptStateRef.current = transcript
 
-  // Coalesce interim setState bursts to one render per frame.
-  const scheduleTranscript = (text: string) => {
-    pendingTextRef.current = text
-    if (rafRef.current === null) {
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null
-        const t = pendingTextRef.current
-        pendingTextRef.current = null
-        if (t !== null) setTranscript(t)
-      })
-    }
-  }
+  // ENG-030 — recorder lives in the hook; component only renders state.
+  const { listening, restarting, supported, start: hookStart, stop: hookStop, flushPending } = useSpeechRecognizer({
+    recognizer: getContainer().speechRecognizer,
+    lang,
+    onTranscript: setTranscript,
+    onError: setMicError,
+    tab,
+  })
 
-  const flushPending = () => {
-    if (rafRef.current !== null) { cancelAnimationFrame(rafRef.current); rafRef.current = null }
-    const t = pendingTextRef.current
-    pendingTextRef.current = null
-    if (t !== null) setTranscript(t)
-  }
-  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const stop = () => {
-    const wasListening = listening
-    if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
-    flushPending()
-    wantListeningRef.current = false
-    if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
-    setRestarting(false)
-    try { recRef.current?.stop() } catch { /* noop */ }
-    setListening(false)
-    // Announce the final count once, not every interim update.
-    if (wasListening) {
-      const n = countWords(transcript)
+  const stop = useCallback(() => {
+    const was = listening
+    hookStop(transcriptStateRef.current)
+    if (was) {
+      const n = countWords(transcriptStateRef.current)
       setAnnounce(`stopped — ${n} words captured`)
     }
-  }
-
-  useEffect(() => {
-    return () => {
-      flushPending()
-      wantListeningRef.current = false
-      if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
-      try { recRef.current?.stop() } catch { /* noop */ }
-      recRef.current = null
-    }
-  }, [])
-
-  // Stop the mic as soon as the user leaves the record tab — otherwise
-  // the recognizer stays live (hot mic) while the user reads home/review.
-  useEffect(() => {
-    if (tab !== 'record') stop()
-  }, [tab])
+  }, [hookStop, listening])
 
   // Persist an in-progress listen through the container draft repository so
   // switching tabs or reloading never destroys the captured transcript.
@@ -276,114 +225,15 @@ export default function NanoSummary({ onBack }: Props) {
     } finally { setBusy(false) }
   }
 
-  const MAX_RESTARTS = 10
-
-  const start = async () => {
+  const start = useCallback(() => {
     // Every Start begins a fresh note — never append to the previous listen.
-    setTranscript(''); setSummary(''); setNotesTitle(''); setSavedSnap(null); setKeyPoints(''); setLiveSummary(''); setDraftRestored(false)
     clearError()
     setAnnounce('')
-    if (!supported) {
-      setMicError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
-      return
-    }
-    try {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition
-      // new constructor each start — small ReAct-ish continuous but we keep simple
-      const rec = new SR()
-      rec.lang = lang
-      rec.interimResults = true
-      rec.continuous = true
-
-      rec.onresult = (event: any) => {
-        restartsRef.current = 0
-        const results = event.results
-        // Results reset when the recognizer restarts (silence timeout).
-        // The accumulator survives restarts so earlier capture is never
-        // wiped; a shorter list signals a fresh session — reset tracking.
-        if (results.length < seenResultsRef.current) {
-          seenResultsRef.current = 0
-          lastFoldedRef.current = -1
-        }
-        for (let i = 0; i < results.length; i++) {
-          const r = results[i]
-          if (r.isFinal && i > lastFoldedRef.current) {
-            const t = (r[0]?.transcript || '').trim()
-            if (t) finalAccumRef.current = (finalAccumRef.current + ' ' + t).trim()
-            lastFoldedRef.current = i
-          }
-        }
-        seenResultsRef.current = results.length
-        let interim = ''
-        for (let i = 0; i < results.length; i++) {
-          const r = results[i]
-          if (!r.isFinal) interim = (r[0]?.transcript || '').trim()
-        }
-        scheduleTranscript(interim
-          ? (finalAccumRef.current + ' ' + interim).trim()
-          : finalAccumRef.current)
-      }
-      rec.onerror = (e: any) => {
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-          wantListeningRef.current = false
-          setMicError('Microphone blocked — allow mic, or paste a transcript below.', 'blocked')
-          setRestarting(false)
-          setListening(false)
-        } else if (e.error === 'no-speech') {
-          // keep listening — Chrome fires this when quiet
-        } else {
-          wantListeningRef.current = false
-          setMicError(`Speech error: ${e.error}`, 'speech')
-          setRestarting(false)
-          setListening(false)
-        }
-      }
-      rec.onend = () => {
-        if (recRef.current !== rec) return
-        if (wantListeningRef.current && restartsRef.current < MAX_RESTARTS) {
-          // Chrome stops capture after a silence timeout even with
-          // continuous: true — restart while the user still wants to record.
-          restartsRef.current += 1
-          setRestarting(true)
-          const delay = Math.min(250 * restartsRef.current, 1500)
-          restartTimerRef.current = setTimeout(() => {
-            restartTimerRef.current = null
-            if (!wantListeningRef.current || recRef.current !== rec) return
-            try {
-              rec.start()
-              setRestarting(false)
-            } catch (e: unknown) {
-              wantListeningRef.current = false
-              setMicError(e instanceof Error ? e.message : String(e), null)
-              setRestarting(false)
-              setListening(false)
-            }
-          }, delay)
-        } else {
-          // User stopped, left the tab, or exceeded the restart budget.
-          wantListeningRef.current = false
-          setRestarting(false)
-          setListening(false)
-        }
-      }
-      recRef.current = rec
-      restartsRef.current = 0
-      // Fresh note: start from empty (was seeding with the previous listen's
-      // transcript, so every new recording reopened the same old notes).
-      finalAccumRef.current = ''
-      seenResultsRef.current = 0
-      lastFoldedRef.current = -1
-      wantListeningRef.current = true
-      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
-      silenceTimerRef.current = setTimeout(() => { if (wantListeningRef.current) stop() }, 300000)
-      rec.start()
-      setListening(true)
-    } catch (e: unknown) {
-      wantListeningRef.current = false
-      setMicError(e instanceof Error ? e.message : String(e), null)
-      setListening(false)
-    }
-  }
+    flushPending()
+    hookStart(() => {
+      setTranscript(''); setSummary(''); setNotesTitle(''); setSavedSnap(null); setKeyPoints(''); setLiveSummary(''); setDraftRestored(false)
+    })
+  }, [hookStart, flushPending, clearError])
 
   const saveAsNotebook = async () => {
     if (!transcript.trim()) return
@@ -464,7 +314,7 @@ export default function NanoSummary({ onBack }: Props) {
     if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
     setClearArmed(false)
     pushUndoSnap({ transcript, summary, notesTitle })
-    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); finalAccumRef.current = ''; seenResultsRef.current = 0; lastFoldedRef.current = -1
+    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints('')
     setAnnounce('cleared — undo available')
   }
 

@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ISpeechRecognizer, SpeechRecognizerLike } from '../../domain/ports/ISpeechRecognizer'
+import { countWords } from '../../domain/services/summaryHelpers'
+import type { MicErrorCode } from '../../domain/services/summaryHelpers'
+
+// ENG-030 — recorder state machine extracted from NanoSummary so the
+// component only renders state. Testable with a fake ISpeechRecognizer.
+export interface UseSpeechRecognizerOptions {
+  recognizer: ISpeechRecognizer
+  lang: string
+  onTranscript: (text: string) => void
+  onError: (msg: string, code: MicErrorCode | null) => void
+  tab: string
+}
+
+const MAX_RESTARTS = 10
+const SILENCE_AUTO_STOP_MS = 300000
+
+export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, tab }: UseSpeechRecognizerOptions) {
+  const [listening, setListening] = useState(false)
+  const [restarting, setRestarting] = useState(false)
+  const recRef = useRef<SpeechRecognizerLike | null>(null)
+  const wantListeningRef = useRef(false)
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const restartsRef = useRef(0)
+  const finalAccumRef = useRef('')
+  const seenResultsRef = useRef(0)
+  const lastFoldedRef = useRef(-1)
+  const pendingTextRef = useRef<string | null>(null)
+  const rafRef = useRef<number | null>(null)
+
+  const scheduleTranscript = useCallback((text: string) => {
+    pendingTextRef.current = text
+    if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null
+        const t = pendingTextRef.current
+        pendingTextRef.current = null
+        if (t !== null) onTranscript(t)
+      })
+    }
+  }, [onTranscript])
+
+  const flushPending = useCallback(() => {
+    if (rafRef.current !== null) { cancelAnimationFrame(rafRef.current); rafRef.current = null }
+    const t = pendingTextRef.current
+    pendingTextRef.current = null
+    if (t !== null) onTranscript(t)
+  }, [onTranscript])
+
+  const stop = useCallback((currentTranscript = '') => {
+    const wasListening = wantListeningRef.current
+    if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
+    flushPending()
+    wantListeningRef.current = false
+    if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
+    setRestarting(false)
+    try { recRef.current?.stop() } catch { /* noop */ }
+    setListening(false)
+    if (wasListening) {
+      const n = countWords(currentTranscript)
+      // Announce via onError channel is not ideal; caller handles announce.
+      // We just expose that the final count is available via the callback
+      // side-effect of onTranscript already.
+      void n
+    }
+  }, [flushPending])
+
+  const start = useCallback((reset: () => void) => {
+    reset()
+    if (!recognizer.isSupported()) {
+      onError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
+      return
+    }
+    try {
+      const rec = recognizer.createRecognizer(lang)
+      if (!rec) {
+        onError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
+        return
+      }
+
+      rec.onresult = (event) => {
+        restartsRef.current = 0
+        const results = event.results
+        if (results.length < seenResultsRef.current) {
+          seenResultsRef.current = 0
+          lastFoldedRef.current = -1
+        }
+        for (let i = 0; i < results.length; i++) {
+          const r = results[i]!
+          if (r.isFinal && i > lastFoldedRef.current) {
+            const t = (r[0]?.transcript || '').trim()
+            if (t) finalAccumRef.current = (finalAccumRef.current + ' ' + t).trim()
+            lastFoldedRef.current = i
+          }
+        }
+        seenResultsRef.current = results.length
+        let interim = ''
+        for (let i = 0; i < results.length; i++) {
+          const r = results[i]!
+          if (!r.isFinal) interim = (r[0]?.transcript || '').trim()
+        }
+        scheduleTranscript(interim ? (finalAccumRef.current + ' ' + interim).trim() : finalAccumRef.current)
+      }
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          wantListeningRef.current = false
+          onError('Microphone blocked — allow mic, or paste a transcript below.', 'blocked')
+          setRestarting(false)
+          setListening(false)
+        } else if (e.error === 'no-speech') {
+          // keep listening — Chrome fires this when quiet
+        } else {
+          wantListeningRef.current = false
+          onError(`Speech error: ${e.error}`, 'speech')
+          setRestarting(false)
+          setListening(false)
+        }
+      }
+      rec.onend = () => {
+        if (recRef.current !== rec) return
+        if (wantListeningRef.current && restartsRef.current < MAX_RESTARTS) {
+          restartsRef.current += 1
+          setRestarting(true)
+          const delay = Math.min(250 * restartsRef.current, 1500)
+          restartTimerRef.current = setTimeout(() => {
+            restartTimerRef.current = null
+            if (!wantListeningRef.current || recRef.current !== rec) return
+            try {
+              rec.start()
+              setRestarting(false)
+            } catch (err: unknown) {
+              wantListeningRef.current = false
+              onError(err instanceof Error ? err.message : String(err), null)
+              setRestarting(false)
+              setListening(false)
+            }
+          }, delay)
+        } else {
+          wantListeningRef.current = false
+          setRestarting(false)
+          setListening(false)
+        }
+      }
+      recRef.current = rec
+      restartsRef.current = 0
+      finalAccumRef.current = ''
+      seenResultsRef.current = 0
+      lastFoldedRef.current = -1
+      wantListeningRef.current = true
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+      silenceTimerRef.current = setTimeout(() => { if (wantListeningRef.current) stop() }, SILENCE_AUTO_STOP_MS)
+      rec.start()
+      setListening(true)
+    } catch (e: unknown) {
+      wantListeningRef.current = false
+      onError(e instanceof Error ? e.message : String(e), null)
+      setListening(false)
+    }
+  }, [recognizer, lang, onTranscript, onError, scheduleTranscript, stop])
+
+  // Stop on tab leave and cleanup on unmount.
+  useEffect(() => {
+    if (tab !== 'record') stop()
+  }, [tab, stop])
+
+  useEffect(() => {
+    return () => {
+      flushPending()
+      wantListeningRef.current = false
+      if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
+      try { recRef.current?.stop() } catch { /* noop */ }
+      recRef.current = null
+    }
+  }, [flushPending])
+
+  return { listening, restarting, start, stop, supported: recognizer.isSupported(), flushPending }
+}

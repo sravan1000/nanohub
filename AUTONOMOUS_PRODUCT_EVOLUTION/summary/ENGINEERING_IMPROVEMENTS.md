@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `grep localStorage src/presentation/apps/NanoSummary.tsx` returns only port-delegated calls; domain stays pure.
   - Status: Verified. Added ISummarySettingsRepository + LocalStorageSummarySettings and ITabRailPreferences + LocalStorageTabRail; NanoSummary/AppTabs now via getContainer() ports. bun test 117/117 + typecheck + build green; grep shows only comment/copy, no direct API.
 
-- [ ] ENG-030: No speech-recognition port; `any` + state machine in component
+- [x] ENG-030: No speech-recognition port; `any` + state machine in component
   - Problem: `NanoSummary.tsx` declares `window.SpeechRecognition: any` (lines 132-137) and embeds ~140 lines of start/stop/restart/accumulator logic; headless CI cannot run the recorder.
   - Solution: Extract `ISpeechRecognizer` adapter + `useRecorder` hook; component only renders state.
   - User impact: Low. Priority: High.
   - Validation: Recorder unit tests run with a fake recognizer; component shrinks by >100 lines.
-  - Status: Identified.
+  - Status: Verified. Added ISpeechRecognizer + SpeechRecognizer adapter + useSpeechRecognizer hook (fake-recognizer tests); NanoSummary 786→636 (-150, no any). bun test 122/122 + typecheck + build green.
 
 - [x] ENG-031: Per-chunk status swallowed; joined fallback hides tail
   - Problem: `SummaryService.resolve` lines 42-46 catches each chunk failure into `ch.slice(0,500)` with no status, then returns `joined.slice(0,1200)`; tail decisions/asks are dropped for >2000-word listens.

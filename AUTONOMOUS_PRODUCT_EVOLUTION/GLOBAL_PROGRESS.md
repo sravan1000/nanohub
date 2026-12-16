@@ -947,3 +947,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: chat TEST-030 — test(chat): TEST-030 extend LocalStorageChatRepository coverage. Added 7 pins: legacy migration, sort, create, rename/delete, clearAll backup, legacy round-trip, pinned. Verified: bun test 117/117 + typecheck green.
 
 - 2026-12-16: summary ENG-029 — fix(summary): ENG-029 port localStorage for lang/handoff/share + tab rail. Added ISummarySettingsRepository & ITabRailPreferences + adapters, routed via container. Verified: bun test 117/117 + typecheck + build, grep clean.
+
+- 2026-12-16: summary ENG-030 — refactor(summary): ENG-030 extract speech port + hook. Added ISpeechRecognizer/SpeechRecognizer/useSpeechRecognizer (fake tests); NanoSummary 786→636 no any. Verified: bun test 122/122 + typecheck + build green.
