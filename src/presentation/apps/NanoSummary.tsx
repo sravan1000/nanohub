@@ -225,15 +225,33 @@ export default function NanoSummary({ onBack }: Props) {
     } finally { setBusy(false) }
   }
 
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [clearArmed, setClearArmed] = useState(false)
+  // FEAT-033 — single-level undo snapshot for Clear + Translate + Start.
+  // Restored via one Undo button or ⌘Z / Ctrl+Z. Only one level is kept so
+  // the next destructive action replaces it. Declared before `start` so
+  // Start can snapshot the current draft before it wipes the transcript.
+  const [undoSnap, setUndoSnap] = useState<{ transcript: string; summary: string; notesTitle: string } | null>(null)
+  const undoSnapRef = useRef<{ transcript: string; summary: string; notesTitle: string } | null>(null)
+  const pushUndoSnap = useCallback((snap: { transcript: string; summary: string; notesTitle: string }) => {
+    undoSnapRef.current = snap
+    setUndoSnap(snap)
+  }, [])
+
   const start = useCallback(() => {
     // Every Start begins a fresh note — never append to the previous listen.
+    // PROD-034 — Start wipes the draft via reset, so snapshot first: one
+    // Undo click recovers a transcript typed/pasted before Start.
+    if (transcript.trim() || summary.trim()) {
+      pushUndoSnap({ transcript, summary, notesTitle })
+    }
     clearError()
     setAnnounce('')
     flushPending()
     hookStart(() => {
       setTranscript(''); setSummary(''); setNotesTitle(''); setSavedSnap(null); setKeyPoints(''); setLiveSummary(''); setDraftRestored(false)
     })
-  }, [hookStart, flushPending, clearError])
+  }, [hookStart, flushPending, clearError, transcript, summary, notesTitle, pushUndoSnap])
 
   const saveAsNotebook = async () => {
     if (!transcript.trim()) return
@@ -260,17 +278,6 @@ export default function NanoSummary({ onBack }: Props) {
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save', null) }
   }
 
-  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [clearArmed, setClearArmed] = useState(false)
-  // FEAT-033 — single-level undo snapshot for Clear + Translate. Restored via
-  // one Undo button or ⌘Z / Ctrl+Z. Only one level is kept so the next
-  // destructive action replaces it.
-  const [undoSnap, setUndoSnap] = useState<{ transcript: string; summary: string; notesTitle: string } | null>(null)
-  const undoSnapRef = useRef<{ transcript: string; summary: string; notesTitle: string } | null>(null)
-  const pushUndoSnap = useCallback((snap: { transcript: string; summary: string; notesTitle: string }) => {
-    undoSnapRef.current = snap
-    setUndoSnap(snap)
-  }, [])
   const undo = useCallback(() => {
     const snap = undoSnapRef.current
     if (!snap) return
@@ -504,7 +511,7 @@ export default function NanoSummary({ onBack }: Props) {
               />
               <div className="g-actions">
                 <button className="g-btn g-btn-light" onClick={() => void translate()} disabled={!transcript}>{busy ? '…' : 'Translate'}</button>
-                {undoSnap && <button className="g-btn g-btn-light" onClick={undo} title="Undo clear or translate — ⌘Z">Undo</button>}
+                {undoSnap && <button className="g-btn g-btn-light" onClick={undo} title="Undo start, clear, or translate — ⌘Z">Undo</button>}
                 <button className="g-btn g-btn-light" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
                   {busy ? 'Summarizing…' : 'Summarize'}
                 </button>

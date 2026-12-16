@@ -238,7 +238,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Before `hookStart(reset)`, `pushUndoSnap` the current draft (same primitive as Clear/Translate). No new confirm dialog — one Undo click is the recovery path.
   - User impact: High. Priority: High.
   - Validation: Type 100 words in record, tap Start, tap Undo → transcript restored exactly; `bun test` + typecheck green.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; `start` snapshots the current draft via `pushUndoSnap` before `hookStart(reset)`, hoisted the undo block above `start`, guarded to non-empty drafts; Undo button + ⌘Z restore), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (type/wrap 100 words in record, tap Start, tap Undo → transcript restored exactly) before flipping to Verified.
 
 - [ ] PROD-035: Double-save creates duplicate notebook entries
   - Problem: `saveAsNotebook` has no busy/idempotency guard and the Save button stays enabled after a save (`disabled={!transcript.trim()}` — transcript is kept). A double-click or a later second save creates a second entry; since `notesTitle` was cleared, the duplicate only differs by the fallback `Listen HH:MM` title.
