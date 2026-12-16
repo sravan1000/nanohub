@@ -173,32 +173,71 @@ function snippetAround(haystack: string, query: string, window = 40): string | n
   return `${prefix}${haystack.slice(start, idx)}${haystack.slice(idx, idx + q.length)}${haystack.slice(idx + q.length, end)}${suffix}`
 }
 
-function findSnippet(entry: { title: string; content: string; summary: string; links: string[] }, query: string): { text: string; hits: string[] } | null {
+function countOccurrences(haystack: string, needle: string): number {
+  const q = needle.toLowerCase()
+  if (!q) return 0
+  const hay = haystack.toLowerCase()
+  let count = 0
+  let idx = 0
+  while (true) {
+    const found = hay.indexOf(q, idx)
+    if (found === -1) break
+    count++
+    idx = found + q.length
+    if (idx >= hay.length) break
+  }
+  return count
+}
+
+function findSnippet(entry: { title: string; content: string; summary: string; links: string[] }, query: string): { text: string; hits: string[]; field?: string } | null {
   const q = query.trim()
   if (!q) return null
-  const combined = [entry.content, entry.summary, entry.title, ...entry.links].join('\n')
-  const hit = snippetAround(combined, q)
+  // UX-033 — pick the field with the most hits so multi-field matches
+  // surface the content location distinctly instead of a blended blob.
+  const candidates: { name: string; haystack: string; count: number }[] = [
+    { name: 'note', haystack: entry.content, count: countOccurrences(entry.content, q) },
+    { name: 'summary', haystack: entry.summary, count: countOccurrences(entry.summary, q) },
+    { name: 'title', haystack: entry.title, count: countOccurrences(entry.title, q) },
+    { name: 'link', haystack: entry.links.join(' '), count: countOccurrences(entry.links.join(' '), q) },
+  ].filter((c) => c.count > 0)
+  if (candidates.length === 0) {
+    // Fallback to combined snippet for legacy where query spans fields
+    const combined = [entry.content, entry.summary, entry.title, ...entry.links].join('\n')
+    const hit = snippetAround(combined, q)
+    if (!hit) return null
+    const lower = hit.toLowerCase()
+    const idx = lower.indexOf(q.toLowerCase())
+    if (idx === -1) return { text: hit, hits: [] }
+    return { text: hit, hits: [hit.slice(0, idx), hit.slice(idx, idx + q.length), hit.slice(idx + q.length)] }
+  }
+  candidates.sort((a, b) => b.count - a.count)
+  const chosen = candidates[0]!
+  const hit = snippetAround(chosen.haystack, q)
   if (!hit) return null
-  // split hit into parts for <mark> highlighting
   const lower = hit.toLowerCase()
   const idx = lower.indexOf(q.toLowerCase())
-  if (idx === -1) return { text: hit, hits: [] }
-  return { text: hit, hits: [hit.slice(0, idx), hit.slice(idx, idx + q.length), hit.slice(idx + q.length)] }
+  if (idx === -1) return { text: hit, hits: [], field: chosen.name }
+  return { text: hit, hits: [hit.slice(0, idx), hit.slice(idx, idx + q.length), hit.slice(idx + q.length)], field: chosen.name }
 }
 
 function highlight(text: string, query: string): React.ReactNode {
   const q = query.trim()
   if (!q) return text
-  const lower = text.toLowerCase()
-  const idx = lower.indexOf(q.toLowerCase())
-  if (idx === -1) return text
-  return (
-    <>
-      {text.slice(0, idx)}
-      <mark>{text.slice(idx, idx + q.length)}</mark>
-      {text.slice(idx + q.length)}
-    </>
-  )
+  const lowerText = text.toLowerCase()
+  const lowerQ = q.toLowerCase()
+  const parts: React.ReactNode[] = []
+  let lastIdx = 0
+  while (true) {
+    const idx = lowerText.indexOf(lowerQ, lastIdx)
+    if (idx === -1) break
+    if (idx > lastIdx) parts.push(text.slice(lastIdx, idx))
+    parts.push(<mark key={`${idx}-${lastIdx}`}>{text.slice(idx, idx + q.length)}</mark>)
+    lastIdx = idx + q.length
+    if (lastIdx >= text.length) break
+  }
+  if (parts.length === 0) return text
+  if (lastIdx < text.length) parts.push(text.slice(lastIdx))
+  return <>{parts}</>
 }
 
 function highlightHostname(url: string, query: string): React.ReactNode {
@@ -729,8 +768,10 @@ export default function NoteBook({ onBack }: Props) {
                   {filter.trim() && (() => {
                     const s = rowDecor.snippetById.get(e.id)
                     if (!s) return null
+                    const fieldLabel = s.field ? ` in ${s.field}` : ''
                     return (
-                      <p className="g-row-snippet" aria-label="matched snippet">
+                      <p className="g-row-snippet" aria-label={`matched snippet${fieldLabel}`}>
+                        <span className="muted tiny">…{fieldLabel.slice(1) || ''} …</span>{' '}
                         {s.hits.length === 3 ? (
                           <>{s.hits[0]}<mark>{s.hits[1]}</mark>{s.hits[2]}</>
                         ) : (

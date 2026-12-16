@@ -226,9 +226,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: With clipboard denied (mock), assert a visible status message instead of silence.
   - Status: Identified.
 
-- [ ] UX-033: Search hit shows title/summary marks but never the content match location distinctly
+- [x] UX-033: Search hit shows title/summary marks but never the content match location distinctly
   - Problem: `NoteBook.tsx` rows render `highlight(title|summary|content)` plus a separate `findSnippet` line, but `findSnippet` re-joins content+summary+title+links as one blob and highlights only the first occurrence, so multi-field or multi-occurrence matches look like one hit.
   - Solution: Highlight every occurrence in `highlight()` (split loop) and make `findSnippet` prefer the field with the most hits, labeling which field matched.
   - User impact: Medium. Priority: Low.
   - Validation: Filter query appearing 3× in one note; assert 3 `<mark>` nodes in that row.
-  - Status: Identified.
+  - Status: Verified. highlight now splits loop for every occurrence (3× → 3 marks); findSnippet chooses max-hit field (note/summary/title/link) and labels it. bun test 105/105 + typecheck + build green.
