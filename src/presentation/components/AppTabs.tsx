@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
+import { getContainer } from '../../application/container'
 
 export interface TabDef {
   id: string
@@ -20,11 +21,11 @@ interface Props {
 
 export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, onBack, children }: Props) {
   const reduced = useReducedMotion()
-  // Collapsed to icons by default; expanding persists per app.
+  // Collapsed to icons by default; expanding persists per app via port.
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      const saved = localStorage.getItem(`nano-hub:tabrail:${storageId}`)
-      return saved === null ? true : saved === '1'
+      const saved = getContainer().tabRailPrefs.loadCollapsed(storageId)
+      return saved === null ? true : saved
     } catch {
       return true
     }
@@ -32,7 +33,7 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, o
 
   useEffect(() => {
     try {
-      localStorage.setItem(`nano-hub:tabrail:${storageId}`, collapsed ? '1' : '0')
+      getContainer().tabRailPrefs.saveCollapsed(storageId, collapsed)
     } catch { /* private mode — collapse just won't persist */ }
   }, [collapsed, storageId])
 

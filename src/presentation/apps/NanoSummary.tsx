@@ -153,8 +153,8 @@ export default function NanoSummary({ onBack }: Props) {
   if (initialDraft.current === null) {
     try { initialDraft.current = getContainer().summaryDraftRepo.loadDraft() } catch { initialDraft.current = null }
   }
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem('nano-hub:summary:lang') || 'en-US' } catch { return 'en-US' } })
-  useEffect(() => { try { localStorage.setItem('nano-hub:summary:lang', lang) } catch {} }, [lang])
+  const [lang, setLang] = useState(() => { try { return getContainer().summarySettingsRepo.loadLang() } catch { return 'en-US' } })
+  useEffect(() => { try { getContainer().summarySettingsRepo.saveLang(lang) } catch {} }, [lang])
   const [transcript, setTranscript] = useState(() => initialDraft.current?.transcript ?? '')
   const [summary, setSummary] = useState(() => initialDraft.current?.summary ?? '')
   const [template, setTemplate] = useState<'free' | 'standup' | 'idea' | '1:1'>('free')
@@ -473,10 +473,7 @@ export default function NanoSummary({ onBack }: Props) {
   const sendToChat = () => {
     if (!savedSnap) return
     try {
-      localStorage.setItem(
-        'nano-hub:handoff:v1',
-        JSON.stringify({ text: `Improve this note: ${savedSnap.content}\n\nsummary: ${savedSnap.summary}`, from: 'summary' }),
-      )
+      getContainer().summarySettingsRepo.saveHandoff({ text: `Improve this note: ${savedSnap.content}\n\nsummary: ${savedSnap.summary}`, from: 'summary' })
     } catch { /* storage unavailable — chat opens with an empty box */ }
     setHandoffSent(true); window.setTimeout(() => setHandoffSent(false), 4000); window.history.pushState(null, '', '#/chat'); window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
@@ -741,7 +738,7 @@ export default function NanoSummary({ onBack }: Props) {
               )}
 
               <div className="g-actions">
-                <button className="g-btn g-btn-light" onClick={() => { try{ localStorage.setItem('nano-hub:summary:share', btoa(unescape(encodeURIComponent(transcript.slice(0,2000)))))}catch{}; void navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(transcript.slice(0,2000))))).catch(()=>{}) }}>Share link</button>
+                <button className="g-btn g-btn-light" onClick={() => { let token = ''; try { const bytes = new TextEncoder().encode(transcript.slice(0, 2000)); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b); token = btoa(bin); } catch { try { token = btoa(unescape(encodeURIComponent(transcript.slice(0, 2000)))) } catch {} } try { getContainer().summarySettingsRepo.saveShare(token) } catch {} void navigator.clipboard.writeText(token).catch(() => {}) }}>Share link</button>
                 <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
                   Save to NoteBook
                 </button>

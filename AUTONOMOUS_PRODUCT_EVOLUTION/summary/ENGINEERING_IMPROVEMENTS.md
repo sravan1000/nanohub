@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] ENG-029: Presentation bypasses ports for localStorage (lang/handoff/share)
+- [x] ENG-029: Presentation bypasses ports for localStorage (lang/handoff/share)
   - Problem: `NanoSummary.tsx` lines 156-157 (`nano-hub:summary:lang`), 425-430 (`nano-hub:handoff:v1`), 683 (`nano-hub:summary:share`) call `localStorage` directly; `AppTabs.tsx` lines 25-36 persists tab rail directly — violates AGENTS §3 adapter-only rule.
   - Solution: Add `ISummarySettingsRepository` / handoff port; `NanoSummary`/`AppTabs` go through `getContainer()`.
   - User impact: Low. Priority: High.
   - Validation: `grep localStorage src/presentation/apps/NanoSummary.tsx` returns only port-delegated calls; domain stays pure.
-  - Status: Identified.
+  - Status: Verified. Added ISummarySettingsRepository + LocalStorageSummarySettings and ITabRailPreferences + LocalStorageTabRail; NanoSummary/AppTabs now via getContainer() ports. bun test 117/117 + typecheck + build green; grep shows only comment/copy, no direct API.
 
 - [ ] ENG-030: No speech-recognition port; `any` + state machine in component
   - Problem: `NanoSummary.tsx` declares `window.SpeechRecognition: any` (lines 132-137) and embeds ~140 lines of start/stop/restart/accumulator logic; headless CI cannot run the recorder.
