@@ -165,7 +165,10 @@ export function useJournal() {
     const { journalService } = getContainer()
     const res = journalService.setArchivedMany(ids, archived)
     if (!res.ok) {
+      // ENG-035 — never apply a write storage rejected; keep memory in
+      // sync with disk and surface the failure.
       setSaveError(`Couldn't ${archived ? 'hide' : 'show'}: ${res.error}`)
+      return
     }
     setEntries(res.entries)
   }, [])
@@ -245,7 +248,18 @@ export function useJournal() {
     const snapshot = journalRepo.loadEntries()
     if (snapshot.length === 0) return 0
     if (!confirm('Clear all notes?')) return 0
-    journalRepo.clearAll()
+    try {
+      journalRepo.clearAll()
+    } catch {
+      // ENG-035 — never clear the UI when storage rejected the wipe.
+      setSaveError('Could not clear: storage rejected the change')
+      return 0
+    }
+    // clearAll is void, so verify the post-condition instead of trusting it.
+    if (journalRepo.loadEntries().length !== 0) {
+      setSaveError('Could not clear: notes are still saved')
+      return 0
+    }
     setEntries([])
     setClearedSnapshot(snapshot)
     return snapshot.length

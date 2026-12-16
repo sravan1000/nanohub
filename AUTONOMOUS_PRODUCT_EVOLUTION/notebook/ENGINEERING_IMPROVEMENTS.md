@@ -245,4 +245,4 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: set entries only on `ok`, surfacing failure via `saveError`.
   - User impact: Low. Priority: High.
   - Validation: force `saveEntries` failure → entries list unchanged + `.alert.error` visible.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; `setArchived` returns early on `!ok` without applying entries, `handleClearAll` try/catches and post-condition-checks the void clear before blanking the UI, surfacing failures via `saveError`), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (force `saveEntries` failure → entries list unchanged + `.alert.error` visible) before flipping to Verified.
