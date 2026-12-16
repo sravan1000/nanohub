@@ -48,6 +48,19 @@ export function firstUrlInText(text: string): string | null {
   return allUrlsInText(text)[0] ?? null
 }
 
+// PERF-031 — word count excluding link text, extracted from NoteBook so
+// it is memoized on (content, links) and debounced with link detection
+// instead of rebuilding a RegExp per URL on every keystroke.
+export function countWordsWithoutLinks(content: string, links: string[]): number {
+  let t = content
+  for (const url of links) {
+    const esc = url.replace(/[.*+?^${}()[\]|\\]/g, '\\$&')
+    t = t.replace(new RegExp(esc, 'g'), '')
+  }
+  t = t.replace(/\bwww\.[^\s)"',.]+/gi, '').replace(/\bhttps?:\/\/[^\s)"',.]+/gi, '')
+  return t.trim().split(/\s+/).filter(Boolean).length
+}
+
 /** Title made on save: a single short line, 5–8 words — never the summary. */
 export function deriveAutoTitle(content: string, link?: string, dateStr?: string): string {
   // Never surface a raw locale date string as the title (e.g. a link-only

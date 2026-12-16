@@ -139,7 +139,7 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useJournal } from '../../application/hooks/useJournal'
-import { allUrlsInText } from '../../domain/entities/JournalEntry'
+import { allUrlsInText, countWordsWithoutLinks } from '../../domain/entities/JournalEntry'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { NanoStatus } from '../../domain/entities/NanoTypes'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -278,6 +278,10 @@ export default function NoteBook({ onBack }: Props) {
   const prevCount = useRef(j.entries.length)
   const saveArmedRef = useRef(false)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
+  // PERF-031 — debounced snapshot for the word count so the link-stripping
+  // regex does not run per keystroke.
+  const [countText, setCountText] = useState(j.content)
+  const noteWords = useMemo(() => countWordsWithoutLinks(countText, j.links), [countText, j.links])
   const lastSummarizedRef = useRef('')
   // ENG-034 — the ref was read but never written, so the stale-summary guard
   // could never fire. Snapshot the content whenever a summary lands.
@@ -363,7 +367,8 @@ export default function NoteBook({ onBack }: Props) {
   const onNoteChange = (text: string) => {
     j.setContent(text)
     if (linkDebounceRef.current) clearTimeout(linkDebounceRef.current)
-    linkDebounceRef.current = setTimeout(() => j.setLinks(allUrlsInText(text)), 120)
+    // PERF-031 — count snapshot settles with link detection (120ms).
+    linkDebounceRef.current = setTimeout(() => { j.setLinks(allUrlsInText(text)); setCountText(text) }, 120)
     // Keep stale-summary protection but don't discard on backspace to saved text.
     if (lastSummarizedRef.current && text === lastSummarizedRef.current) return
     if (lastSummarizedRef.current) j.setSummary('')
@@ -593,16 +598,6 @@ export default function NoteBook({ onBack }: Props) {
                   </span>
                 ))}
                 {(() => {
-                  const noteWords = (() => {
-                    let t = j.content
-                    for (const url of j.links) {
-                      const esc = url.replace(/[.*+?^$\{\}()[\]|\\]/g, '\\$&')
-                      t = t.replace(new RegExp(esc, 'g'), '')
-                    }
-                    t = t.replace(/\bwww\.[^\s)"',.]+/gi, '').replace(/\bhttps?:\/\/[^\s)"',.]+/gi, '')
-                    // strip trailing punctuation glued to URLs already removed
-                    return t.trim().split(/\s+/).filter(Boolean).length
-                  })()
                   return noteWords > 0 ? (
                     <span className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
                       <NotebookPen size={13} aria-hidden="true" /> your note kept: {noteWords} words

@@ -217,7 +217,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Extract `countWordsWithoutLinks(content, links)` into `JournalEntry.ts`, memoize on `(content, links)`, and debounce the count with the same timer as link detection.
   - User impact: Medium. Priority: Medium.
   - Validation: Paste 10KB text with 50 URLs; typing latency stays within frame budget in profiler.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 159/159 incl. new `countWordsWithoutLinks` pins + typecheck + build green; helper extracted to `JournalEntry.ts`, count memoized on a debounced snapshot settling with link detection), but the frame-budget profiler check could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (paste 10KB with 50 URLs, typing latency within frame budget) before flipping to Verified.
 
 - [ ] PERF-032: Full-collection export string built on the render path
   - Problem: `useJournal.handleExport` markdown path does `entries.map(...join('\n'))` synchronously over all entries with `JSON.stringify(entries)` for JSON — for large notebooks this blocks the UI thread on click with no yield or feedback.

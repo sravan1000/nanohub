@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { allUrlsInText, deriveAutoTitle, firstUrlInText } from '../entities/JournalEntry'
+import { allUrlsInText, countWordsWithoutLinks, deriveAutoTitle, firstUrlInText } from '../entities/JournalEntry'
 
 describe('firstUrlInText', () => {
   test('finds https links inside text', () => {
@@ -155,6 +155,18 @@ describe('ENG-032 — updateNote history push is traceable', () => {
     expect(ok).toBe(true)
     expect(entries[0]!.history).toEqual([{ at: '2026-12-16T00:00:00Z', content: 'before', summary: 'old sum' }])
     expect(entries[0]!.updatedAt).not.toBe('2026-12-09T00:00:00Z')
+  })
+})
+
+describe('countWordsWithoutLinks — PERF-031', () => {
+  test('strips known links and bare URL patterns', () => {
+    expect(countWordsWithoutLinks('hello https://a.com world', ['https://a.com'])).toBe(2)
+    // bare www. stripping stops at the first dot (faithful to the
+    // pre-extraction inline logic); known links are stripped whole.
+    expect(countWordsWithoutLinks('see www.example.com now', [])).toBe(3)
+    expect(countWordsWithoutLinks('see https://www.example.com now', ['https://www.example.com'])).toBe(2)
+    expect(countWordsWithoutLinks('just words here', [])).toBe(3)
+    expect(countWordsWithoutLinks('https://a.com', ['https://a.com'])).toBe(0)
   })
 })
 
