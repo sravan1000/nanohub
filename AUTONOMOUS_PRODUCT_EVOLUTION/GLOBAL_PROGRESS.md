@@ -959,3 +959,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: chat FEAT-032 — feat(chat): FEAT-032 stop generation + offline queue. Added generation token stop + IChatQueue/LocalStorageChatQueue persisted queue, NanoChat stop/queued UI. Verified: bun test 135/135 + typecheck + build, queue tests green.
 
 - 2026-12-16: chat PERF-033 — perf(chat): PERF-033 prompt budget + timeout. Added 4000-char budget with CONTEXT SCOPE note in buildContext and 15s prompt timeout to fallback (with FEAT-032 stop). Verified: bun test 135/135 + typecheck + build green.
+
+- 2026-12-16: Research round — +41 tasks (notebook +14: PROD-034/035, UX-034/035, ENG-034/035, TEST-034/035, A11Y-034/035, PERF-034/035, FEAT-034/035; chat +12 +1 perf exhausted-note: PROD-034/035, UX-034/035, ENG-034/035, TEST-034/035, A11Y-034/035, PERF-034, FEAT-034/035; summary +14: PROD-034/035, UX-034/035, ENG-034/035, TEST-034/035, A11Y-034/035, PERF-034/035, FEAT-034/035). 9 Blocked tasks re-confirmed (browser probe unavailable: headless Chrome silent no-op, bun 135/135 baseline). Queue now 133 unchecked (9 Blocked + 124 Identified).

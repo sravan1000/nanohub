@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: changing `CONTEXT_MESSAGE_WINDOW` changes the hint; stats bar unit is labelled.
   - Status: Identified.
+
+- [ ] PROD-034: Session-scoped banners leak across chats
+  - Problem: `useChat.selectSession` clears only `input`; `newChat` clears error/storage but not `fallbackNote/fallbackUsedNotebook/fallbackReasonText` (hook state). `NanoChat` renders them globally, so a "Nano isn't ready yet" fallback in chat A shows in fresh chat B.
+  - Solution: clear transient chat UI on `selectSession`/`newChat` (or scope `fallback/error` per `sessionId`), keeping quota/recovered notes global.
+  - User impact: High. Priority: High.
+  - Validation: trigger fallback/error in A, switch to B → no banner; send in B → banner reflects B only.
+  - Status: Identified.
+
+- [ ] PROD-035: Repeat Save creates duplicate notes with no destination
+  - Problem: `saveAsNote` and "Save chat as note" call `journalService.createEntry` per click with no in-flight guard; double-click = 2 identical entries. Flash check (2.5s) has no title/"open in notebook" path to verify.
+  - Solution: disable save buttons while saving, then show plain `saved as <title>` + open-notebook action (port/hash), not another note.
+  - User impact: Medium. Priority: Medium.
+  - Validation: double-click Save → 1 note; saved flash links to the new entry.
+  - Status: Identified.

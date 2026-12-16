@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Low.
   - Validation: Type a 6-char query over 2k notes; no per-keystroke full-corpus string builds (profiler) and same results as before.
   - Status: Identified.
+
+- [ ] PERF-034: `show all N notes` defeats the 100-row cap and renders unbounded rows at once
+  - Problem: `displayNotes = showAllNotes ? visible : visible.slice(0, 100)` plus `rowDecor` built over `displayNotes` means one click renders every entry (plus per-row `motion` + highlight maps), spiking frame time on large notebooks — PERF-006's "virtualization" is only this toggle.
+  - Solution: incremental reveal (show next 100) or true windowing instead of all-at-once.
+  - User impact: Medium. Priority: Medium.
+  - Validation: 2k seeded notes → "show all" no longer mounts 2k rows; profiler long-task count drops vs current.
+  - Status: Identified.
+
+- [ ] PERF-035: Five full-list passes per render for toolbar/stats counts
+  - Problem: `hiddenCount`, `starredCount`, `linkCount`/`noteCount`/`withSummary` each run `j.entries.filter(...)` over the whole collection on every render (plus `j.stats`'s own pass), i.e. 5–6 O(n) scans per keystroke/selection change.
+  - Solution: one memoized single-pass counts object (`useMemo` on `entries`).
+  - User impact: Low. Priority: Medium.
+  - Validation: identical counts; render-time per 5k entries measurably down in profiler.
+  - Status: Identified.

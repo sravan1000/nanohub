@@ -232,3 +232,11 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: High. Priority: Medium.
   - Validation: tokens appear incrementally; hung prompt times out to fallback; oversize notebook still bounded.
   - Status: Verified. Budget 4000 chars in buildContext with CONTEXT SCOPE note; prompt timeout 15s via Promise.race to fallback, coordinated with FEAT-032 generation stop. bun test 135/135 + typecheck + build green.
+
+- [ ] PERF-034: Chats search rescans every message per keystroke
+  - Problem: `NanoChat` filter runs `title.toLowerCase().includes(q)` + `messages.some(...includes)` per render on every `chatQuery` keystroke (no memo on `chatQuery`, no debounce); 50 chats × 100 msgs = ~5000 `toLowerCase`+`includes` per keystroke. PERF-006 memoed sorted list, PERF-029 memoed totals — filter path left.
+  - Solution: `useMemo` filtered on `[sortedSessions, debouncedQuery]` + 150ms debounce + precomputed lowercase index; snippet only for matched rows.
+  - User impact: Medium. Priority: Medium.
+  - Validation: typing search = one pass per debounce; 50-chat seed stays fluid in profiler.
+  - Status: Identified.
+<!-- exhausted as of 2026-12-16: second perf slot — remaining genuine gaps already tracked (PERF-030 virtualization, PERF-031 parses, PERF-032 hops/cache, PERF-033 budget/timeout, PERF-029 keystroke memo); no second chat-specific perf bug remains without generic bundle/lazy filler. -->

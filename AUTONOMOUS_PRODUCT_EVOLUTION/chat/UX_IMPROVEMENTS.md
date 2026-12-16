@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: pin → rail appears in chat tab; unpin → removed; `bun test` covers toggle.
   - Status: Identified.
+
+- [ ] UX-034: "copy first question" is fire-and-forget
+  - Problem: "copy first question" does `void clipboard.writeText(...)` ignoring `ok`, no Check flash — unlike `copyMessage` (checks `ok`, flashes 1.5s). Failure or success is invisible.
+  - Solution: reuse copy pattern: temp `copiedFirst` state + Check + `saveNoteError`-style `.alert.error` on `!ok`.
+  - User impact: Low. Priority: Low.
+  - Validation: click → check appears 1.5s; mocked denied clipboard → inline error, no false success.
+  - Status: Identified.
+
+- [ ] UX-035: Composer single-line `<input>` blocks multiline paste
+  - Problem: `<input id="chat-composer-input">` is one visual line; pasting 5 lines / 3 URLs collapses. Notebook unified box accepts multiline; chat does not.
+  - Solution: `textarea` (rows=1, auto-grow), `Enter` send / `Shift+Enter` newline, keep sr-only label `message nano chat` + placeholder hint and `disabled`/`send-hint` semantics.
+  - User impact: Medium. Priority: Medium.
+  - Validation: paste multiline wraps; `Enter` sends, `Shift+Enter` newline; SR name unchanged.
+  - Status: Identified.

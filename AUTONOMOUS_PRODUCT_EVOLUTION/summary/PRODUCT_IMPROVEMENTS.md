@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: Pick standup then free; prefix disappears, title independently editable.
   - Status: Identified.
+
+- [ ] PROD-034: Start wipes an existing transcript with no arm or undo
+  - Problem: `start()` in `NanoSummary.tsx` calls `reset()` which blanks `transcript`/`summary`/`notesTitle`, and the 300ms draft autosave then persists the wipe. The two-step arm (UX-003) guards only the `Clear` button; FEAT-033's `pushUndoSnap` fires only on `clear()`/`translate()`. A user who typed or pasted 500 words in the record field (editable) and then taps Start loses everything silently.
+  - Solution: Before `hookStart(reset)`, `pushUndoSnap` the current draft (same primitive as Clear/Translate). No new confirm dialog — one Undo click is the recovery path.
+  - User impact: High. Priority: High.
+  - Validation: Type 100 words in record, tap Start, tap Undo → transcript restored exactly; `bun test` + typecheck green.
+  - Status: Identified.
+
+- [ ] PROD-035: Double-save creates duplicate notebook entries
+  - Problem: `saveAsNotebook` has no busy/idempotency guard and the Save button stays enabled after a save (`disabled={!transcript.trim()}` — transcript is kept). A double-click or a later second save creates a second entry; since `notesTitle` was cleared, the duplicate only differs by the fallback `Listen HH:MM` title.
+  - Solution: Disable Save while the create call is in flight (mirror `busy`/`extractingKP` pattern) and disable it after a successful save until the transcript changes.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Double-click Save on one transcript → exactly one new notebook entry; editing the transcript re-enables Save.
+  - Status: Identified.

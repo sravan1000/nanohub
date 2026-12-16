@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard-only search→open works; AT announces count + position.
   - Status: Identified.
+
+- [ ] FEAT-034: Per-message "copy as markdown" with speaker
+  - Problem: `copyMessage` copies raw `m.content` only; pasting loses `**You:**/**Nano:**` roles that Export MD and Save-chat transcript preserve. PROD-003/FEAT-011 cover whole-session only.
+  - Solution: second copy affordance per bubble ("copy as markdown") via clipboard port: `**You:**\n…` / `**Nano:**\n…` (+ optional timestamp), plain lowercase hint.
+  - User impact: Low. Priority: Low.
+  - Validation: assistant copy-as-markdown clipboard starts `**Nano:**`.
+  - Status: Identified.
+
+- [ ] FEAT-035: "Jump to latest" pulse when scrolled up
+  - Problem: PERF-002 fix (near-bottom guard) correctly holds viewport, but `bottomRef` alone gives no signal that a reply landed below the fold — history readers miss new answers until manual scroll.
+  - Solution: sticky `role="status"` pill "new reply ↓" (count) when `!nearBottom` and messages grew; click scrolls to `bottomRef`.
+  - User impact: Medium. Priority: Medium.
+  - Validation: scrolled up + send → pill appears, click lands at bottom; at bottom → no pill.
+  - Status: Identified.

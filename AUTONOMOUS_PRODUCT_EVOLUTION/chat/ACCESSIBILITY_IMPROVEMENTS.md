@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard tab-order audit; search announces count; CSS confirms targets.
   - Status: Identified.
+
+- [ ] A11Y-034: Density toggle label/`aria-pressed` mismatch
+  - Problem: density toggle flips text `compact ↔ full` while `aria-pressed={density==='compact'}` tracks state. In compact, SR hears "full, pressed" (action + state clash); sighted sees action "show full."
+  - Solution: stable visual/SR label "compact view," `aria-pressed` = state, `aria-label="toggle compact cards"`; keep `title` tooltip.
+  - User impact: Low. Priority: Low.
+  - Validation: SR announces pressed/released matching visual state; label no longer flips.
+  - Status: Identified.
+
+- [ ] A11Y-035: "Thinking…" pending state silent
+  - Problem: typing bubble is plain `<p class="typing">` outside scoped `aria-live` on `lastId`. A11Y-001/029 cover arrival only, so SR gets no pending signal during long Nano waits.
+  - Solution: `role="status"` `aria-live="polite"` on typing container ("thinking, reply coming"), removed on completion; no double-announce with atomic last row.
+  - User impact: Medium. Priority: Medium.
+  - Validation: SR announces pending then arrival once.
+  - Status: Identified.

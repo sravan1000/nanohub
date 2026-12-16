@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: High.
   - Validation: Review textarea announces "Transcript" in AT; placeholder remains as hint only.
   - Status: Verified. Added label htmlFor + id review-transcript + aria-label Transcript; bun test 101/101 + typecheck + build green; grep confirms label/id wiring.
+
+- [ ] A11Y-034: Summarize/Extract completion never announced
+  - Problem: `makeSummary` and `extractKeyPoints` never call `setAnnounce`. The `sr-only role=status` region announces only Stop/Save (A11Y-001) and Translate. A screen-reader user pressing Summarize gets a spinner text swap but no "summary ready — N words" announcement.
+  - Solution: `setAnnounce('summary ready — ' + countWords(summary) + ' words')` on success and a plain-words fallback note when `fallback` is true (reusing the existing `fallbackReasonText` copy).
+  - User impact: Medium. Priority: Medium.
+  - Validation: With AT, Summarize completion announces once; fallback path announces the degraded note; `role=status` region content asserted in probe.
+  - Status: Identified.
+
+- [ ] A11Y-035: Live summary preview is invisible to screen readers
+  - Problem: The `live preview` block updates every 8s while the textarea is `aria-live="off"` (A11Y-001's correct choice), so SR users can never access its content — and Stop only announces the word count, not the preview. This is the mirror image of A11Y-030 (timer spam) with no tracked resolution.
+  - Solution: At Stop, if `liveSummary` is non-empty, append a short SR-only announcement (`live preview — 40 words`) and give the preview container a stable label (`aria-label="live summary preview"`) so users can navigate to it on demand.
+  - User impact: Medium. Priority: Medium.
+  - Validation: While listening, status region stays quiet; Stop announces preview length once; preview reachable as a labeled region.
+  - Status: Identified.

@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: Type a draft, clear all, reload hook state; assert `loadDraft()==''` and textarea empty.
   - Status: Identified.
+
+- [ ] PROD-034: Detail title edit is silently discarded on save
+  - Problem: `NoteBook.tsx` syncs `draftTitle` from `selected.title` and renders a `title (editable)` input, but `saveEdit` calls `j.updateNote(id, draft, resummarize)` and `useJournal.updateNote` patches only `content` (+ `summary`) — `draftTitle` never reaches `JournalService.updateEntry`, so any title change reverts with no error.
+  - Solution: pass title through `updateNote` → patch (`deriveAutoTitle` only when the trimmed title is empty), or relabel the field honestly.
+  - User impact: High. Priority: High.
+  - Validation: edit title in detail → Save → reload → new title persists; empty title re-derives.
+  - Status: Identified.
+
+- [ ] PROD-035: Bare-domain pastes (`example.com/page`, no scheme/`www.`) are never kept as links
+  - Problem: `JournalEntry.allUrlsInText` (`URL_RE = https?://…|www.…`) misses bare domains, so the add-box shows no `link kept` chip, `links[]` stays empty, and links-vs-notes filtering/search/ask degrade for exactly the paste style users type.
+  - Solution: extend detection (or as a scoped slice, a "keep as link" affordance) with one normalization path in `JournalEntry.ts` shared by `allUrlsInText`/`deriveAutoTitle`.
+  - User impact: Medium. Priority: Medium.
+  - Validation: paste `example.com/page hello` → chip `example.com`, saved entry has it in `links[]`; existing `www.`/`https?://` pins unchanged.
+  - Status: Identified.

@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: no `chrome://flags`, `Session not found`, or `Save failed` reaches the composer; chat fallback cites notes or says no match.
   - Status: Identified.
+
+- [ ] ENG-034: `retryQueued` replays stale input into the wrong session
+  - Problem: `useChat` retry path does `setInput(item.text)` then `await send()` — `send` closes over stale `input`, so first replay sends prior input (often `''` → early return) yet still removes the entry. `item.sessionId` captured is never read; replay lands in current `activeId`, not origin.
+  - Solution: extract `sendText(text, targetId?)` core used by `send` + `retryQueued`; pass explicit text + original `sessionId`, remove only on success.
+  - User impact: High. Priority: High.
+  - Validation: queue offline in A, switch to B, `send queued` → text lands in A, B unchanged; still-offline → entry stays.
+  - Status: Identified.
+
+- [ ] ENG-035: `usedNotebook` via `startsWith('Based on')` sniff
+  - Problem: `ChatService` derives grounding truth from answer phrasing. Any `NanoAdapter.keywordSearch` rephrase/case/punctuation drift flips the PROD-031 banner even when a note was hit (or vice versa).
+  - Solution: `INanoService.askMemory` returns `{answer, usedNotebook}` through ports; `fallbackAnswer` passes through, string kept only as legacy-stub fallback.
+  - User impact: Medium. Priority: Medium.
+  - Validation: stub answer without prefix but matched note → `true`; stub with prefix but no match → `false`.
+  - Status: Identified.

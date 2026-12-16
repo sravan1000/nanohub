@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: High. Priority: High.
   - Validation: Clear or Translate, then Undo restores the prior transcript exactly.
   - Status: Blocked — implemented + unit-verified (bun test 83/83, typecheck + build green; grep confirms undoSnap snapshot on both clear and translate, Undo button + ⌘Z handler), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits 0 with no file (file:// and about:blank), and vite preview fails EADDRINUSE on every port. Needs a browser re-verify (type transcript, Clear, Undo restores; Translate, Undo restores) before flipping to Verified.
+
+- [ ] FEAT-034: Extracted key points are dropped by Save
+  - Problem: `extractKeyPoints` renders into `keyPoints` state, but `saveAsNotebook` persists only `{title, content, summary}` and `savedSnap` never shows key points. The Extract→Save flow — the printed purpose of the button — silently discards the extraction unless the user manually retypes it into the summary editor. FEAT-003 verified only the extraction UI, not the save path.
+  - Solution: When `keyPoints` is non-empty at save time, append it to the saved `summary` (e.g. `\n\nKey points — decisions & actions\n…`) so it lands in the notebook entry and the saved snapshot.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Extract key points, Save, notebook entry's summary contains the bullets; empty key points saves exactly as before.
+  - Status: Identified.
+
+- [ ] FEAT-035: Translate target is hardcoded to English
+  - Problem: `translate` always resolves `'Translate to English: …'`. The language select (`lang`) only feeds `createRecognizer(lang)` for recognition. A Hindi speaker who dictated in Hindi can translate to English but never to, say, Hindi-to-French; FEAT-004 (recognition lang) and FEAT-009 (translate exists) leave the target dimension empty.
+  - Solution: Derive the translate target from the existing `lang` selection (map `en-IN`→English (India) style display names, default English) and prefix accordingly; no new UI control.
+  - User impact: Medium. Priority: Low.
+  - Validation: Dictate Hindi with `hi-IN` selected, Translate → transcript re-renders in Hindi-targeted wording; switching select changes the prefix on next Translate.
+  - Status: Identified.

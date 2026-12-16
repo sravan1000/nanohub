@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: removing `__chatSetInput` definition fails a test; constant drift fails a test.
   - Status: Identified.
+
+- [ ] TEST-034: Stop-generation late-result race unpinned
+  - Problem: `generationRef` token + stop button shipped under FEAT-032 with no test. TEST-029 pins regenerate, TEST-031 pins first-send — stop can regress to late-append silently.
+  - Solution: tests with hanging `nano.prompt`: start send, `stopGeneration` mid-flight, resolve → no append, `loading=false`, error `stopped…`; subsequent send works.
+  - User impact: Low. Priority: High.
+  - Validation: `bun test` race cases fail if token guard removed.
+  - Status: Identified.
+
+- [ ] TEST-035: `retryQueued` body + session targeting unpinned
+  - Problem: queue storage round-trip/clear pinned (TEST-030) and hook contracts outlined (TEST-031), but replay correctness (`item.text` body, original `sessionId` vs `activeId`, remove-only-on-success) has no pin.
+  - Solution: tests: entry encodes origin `sessionId`; replay sends exact text to origin (not active); still-offline keeps entry.
+  - User impact: Low. Priority: Medium.
+  - Validation: queued in A, switch to B, retry → A grows, B unchanged; still-offline → entry remains.
+  - Status: Identified.

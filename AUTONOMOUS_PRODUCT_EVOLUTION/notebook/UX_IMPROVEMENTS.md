@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Low.
   - Validation: Filter query appearing 3× in one note; assert 3 `<mark>` nodes in that row.
   - Status: Verified. highlight now splits loop for every occurrence (3× → 3 marks); findSnippet chooses max-hit field (note/summary/title/link) and labels it. bun test 105/105 + typecheck + build green.
+
+- [ ] UX-034: Post-save focus never returns to the add box
+  - Problem: `useJournal.handleSave` ends with `textareaRef.current?.focus()`, but `NoteBook.tsx` binds the unified textarea to its own local `noteRef` and never binds `j.textareaRef`, so the ref is always `null` and keyboard users land on `body`/button after every save.
+  - Solution: bind the add textarea to `j.textareaRef` (or focus `noteRef` when `savedFlash` appears), keeping one owner.
+  - User impact: Medium. Priority: Medium.
+  - Validation: keyboard-only save → `document.activeElement` is the add textarea; `grep` shows a single bound ref.
+  - Status: Identified.
+
+- [ ] UX-035: Ask with an empty notebook fails silently
+  - Problem: `useJournal.handleAsk` returns early when `entries.length === 0` with no surface, while the home Search button is enabled whenever the question is non-empty — first-run users get zero feedback.
+  - Solution: explicit empty state ("save something first — nothing to search yet") instead of silence.
+  - User impact: Medium. Priority: Medium.
+  - Validation: fresh notebook → type + Search → empty-state message renders; with entries, normal answer flow unchanged.
+  - Status: Identified.

@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: `allUrlsInText('WWW.EXAMPLE.COM and https://a.com,')` returns `['https://WWW.EXAMPLE.COM'→hostname 'example.com'…]` pinned in `JournalHelpers.test.ts`.
   - Status: Identified.
+
+- [ ] ENG-034: `lastSummarizedRef` is read but never written — stale-summary protection is dead (ENG-003 regressed/never landed)
+  - Problem: `NoteBook.tsx` declares `lastSummarizedRef = useRef('')` and guards `onNoteChange` with it, but nothing ever assigns `.current`, so the guard (`text === lastSummarizedRef.current`) can never be true and every keystroke after a summarize clears the summary.
+  - Solution: sync the ref in an effect on `j.summary`/`j.content` (or move summarize ownership into the hook that owns the ref).
+  - User impact: Medium. Priority: High.
+  - Validation: summarize → type one char + backspace → summary survives; type divergent text → clears. Code pin: `grep` shows a write to `lastSummarizedRef.current`.
+  - Status: Identified.
+
+- [ ] ENG-035: `setArchived` applies storage-failed writes optimistically (unlike `toggleStar`)
+  - Problem: `useJournal.setArchived` calls `setEntries(res.entries)` unconditionally, so a failed `JournalService.setArchivedMany` persists nothing while in-memory state diverges until reload; `toggleStar` correctly returns without mutating. Same flaw in `handleClearAll` (return value ignored).
+  - Solution: set entries only on `ok`, surfacing failure via `saveError`.
+  - User impact: Low. Priority: High.
+  - Validation: force `saveEntries` failure → entries list unchanged + `.alert.error` visible.
+  - Status: Identified.

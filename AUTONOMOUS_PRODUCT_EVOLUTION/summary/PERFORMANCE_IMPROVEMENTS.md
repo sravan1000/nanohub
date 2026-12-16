@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: Upload a 100k file; transcript is capped or explicitly chunked, draft stays writable.
   - Status: Identified.
+
+- [ ] PERF-034: 8s live-summary interval has no in-flight guard (overlapping Nano calls)
+  - Problem: The effect runs `setInterval(async () => { …resolve… })`. If a summarize call exceeds 8s (slow device, model still downloading), ticks stack and multiple chunk loops run concurrently against fresh Nano sessions, multiplying session create/destroy churn (the N+1 pattern PERF-031 tracks, in parallel rather than sequential).
+  - Solution: Add a `inFlight` ref: skip a tick while a resolve is pending (or switch to a `setTimeout` self-chain). One line of state, no behavior change otherwise.
+  - User impact: Low. Priority: Medium.
+  - Validation: Stubbed Nano with 12s latency → session-create count stays ≤1 per 8s window; preview still ticks within ~8s on fast hardware.
+  - Status: Identified.
+
+- [ ] PERF-035: `visibilitychange` permanently kills the live-summary interval
+  - Problem: `onVis` calls `clearInterval(t!)` but never restarts it, and the effect only re-runs when `[listening, enoughWords]` changes. PERF-006 "pauses when hidden" is implemented as kill-forever: tab away once during a listen and the live preview silently stops until a state toggle.
+  - Solution: Replace the permanent clear with a pause/resume guard (check `document.hidden` at tick start and return early), removing the `visibilitychange` listener entirely.
+  - User impact: Medium. Priority: Medium.
+  - Validation: Listen, hide tab for 10s, show → interval ticks within 8s without any state change; no duplicate intervals.
+  - Status: Identified.

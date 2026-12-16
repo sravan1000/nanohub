@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: With mixed notebook, toggle shows only link-bearing notes and count matches `linkCount`.
   - Status: Identified.
+
+- [ ] FEAT-034: Saved list has no sort control (storage order only)
+  - Problem: `NoteBook.tsx` exposes `starredOnly`/`showHidden`/text search but no newest/oldest/title sort — `visible` follows repo order, so finding a recent note in a 200-note list is manual.
+  - Solution: a sort chip (newest/oldest/title) beside the search, sorted in the `visible` memo (dates already exist for ordering).
+  - User impact: Medium. Priority: Medium.
+  - Validation: toggle sort → list order changes and persists while filtering; counts unchanged.
+  - Status: Identified.
+
+- [ ] FEAT-035: Export always dumps the whole notebook, ignoring the current search/filter
+  - Problem: Export/MD call `j.handleExport(format)` which serializes `entries`, so a user who just filtered to 3 matches cannot take out just those.
+  - Solution: `handleExport(format, { scope: 'matches' })` overload through `JournalService` + an "export matches" affordance on the toolbar. (Distinct from FEAT-030's starred-only scope; this is the active filter/search scope.)
+  - User impact: Medium. Priority: Medium.
+  - Validation: filter to 3 of 5 → export matches → file contains exactly 3 entries and round-trips via `handleImport`.
+  - Status: Identified.

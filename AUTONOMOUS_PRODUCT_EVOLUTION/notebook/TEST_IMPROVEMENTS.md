@@ -232,3 +232,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Low.
   - Validation: Entry titled `# Evil\ntitle` produces a single-line `##` heading; JSON export parses back to identical entries.
   - Status: Identified.
+
+- [ ] TEST-034: `filterEntries` mood/date semantics are unpinned and pollute search
+  - Problem: `JournalService.filterEntries` appends `e.mood` to every haystack, but notebook entries are always `neutral`, so searching `neutral` matches every row; `date`/`createdAt` are unsearchable, and the existing `JournalService.test.ts` filter block covers only title/content/summary/links.
+  - Solution: table-driven pins for mood exclusion (or explicit semantics) + date search.
+  - User impact: Low. Priority: Medium.
+  - Validation: `filterEntries(all, 'neutral')` pinned; date query returns the expected row.
+  - Status: Identified.
+
+- [ ] TEST-035: Duplicate-save guard has no canonicalization pin (trailing-slash/variant slip)
+  - Problem: `useJournal.handleSave` compares sorted `links.join('|').toLowerCase()` exactly, so `https://a.com` vs `https://a.com/` (or `www.` variants) bypass the PROD-003 guard and create silent duplicates.
+  - Solution: add `handleSave`-level (or service-extracted) tests pinning the variant behavior so a canonicalization fix can't regress silently.
+  - User impact: Low. Priority: Medium.
+  - Validation: save `https://a.com`, re-save `https://a.com/` → behavior pinned (warn vs second row, per chosen semantics).
+  - Status: Identified.
