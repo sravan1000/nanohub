@@ -217,7 +217,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Keep an `armed` state in component state with an `aria-live` polite "tap again to clear" message and a proper cancel path.
   - User impact: Medium. Priority: Medium.
   - Validation: Keyboard-only: focus Clear, Enter (arms, announcement appears), Enter (clears), Esc/blur cancels — no `textContent` mutation in code.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; Clear arm is `clearArmed` React state with `aria-pressed`, `role="status" aria-live="polite"` announcement, Escape/3s cancel, zero `textContent` mutation), but the DOM probe asserting focus/announcement in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard-only: Enter arms + announces, Enter clears, Esc cancels) before flipping to Verified.
 
 - [ ] UX-032: Copy-summary gives no confirmation the copy worked
   - Problem: `NoteBook.tsx` detail "copy summary" calls `navigator.clipboard.writeText(...).catch(()=>{})` and shows nothing on success or failure (denied permission, non-secure context).

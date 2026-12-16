@@ -278,6 +278,8 @@ export default function NoteBook({ onBack }: Props) {
   const prevCount = useRef(j.entries.length)
   const saveArmedRef = useRef(false)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
+  // UX-031 — Clear arm lives in React state (was direct DOM mutation).
+  const [clearArmed, setClearArmed] = useState(false)
   // PERF-031 — debounced snapshot for the word count so the link-stripping
   // regex does not run per keystroke.
   const [countText, setCountText] = useState(j.content)
@@ -623,16 +625,20 @@ export default function NoteBook({ onBack }: Props) {
               <button className="g-btn g-btn-dark" onClick={() => { saveArmedRef.current = true; void j.handleSave() }} disabled={!canSave}>
                 Save <kbd>⌘S</kbd>
               </button>
-              <button className="g-btn g-btn-text" data-clear-btn onClick={() => void (async () => {
-                const btn = document.querySelector('[data-clear-btn]') as HTMLButtonElement | null
-                if (!btn?.hasAttribute('data-clear-armed')) {
-                  btn?.setAttribute('data-clear-armed', '1')
-                  if (btn) btn.textContent = 'Tap again to clear'
-                  window.setTimeout(() => { btn?.removeAttribute('data-clear-armed'); if (btn) btn.textContent = 'Clear' }, 3000)
+              {/* UX-031 — armed state lives in React (no DOM mutation); Escape
+                  or a 3s timeout cancels; the message is announced politely. */}
+              <button className="g-btn g-btn-text" aria-pressed={clearArmed} onClick={() => {
+                if (!clearArmed) {
+                  setClearArmed(true)
+                  window.setTimeout(() => setClearArmed(false), 3000)
                   return
                 }
+                setClearArmed(false)
                 j.setTitle(''); j.setContent(''); j.setLinks([]); j.setSummary('')
-              })()}>Clear</button>
+              }}
+                onKeyDown={(e) => { if (e.key === 'Escape' && clearArmed) setClearArmed(false) }}
+              >{clearArmed ? 'Tap again to clear' : 'Clear'}</button>
+              {clearArmed && <span className="tiny" role="status" aria-live="polite">tap again to clear — Escape cancels</span>}
             </div>
           </div>
         </div>
