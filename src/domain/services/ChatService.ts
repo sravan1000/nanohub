@@ -44,6 +44,18 @@ export class ChatService {
   renameSession(id: string, title: string) { return this.repo.renameSession(id, title) }
   deleteSession(id: string) { return this.repo.deleteSession(id) }
   clearAll() { return this.repo.clearAll() }
+  // ENG-031 — single-session clear through the service so hooks never
+  // reach past it into the repository.
+  clearSession(id: string): { session: ChatSession; storage: ChatStorageResult } {
+    const sessions = this.loadSessions()
+    const idx = sessions.findIndex((s) => s.id === id)
+    if (idx === -1) throw new Error('Session not found')
+    const target = sessions[idx]!
+    const cleared: ChatSession = { ...target, messages: [], updatedAt: new Date().toISOString(), title: 'New chat' }
+    const next = sessions.map((s) => (s.id === id ? cleared : s))
+    const r = this.repo.saveSessions(next)
+    return { session: cleared, storage: r }
+  }
 
   // FEAT-029 — finish the pinned model: toggle one message's key-points
   // pin in a single saveSessions() write so it survives reload.
@@ -189,6 +201,7 @@ export class ChatService {
   async regenerateLast(
     sessionId: string,
     notebook: JournalEntry[],
+    opts?: { ignoreNotebook?: boolean },
   ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; storage: ChatStorageResult; quotaError?: string }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)
@@ -205,7 +218,7 @@ export class ChatService {
       throw new Error('Nothing to regenerate')
     }
     const history = session.messages.slice(0, userIdx + 1)
-    const promptContext = this.buildContext(history, notebook)
+    const promptContext = this.buildContext(history, notebook, opts)
     let assistantText = ''
     let fallback = false
     let usedNotebook = false
@@ -213,7 +226,7 @@ export class ChatService {
       assistantText = await this.nano.prompt(promptContext)
     } catch {
       const question = (history[history.length - 1]?.content ?? '').trim() || 'hello'
-      const fb = await this.fallbackAnswer(question, notebook)
+      const fb = await this.fallbackAnswer(question, notebook, opts)
       assistantText = fb.text
       usedNotebook = fb.usedNotebook
       fallback = true
@@ -244,6 +257,12 @@ export class ChatService {
   /** Expose load diagnostic for UI (corrupt backup recovery). */
   getLoadMeta() {
     return this.repo.getLoadMeta?.() ?? { corrupt: false, recovered: false, hadBackup: false }
+  }
+
+  // ENG-031 — retry path also goes through the service so hooks never
+  // touch the repo directly (keeps the port purity grep clean).
+  saveSessions(sessions: ChatSession[]): ChatStorageResult {
+    return this.repo.saveSessions(sessions)
   }
 
   private buildContext(history: ChatMessage[], notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): string {

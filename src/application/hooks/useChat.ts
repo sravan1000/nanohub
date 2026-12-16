@@ -274,7 +274,7 @@ export function useChat() {
     try {
       const { chatService, journalRepo } = getContainer()
       const notebook = journalRepo.loadEntries()
-      const result = await chatService.editLastUserAndResend(activeId, newText, notebook, { ignoreNotebook: !withNotebook } as any)
+      const result = await chatService.editLastUserAndResend(activeId, newText, notebook, { ignoreNotebook: !withNotebook })
       setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
       if (result.quotaError) setStorageError(result.quotaError)
       setFallbackNote(result.fallback)
@@ -291,18 +291,7 @@ export function useChat() {
         }
       }
     } catch (e: unknown) {
-      try {
-        const { chatService: cs2, journalRepo: jr2 } = getContainer()
-        const nb2 = jr2.loadEntries()
-        const r = await (cs2 as any).editLastUserAndResend(activeId, newText, nb2)
-        setSessions((prev) => prev.map((s) => (s.id === r.session.id ? r.session : s)))
-        if (r.quotaError) setStorageError(r.quotaError)
-        setFallbackNote(r.fallback)
-        setFallbackUsedNotebook(r.usedNotebook ?? false)
-        if (r.fallback && !(r.usedNotebook ?? false)) setFallbackReasonText(fallbackNoMatchReason())
-      } catch (e2: unknown) {
-        setError(e2 instanceof Error ? e2.message : String(e2))
-      }
+      setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
   }, [activeId, loading, withNotebook])
 
@@ -316,7 +305,7 @@ export function useChat() {
     try {
       const { chatService, journalRepo } = getContainer()
       const notebook = journalRepo.loadEntries()
-      const result = await chatService.regenerateLast(activeId, notebook)
+      const result = await chatService.regenerateLast(activeId, notebook, { ignoreNotebook: !withNotebook })
       setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
       if (result.quotaError) setStorageError(result.quotaError)
       setFallbackNote(result.fallback)
@@ -338,41 +327,41 @@ export function useChat() {
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e))
     } finally { setLoading(false) }
-  }, [activeId, loading, sessions])
+  }, [activeId, loading, sessions, withNotebook])
 
   // A11Y-031 — confirmation lives in presentation (inline dialog with
   // Escape + focus return), never a blocking native here.
+  // ENG-031 — layering: clear goes through ChatService.clearSession, not chatRepo.
   const clearActive = useCallback(() => {
     if (!activeId) return
-    const { chatRepo } = getContainer()
-    const sessionsNow = chatRepo.loadSessions()
-    const target = sessionsNow.find((s) => s.id === activeId)
-    if (!target) return
-    const cleared = { ...target, messages: [], updatedAt: new Date().toISOString(), title: 'New chat' }
-    const next = sessionsNow.map((s) => (s.id === activeId ? cleared : s))
-    const r = chatRepo.saveSessions(next)
-    if (!r.ok) {
-      if (r.kind === 'quota') {
-        setStorageError(r.error || 'Storage quota exceeded — clear is kept in memory, tap Retry when storage is free')
-      } else {
-        setError(r.error || 'Could not clear chat')
+    const { chatService } = getContainer()
+    try {
+      const { session: cleared, storage } = chatService.clearSession(activeId)
+      // Service already persisted the cleared single session (one saveSessions).
+      // Surface it in memory; quota keeps the cleared view with retry.
+      setSessions((prev) => prev.map((s) => (s.id === activeId ? cleared : s)))
+      if (!storage.ok) {
+        if (storage.kind === 'quota') {
+          setStorageError(storage.error || 'Storage quota exceeded — clear is kept in memory, tap Retry when storage is free')
+        } else {
+          setError(storage.error || 'Could not clear chat')
+        }
+        return
       }
-      // Still surface the cleared state in memory so the user sees the effect.
-      setSessions(next)
-      return
+      setInput('')
+      setError('')
+      setStorageError('')
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
     }
-    setSessions(next)
-    setInput('')
-    setError('')
-    setStorageError('')
   }, [activeId])
 
   // ENG-032 — retry a quota-failed save with the in-memory sessions.
   const retrySave = useCallback(() => {
     if (!storageError) return
     try {
-      const { chatRepo } = getContainer()
-      const r = chatRepo.saveSessions(sessions)
+      const { chatService } = getContainer()
+      const r = chatService.saveSessions(sessions)
       if (!r.ok) {
         if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — still full, free space and retry')
         else setError(r.error || 'Could not save chats')

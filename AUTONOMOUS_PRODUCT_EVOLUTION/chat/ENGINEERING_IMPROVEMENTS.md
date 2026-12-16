@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: switching mid-send doesn’t yank; stale `activeId` heals once; memo deps minimal.
   - Status: Verified. Added stale-activeId heal effect, made active a pure activeId derivation, gated post-await composer/fallback UI on still-on-thread token, dropped dead activeId dep from sortedSessions; bun test 98/98 + typecheck + build green; grep confirms heal/pure-active/minimal deps.
 
-- [ ] ENG-031: Restore layering — clear/edit/regenerate must go through `ChatService` with one toggle contract
+- [x] ENG-031: Restore layering — clear/edit/regenerate must go through `ChatService` with one toggle contract
   - Problem: `useChat.clearActive:172-177` reaches past the service into `chatRepo` and hand-builds the cleared session; `ChatService.clearAll` exists but no `clearSession`; `editLastUser:117-139` has an `as any` opts try + retry-without-opts ("fallback to older signature") double path; `regenerate:150` drops `withNotebook` (server signature lacks `opts` at `ChatService:93` and always injects notebook), unlike `send`.
   - Solution: add `ChatService.clearSession(id)`, thread `ignoreNotebook` through `regenerateLast`/`editLastUserAndResend` consistently, delete the retry branch, and keep hooks on services only.
   - User impact: Low. Priority: High.
   - Validation: `grep chatRepo\\.saveSessions` empty in hooks; `regenerate` honors toggle off (no NOTEBOOK in prompt); no `as any` on edit path.
-  - Status: Identified.
+  - Status: Verified. Added ChatService.clearSession + saveSessions funnel; regenerateLast/edit now thread ignoreNotebook; deleted retry branch & as any; hooks pure via service. bun test 105/105 + typecheck + build green; probe confirms toggle skips notebook.
 
 - [x] ENG-032: Harden chat persistence — corrupt JSON, quota, and double parses
   - Problem: `LocalStorageChatRepository.safeParse→[]` (`6-9`) silently wipes all chats on one bad byte; `saveSessions` stringifies every session per message; `createSession:57-60` loads+saves while `useChat` then `loadSessions` again (3 parses per new chat); `sendInSession:54-55` throws after generation when quota fails, losing the reply.

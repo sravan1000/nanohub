@@ -939,3 +939,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: notebook PROD-032 — fix(notebook): PROD-032 relevance-ranked askMemory context + scope disclosure. Replaced slice(-10) with scored top-N; added CONTEXT SCOPE and muted note. Verified: bun test 105/105 + typecheck + build, probe with 15 notes confirms older citation both paths.
 
 - 2026-12-16: notebook UX-033 — fix(notebook): UX-033 highlight every occurrence + most-hit-field snippet. highlight splits for all hits; findSnippet picks max-hit field and labels it. Verified: bun test 105/105 + typecheck + build green.
+
+- 2026-12-16: chat ENG-031 — fix(chat): ENG-031 restore layering via service. Added clearSession/saveSessions, threaded ignoreNotebook, removed as any retry. Verified: bun test 105/105 + typecheck + build, grep clean, toggle probe.
