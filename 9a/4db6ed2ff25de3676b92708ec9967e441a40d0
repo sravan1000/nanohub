@@ -1,0 +1,21 @@
+src/domain/ports/ISummarySettingsRepository.ts
+  s_64c2c8a2dc382a::t_8f7d9a5fe819a1 1-8
+src/infrastructure/adapters/LocalStorageTabRail.ts
+  s_64c2c8a2dc382a::t_3cf652ccc45522 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a4db6ed2ff25de3676b92708ec9967e441a40d0",
+  "prompts": {},
+  "sessions": {
+    "s_64c2c8a2dc382a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2ad7b114-6b06-4597-899b-9a98379634b9",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
