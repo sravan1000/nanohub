@@ -203,7 +203,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Jump by id (`setSelectedId` + `openNote(dup.id)` into the detail view) instead of fuzzy filter text.
   - User impact: Medium. Priority: Medium.
   - Validation: Save a note, re-save identical content, click "jump to it"; assert detail view opens on the original id.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; `dupWarning` now carries the entry `id` and 'jump to it' opens `openNote(id)` into the detail view — no fuzzy prefix filter remains), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (save, re-save identical, 'jump to it' opens the original id's detail) before flipping to Verified.
 
 - [ ] UX-030: Detail pager wraps silently and strands the reader at list ends
   - Problem: `NoteBook.tsx` detail `← prev` / `next →` compute from `j.entries.map(x=>x.id)` with `(idx±1+len)%len`, so pressing prev on the newest note jumps to the oldest with no cue; order also ignores the current `visible` filter.

@@ -84,7 +84,9 @@ export function useJournal() {
     }
   }, [content, links])
 
-  const [dupWarning, setDupWarning] = useState<{ title: string } | null>(null)
+  // UX-029 — the duplicate carries its id so "jump to it" opens the exact
+  // entry instead of filtering by a 12-char title prefix.
+  const [dupWarning, setDupWarning] = useState<{ id: string; title: string } | null>(null)
 
   const handleSave = useCallback(async () => {
     setDupWarning(null)
@@ -103,7 +105,7 @@ export function useJournal() {
       return eLinks === normLinks && eContent === normContent && (e.summary.trim().toLowerCase() === normSummary || normSummary === '') ? (normLinks !== '' || normContent !== '') : false
     })
     if (dup) {
-      setDupWarning({ title: dup.title })
+      setDupWarning({ id: dup.id, title: dup.title })
       return
     }
     const { journalService } = getContainer()
