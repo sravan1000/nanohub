@@ -324,6 +324,92 @@ describe('ENG-032 — quota keeps reply, never fabricates success', () => {
   })
 })
 
+describe('ChatService.regenerateLast — TEST-029', () => {
+  const seedTwoTurn = async (svc: ChatService) => {
+    const s = svc.createSession('New chat')
+    await svc.sendInSession(s.id, 'hello', [])
+    await svc.sendInSession(s.id, 'follow up', [])
+    return s.id
+  }
+
+  test('success replaces trailing assistant only, keeps user turn', async () => {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo, new StubNano(false) as any)
+    const sid = await seedTwoTurn(svc)
+    const before = svc.getSession(sid)!
+    expect(before.messages.length).toBe(4)
+    const { session, fallback } = await svc.regenerateLast(sid, [])
+    expect(fallback).toBe(false)
+    expect(session.messages.length).toBe(4)
+    // The second user turn is unchanged, the trailing assistant is new
+    expect(session.messages[2]!.content).toBe('follow up')
+    expect(session.messages[2]!.role).toBe('user')
+    expect(session.messages[3]!.role).toBe('assistant')
+    expect(session.messages[3]!.content).toBe('NANO ANSWER')
+    // Persisted
+    expect(svc.getSession(sid)!.messages.length).toBe(4)
+  })
+
+  test('Nothing to regenerate when no reply yet (last is user)', async () => {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo, new StubNano(false) as any)
+    const s = svc.createSession('New chat')
+    // Manually craft a session with a single user message and no assistant after it
+    ;(repo as any).sessions[0] = {
+      id: s.id,
+      title: 'New chat',
+      messages: [{ id: 'u1', role: 'user', content: 'lonely', createdAt: '2026-12-09T00:00:00Z' }],
+      createdAt: '2026-12-09T00:00:00Z',
+      updatedAt: '2026-12-09T00:00:00Z',
+    }
+    await expect(svc.regenerateLast(s.id, [])).rejects.toThrow('Nothing to regenerate')
+  })
+
+  test('Session not found throws', async () => {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo, new StubNano(false) as any)
+    await expect(svc.regenerateLast('nope', [])).rejects.toThrow('Session not found')
+  })
+
+  test('fallback-on-throw returns grounded answer and marks fallback', async () => {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo, new StubNano(true) as any)
+    const sid = await seedTwoTurn(svc)
+    const { session, fallback, usedNotebook } = await svc.regenerateLast(sid, [])
+    expect(fallback).toBe(true)
+    expect(usedNotebook).toBe(false)
+    expect(session.messages[3]!.role).toBe('assistant')
+    expect(session.messages[3]!.content).toContain('No strong match')
+  })
+
+  test('history-window context re-prompts last user without duplicating', async () => {
+    class CaptureRegenNano extends StubNano {
+      lastPrompt = ''
+      constructor() { super(false) }
+      async prompt(p: string) { this.lastPrompt = p; return 'regen ok' }
+    }
+    const repo = new MemoryChatRepo()
+    const nano = new CaptureRegenNano()
+    const svc = new ChatService(repo, nano as any)
+    const sid = await seedTwoTurn(svc)
+    // Regenerate should re-prompt with history up to last user inclusive (3 messages, not 4)
+    const beforeCount = svc.getSession(sid)!.messages.length
+    await svc.regenerateLast(sid, [])
+    const p = nano.lastPrompt
+    // History in prompt should contain exactly 3 turns (2 prior + new user) re-prompted, not 4
+    // The prompt ends with history block; count User:/Assistant: occurrences should be 3 (User hello, Assistant, User follow up)
+    const userCount = (p.match(/User: /g) || []).length
+    const assistantCount = (p.match(/Assistant: /g) || []).length
+    expect(userCount).toBe(2)
+    expect(assistantCount).toBe(1)
+    expect(p).toContain('follow up')
+    // Ensure we didn't duplicate the last assistant reply as input
+    expect(p).not.toContain('NANO ANSWER')
+    // Session still 4 messages after regenerate
+    expect(svc.getSession(sid)!.messages.length).toBe(beforeCount)
+  })
+})
+
 describe('ChatService.togglePinned — FEAT-029', () => {
   test('toggle flips pinned and persists across load', async () => {
     const repo = new MemoryChatRepo()

@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] TEST-029: Cover `ChatService.regenerateLast` (currently zero tests)
+- [x] TEST-029: Cover `ChatService.regenerateLast` (currently zero tests)
   - Problem: `ChatService.test.ts` pins CRUD/send/windowing/title/ignore/edit but never calls `regenerateLast:93-127` — the exact method PROD-001 shipped can regress silently.
   - Solution: tests for success replaces trailing assistant only, `Nothing to regenerate` when no reply, `Session not found`, fallback-on-throw, and history-window context (last user re-prompted, not duplicated).
   - User impact: Low. Priority: High.
   - Validation: `bun test` shows regenerate cases and fails if prompt is duplicated.
-  - Status: Identified.
+  - Status: Verified. Added 5 regenerateLast pins (success, Nothing, not-found, fallback, windowing). bun test 110/110 + typecheck green.
 
 - [ ] TEST-030: Give `LocalStorageChatRepository` its first test file
   - Problem: No test file covers load/sort/migration/create/rename/delete/clearLegacy/quota; real repo sorts on save (`42`) while `MemoryChatRepo` doesn’t, so ordering bugs are invisible.

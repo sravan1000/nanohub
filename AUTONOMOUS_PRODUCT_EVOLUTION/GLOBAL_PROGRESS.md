@@ -941,3 +941,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: notebook UX-033 — fix(notebook): UX-033 highlight every occurrence + most-hit-field snippet. highlight splits for all hits; findSnippet picks max-hit field and labels it. Verified: bun test 105/105 + typecheck + build green.
 
 - 2026-12-16: chat ENG-031 — fix(chat): ENG-031 restore layering via service. Added clearSession/saveSessions, threaded ignoreNotebook, removed as any retry. Verified: bun test 105/105 + typecheck + build, grep clean, toggle probe.
+
+- 2026-12-16: chat TEST-029 — test(chat): TEST-029 cover ChatService.regenerateLast. Added 5 pins: success, No-regenerate, not-found, fallback, window-no-dupe. Verified: bun test 110/110 + typecheck green.
