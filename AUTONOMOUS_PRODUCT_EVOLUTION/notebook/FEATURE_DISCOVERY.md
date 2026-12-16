@@ -231,7 +231,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Add a "with links" toggle next to "starred" in `NoteBook.tsx` toolbar filtering `visible` by `e.links.length>0`, in the same aria-pressed chip pattern.
   - User impact: Medium. Priority: Medium.
   - Validation: With mixed notebook, toggle shows only link-bearing notes and count matches `linkCount`.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 157/157 + typecheck + build green; 'with links' aria-pressed chip beside 'starred', filtering `visible` by `links.length>0` with the same `linkCount` as the stats tab, plus an empty-state line), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (mixed notebook toggle shows only link-bearing notes, count matches `linkCount`) before flipping to Verified.
 
 - [ ] FEAT-034: Saved list has no sort control (storage order only)
   - Problem: `NoteBook.tsx` exposes `starredOnly`/`showHidden`/text search but no newest/oldest/title sort — `visible` follows repo order, so finding a recent note in a 200-note list is manual.

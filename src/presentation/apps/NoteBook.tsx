@@ -252,6 +252,7 @@ export default function NoteBook({ onBack }: Props) {
   const [tab, setTab] = useState<Tab>('home')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
+  const [withLinks, setWithLinks] = useState(false)
   const [showHidden, setShowHidden] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -376,9 +377,11 @@ export default function NoteBook({ onBack }: Props) {
   // PERF-029 — stabilize the rendered set so snippet/highlight memoization
   // keyed by (entries, filter) survives unrelated parent renders.
   const visible = useMemo(() => {
-    const baseVisible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
+    let baseVisible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
+    // FEAT-033 — "with links" slice matches the stats tab's linkCount.
+    if (withLinks) baseVisible = baseVisible.filter((e) => e.links.length > 0)
     return showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
-  }, [j.filtered, starredOnly, showHidden])
+  }, [j.filtered, starredOnly, showHidden, withLinks])
   const displayNotes = useMemo(() => (showAllNotes ? visible : visible.slice(0, 100)), [visible, showAllNotes])
   // PERF-029 — findSnippet + highlight do full toLowerCase scans per row.
   // Memoize them per (display set, filter) in id-keyed maps and skip all
@@ -701,6 +704,15 @@ export default function NoteBook({ onBack }: Props) {
                   <Star size={13} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />
                   starred ({starredCount})
                 </button>
+                <button
+                  className="g-chip"
+                  style={withLinks ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
+                  onClick={() => setWithLinks((v) => !v)}
+                  aria-pressed={withLinks}
+                >
+                  <Link2 size={13} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />
+                  with links ({linkCount})
+                </button>
                 {hiddenCount > 0 && (
                   <button
                     className="g-chip"
@@ -761,7 +773,7 @@ export default function NoteBook({ onBack }: Props) {
               {displayNotes.length === 0 && (
                 <div className="empty-state">
                   <div className="empty-icon"><Star size={22} aria-hidden="true" /></div>
-                  <p className="empty-title">{starredOnly ? 'no starred notes yet' : 'nothing saved yet'}</p>
+                  <p className="empty-title">{starredOnly ? 'no starred notes yet' : withLinks ? 'no notes with links yet' : 'nothing saved yet'}</p>
                   <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
                   <button className="g-btn g-btn-dark" onClick={() => setTab('add')}>add something</button>
                 </div>
