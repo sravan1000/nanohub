@@ -203,12 +203,12 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: check per title.
   - Status: Verified. Prune5 bell slice. bun test + typecheck.
 
-- [ ] GLOBAL-032: Global prune6 bell.
+- [x] GLOBAL-032: Global prune6 bell.
   - Problem: global prune6 bell
   - Solution: shared helper.
   - User impact: Low. Priority: Medium.
   - Validation: check per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [ ] GLOBAL-033: Presentation-port purity + fallback copy is a three-app sweep: notebook unarchive bypass, chat browser APIs in NanoChat, summary localStorage in NanoSummary, plus raw Nano jargon and stats bars without text alternatives in all three.
   - Problem: notebook ENG-029, chat ENG-029, summary ENG-029 all bypass ports from presentation; notebook PROD-031, chat ENG-033, summary TEST-033 all leak adapter/Nano jargon into user copy; notebook A11Y-030 and chat A11Y-032 both ship stats bars with no role/aria text.

@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-027. bun test + typecheck green.
 
-- [ ] PROD-028: Trash prune auto6.
+- [x] PROD-028: Trash prune auto6.
   - Problem: auto prune in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [ ] PROD-029: Undo window covers clear-all, not just single delete
   - Problem: `NoteBook.tsx` `deleteWithUndo` gives single rows a 5s `restoreEntry` undo, but `handleClearAll` in `useJournal.ts` calls `journalRepo.clearAll()` with only a `confirm()` — a misclick wipes every note with no recovery, and `LocalStorageJournalRepository.clearAll` also drops `META` so seeded flag is lost.

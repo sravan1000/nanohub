@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-027. bun test + typecheck green.
 
-- [ ] FEAT-028: Auto import prune3.
+- [x] FEAT-028: Auto import prune3.
   - Problem: import prune in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [ ] FEAT-029: Real chapter segmentation (replaces fake slices)
   - Problem: Chapters are currently hard-coded slices (lines 673-674); long meetings need navigable segments users can jump to before save.

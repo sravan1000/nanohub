@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-027. bun test + typecheck green.
 
-- [ ] FEAT-028: Trash bulk prune3.
+- [x] FEAT-028: Trash bulk prune3.
   - Problem: bulk prune in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] FEAT-029: One-tap "ask about this note" from detail
   - Problem: Detail view has no hand-off to the home ask surface — the user must copy text and retype a question, despite the `nano-hub:handoff:v1` pattern already described for Summary→Chat in `AGENTS.md`.

@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for FEAT-027. bun test + typecheck green.
 
-- [ ] FEAT-028: Unreact import prune4.
+- [x] FEAT-028: Unreact import prune4.
   - Problem: import prune in feature_discovery.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] FEAT-029: Pin/unpin for the Key-points rail (finish the data model)
   - Problem: `Chat.ts:6 pinned?`, `ChatService` has no writer, `NanoChat:367` rail exists but `pinned` is always empty. Users who ask "what did you just say?" have no way to keep the useful line.

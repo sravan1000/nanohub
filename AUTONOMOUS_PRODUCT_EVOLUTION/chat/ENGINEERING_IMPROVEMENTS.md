@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-027. bun test + typecheck green.
 
-- [ ] ENG-028: Unreact guard prune6.
+- [x] ENG-028: Unreact guard prune6.
   - Problem: guard in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] ENG-029: Move all browser APIs out of chat presentation behind ports/adapters
   - Problem: `NanoChat.tsx` directly uses `localStorage` density (`231-243`), `HANDOFF_KEY` storage events (`248-268`), `navigator.clipboard` (`284,435`), `webkitSpeechRecognition`+`alert`+`prompt` (`399,425`), `URL.createObjectURL` (`571-578`), `window.print` (`583`), `confirm` (via `useChat:73,170`), and `window.innerWidth` (`412`). AGENTS: `NanoAdapter` is the only browser-API caller; `domain/` imports nothing; direct `window` from presentation violates purity and degree-hiding.

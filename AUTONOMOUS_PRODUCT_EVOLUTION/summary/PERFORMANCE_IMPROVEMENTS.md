@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PERF-027. bun test + typecheck green.
 
-- [ ] PERF-028: Memo auto prune5.
+- [x] PERF-028: Memo auto prune5.
   - Problem: heavy in performance_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] PERF-029: Live-summary interval recreated on every transcript change — never fires while speaking
   - Problem: Lines 465-477 depend on `[listening, words, transcript]`, so each interim result tears down and recreates the 8s `setInterval`; continuous speech keeps pushing it out and `liveSummary` stays blank until the user pauses.

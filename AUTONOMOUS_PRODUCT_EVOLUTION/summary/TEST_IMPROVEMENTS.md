@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for TEST-027. bun test + typecheck green.
 
-- [ ] TEST-028: Pin auto prune6.
+- [x] TEST-028: Pin auto prune6.
   - Problem: not pinned in test_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] TEST-029: No chunk-path coverage for `SummaryService.resolve` (>2000 words)
   - Problem: `SummaryService.test.ts` covers only short/success/outage/empty; the >2000-word chunk loop, 12000-char middle-omit cap, and joined-fallback path are untested.

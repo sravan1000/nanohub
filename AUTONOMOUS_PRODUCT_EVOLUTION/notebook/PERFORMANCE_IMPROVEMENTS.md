@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PERF-027. bun test + typecheck green.
 
-- [ ] PERF-028: Memo trash prune9.
+- [x] PERF-028: Memo trash prune9.
   - Problem: heavy in performance_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] PERF-029: `findSnippet` + `highlight` run per-row per-keystroke
   - Problem: `NoteBook.tsx` calls `findSnippet(e, filter)` for every `displayNotes` row on every render (plus 2–3 `highlight()` calls each doing `toLowerCase()` over title/summary/content), while `filtered` itself is memoized — the per-row work is not.

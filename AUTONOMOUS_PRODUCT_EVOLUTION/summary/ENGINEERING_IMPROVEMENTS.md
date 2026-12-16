@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-027. bun test + typecheck green.
 
-- [ ] ENG-028: Auto persist prune2.
+- [x] ENG-028: Auto persist prune2.
   - Problem: persist prune in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] ENG-029: Presentation bypasses ports for localStorage (lang/handoff/share)
   - Problem: `NanoSummary.tsx` lines 156-157 (`nano-hub:summary:lang`), 425-430 (`nano-hub:handoff:v1`), 683 (`nano-hub:summary:share`) call `localStorage` directly; `AppTabs.tsx` lines 25-36 persists tab rail directly — violates AGENTS §3 adapter-only rule.

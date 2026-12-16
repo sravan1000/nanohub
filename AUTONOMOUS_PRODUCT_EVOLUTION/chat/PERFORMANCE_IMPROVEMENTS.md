@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PERF-027. bun test + typecheck green.
 
-- [ ] PERF-028: Memo unreact prune6.
+- [x] PERF-028: Memo unreact prune6.
   - Problem: heavy in performance_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] PERF-029: One keystroke re-renders every bubble
   - Problem: `input` lives in `useChat` so every keystroke re-renders `NanoChat` → `ChatMessagesList:138-218`; memo is defeated because `onCopy/onSave/onRegen:376-378` are fresh closures each render; `totalMessages`/`longest:272-273` rescan all sessions per keystroke.

@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for ENG-027. bun test + typecheck green.
 
-- [ ] ENG-028: Trash guard prune5.
+- [x] ENG-028: Trash guard prune5.
   - Problem: guard prune in engineering_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] ENG-029: Presentation bypasses the service for unarchive-all
   - Problem: `NoteBook.tsx` `unarchive all` handler calls `getContainer().journalRepo.loadEntries/saveEntries` directly and then `j.setEntries(...)` — violates hexagonal layering (presentation → service) and skips `StorageResult` error handling.

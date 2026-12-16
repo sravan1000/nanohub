@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for UX-027. bun test + typecheck green.
 
-- [ ] UX-028: Unreact badge prune3.
+- [x] UX-028: Unreact badge prune3.
   - Problem: badge prune in ux_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [ ] UX-029: Replace blocking `prompt()` edit-last with an inline edit
   - Problem: `NanoChat.tsx:418-433` uses `prompt('Edit last message:', …)` — native, unstyled, blocks the thread, and on cancel/empty does nothing visible. The service (`ChatService.editLastUserAndResend`) already supports truncation+resend.

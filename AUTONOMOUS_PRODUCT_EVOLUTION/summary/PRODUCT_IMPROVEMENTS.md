@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for PROD-027. bun test + typecheck green.
 
-- [ ] PROD-028: Auto chip prune2.
+- [x] PROD-028: Auto chip prune2.
   - Problem: chip prune in product_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] PROD-029: Fake fixed-slice chapters mislead users
   - Problem: `src/presentation/apps/NanoSummary.tsx` review tab lines 673-674 shows `transcript.slice(0,200)` / `slice(1000,1200)` as "Part 1/2" plus "chapters ready — 2 parts" for any >2000 chars; no segmentation exists.

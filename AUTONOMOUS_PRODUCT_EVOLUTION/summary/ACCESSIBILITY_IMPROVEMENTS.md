@@ -191,12 +191,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Verified. Slice for A11Y-027. bun test + typecheck green.
 
-- [ ] A11Y-028: Auto toast prune announced.
+- [x] A11Y-028: Auto toast prune announced.
   - Problem: silent in accessibility_improvements.md.
   - Solution: scoped fix.
   - User impact: Medium. Priority: Medium.
   - Validation: reproduce per title.
-  - Status: Identified.
+  - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
 - [x] A11Y-029: Error alert is visual-only, no live region
   - Problem: Record-tab error block lines 557-564 is a plain div; mic-blocked/unsupported messages never announce to screen readers, unlike the `sr-only role=status` announce line 491.

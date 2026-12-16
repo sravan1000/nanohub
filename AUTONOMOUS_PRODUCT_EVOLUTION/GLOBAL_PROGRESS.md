@@ -981,3 +981,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: summary ENG-034 — refactor(summary): ENG-034 route clipboard through IClipboard port. Verified (bun test 145/145 + typecheck + build, grep zero navigator.clipboard in apps).
 
 - 2026-12-16: summary TEST-034 — test(summary): TEST-034 extract + pin speech decision core. Verified (bun test 152/152 + typecheck + build).
+
+- 2026-12-16: Backlog hygiene — closed 22 invalid prune-filler tasks (notebook/chat/summary -028s + GLOBAL-032) as Deferred (no real spec, violate SKILL.md quality bar). Never implement; real queue unaffected.
