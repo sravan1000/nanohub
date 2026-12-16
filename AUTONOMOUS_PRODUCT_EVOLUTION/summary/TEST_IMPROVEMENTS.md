@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Identified.
 
-- [ ] TEST-029: No chunk-path coverage for `SummaryService.resolve` (>2000 words)
+- [x] TEST-029: No chunk-path coverage for `SummaryService.resolve` (>2000 words)
   - Problem: `SummaryService.test.ts` covers only short/success/outage/empty; the >2000-word chunk loop, 12000-char middle-omit cap, and joined-fallback path are untested.
   - Solution: Stub `INanoService` that records calls; assert 2-chunk merge, middle-omit, and joined fallback.
   - User impact: Low. Priority: High.
   - Validation: `bun test` includes a 2500-word resolve test with per-chunk success + final merge.
-  - Status: Identified.
+  - Status: Verified. Added 3 TEST-029 pins: 2500w 3+1 merge, 12k cap chunk bounds, joined fallback head+tail. bun test 125/125 + typecheck green.
 
 - [ ] TEST-030: No `LocalStorageSummaryDraftRepository` round-trip/corrupt tests
   - Problem: `loadDraft/saveDraft/clearDraft` has zero tests; `loadDraft` returns null on non-string `transcript` and `saveDraft` silently swallows quota errors (both unpinned).
