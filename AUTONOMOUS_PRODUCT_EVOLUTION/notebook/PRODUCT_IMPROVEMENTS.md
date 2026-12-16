@@ -231,7 +231,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Clear `DRAFT` in `clearAll` (via the adapter) and reset `content`/`links` state when entries are cleared.
   - User impact: Medium. Priority: Medium.
   - Validation: Type a draft, clear all, reload hook state; assert `loadDraft()==''` and textarea empty.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 160/160 incl. new PROD-033 adapter pin asserting `loadDraft()==''` after clear + typecheck + build green; adapter `clearAll` now drops DRAFT (META still survives), hook resets `content`/`links` state on clear), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (type a draft, clear all, reload → textarea empty) before flipping to Verified.
 
 - [ ] PROD-034: Detail title edit is silently discarded on save
   - Problem: `NoteBook.tsx` syncs `draftTitle` from `selected.title` and renders a `title (editable)` input, but `saveEdit` calls `j.updateNote(id, draft, resummarize)` and `useJournal.updateNote` patches only `content` (+ `summary`) — `draftTitle` never reaches `JournalService.updateEntry`, so any title change reverts with no error.

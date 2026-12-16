@@ -285,6 +285,9 @@ export function useJournal() {
       return 0
     }
     setEntries([])
+    // PROD-033 — a fresh add box must not rehydrate the pre-clear draft.
+    setContent('')
+    setLinks([])
     setClearedSnapshot(snapshot)
     return snapshot.length
   }, [])

@@ -34,6 +34,16 @@ describe('LocalStorageJournalRepository.clearAll — PROD-029', () => {
     expect(repo.loadMeta()).toEqual({ seeded: '1' })
   })
 
+  test('also drops the autosaved draft so the add box starts empty (PROD-033)', () => {
+    const repo = new LocalStorageJournalRepository()
+    repo.saveEntries([entry('a')])
+    repo.saveDraft('half-written note')
+    expect(repo.loadDraft()).toBe('half-written note')
+    repo.clearAll()
+    expect(repo.loadDraft()).toBe('')
+    expect(repo.loadEntries()).toEqual([])
+  })
+
   test('pre-clear snapshot restores all entries via loadEntries()', () => {
     const repo = new LocalStorageJournalRepository()
     const snapshot = [entry('a'), entry('b'), entry('c')]
