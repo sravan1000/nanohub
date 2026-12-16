@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatSession } from '../../domain/entities/Chat'
 import type { ChatLoadMeta } from '../../domain/ports/IChatRepository'
 import { fallbackNoMatchReason, fallbackReason } from '../../domain/entities/fallbackReason'
+import { GenerationGuard } from './generationGuard'
 import { getContainer } from '../container'
 
 export function useChat() {
@@ -42,7 +43,8 @@ export function useChat() {
   const [recoveredNote, setRecoveredNote] = useState('')
   const bottomRef = useRef<HTMLDivElement | null>(null)
   // FEAT-032 — generation token so Stop can ignore a late Nano result.
-  const generationRef = useRef(0)
+  // TEST-034: the guard is a pure unit so the stop race is pinned in bun test.
+  const guardRef = useRef(new GenerationGuard())
   const [queued, setQueued] = useState(() => { try { return getContainer().chatQueue.loadQueue() } catch { return [] } })
   const [queueNote, setQueueNote] = useState('')
 
@@ -197,7 +199,7 @@ export function useChat() {
 
   const stopGeneration = useCallback(() => {
     // FEAT-032 — invalidate the in-flight send; its late result will be ignored.
-    generationRef.current += 1
+    guardRef.current.stop()
     setLoading(false)
     setError('stopped — you can send again when ready')
   }, [])
@@ -209,7 +211,7 @@ export function useChat() {
     setStorageError('')
     setQueueNote('')
     setLoading(true)
-    const generation = ++generationRef.current
+    const generation = guardRef.current.start()
     try {
       const { chatService, journalRepo, chatQueue, nanoService } = getContainer()
       const notebook = journalRepo.loadEntries()
@@ -228,7 +230,7 @@ export function useChat() {
           return false
         }
       } catch { /* fall through to normal send */ }
-      if (generation !== generationRef.current) return false
+      if (!guardRef.current.isCurrent(generation)) return false
       // First message creates its chat on demand — no blank starters.
       // Funnel through one write: create once, then send uses the same session
       // without extra loadSessions() calls.
@@ -251,7 +253,7 @@ export function useChat() {
       const sendingTo = targetId
       const result = await chatService.sendInSession(targetId, trimmed, notebook, { ignoreNotebook: !withNotebook })
       // FEAT-032 — stopped while awaiting: drop the late result entirely.
-      if (generation !== generationRef.current) return false
+      if (!guardRef.current.isCurrent(generation)) return false
       // Use the returned session directly (single write path) instead of reloading.
       // The session merge always lands (data belongs to that thread), but
       // composer/fallback UI below is gated on still being on sendingTo —
@@ -320,7 +322,7 @@ export function useChat() {
         setError(msg)
         return false
       }
-    } finally { if (generation === generationRef.current) setLoading(false) }
+    } finally { if (guardRef.current.isCurrent(generation)) setLoading(false) }
     return true
   }, [loading, activeId, withNotebook])
 

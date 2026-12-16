@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: removing `__chatSetInput` definition fails a test; constant drift fails a test.
   - Status: Identified.
 
-- [ ] TEST-034: Stop-generation late-result race unpinned
+- [x] TEST-034: Stop-generation late-result race unpinned
   - Problem: `generationRef` token + stop button shipped under FEAT-032 with no test. TEST-029 pins regenerate, TEST-031 pins first-send — stop can regress to late-append silently.
   - Solution: tests with hanging `nano.prompt`: start send, `stopGeneration` mid-flight, resolve → no append, `loading=false`, error `stopped…`; subsequent send works.
   - User impact: Low. Priority: High.
   - Validation: `bun test` race cases fail if token guard removed.
-  - Status: Identified.
+  - Status: Verified. Extracted `GenerationGuard` (pure, `src/application/hooks/generationGuard.ts`) now owns the FEAT-032 token; `useChat` calls start/isCurrent/stop. 5 new `generationGuard.test.ts` pins (stop mid-flight drops late result, first-token staleness, post-stop send works, overlapping sends newest-wins, monotonic tokens). Verified: bun test 142/142 + typecheck + build green; removing the guard's invalidation fails these pins.
 
 - [ ] TEST-035: `retryQueued` body + session targeting unpinned
   - Problem: queue storage round-trip/clear pinned (TEST-030) and hook contracts outlined (TEST-031), but replay correctness (`item.text` body, original `sessionId` vs `activeId`, remove-only-on-success) has no pin.
