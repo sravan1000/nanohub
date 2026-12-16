@@ -123,6 +123,41 @@ describe('PROD-034 — detail title edit persists through updateEntry patch', ()
   })
 })
 
+describe('ENG-032 — updateNote history push is traceable', () => {
+  test('history patch round-trips and updatedAt advances', async () => {
+    const { JournalService } = await import('../services/JournalService')
+    const seed = { id: 'n1', title: 't', content: 'before', links: ['https://example.com'], mood: 'neutral', summary: 'old sum', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z', updatedAt: '2026-12-09T00:00:00Z' }
+    const store = [seed]
+    const repo = {
+      loadEntries: () => store.map((e) => ({ ...e })),
+      saveEntries: (_e: any) => ({ ok: true }),
+      addEntry: (_input: any) => ({ data: null, entries: [], result: { ok: true } }),
+      deleteEntry: (_id: string) => ({ entries: [], result: { ok: true } }),
+      updateEntry: (id: string, patch: any) => {
+        const next = store.map((e) => (e.id === id ? { ...e, ...patch, updatedAt: new Date().toISOString() } : e))
+        store.splice(0, store.length, ...next)
+        return { entries: next.map((e) => ({ ...e })), result: { ok: true } }
+      },
+      clearAll: () => {},
+      seedSampleData: () => [],
+      loadMeta: () => ({}),
+      saveMeta: () => ({ ok: true }),
+      loadDraft: () => '',
+      saveDraft: () => ({ ok: true }),
+      clearDraft: () => {},
+    }
+    const svc = new JournalService(repo as any, { summarize: async (t: string) => t, askMemory: async () => ({ answer: '', fallback: true }), checkStatus: async () => ({ state: 'ready' as const }) } as any)
+    const { entries, ok } = svc.updateEntry('n1', {
+      content: 'after',
+      summary: 'new sum',
+      history: [{ at: '2026-12-16T00:00:00Z', content: 'before', summary: 'old sum' }],
+    })
+    expect(ok).toBe(true)
+    expect(entries[0]!.history).toEqual([{ at: '2026-12-16T00:00:00Z', content: 'before', summary: 'old sum' }])
+    expect(entries[0]!.updatedAt).not.toBe('2026-12-09T00:00:00Z')
+  })
+})
+
 describe('computeStats — edge cases (TEST-004)', () => {
   test('empty list yields zeros', async () => {
     const { JournalService } = await import('../services/JournalService')

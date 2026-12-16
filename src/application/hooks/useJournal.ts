@@ -333,7 +333,15 @@ export function useJournal() {
       const current = entries.find((e) => e.id === id)
       if (!current || !content.trim()) return false
       const { journalService } = getContainer()
-      let patch: Partial<JournalEntry> = { content: content.trim() }
+      // ENG-032 — every edit pushes the prior content+summary to history so
+      // a re-summarized summary is traceable against what it replaced.
+      let patch: Partial<JournalEntry> = {
+        content: content.trim(),
+        history: [
+          ...(current.history ?? []),
+          { at: new Date().toISOString(), content: current.content, summary: current.summary },
+        ],
+      }
       if (title !== undefined) {
         const trimmed = title.trim()
         patch.title = trimmed || deriveAutoTitle(content.trim(), current.links?.[0])

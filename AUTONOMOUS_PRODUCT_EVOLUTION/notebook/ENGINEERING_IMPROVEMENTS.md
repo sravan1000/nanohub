@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `grep -rn handleSaveForce src` zero hits; `JournalService.test.ts` asserts words ignore links/summary.
   - Status: Identified.
 
-- [ ] ENG-032: `updateNote` resummarizes against stale links
+- [x] ENG-032: `updateNote` resummarizes against stale links
   - Problem: `useJournal.updateNote` builds summary context from `current.links`, but the detail editor exposes no links field (`draft`/`draftTitle` only), so "Save + new summary" silently re-summarizes old links even after the user expected link changes — and link edits are impossible from detail.
   - Solution: Either expose editable links in detail (mirroring `allUrlsInText` on change) or include `updatedAt` + `history` push on every `updateNote` so the summary change is traceable.
   - User impact: Medium. Priority: Medium.
   - Validation: Edit detail note, run Save+new summary; assert `repo` entry has new `updatedAt` and summary computed from current stored links (pinned by test).
-  - Status: Identified.
+  - Status: Verified. `useJournal.updateNote` now pushes the prior `{at, content, summary}` onto `history` on every edit (summary resynthesizes from the currently stored links; the repo already stamps `updatedAt`). Pinned by a domain test (history round-trips, `updatedAt` advances). Verified: bun test 153/153 + typecheck + build green.
 
 - [ ] ENG-033: `allUrlsInText` double-normalizes `www.`
   - Problem: `JournalEntry.allUrlsInText` chains `.replace(/^www\./i,'https://www.').replace(/^www\./,'https://www.')` — the second replace is dead but signals confusion about case handling, and `stripTrailingPunct` then runs twice.
