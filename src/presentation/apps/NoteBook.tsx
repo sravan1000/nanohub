@@ -466,6 +466,7 @@ export default function NoteBook({ onBack }: Props) {
                   <div className="g-answer-label">From Nano</div>
                 )}
                 <p>{j.answer.answer}</p>
+                {j.answer.contextScope && <p className="muted tiny" style={{ marginTop: 6 }} data-context-scope>{j.answer.contextScope}</p>}
               </div>
             )}
             <p className="tiny" style={{ marginTop: 18 }}>

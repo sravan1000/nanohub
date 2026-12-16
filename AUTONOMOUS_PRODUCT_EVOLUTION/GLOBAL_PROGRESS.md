@@ -935,3 +935,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: notebook ENG-029 — fix(notebook): ENG-029 route bulk archive via service. Verified: bun test 105/105 + typecheck + build green, grep clean.
 
 - 2026-12-16: notebook ENG-030 — fix(notebook): ENG-030 unify title fallback via toJournalEntry. Centralized repo addEntry to delegate to toJournalEntry (deriveAutoTitle) and dropped redundant date literal in useJournal; grep single site. Verified: bun test 105/105 + typecheck + build green.
+
+- 2026-12-16: notebook PROD-032 — fix(notebook): PROD-032 relevance-ranked askMemory context + scope disclosure. Replaced slice(-10) with scored top-N; added CONTEXT SCOPE and muted note. Verified: bun test 105/105 + typecheck + build, probe with 15 notes confirms older citation both paths.

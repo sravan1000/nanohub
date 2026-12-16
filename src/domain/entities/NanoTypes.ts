@@ -17,6 +17,7 @@ export interface AskResult {
   fallback: boolean
   status?: NanoStatus
   error?: string
+  contextScope?: string
 }
 
 export interface NanoSessionLike {

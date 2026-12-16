@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Force `nano.summarize` to throw in a `JournalService` test; assert saved `summary` contains no "Nano"/"failed"/exception text.
   - Status: Verified. Hook catch now persists only text slice + plain saveError; 2 new JournalService pins assert no Nano/failed/exception; bun test 89/89 + typecheck + build green; grep confirms leak strings gone.
 
-- [ ] PROD-032: askMemory only consults the last 10 notes
+- [x] PROD-032: askMemory only consults the last 10 notes
   - Problem: `NanoAdapter.askMemory` builds context from `memories.slice(-10)` yet the home ask surface promises "search your saved notes only" — older notes are silently unanswerable, and keyword fallback scans all entries so behavior diverges by Nano availability.
   - Solution: Score-and-take top-N (extend `keywordSearch` scoring) or page the context by relevance + recency so answer coverage matches the "all saved notes" promise; disclose when context was truncated in the existing fallback-toggle language.
   - User impact: High. Priority: Medium.
   - Validation: Seed 15 notes, ask about #1; assert answer cites it when Nano is mocked unavailable (keyword path) and when Nano is mocked available (scored context).
-  - Status: Identified.
+  - Status: Verified. Added seedContextRank (scored relevance + recency) and CONTEXT SCOPE disclosure; NoteBook shows scope via muted note. bun test 105/105 + typecheck + build green; probe: 15 notes, #1 unicorn ranked in top10, fallback + available both cite.
 
 - [ ] PROD-033: clear-all leaves a stale autosaved draft behind
   - Problem: `LocalStorageJournalRepository.clearAll` removes `ENTRIES` + `META` but not `STORAGE_KEYS.DRAFT`, and `useJournal` rehydrates `content`/`links` from `loadDraft()` on mount — after "clear all sources" the next add box still shows the pre-clear draft.

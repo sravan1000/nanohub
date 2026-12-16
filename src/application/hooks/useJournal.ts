@@ -22,7 +22,7 @@ export function useJournal() {
   const [saveError, setSaveError] = useState('')
   const [filter, setFilter] = useState('')
   const [question, setQuestion] = useState('')
-  const [answer, setAnswer] = useState<{ answer: string; fallback: boolean; status?: unknown } | null>(null)
+  const [answer, setAnswer] = useState<{ answer: string; fallback: boolean; status?: unknown; contextScope?: string } | null>(null)
   const [asking, setAsking] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 

@@ -109,22 +109,38 @@ export class NanoAdapter implements INanoService {
     return this.prompt(`Summarize this note in 2-3 short bullet points, keeping key facts:\n\n${text}`)
   }
 
+  // PROD-032 — relevance-ranked context so older notes stay answerable
+  seedContextRank(question: string, memories: JournalEntry[], limit = 10): JournalEntry[] {
+    if (memories.length <= limit) return [...memories]
+    const qLower = question.toLowerCase()
+    const terms = qLower.split(/\s+/).filter((w) => w.length > 2)
+    if (terms.length === 0) return memories.slice(-limit)
+    const scored = memories.map((m, idx) => {
+      const combined = `${m.title} ${m.content} ${m.summary} ${m.links.join(' ')}`.toLowerCase()
+      const score = terms.filter((w) => combined.includes(w)).length
+      return { m, score, idx }
+    })
+    scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.idx - a.idx))
+    return scored.slice(0, limit).sort((a, b) => a.idx - b.idx).map((x) => x.m)
+  }
+
   async askMemory(question: string, memories: JournalEntry[]): Promise<AskResult> {
-    const context = memories
-      .slice(-10)
+    const ranked = this.seedContextRank(question, memories, 10)
+    const contextScope = memories.length > ranked.length ? `CONTEXT SCOPE: showing ${ranked.length} of ${memories.length} notes (most relevant to the question, older matches included)` : `CONTEXT SCOPE: showing all ${memories.length} notes`
+    const context = ranked
       .map((m) => `- ${m.title}${m.links.length ? ` [links: ${m.links.join(', ')}]` : ''} (${m.date}): ${m.summary || m.content.slice(0, 300)}`)
       .join('\n')
 
     const status = await this.checkStatus()
     if (status.state === 'unsupported' || status.state === 'unavailable') {
       const fallback = this.keywordSearch(question, memories)
-      return { ...fallback, status }
+      return { ...fallback, status, contextScope: memories.length > ranked.length ? contextScope : undefined }
     }
 
     try {
-      const prompt = `User asks: "${question}"\n\nAnswer ONLY using these notes/links below (do not invent). If not found, say "Not in your notebook" and give closest.\n\nNOTEBOOK:\n${context}\n\nAnswer concisely, friendly, and cite the note title or link when relevant.`
+      const prompt = `User asks: "${question}"\n\nAnswer ONLY using these notes/links below (do not invent). If not found, say "Not in your notebook" and give closest.\n\nNOTEBOOK:\n${context}\n\n${contextScope}\n\nAnswer concisely, friendly, and cite the note title or link when relevant. If the context scope was truncated, answer only from the shown notes and note that older notes exist beyond this context.`
       const answer = await this.prompt(prompt)
-      return { answer, fallback: false, status }
+      return { answer, fallback: false, status, contextScope: memories.length > ranked.length ? contextScope : undefined }
     } catch (e: unknown) {
       const fallback = this.keywordSearch(question, memories)
       return { ...fallback, status, error: e instanceof Error ? e.message : String(e) }
