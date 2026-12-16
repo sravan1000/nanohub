@@ -238,7 +238,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: extract `sendText(text, targetId?)` core used by `send` + `retryQueued`; pass explicit text + original `sessionId`, remove only on success.
   - User impact: High. Priority: High.
   - Validation: queue offline in A, switch to B, `send queued` → text lands in A, B unchanged; still-offline → entry stays.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; `send` refactored to `sendText(text, targetId?)` returning boolean, `retryQueued` replays explicit text to origin `sessionId` and removes only on success, re-queue keeps + stops, replay never clears composer draft), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (queue offline in A, switch to B, send queued → text lands in A, B unchanged; still-offline → entry stays) before flipping to Verified.
 
 - [ ] ENG-035: `usedNotebook` via `startsWith('Based on')` sniff
   - Problem: `ChatService` derives grounding truth from answer phrasing. Any `NanoAdapter.keywordSearch` rephrase/case/punctuation drift flips the PROD-031 banner even when a note was hit (or vice versa).

@@ -191,9 +191,9 @@ export function useChat() {
     setError('stopped — you can send again when ready')
   }, [])
 
-  const send = useCallback(async () => {
-    const text = input.trim()
-    if (!text || loading) return
+  const sendText = useCallback(async (text: string, targetOverride?: string): Promise<boolean> => {
+    const trimmed = text.trim()
+    if (!trimmed || loading) return false
     setError('')
     setStorageError('')
     setQueueNote('')
@@ -207,21 +207,21 @@ export function useChat() {
       try {
         const status = await nanoService.checkStatus()
         if (status.state === 'unavailable' || status.state === 'unsupported') {
-          const entry = { id: `q-${Date.now().toString(36)}`, text, sessionId: activeId || undefined, createdAt: new Date().toISOString() }
+          const entry = { id: `q-${Date.now().toString(36)}`, text: trimmed, sessionId: (targetOverride ?? activeId) || undefined, createdAt: new Date().toISOString() }
           const next = [...chatQueue.loadQueue(), entry]
           chatQueue.saveQueue(next)
           setQueued(next)
           setQueueNote('queued — will send when Nano is ready')
-          setInput('')
+          if (targetOverride === undefined) setInput('')
           setLoading(false)
-          return
+          return false
         }
       } catch { /* fall through to normal send */ }
-      if (generation !== generationRef.current) return
+      if (generation !== generationRef.current) return false
       // First message creates its chat on demand — no blank starters.
       // Funnel through one write: create once, then send uses the same session
       // without extra loadSessions() calls.
-      let targetId = activeId
+      let targetId = targetOverride ?? activeId
       if (!targetId) {
         // PROD-030 — first send from a draft (or from empty) creates the
         // session; New chat itself persists nothing.
@@ -238,9 +238,9 @@ export function useChat() {
       // user is still on that session; if they switched mid-send (or
       // opened a fresh draft), they stay where they left.
       const sendingTo = targetId
-      const result = await chatService.sendInSession(targetId, text, notebook, { ignoreNotebook: !withNotebook })
+      const result = await chatService.sendInSession(targetId, trimmed, notebook, { ignoreNotebook: !withNotebook })
       // FEAT-032 — stopped while awaiting: drop the late result entirely.
-      if (generation !== generationRef.current) return
+      if (generation !== generationRef.current) return false
       // Use the returned session directly (single write path) instead of reloading.
       // The session merge always lands (data belongs to that thread), but
       // composer/fallback UI below is gated on still being on sendingTo —
@@ -259,16 +259,18 @@ export function useChat() {
       }
       // ENG-032 — quota keeps the reply visible; surface inline with retry.
       if (stillThere) {
+        // Replay (targetOverride) must never trash the composer's draft.
+        const clearComposer = targetOverride === undefined
         if (result.quotaError) {
           setStorageError(result.quotaError)
           // Do not clear input on quota? Keep input for retry context but clear composer
           // since message was already staged in memory.
-          setInput('')
+          if (clearComposer) setInput('')
         } else if (result.storage && !result.storage.ok) {
           setStorageError(result.storage.error || 'Could not save chat')
-          setInput('')
+          if (clearComposer) setInput('')
         } else {
-          setInput('')
+          if (clearComposer) setInput('')
         }
         setFallbackNote(result.fallback)
         setFallbackUsedNotebook(result.usedNotebook)
@@ -295,18 +297,25 @@ export function useChat() {
         // Offline: queue instead of dropping momentum.
         try {
           const { chatQueue } = getContainer()
-          const entry = { id: `q-${Date.now().toString(36)}`, text, sessionId: activeId || undefined, createdAt: new Date().toISOString() }
+          const entry = { id: `q-${Date.now().toString(36)}`, text: trimmed, sessionId: (targetOverride ?? activeId) || undefined, createdAt: new Date().toISOString() }
           const next = [...chatQueue.loadQueue(), entry]
           chatQueue.saveQueue(next)
           setQueued(next)
           setQueueNote('queued — will send when Nano is ready')
-          setInput('')
+          if (targetOverride === undefined) setInput('')
         } catch { /* ignore */ }
+        return false
       } else {
         setError(msg)
+        return false
       }
     } finally { if (generation === generationRef.current) setLoading(false) }
-  }, [input, loading, activeId, withNotebook])
+    return true
+  }, [loading, activeId, withNotebook])
+
+  const send = useCallback(async () => {
+    await sendText(input.trim())
+  }, [sendText, input])
 
   const retryQueued = useCallback(async () => {
     if (queued.length === 0) return
@@ -320,16 +329,17 @@ export function useChat() {
     } catch { /* proceed anyway */ }
     const next = [...queued]
     for (const item of next) {
-      setInput(item.text)
-      // Replay through send path (generation-guarded)
-      await send()
-      // Remove after successful send; if send queued again, keep
+      // Replay explicit text to its origin session — never stale composer
+      // input, never the active session by accident. Remove only on success;
+      // a re-queue (still offline) keeps the entry and stops the loop.
+      const delivered = await sendText(item.text, item.sessionId)
+      if (!delivered) break
       const remaining = chatQueue.loadQueue().filter((q) => q.id !== item.id)
       chatQueue.saveQueue(remaining)
       setQueued(remaining)
       if (remaining.length === 0) setQueueNote('')
     }
-  }, [queued, send])
+  }, [queued, sendText])
 
   const clearQueued = useCallback(() => {
     try {
