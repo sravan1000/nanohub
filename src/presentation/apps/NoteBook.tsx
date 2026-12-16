@@ -751,7 +751,7 @@ export default function NoteBook({ onBack }: Props) {
                   <button className="g-btn g-btn-dark" onClick={() => setTab('add')}>add something</button>
                 </div>
               )}
-              {displayNotes.map((e) => (
+              {displayNotes.map((e, idx) => (
                 <motion.article
                   key={e.id}
                   className="g-row"
@@ -760,7 +760,7 @@ export default function NoteBook({ onBack }: Props) {
                   transition={{ duration: 0.15 }}
                 >
                   <div className="g-row-top">
-                    <input type="checkbox" aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select ${e.title} for bulk`} />
+                    <input type="checkbox" aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`} />
                     <strong>{filter.trim() ? (rowDecor.titleById.get(e.id) ?? e.title) : e.title}</strong>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button

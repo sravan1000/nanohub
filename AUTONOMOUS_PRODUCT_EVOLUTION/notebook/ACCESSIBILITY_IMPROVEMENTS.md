@@ -245,4 +245,4 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: include list position and/or date (`Select note 3 of 12, 2026-12-09`).
   - User impact: Medium. Priority: Medium.
   - Validation: two `Note` rows announce distinct labels; zero duplicate labels in list.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 152/152 + typecheck + build green; bulk checkboxes now read `Select note N of M, <date> for bulk` from the row's `displayNotes` position, so duplicate `Note` titles are distinct), but the DOM probe asserting the attribute in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (two `Note` rows announce distinct labels; zero duplicate labels) before flipping to Verified.
