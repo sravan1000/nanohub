@@ -1,0 +1,22 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 982-983
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/TEST_IMPROVEMENTS.md
+  h_09f63a8dabfb49 236,241
+src/application/hooks/__tests__/speechCore.test.ts
+  h_09f63a8dabfb49 1-64
+src/application/hooks/speechCore.ts
+  h_09f63a8dabfb49 1-58
+src/application/hooks/useSpeechRecognizer.ts
+  h_09f63a8dabfb49 5-6,89-90,93,95-97,99-101,120-121,124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3a2645b56b51f4693d549bdfce796736bf9b11b7",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
