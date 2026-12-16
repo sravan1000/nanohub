@@ -11,6 +11,7 @@ import { LocalStorageChatPrefs } from '../infrastructure/adapters/LocalStorageCh
 import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
 import { BrowserSpeech } from '../infrastructure/adapters/BrowserSpeech'
 import { BrowserChatShare } from '../infrastructure/adapters/BrowserChatShare'
+import { LinkHealthAdapter } from '../infrastructure/adapters/LinkHealthAdapter'
 import { SpeechRecognizer } from '../infrastructure/adapters/SpeechRecognizer'
 import { LocalStorageChatQueue } from '../infrastructure/adapters/LocalStorageChatQueue'
 import type { IJournalRepository } from '../domain/ports/IJournalRepository'
@@ -25,6 +26,7 @@ import type { IChatQueue } from '../domain/ports/IChatQueue'
 import type { IClipboard } from '../domain/ports/IClipboard'
 import type { ISpeechInput } from '../domain/ports/ISpeechInput'
 import type { IChatShare } from '../domain/ports/IChatShare'
+import type { ILinkHealth } from '../domain/ports/ILinkHealth'
 
 export interface AppContainer {
   journalRepo: IJournalRepository
@@ -43,6 +45,8 @@ export interface AppContainer {
   clipboard: IClipboard
   speechInput: ISpeechInput
   chatShare: IChatShare
+  // FEAT-031 — notebook link health behind a port.
+  linkHealth: ILinkHealth
 }
 
 let _container: AppContainer | null = null
@@ -64,7 +68,8 @@ export function getContainer(): AppContainer {
   const clipboard = new BrowserClipboard()
   const speechInput = new BrowserSpeech()
   const chatShare = new BrowserChatShare()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare }
+  const linkHealth = new LinkHealthAdapter()
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth }
   return _container
 }
 

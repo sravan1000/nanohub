@@ -207,6 +207,15 @@ export function useJournal() {
     }
   }, [])
 
+  // FEAT-031 — explicit, user-initiated link check only (never on render).
+  const checkLink = useCallback(async (url: string) => {
+    try {
+      return await getContainer().linkHealth.check(url)
+    } catch {
+      return 'unreachable' as const
+    }
+  }, [])
+
   // FEAT-030 — `starredOnly` narrows the export to favourites.
   const handleExport = useCallback((format: 'json' | 'markdown' = 'json', opts?: { starredOnly?: boolean }) => {
     try {
@@ -369,7 +378,7 @@ export function useJournal() {
     entries, setEntries, title, setTitle, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, restoreEntry, toggleStar, setArchived, updateNote, copyText, handleExport, handleClearAll,
+    handleSave, handleDelete, restoreEntry, toggleStar, setArchived, updateNote, copyText, checkLink, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
   }

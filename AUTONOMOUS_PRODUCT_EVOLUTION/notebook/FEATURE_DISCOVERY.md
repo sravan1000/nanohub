@@ -217,7 +217,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Add a per-link "check" action in detail (via existing `INanoService`-style port seam, adapter-owned fetch with timeout) showing ok/redirected/unreachable inline; never auto-fetch on list render.
   - User impact: Medium. Priority: Medium.
   - Validation: Detail with one dead URL shows "couldn't reach" inline; list tab issues zero link fetches.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 157/157 incl. 3 new `LinkHealthAdapter` mapping pins + typecheck + build green; `ILinkHealth` port + 5s-timeout adapter via container, `useJournal.checkLink`, per-link 'check' button with inline ok/moved/couldn't-reach status, no fetch on list render), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (detail with one dead URL shows "couldn't reach" inline; list tab issues zero link fetches) before flipping to Verified.
 
 - [ ] FEAT-032: Title history on edit (use the dormant `history` field)
   - Problem: `JournalEntry.history?: {at,content,summary}[]` is defined but never written or read — detail edits (title + content via `draft`/`draftTitle`) silently overwrite with no trace, contradicting the private-notebook promise of careful revisiting.

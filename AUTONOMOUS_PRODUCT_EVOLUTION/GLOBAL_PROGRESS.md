@@ -995,3 +995,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: notebook ENG-032 — fix(notebook): ENG-032 push history on every updateNote. Verified (bun test 153/153 + typecheck + build).
 
 - 2026-12-16: notebook FEAT-030 — feat(notebook): FEAT-030 starred-only export. Implemented + unit-verified (bun test 154/154 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
+
+- 2026-12-16: notebook FEAT-031 — feat(notebook): FEAT-031 per-link health check via port. Implemented + unit-verified (bun test 157/157 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).

@@ -256,6 +256,15 @@ export default function NoteBook({ onBack }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [draftTitle, setDraftTitle] = useState('')
+  // FEAT-031 — per-link health state, only after pressing 'check'.
+  const [linkStatus, setLinkStatus] = useState<Record<string, 'ok' | 'redirected' | 'unreachable'>>({})
+  const [checkingLink, setCheckingLink] = useState<string | null>(null)
+  const checkLink = async (url: string) => {
+    setCheckingLink(url)
+    const state = await j.checkLink(url)
+    setLinkStatus((m) => ({ ...m, [url]: state }))
+    setCheckingLink(null)
+  }
   const [updating, setUpdating] = useState(false)
   const [updateFlash, setUpdateFlash] = useState<string | null>(null)
   const [showReason, setShowReason] = useState(false)
@@ -635,7 +644,12 @@ export default function NoteBook({ onBack }: Props) {
                 </span>
               </div>
               {selected.links.map((url) => (
-                <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer" style={{ display: 'block' }}>{url}</a>
+                <div key={url} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
+                  <a className="g-link" href={url} target="_blank" rel="noreferrer" style={{ flex: 1 }}>{url}</a>
+                  {/* FEAT-031 — explicit per-link check only, never on render. */}
+                  <button className="g-btn g-btn-text g-btn-small" disabled={checkingLink === url} onClick={() => void checkLink(url)} aria-label={`check ${hostnameOf(url)}`}>check</button>
+                  {linkStatus[url] && <span className="tiny" role="status" aria-label={`link status for ${hostnameOf(url)}`}>{linkStatus[url] === 'ok' ? 'ok' : linkStatus[url] === 'redirected' ? 'moved — opens elsewhere' : "couldn't reach"}</span>}
+                </div>
               ))}
               {selected.summary && (
                 <>
