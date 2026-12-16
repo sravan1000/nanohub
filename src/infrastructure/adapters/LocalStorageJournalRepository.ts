@@ -1,4 +1,4 @@
-import { createJournalEntryId, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
+import { toJournalEntry, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { IJournalRepository, SaveResult, StorageResult } from '../../domain/ports/IJournalRepository'
 import { STORAGE_KEYS } from '../persistence/keys'
 import { sampleEntries } from '../persistence/seed'
@@ -41,18 +41,7 @@ export class LocalStorageJournalRepository implements IJournalRepository {
 
   addEntry(input: CreateJournalEntryInput): SaveResult<JournalEntry> {
     const entries = this.loadEntries()
-    const id = createJournalEntryId()
-    const now = new Date().toISOString()
-    const record: JournalEntry = {
-      id,
-      title: input.title?.trim() || `Note ${new Date().toLocaleDateString()}`,
-      content: input.content.trim(),
-      links: (input.links ?? []).map((l) => l.trim()).filter(Boolean),
-      mood: input.mood || 'neutral',
-      summary: input.summary || '',
-      date: input.date || now.slice(0, 10),
-      createdAt: now,
-    }
+    const record = toJournalEntry(input)
     const updated = [record, ...entries]
     const result = this.saveEntries(updated)
     return { data: record, entries: updated, result }

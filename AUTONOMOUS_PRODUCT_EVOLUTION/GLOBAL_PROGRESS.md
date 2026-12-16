@@ -933,3 +933,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-11: GLOBAL GLOBAL-033 — docs(shared): GLOBAL-033 mark Blocked, sweep pending notebook/summary carriers + axe.
 
 - 2026-12-11: notebook ENG-029 — fix(notebook): ENG-029 route bulk archive via service. Verified: bun test 105/105 + typecheck + build green, grep clean.
+
+- 2026-12-16: notebook ENG-030 — fix(notebook): ENG-030 unify title fallback via toJournalEntry. Centralized repo addEntry to delegate to toJournalEntry (deriveAutoTitle) and dropped redundant date literal in useJournal; grep single site. Verified: bun test 105/105 + typecheck + build green.

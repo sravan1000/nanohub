@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Grep shows zero `journalRepo` references in `NoteBook.tsx`; storage-failure test surfaces `.alert.error`.
   - Status: Verified. Added JournalService.setArchivedMany single-write helper, hook delegates with saveError on failure; presentation grep zero journalRepo; bun test 105/105 + typecheck + build green.
 
-- [ ] ENG-030: Two divergent title fallbacks can disagree
+- [x] ENG-030: Two divergent title fallbacks can disagree
   - Problem: `JournalEntry.toJournalEntry` and `LocalStorageJournalRepository.addEntry` duplicate `title: input.title?.trim() || \`Note ${date}\`` raw-date fallbacks, while `useJournal.handleSave`/`deriveAutoTitle` strips dates — two sources of truth for one invariant.
   - Solution: Centralize entry construction in `toJournalEntry` (called by the repo) and delete the duplicated literal.
   - User impact: Low. Priority: High.
   - Validation: `grep -rn "Note \${" src` returns exactly one site; existing `deriveAutoTitle` tests still pass.
-  - Status: Identified.
+  - Status: Verified. Single invariant via deriveAutoTitle; repo delegates to toJournalEntry; useJournal drops redundant date arg. bun test 105/105 + typecheck + build green, grep 1 site.
 
 - [ ] ENG-031: Dead `handleSaveForce` + unused stat fields invite wrong reuse
   - Problem: `useJournal.handleSaveForce` only delegates to `handleSave`; `JournalEntry` carries `history`/`collection`/`mood` and `JournalService.filterEntries`/`computeStats` still read `mood`/content-only words that no notebook UI sets — dead surface area future writers will cargo-cult.

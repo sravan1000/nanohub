@@ -78,7 +78,9 @@ export function toJournalEntry(input: CreateJournalEntryInput): JournalEntry {
   const now = new Date().toISOString()
   return {
     id,
-    title: input.title?.trim() || `Note ${new Date().toLocaleDateString()}`,
+    // ENG-030 — single title invariant via deriveAutoTitle (its internal
+    // fallback owns the only raw "Note …" literal in the codebase).
+    title: input.title?.trim() || deriveAutoTitle(input.content, input.links?.[0]),
     content: input.content.trim(),
     links: (input.links ?? []).map((l) => l.trim()).filter(Boolean),
     mood: input.mood || 'neutral',

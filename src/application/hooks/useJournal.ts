@@ -108,7 +108,7 @@ export function useJournal() {
     }
     const { journalService } = getContainer()
     // Title is always generated on save — a short 5–8 word first line.
-    const autoTitle = deriveAutoTitle(content, links[0], `Note ${new Date().toLocaleDateString()}`)
+    const autoTitle = deriveAutoTitle(content, links[0])
     const { entries: updated, ok, error } = await journalService.createEntry({
       title: title.trim() || autoTitle,
       content: content.trim() || links.join(' '),
