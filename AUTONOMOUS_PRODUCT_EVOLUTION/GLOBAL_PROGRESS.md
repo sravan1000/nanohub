@@ -987,3 +987,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: notebook A11Y-030 — a11y(notebook): A11Y-030 role=img bar labels + honest avg label. Implemented + unit-verified (bun test 152/152 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
 
 - 2026-12-16: notebook A11Y-031 — a11y(notebook): A11Y-031 prev/next accessible names. Implemented + unit-verified (bun test 152/152 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
+
+- 2026-12-16: notebook A11Y-032 — a11y(notebook): A11Y-032 Escape returns focus to row. Implemented + unit-verified (bun test 152/152 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).

@@ -401,8 +401,19 @@ export default function NoteBook({ onBack }: Props) {
     if (selected) detailHeadingRef.current?.focus()
   }, [selected?.id])
 
+  // A11Y-032 — closing the detail returns focus to the row's Open button.
+  const openersRef = useRef(new Map<string, HTMLButtonElement>())
+  const closeDetail = (id: string | null) => {
+    setSelectedId(null)
+    if (id) {
+      const opener = openersRef.current.get(id)
+      if (opener && opener.isConnected) {
+        window.setTimeout(() => opener.focus(), 0)
+      }
+    }
+  }
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && selectedId) setSelectedId(null) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && selectedId) closeDetail(selectedId) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [selectedId])
@@ -616,7 +627,7 @@ export default function NoteBook({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-notes">
           {selected ? (
             <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
-              <div style={{display:'flex',gap:6,marginBottom:8}}><button className="g-btn g-btn-text" onClick={() => setSelectedId(null)}>← all saved</button><button className="g-btn g-btn-text" aria-label="previous note" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const prev = ids[(idx-1+ids.length)%ids.length]; openNote(prev!) }}>← prev</button><button className="g-btn g-btn-text" aria-label="next note" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const next = ids[(idx+1)%ids.length]; openNote(next!) }}>next →</button></div>
+              <div style={{display:'flex',gap:6,marginBottom:8}}><button className="g-btn g-btn-text" onClick={() => closeDetail(selectedId)}>← all saved</button><button className="g-btn g-btn-text" aria-label="previous note" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const prev = ids[(idx-1+ids.length)%ids.length]; openNote(prev!) }}>← prev</button><button className="g-btn g-btn-text" aria-label="next note" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const next = ids[(idx+1)%ids.length]; openNote(next!) }}>next →</button></div>
               <div className="g-panel-head">
                 <h2 ref={detailHeadingRef} tabIndex={-1} style={{ outline: 'none' }}>{selected.title}</h2>
                 <span>
@@ -790,7 +801,7 @@ export default function NoteBook({ onBack }: Props) {
                     )
                   })()}
                   <div className="g-row-meta">
-                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''}{e.archived ? ' • hidden' : ''} • <button className="link" onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
+                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''}{e.archived ? ' • hidden' : ''} • <button className="link" ref={(el) => { if (el) openersRef.current.set(e.id, el) }} onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
                   </div>
                 </motion.article>
               ))}

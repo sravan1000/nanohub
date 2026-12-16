@@ -224,7 +224,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Track the opener ref and `focus()` it on close (both `← all saved` and `Escape`).
   - User impact: Medium. Priority: Medium.
   - Validation: Open note via keyboard, press `Escape`, assert `document.activeElement` is the "open" button for that title.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 152/152 + typecheck + build green; Escape + back-button close via `closeDetail`, focus returns to the originating row's Open button through an `openersRef` map, guarded by `isConnected`), but the DOM probe asserting focus return in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard open focuses detail; Escape returns focus to the list row's Open button) before flipping to Verified.
 
 - [ ] A11Y-033: Ask chips and add-tab links announce no pending state
   - Problem: Home ask chips (`what links did I save?` etc.) fire `handleAsk` with only the Search button showing `asking` state, and add-tab "link kept" chips are `saved-flash` spans with no `aria-live` — screen-reader users get no acknowledgement that a search/summary started.
