@@ -238,7 +238,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: a sort chip (newest/oldest/title) beside the search, sorted in the `visible` memo (dates already exist for ordering).
   - User impact: Medium. Priority: Medium.
   - Validation: toggle sort → list order changes and persists while filtering; counts unchanged.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 157/157 + typecheck + build green; newest/oldest/title aria-pressed chips beside search, sorting a copy in the `visible` memo so storage order and counts are untouched), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (toggle sort → order changes and persists while filtering; counts unchanged) before flipping to Verified.
 
 - [ ] FEAT-035: Export always dumps the whole notebook, ignoring the current search/filter
   - Problem: Export/MD call `j.handleExport(format)` which serializes `entries`, so a user who just filtered to 3 matches cannot take out just those.

@@ -253,6 +253,8 @@ export default function NoteBook({ onBack }: Props) {
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
   const [withLinks, setWithLinks] = useState(false)
+  // FEAT-034 — list sort: newest first by default (storage order).
+  const [sort, setSort] = useState<'newest' | 'oldest' | 'title'>('newest')
   const [showHidden, setShowHidden] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -380,8 +382,13 @@ export default function NoteBook({ onBack }: Props) {
     let baseVisible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
     // FEAT-033 — "with links" slice matches the stats tab's linkCount.
     if (withLinks) baseVisible = baseVisible.filter((e) => e.links.length > 0)
-    return showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
-  }, [j.filtered, starredOnly, showHidden, withLinks])
+    const kept = showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
+    // FEAT-034 — sort newest/oldest/title (copy, never mutate storage order).
+    const sorted = [...kept].sort((a, b) =>
+      sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? (a.createdAt ?? '').localeCompare(b.createdAt ?? '') : (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
+    )
+    return sorted
+  }, [j.filtered, starredOnly, showHidden, withLinks, sort])
   const displayNotes = useMemo(() => (showAllNotes ? visible : visible.slice(0, 100)), [visible, showAllNotes])
   // PERF-029 — findSnippet + highlight do full toLowerCase scans per row.
   // Memoize them per (display set, filter) in id-keyed maps and skip all
@@ -732,6 +739,17 @@ export default function NoteBook({ onBack }: Props) {
                   className="g-input g-input-sm"
                   style={{ width: 140 }}
                 />
+                {(['newest', 'oldest', 'title'] as const).map((s) => (
+                  <button
+                    key={s}
+                    className="g-chip"
+                    style={sort === s ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
+                    onClick={() => setSort(s)}
+                    aria-pressed={sort === s}
+                  >
+                    {s}
+                  </button>
+                ))}
                 {selectedForBulk.size > 0 && (
                   <>
                     <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => j.toggleStar(id)); setSelectedForBulk(new Set()) }} aria-label="Star selected">star selected</button>
