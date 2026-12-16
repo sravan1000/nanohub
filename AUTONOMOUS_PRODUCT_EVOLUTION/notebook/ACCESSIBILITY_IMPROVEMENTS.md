@@ -210,7 +210,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Give each bar row `role="img"` + `aria-label="links: 40 percent of notes"` and label the `avg len` bar honestly ("average note length").
   - User impact: Medium. Priority: Medium.
   - Validation: Axe + voiceover pass on `stats` tab without loss of bar meaning.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 152/152 + typecheck + build green; shared `StatsPanel` bar rows now carry `role="img"` + `aria-label="<label>: N percent"` with inner visuals `aria-hidden`, and the notebook bar is honestly labelled 'average note length'; chat/summary stats get the same labels via the shared panel), but the DOM probe asserting the attribute in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (axe + voiceover pass on stats tab without loss of bar meaning) before flipping to Verified.
 
 - [ ] A11Y-031: Detail prev/next and "open" buttons lack accessible names
   - Problem: `NoteBook.tsx` detail pager buttons render bare `← prev` / `next →` text and row "open" link uses link-style `aria-label="Open ${title}"` with `minHeight:0;padding:0` — low target size and inconsistent naming vs the `← all saved` back control.

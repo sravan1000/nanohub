@@ -983,3 +983,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: summary TEST-034 — test(summary): TEST-034 extract + pin speech decision core. Verified (bun test 152/152 + typecheck + build).
 
 - 2026-12-16: Backlog hygiene — closed 22 invalid prune-filler tasks (notebook/chat/summary -028s + GLOBAL-032) as Deferred (no real spec, violate SKILL.md quality bar). Never implement; real queue unaffected.
+
+- 2026-12-16: notebook A11Y-030 — a11y(notebook): A11Y-030 role=img bar labels + honest avg label. Implemented + unit-verified (bun test 152/152 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
