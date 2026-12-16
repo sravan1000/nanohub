@@ -683,6 +683,7 @@ export default function NoteBook({ onBack }: Props) {
                   value={j.filter}
                   onChange={(e) => j.setFilter(e.target.value)}
                   placeholder="Search saved"
+                  aria-label="Search saved notes"
                   className="g-input g-input-sm"
                   style={{ width: 140 }}
                 />

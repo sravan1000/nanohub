@@ -238,7 +238,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: `aria-label="Search saved notes"` (same pattern as home).
   - User impact: Medium. Priority: High.
   - Validation: axe/keyboard walkthrough — search reaches a named control; placeholder no longer the sole label.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; notes search input now carries aria-label="Search saved notes", grep-confirmed, matching the home askbar pattern), but the DOM probe asserting the attribute in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (notes search reaches a named control; placeholder no longer the sole label) before flipping to Verified.
 
 - [ ] A11Y-035: Bulk checkbox accessible names collide on duplicate titles
   - Problem: `aria-label={`Select ${e.title} for bulk`}` is identical for every auto-titled `Note` (or same-hostname link note), so screen-reader users cannot distinguish checkboxes in a long list.

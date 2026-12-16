@@ -969,3 +969,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: chat PROD-034 — fix(chat): PROD-034 scope transient banners to session (clear on select/new). Implemented + unit-verified (bun test 137/137 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
 
 - 2026-12-16: summary PROD-034 — fix(summary): PROD-034 snapshot transcript before Start wipe. Implemented + unit-verified (bun test 137/137 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
+
+- 2026-12-16: notebook A11Y-034 — a11y(notebook): A11Y-034 aria-label notes search input. Implemented + unit-verified (bun test 137/137 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
