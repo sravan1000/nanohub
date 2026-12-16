@@ -423,7 +423,7 @@ export default function NoteBook({ onBack }: Props) {
   const saveEdit = async (resummarize: boolean) => {
     if (!selected) return
     setUpdating(true)
-    const ok = await j.updateNote(selected.id, draft, resummarize)
+    const ok = await j.updateNote(selected.id, draft, resummarize, draftTitle)
     setUpdating(false)
     if (ok) {
       setUpdateFlash(resummarize ? 'saved with a fresh summary' : 'saved')

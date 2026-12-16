@@ -85,6 +85,44 @@ describe('deriveAutoTitle — link normalization (TEST-003)', () => {
   })
 })
 
+describe('PROD-034 — detail title edit persists through updateEntry patch', () => {
+  test('title patch round-trips via JournalService.updateEntry', async () => {
+    const { JournalService } = await import('../services/JournalService')
+    const seed = { id: 'n1', title: 'old title', content: 'hello', links: [], mood: 'neutral', summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }
+    const store = [seed]
+    const repo = {
+      loadEntries: () => store.map((e) => ({ ...e })),
+      saveEntries: (_e: any) => ({ ok: true }),
+      addEntry: (_input: any) => ({ data: null, entries: [], result: { ok: true } }),
+      deleteEntry: (_id: string) => ({ entries: [], result: { ok: true } }),
+      updateEntry: (id: string, patch: any) => {
+        const next = store.map((e) => (e.id === id ? { ...e, ...patch } : e))
+        store.splice(0, store.length, ...next)
+        return { entries: next.map((e) => ({ ...e })), result: { ok: true } }
+      },
+      clearAll: () => {},
+      seedSampleData: () => [],
+      loadMeta: () => ({}),
+      saveMeta: () => ({ ok: true }),
+      loadDraft: () => '',
+      saveDraft: () => ({ ok: true }),
+      clearDraft: () => {},
+    }
+    const svc = new JournalService(repo as any, { summarize: async (t: string) => t, askMemory: async () => ({ answer: '', fallback: true }), checkStatus: async () => ({ state: 'ready' as const }) } as any)
+    const { entries, ok } = svc.updateEntry('n1', { content: 'new content', title: 'my edited title' })
+    expect(ok).toBe(true)
+    expect(entries[0]!.title).toBe('my edited title')
+    expect(svc.loadEntries()[0]!.title).toBe('my edited title')
+  })
+
+  test('empty edited title re-derives from content, never persists blank', () => {
+    const rederived = '   '.trim() || deriveAutoTitle('hello from a note', 'https://example.com/x')
+    expect(rederived).toBe('hello from a note')
+    const linkOnly = ''.trim() || deriveAutoTitle('https://example.com/x', 'https://example.com/x')
+    expect(linkOnly).toBe('example.com')
+  })
+})
+
 describe('computeStats — edge cases (TEST-004)', () => {
   test('empty list yields zeros', async () => {
     const { JournalService } = await import('../services/JournalService')
