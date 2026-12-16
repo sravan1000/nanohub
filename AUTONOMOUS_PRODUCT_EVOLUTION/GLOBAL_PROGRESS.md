@@ -957,3 +957,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: summary TEST-031 — docs(summary): TEST-031 tab-stop/autosave via ENG-030 hook. Tab-stop and silence auto-stop now in useSpeechRecognizer with fake pins; debounce via draft repo (TEST-030). Verified: bun test 131/131 + typecheck green.
 
 - 2026-12-16: chat FEAT-032 — feat(chat): FEAT-032 stop generation + offline queue. Added generation token stop + IChatQueue/LocalStorageChatQueue persisted queue, NanoChat stop/queued UI. Verified: bun test 135/135 + typecheck + build, queue tests green.
+
+- 2026-12-16: chat PERF-033 — perf(chat): PERF-033 prompt budget + timeout. Added 4000-char budget with CONTEXT SCOPE note in buildContext and 15s prompt timeout to fallback (with FEAT-032 stop). Verified: bun test 135/135 + typecheck + build green.

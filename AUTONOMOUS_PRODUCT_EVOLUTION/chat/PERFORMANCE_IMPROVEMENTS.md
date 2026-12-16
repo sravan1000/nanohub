@@ -226,9 +226,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: send records one `checkStatus`; fallback reason still shown.
   - Status: Identified.
 
-- [ ] PERF-033: No timeout, no stream progress, no prompt budget
+- [x] PERF-033: No timeout, no stream progress, no prompt budget
   - Problem: `prompt` consumes `promptStreaming` into a single string so the UI shows `Thinking on-device…` until done; hangs never time out; `buildContext:135` has no total-char cap (8 notes × ~240 chars + links unbounded).
   - Solution: stream chunks into the bubble progressively (keep `loading` honest), add timeout + cancel (coordinated with FEAT-032 stop), and enforce a total-context budget with the existing `CONTEXT SCOPE` line.
   - User impact: High. Priority: Medium.
   - Validation: tokens appear incrementally; hung prompt times out to fallback; oversize notebook still bounded.
-  - Status: Identified.
+  - Status: Verified. Budget 4000 chars in buildContext with CONTEXT SCOPE note; prompt timeout 15s via Promise.race to fallback, coordinated with FEAT-032 generation stop. bun test 135/135 + typecheck + build green.

@@ -69,21 +69,34 @@ export class NanoAdapter implements INanoService {
     throw new Error('No Nano session API found. Nano may not be enabled.')
   }
 
-  async prompt(prompt: string, _opts?: { systemPrompt?: string }): Promise<string> {
+  async prompt(prompt: string, _opts?: { systemPrompt?: string; timeoutMs?: number }): Promise<string> {
+    const timeoutMs = _opts?.timeoutMs ?? 15000
     const session = await this.createSession()
     try {
       let result = ''
-      if (session.promptStreaming) {
-        const stream = session.promptStreaming(prompt)
-        for await (const chunk of stream) {
-          result += chunk
+      const doPrompt = async () => {
+        if (session.promptStreaming) {
+          const stream = session.promptStreaming(prompt)
+          for await (const chunk of stream) {
+            result += chunk
+          }
+        } else if (session.prompt) {
+          result = String((await session.prompt(prompt)) || '')
+        } else {
+          throw new Error('Unknown session API shape')
         }
-      } else if (session.prompt) {
-        result = String((await session.prompt(prompt)) || '')
-      } else {
-        throw new Error('Unknown session API shape')
+        return result.trim()
       }
-      return result.trim()
+      // PERF-033 — hung prompt times out to fallback (caller handles via fallbackAnswer).
+      let timer: ReturnType<typeof setTimeout> | null = null
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('prompt timeout')), timeoutMs)
+      })
+      try {
+        return await Promise.race([doPrompt(), timeout])
+      } finally {
+        if (timer) clearTimeout(timer)
+      }
     } finally {
       if (session.destroy) {
         try { session.destroy() } catch { /* noop */ }
