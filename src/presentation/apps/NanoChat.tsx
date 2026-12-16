@@ -125,7 +125,7 @@ import { useChat } from '../../application/hooks/useChat'
 import { getContainer } from '../../application/container'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Square, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -474,10 +474,20 @@ export default function NanoChat({ onBack }: Props) {
                 disabled={c.loading}
                 autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
               />
+              <button type="button" className="g-ask-btn gpt-stop" onClick={() => c.stopGeneration()} disabled={!c.loading} aria-label="Stop generation" title="Stop generation" style={{ display: c.loading ? 'inline-flex' : 'none' }}>
+                <Square size={14} aria-hidden="true" />
+              </button>
               <button type="submit" className="g-ask-btn gpt-send" disabled={!canSend} aria-label="Send" title={!canSend && !c.loading ? 'Type a message to send' : 'Send'} aria-describedby="send-hint">
                 {c.loading ? '…' : <ArrowUp size={18} aria-hidden="true" />}
               </button>
             </form>
+            {(c.queued.length > 0 || c.queueNote) && (
+              <div style={{ padding: '6px 10px', display: 'flex', gap: 8, alignItems: 'center' }} role="status" aria-live="polite">
+                <span className="tiny muted">queued ({c.queued.length}){c.queueNote ? ` — ${c.queueNote}` : ''}</span>
+                <button className="g-btn g-btn-small" onClick={() => void c.retryQueued()} disabled={c.queued.length === 0}>send queued</button>
+                <button className="link" onClick={() => c.clearQueued()}>clear</button>
+              </div>
+            )}
             {c.messages.filter((m) => m.role === 'user').slice(-1)[0] && (
               <div style={{ padding: '0 10px 8px' }}>
                 {editingLast ? (

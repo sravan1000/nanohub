@@ -41,6 +41,10 @@ export function useChat() {
   })
   const [recoveredNote, setRecoveredNote] = useState('')
   const bottomRef = useRef<HTMLDivElement | null>(null)
+  // FEAT-032 — generation token so Stop can ignore a late Nano result.
+  const generationRef = useRef(0)
+  const [queued, setQueued] = useState(() => { try { return getContainer().chatQueue.loadQueue() } catch { return [] } })
+  const [queueNote, setQueueNote] = useState('')
 
   // Refresh load diagnostic if a later load recovers from corrupt.
   useEffect(() => {
@@ -180,15 +184,40 @@ export function useChat() {
     })
   }, [activeId])
 
+  const stopGeneration = useCallback(() => {
+    // FEAT-032 — invalidate the in-flight send; its late result will be ignored.
+    generationRef.current += 1
+    setLoading(false)
+    setError('stopped — you can send again when ready')
+  }, [])
+
   const send = useCallback(async () => {
     const text = input.trim()
     if (!text || loading) return
     setError('')
     setStorageError('')
+    setQueueNote('')
     setLoading(true)
+    const generation = ++generationRef.current
     try {
-      const { chatService, journalRepo } = getContainer()
+      const { chatService, journalRepo, chatQueue, nanoService } = getContainer()
       const notebook = journalRepo.loadEntries()
+      // Offline queue: when Nano is unavailable, persist the text so a reopen
+      // doesn't lose momentum; replay when available (see retryQueued).
+      try {
+        const status = await nanoService.checkStatus()
+        if (status.state === 'unavailable' || status.state === 'unsupported') {
+          const entry = { id: `q-${Date.now().toString(36)}`, text, sessionId: activeId || undefined, createdAt: new Date().toISOString() }
+          const next = [...chatQueue.loadQueue(), entry]
+          chatQueue.saveQueue(next)
+          setQueued(next)
+          setQueueNote('queued — will send when Nano is ready')
+          setInput('')
+          setLoading(false)
+          return
+        }
+      } catch { /* fall through to normal send */ }
+      if (generation !== generationRef.current) return
       // First message creates its chat on demand — no blank starters.
       // Funnel through one write: create once, then send uses the same session
       // without extra loadSessions() calls.
@@ -210,6 +239,8 @@ export function useChat() {
       // opened a fresh draft), they stay where they left.
       const sendingTo = targetId
       const result = await chatService.sendInSession(targetId, text, notebook, { ignoreNotebook: !withNotebook })
+      // FEAT-032 — stopped while awaiting: drop the late result entirely.
+      if (generation !== generationRef.current) return
       // Use the returned session directly (single write path) instead of reloading.
       // The session merge always lands (data belongs to that thread), but
       // composer/fallback UI below is gated on still being on sendingTo —
@@ -260,11 +291,54 @@ export function useChat() {
       const msg = e instanceof Error ? e.message : String(e)
       if (/^Quota:/i.test(msg)) {
         setStorageError(msg.replace(/^Quota:\s*/i, 'Storage quota exceeded — your reply is kept in memory, tap Retry when storage is free'))
+      } else if (/service not running|no nano/i.test(msg)) {
+        // Offline: queue instead of dropping momentum.
+        try {
+          const { chatQueue } = getContainer()
+          const entry = { id: `q-${Date.now().toString(36)}`, text, sessionId: activeId || undefined, createdAt: new Date().toISOString() }
+          const next = [...chatQueue.loadQueue(), entry]
+          chatQueue.saveQueue(next)
+          setQueued(next)
+          setQueueNote('queued — will send when Nano is ready')
+          setInput('')
+        } catch { /* ignore */ }
       } else {
         setError(msg)
       }
-    } finally { setLoading(false) }
+    } finally { if (generation === generationRef.current) setLoading(false) }
   }, [input, loading, activeId, withNotebook])
+
+  const retryQueued = useCallback(async () => {
+    if (queued.length === 0) return
+    const { chatQueue, nanoService } = getContainer()
+    try {
+      const status = await nanoService.checkStatus()
+      if (status.state === 'unavailable' || status.state === 'unsupported') {
+        setQueueNote('Nano still not ready — queued items stay saved')
+        return
+      }
+    } catch { /* proceed anyway */ }
+    const next = [...queued]
+    for (const item of next) {
+      setInput(item.text)
+      // Replay through send path (generation-guarded)
+      await send()
+      // Remove after successful send; if send queued again, keep
+      const remaining = chatQueue.loadQueue().filter((q) => q.id !== item.id)
+      chatQueue.saveQueue(remaining)
+      setQueued(remaining)
+      if (remaining.length === 0) setQueueNote('')
+    }
+  }, [queued, send])
+
+  const clearQueued = useCallback(() => {
+    try {
+      const { chatQueue } = getContainer()
+      chatQueue.clearQueue()
+      setQueued([])
+      setQueueNote('')
+    } catch { /* noop */ }
+  }, [])
 
   const editLastUser = useCallback(async (newText: string) => {
     if (!activeId || loading || !newText.trim()) return
@@ -386,5 +460,5 @@ export function useChat() {
     setError('')
   }, [])
 
-  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }

@@ -12,6 +12,7 @@ import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
 import { BrowserSpeech } from '../infrastructure/adapters/BrowserSpeech'
 import { BrowserChatShare } from '../infrastructure/adapters/BrowserChatShare'
 import { SpeechRecognizer } from '../infrastructure/adapters/SpeechRecognizer'
+import { LocalStorageChatQueue } from '../infrastructure/adapters/LocalStorageChatQueue'
 import type { IJournalRepository } from '../domain/ports/IJournalRepository'
 import type { IChatRepository } from '../domain/ports/IChatRepository'
 import type { INanoService } from '../domain/ports/INanoService'
@@ -20,6 +21,7 @@ import type { ISummarySettingsRepository } from '../domain/ports/ISummarySetting
 import type { ITabRailPreferences } from '../domain/ports/ITabRailPreferences'
 import type { ISpeechRecognizer } from '../domain/ports/ISpeechRecognizer'
 import type { IChatPrefs } from '../domain/ports/IChatPrefs'
+import type { IChatQueue } from '../domain/ports/IChatQueue'
 import type { IClipboard } from '../domain/ports/IClipboard'
 import type { ISpeechInput } from '../domain/ports/ISpeechInput'
 import type { IChatShare } from '../domain/ports/IChatShare'
@@ -35,6 +37,7 @@ export interface AppContainer {
   summarySettingsRepo: ISummarySettingsRepository
   tabRailPrefs: ITabRailPreferences
   speechRecognizer: ISpeechRecognizer
+  chatQueue: IChatQueue
   // ENG-029 — chat browser services behind ports.
   chatPrefs: IChatPrefs
   clipboard: IClipboard
@@ -56,11 +59,12 @@ export function getContainer(): AppContainer {
   const summarySettingsRepo = new LocalStorageSummarySettings()
   const tabRailPrefs = new LocalStorageTabRail()
   const speechRecognizer = new SpeechRecognizer()
+  const chatQueue = new LocalStorageChatQueue()
   const chatPrefs = new LocalStorageChatPrefs()
   const clipboard = new BrowserClipboard()
   const speechInput = new BrowserSpeech()
   const chatShare = new BrowserChatShare()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatPrefs, clipboard, speechInput, chatShare }
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare }
   return _container
 }
 

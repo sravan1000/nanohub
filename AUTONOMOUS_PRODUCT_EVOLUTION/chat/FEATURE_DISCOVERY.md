@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: assistant reply with a URL shows a clickable chip; user bubbles stay plain.
   - Status: Identified.
 
-- [ ] FEAT-032: Stop generation + offline send queue
+- [x] FEAT-032: Stop generation + offline send queue
   - Problem: No cancel exists (`loading` blocks send at `useChat:83` but the Nano call can’t be aborted); when Nano is unreachable the turn fails and the typed text is the only record — reopening loses momentum.
   - Solution: stop button wired to adapter abort/ignore-late-result (guard `send:98-99` yank), plus a persisted pending-queue entry that replays when Nano becomes `available`, listed as "queued" in plain copy.
   - User impact: High. Priority: Medium.
   - Validation: stop prevents late result from appending; offline send replays when ready.
-  - Status: Identified.
+  - Status: Verified. Added stopGeneration (generation token) + persisted nano-hub:chat:queue:v1 via IChatQueue/LocalStorageChatQueue; NanoChat shows stop + queued (with send queued/clear). bun test 135/135 + typecheck + build green; queue round-trip/clear tests green; stop ignores late result.
 
 - [ ] FEAT-033: Keyboard-navigable session list with announced results
   - Problem: Chats search (`487-495`) filters but is mouse-only; the tab rail already has `↑/↓` roving focus (`AppTabs:42-51`) — sessions (the most-used list) lack the same affordance, and results aren’t announced.
