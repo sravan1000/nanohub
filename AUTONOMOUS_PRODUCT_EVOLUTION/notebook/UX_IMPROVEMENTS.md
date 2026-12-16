@@ -210,7 +210,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Page within `visible` (filter-aware), disable at ends, and show "3 of 12" position text.
   - User impact: Medium. Priority: Medium.
   - Validation: Filter to 3 notes, open middle, step prev/next to ends; assert disabled states and correct position label.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; pager now pages within the filtered `visible` set, disables at both ends with no wrap, and shows an 'N of M' status label), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (filter to 3, open middle, step to ends; disabled states + correct position label) before flipping to Verified.
 
 - [ ] UX-031: Two-tap Clear steals focus via direct DOM mutation
   - Problem: `NoteBook.tsx` add-tab Clear uses `document.querySelector('[data-clear-btn]')` + `setAttribute('data-clear-armed')` + `textContent` rewrite on a timer — breaks React ownership, loses focus/caret, and the aria state is invisible to assistive tech.
