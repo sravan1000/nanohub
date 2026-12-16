@@ -943,3 +943,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: chat ENG-031 — fix(chat): ENG-031 restore layering via service. Added clearSession/saveSessions, threaded ignoreNotebook, removed as any retry. Verified: bun test 105/105 + typecheck + build, grep clean, toggle probe.
 
 - 2026-12-16: chat TEST-029 — test(chat): TEST-029 cover ChatService.regenerateLast. Added 5 pins: success, No-regenerate, not-found, fallback, window-no-dupe. Verified: bun test 110/110 + typecheck green.
+
+- 2026-12-16: chat TEST-030 — test(chat): TEST-030 extend LocalStorageChatRepository coverage. Added 7 pins: legacy migration, sort, create, rename/delete, clearAll backup, legacy round-trip, pinned. Verified: bun test 117/117 + typecheck green.

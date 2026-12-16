@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` shows regenerate cases and fails if prompt is duplicated.
   - Status: Verified. Added 5 regenerateLast pins (success, Nothing, not-found, fallback, windowing). bun test 110/110 + typecheck green.
 
-- [ ] TEST-030: Give `LocalStorageChatRepository` its first test file
+- [x] TEST-030: Give `LocalStorageChatRepository` its first test file
   - Problem: No test file covers load/sort/migration/create/rename/delete/clearLegacy/quota; real repo sorts on save (`42`) while `MemoryChatRepo` doesn’t, so ordering bugs are invisible.
   - Solution: `bun:test` with jsdom-free localStorage stub: legacy migration creates one session + removes legacy key, `saveSessions` sorts by `updatedAt`, corrupt JSON returns `[]` or backup, quota returns `ok:false`, pinned round-trips.
   - User impact: Low. Priority: High.
   - Validation: new `LocalStorageChatRepository.test.ts` green; sorting pinned.
-  - Status: Identified.
+  - Status: Verified. Extended LocalStorageChatRepository.test.ts with 7 TEST-030 pins (migration, sort, create, rename/delete, clearAll backup, legacy round-trip, pinned). bun test 117/117 + typecheck green.
 
 - [ ] TEST-031: Pin `useChat` contracts (first-send, no-starter, stale-active, clear)
   - Problem: Hook has no tests; the AGENTS rule "no starter session — first message creates it" lives only in `send:91-96` and can regress via `newChat:49-56` or the `active:31` fallback.

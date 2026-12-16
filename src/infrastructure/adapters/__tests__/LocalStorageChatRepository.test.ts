@@ -124,3 +124,104 @@ describe('LocalStorageChatRepository — ENG-032 corrupt backup', () => {
     expect(afterSecond).toBe(afterFirst)
   })
 })
+
+describe('LocalStorageChatRepository — TEST-030 coverage', () => {
+  test('legacy migration creates one session + removes legacy key', () => {
+    const repo = new LocalStorageChatRepository()
+    // Seed legacy Chat key with 2 messages
+    const legacy = [
+      { id: 'm1', role: 'user', content: 'first migrated hello', createdAt: '2026-12-09T00:00:00Z' },
+      { id: 'm2', role: 'assistant', content: 'hi back', createdAt: '2026-12-09T00:00:01Z' },
+    ]
+    storage.setItem(STORAGE_KEYS.CHAT, JSON.stringify(legacy))
+    const loaded = repo.loadSessions()
+    expect(loaded).toHaveLength(1)
+    expect(loaded[0]!.messages).toHaveLength(2)
+    expect(loaded[0]!.messages[0]!.content).toBe('first migrated hello')
+    // legacy removed
+    expect(storage.getItem(STORAGE_KEYS.CHAT)).toBeNull()
+    // primary now holds it
+    const primary = storage.getItem(STORAGE_KEYS.CHAT_SESSIONS)
+    expect(primary).not.toBeNull()
+    expect(JSON.parse(primary!).length).toBe(1)
+  })
+
+  test('saveSessions sorts by updatedAt descending', () => {
+    const repo = new LocalStorageChatRepository()
+    const older: ChatSession = { ...session('old'), updatedAt: '2026-12-01T00:00:00Z' }
+    const newer: ChatSession = { ...session('new'), updatedAt: '2026-12-11T00:00:00Z' }
+    const middle: ChatSession = { ...session('mid'), updatedAt: '2026-12-05T00:00:00Z' }
+    const res = repo.saveSessions([older, newer, middle])
+    expect(res.ok).toBe(true)
+    const loaded = repo.loadSessions()
+    expect(loaded.map((s) => s.id)).toEqual(['new', 'mid', 'old'])
+    // Also persisted order is sorted
+    const stored = JSON.parse(storage.getItem(STORAGE_KEYS.CHAT_SESSIONS)!) as ChatSession[]
+    expect(stored.map((s) => s.id)).toEqual(['new', 'mid', 'old'])
+  })
+
+  test('createSession persists and is gettable', () => {
+    const repo = new LocalStorageChatRepository()
+    const s = repo.createSession('hello')
+    expect(s.title).toBe('hello')
+    expect(repo.getSession(s.id)).toEqual(s)
+    expect(repo.loadSessions()).toHaveLength(1)
+  })
+
+  test('renameSession + deleteSession behave through single-write funnel', () => {
+    const repo = new LocalStorageChatRepository()
+    const a = repo.createSession('a')
+    const b = repo.createSession('b')
+    const r = repo.renameSession(a.id, 'renamed')
+    expect(r.ok).toBe(true)
+    expect(repo.getSession(a.id)?.title).toBe('renamed')
+    // updatedAt bumped
+    expect(new Date(repo.getSession(a.id)!.updatedAt).getTime()).toBeGreaterThanOrEqual(new Date(a.updatedAt).getTime())
+    const d = repo.deleteSession(b.id)
+    expect(d.ok).toBe(true)
+    expect(repo.getSession(b.id)).toBeUndefined()
+    expect(repo.loadSessions()).toHaveLength(1)
+  })
+
+  test('clearAll removes sessions but keeps backup for recovery', () => {
+    const repo = new LocalStorageChatRepository()
+    repo.saveSessions([session('a')])
+    // create backup by second save
+    repo.saveSessions([session('b')])
+    const backupBefore = storage.getItem(STORAGE_KEYS.CHAT_BACKUP)
+    expect(backupBefore).not.toBeNull()
+    const r = repo.clearAll()
+    expect(r.ok).toBe(true)
+    expect(repo.loadSessions()).toEqual([])
+    // backup intact
+    expect(storage.getItem(STORAGE_KEYS.CHAT_BACKUP)).toBe(backupBefore)
+  })
+
+  test('loadLegacyMessages / clearLegacy round-trip', () => {
+    const repo = new LocalStorageChatRepository()
+    const legacy = [{ id: 'm1', role: 'user', content: 'legacy hi', createdAt: '2026-12-09T00:00:00Z' }]
+    storage.setItem(STORAGE_KEYS.CHAT, JSON.stringify(legacy))
+    const msgs = repo.loadLegacyMessages()
+    expect(msgs).toHaveLength(1)
+    expect(msgs[0]!.content).toBe('legacy hi')
+    const c = repo.clearLegacy()
+    expect(c.ok).toBe(true)
+    expect(storage.getItem(STORAGE_KEYS.CHAT)).toBeNull()
+    expect(repo.loadLegacyMessages()).toEqual([])
+  })
+
+  test('pinned messages round-trip through repo', () => {
+    const repo = new LocalStorageChatRepository()
+    const s: ChatSession = {
+      id: 'pin-session',
+      title: 't',
+      messages: [{ id: 'm1', role: 'assistant', content: 'pinned answer', createdAt: '2026-12-10T00:00:00Z', pinned: true }],
+      createdAt: '2026-12-10T00:00:00Z',
+      updatedAt: '2026-12-11T00:00:00Z',
+    }
+    repo.saveSessions([s])
+    const fresh = new LocalStorageChatRepository()
+    const loaded = fresh.loadSessions()
+    expect(loaded[0]!.messages[0]!.pinned).toBe(true)
+  })
+})
