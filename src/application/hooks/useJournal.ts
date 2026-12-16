@@ -217,11 +217,12 @@ export function useJournal() {
   }, [])
 
   // FEAT-030 — `starredOnly` narrows the export to favourites.
-  const handleExport = useCallback((format: 'json' | 'markdown' = 'json', opts?: { starredOnly?: boolean }) => {
+  // FEAT-035 — `matches` carries the caller's already-filtered view.
+  const handleExport = useCallback((format: 'json' | 'markdown' = 'json', opts?: { starredOnly?: boolean; matches?: JournalEntry[] }) => {
     try {
       const { journalService } = getContainer()
       const scoped = journalService.selectExportEntries(entries, opts)
-      const stem = opts?.starredOnly ? 'notebook-starred' : 'notebook'
+      const stem = opts?.matches ? 'notebook-matches' : opts?.starredOnly ? 'notebook-starred' : 'notebook'
       if (format === 'markdown') {
         const datePart = new Date().toISOString().slice(0, 10)
         const body = scoped.map((e) => {

@@ -357,4 +357,16 @@ describe('JournalService.selectExportEntries — FEAT-030', () => {
     expect(starred.every((e) => e.starred)).toBe(true)
     expect(svc.selectExportEntries(svc.loadEntries()).length).toBe(5)
   })
+  test('matches scope returns the caller view verbatim (FEAT-035)', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    for (const t of ['A', 'B', 'C', 'D', 'E']) {
+      await svc.createEntry({ title: t, content: t, links: [], summary: '' })
+    }
+    const all = svc.loadEntries()
+    const matches = [all[1]!, all[3]!, all[4]!]
+    const scoped = svc.selectExportEntries(all, { matches })
+    expect(scoped.length).toBe(3)
+    expect(scoped).toEqual(matches)
+  })
 })

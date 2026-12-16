@@ -245,4 +245,4 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: `handleExport(format, { scope: 'matches' })` overload through `JournalService` + an "export matches" affordance on the toolbar. (Distinct from FEAT-030's starred-only scope; this is the active filter/search scope.)
   - User impact: Medium. Priority: Medium.
   - Validation: filter to 3 of 5 → export matches → file contains exactly 3 entries and round-trips via `handleImport`.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 158/158 incl. new `selectExportEntries` matches-scope pin + typecheck + build green; `handleExport(format, {matches: visible})` overload with `notebook-matches` filename and an 'export matches' toolbar button), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (filter to 3 of 5 → export matches → file with exactly those 3, round-trips via import) before flipping to Verified.
