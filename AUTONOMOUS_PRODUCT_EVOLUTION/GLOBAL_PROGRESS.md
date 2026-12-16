@@ -1011,3 +1011,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: notebook PROD-033 — fix(notebook): PROD-033 drop draft on clear-all + reset add box. Implemented + unit-verified (bun test 160/160 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
 
 - 2026-12-16: notebook PROD-035 — feat(notebook): PROD-035 keep bare-domain links. Verified (bun test 163/163 + typecheck + build).
+
+- 2026-12-16: notebook TEST-031 — test(notebook): TEST-031 pin keywordSearch fallback + all status branches. Verified (bun test 174/174 + typecheck + build).

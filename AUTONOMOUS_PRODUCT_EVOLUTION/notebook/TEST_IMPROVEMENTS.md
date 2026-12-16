@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Legacy payload `[{link:'https://a.com',content:'x'}]` loads as `links:['https://a.com']`; double-import adds 0 the second time.
   - Status: Verified. Extracted import rules into JournalService.selectImportCandidates (hook delegates); adapter tests cover migration + safeParse; service tests cover id-collision/dup/malformed/double-import/legacy-link; bun test 98/98 + typecheck + build green.
 
-- [ ] TEST-031: `keywordSearch` fallback has no test coverage
+- [x] TEST-031: `keywordSearch` fallback has no test coverage
   - Problem: `NanoAdapter.keywordSearch` scoring (words len>2, content+links join, best-match vs closest-note paths) and the `askMemory` status branch (only `unsupported`/`unavailable` fall back) are untested, yet this is the main path in headless CI and non-Nano browsers.
   - Solution: Add `NanoAdapter.test.ts` for scoring order, no-match closest-note, and every `NanoStatus.state` branch including `error`/`checking`.
   - User impact: Medium. Priority: Medium.
   - Validation: Mock `checkStatus` per state; assert `fallback:true` return shapes and cited title/date.
-  - Status: Identified.
+  - Status: Verified. New `NanoAdapter.test.ts` pins scoring order (best-match cites title/date/links), ≤2-char words never score, no-match closest-note, empty-notebook shape, and all 7 `NanoStatus.state` branches returning `fallback:true` with status attached. Verified: bun test 174/174 + typecheck + build green.
 
 - [ ] TEST-032: `restoreEntry` id-collision and storage-failure paths untested
   - Problem: `useJournal.restoreEntry` silently returns `{ok:true}` when the id already exists and sets `saveError` on persist failure — the undo window in `NoteBook.tsx` (`deleteWithUndo`/`applyUndo`) depends on both behaviors with no test.
