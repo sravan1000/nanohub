@@ -108,6 +108,11 @@ export function useChat() {
   const newChat = useCallback(() => {
     setError('')
     setStorageError('')
+    // PROD-034 — fallback banner is session-scoped; a fresh draft must not
+    // inherit it. Quota/recovered notes stay global.
+    setFallbackNote(false)
+    setFallbackUsedNotebook(false)
+    setFallbackReasonText('')
     setIsDraft(true)
     isDraftRef.current = true
     setActiveId(null)
@@ -120,6 +125,12 @@ export function useChat() {
     isDraftRef.current = false
     setActiveId(id)
     activeIdRef.current = id
+    // PROD-034 — transient chat UI belongs to the thread it happened in;
+    // switching threads clears it (quota/recovered notes stay global).
+    setError('')
+    setFallbackNote(false)
+    setFallbackUsedNotebook(false)
+    setFallbackReasonText('')
     setInput('')
   }, [])
 

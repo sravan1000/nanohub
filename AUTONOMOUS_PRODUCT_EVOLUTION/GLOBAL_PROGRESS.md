@@ -965,3 +965,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: notebook PROD-034 — fix(notebook): PROD-034 persist detail title edits via updateNote title patch. Implemented + unit-verified (bun test 137/137 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op in sandbox).
 
 - 2026-12-16: chat ENG-034 — fix(chat): ENG-034 sendText core fixes retryQueued stale replay. Implemented + unit-verified (bun test 137/137 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
+
+- 2026-12-16: chat PROD-034 — fix(chat): PROD-034 scope transient banners to session (clear on select/new). Implemented + unit-verified (bun test 137/137 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
