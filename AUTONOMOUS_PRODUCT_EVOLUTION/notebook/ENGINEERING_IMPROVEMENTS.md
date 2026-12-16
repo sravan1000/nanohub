@@ -238,7 +238,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: sync the ref in an effect on `j.summary`/`j.content` (or move summarize ownership into the hook that owns the ref).
   - User impact: Medium. Priority: High.
   - Validation: summarize → type one char + backspace → summary survives; type divergent text → clears. Code pin: `grep` shows a write to `lastSummarizedRef.current`.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; `useEffect` snapshots `lastSummarizedRef` from `j.content` whenever `j.summary` lands, keyed on summary only so keystrokes cannot disarm it; grep confirms the write), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (summarize → type one char + backspace → summary survives; type divergent text → clears) before flipping to Verified.
 
 - [ ] ENG-035: `setArchived` applies storage-failed writes optimistically (unlike `toggleStar`)
   - Problem: `useJournal.setArchived` calls `setEntries(res.entries)` unconditionally, so a failed `JournalService.setArchivedMany` persists nothing while in-memory state diverges until reload; `toggleStar` correctly returns without mutating. Same flaw in `handleClearAll` (return value ignored).

@@ -267,6 +267,14 @@ export default function NoteBook({ onBack }: Props) {
   const saveArmedRef = useRef(false)
   const noteRef = useRef<HTMLTextAreaElement | null>(null)
   const lastSummarizedRef = useRef('')
+  // ENG-034 — the ref was read but never written, so the stale-summary guard
+  // could never fire. Snapshot the content whenever a summary lands.
+  useEffect(() => {
+    if (j.summary) lastSummarizedRef.current = j.content
+    // j.summary only — snapshotting on content change would follow the
+    // keystroke and disarm the guard it is meant to keep armed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [j.summary])
   const linkDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Single-row delete gets a 5-second undo window; clear-all keeps its confirm.
