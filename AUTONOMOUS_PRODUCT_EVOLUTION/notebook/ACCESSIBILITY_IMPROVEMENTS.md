@@ -217,7 +217,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: Add `aria-label`s ("previous note"/"next note"), minimum 32px targets, and consistent "back to saved notes" naming.
   - User impact: Medium. Priority: Medium.
   - Validation: Keyboard + screen-reader walkthrough of detail pager announces position and destination.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 152/152 + typecheck + build green; detail pager gained `aria-label="previous note"` / `aria-label="next note"`, row Open already carries `aria-label={Open <title>}` — grep-confirmed all three), but the DOM probe asserting the attributes in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (AT announces prev/next/open distinctly) before flipping to Verified.
 
 - [ ] A11Y-032: `Escape` closes detail but does not return focus
   - Problem: `NoteBook.tsx` registers `Escape → setSelectedId(null)` but, unlike the open path (`detailHeadingRef.current?.focus()`), it never moves focus back to the originating row/"open" button, stranding keyboard users at the top.

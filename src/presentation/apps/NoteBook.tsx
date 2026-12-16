@@ -616,7 +616,7 @@ export default function NoteBook({ onBack }: Props) {
         <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-notes">
           {selected ? (
             <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
-              <div style={{display:'flex',gap:6,marginBottom:8}}><button className="g-btn g-btn-text" onClick={() => setSelectedId(null)}>← all saved</button><button className="g-btn g-btn-text" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const prev = ids[(idx-1+ids.length)%ids.length]; openNote(prev!) }}>← prev</button><button className="g-btn g-btn-text" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const next = ids[(idx+1)%ids.length]; openNote(next!) }}>next →</button></div>
+              <div style={{display:'flex',gap:6,marginBottom:8}}><button className="g-btn g-btn-text" onClick={() => setSelectedId(null)}>← all saved</button><button className="g-btn g-btn-text" aria-label="previous note" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const prev = ids[(idx-1+ids.length)%ids.length]; openNote(prev!) }}>← prev</button><button className="g-btn g-btn-text" aria-label="next note" onClick={() => { const ids = j.entries.map((x)=>x.id); const idx = ids.indexOf(selected!.id); const next = ids[(idx+1)%ids.length]; openNote(next!) }}>next →</button></div>
               <div className="g-panel-head">
                 <h2 ref={detailHeadingRef} tabIndex={-1} style={{ outline: 'none' }}>{selected.title}</h2>
                 <span>
