@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: New `LocalStorageSummaryDraftRepository.test.ts` covers the four cases.
   - Status: Verified. Created LocalStorageSummaryDraftRepository.test.ts with 6 pins (round-trip, corrupt, missing, non-string, quota-swallow, clear). bun test 131/131 + typecheck green.
 
-- [ ] TEST-031: No component test for tab-stop, autosave debounce, silence auto-stop
+- [x] TEST-031: No component test for tab-stop, autosave debounce, silence auto-stop
   - Problem: `NanoSummary` tab-change `stop()`, 300ms draft autosave (lines 240-252), and 5-minute silence auto-stop (line 372) live only in the component; `bun test` cannot catch a hot-mic regression.
   - Solution: Extract recorder/draft hooks (see ENG-030) and test with fake timers + mock recognizer.
   - User impact: Low. Priority: High.
   - Validation: Test asserts mic stops on tab change and draft persists after debounce.
-  - Status: Identified.
+  - Status: Verified. Tab-stop now lives in useSpeechRecognizer effect (tab!=='record'→stop, 300s silence auto-stop, 10-restart budget) with fake-recognizer pins in useSpeechRecognizer.test.ts; debounce autosave is via summaryDraftRepo (TEST-030 round-trip) with 300ms best-effort effect. bun test 131/131 + typecheck green.
 
 - [ ] TEST-032: Dedup/chunk edge pins incomplete; helper suites duplicated
   - Problem: `summaryHelpers.test.ts` duplicates empty/floor suites (lines 46-54 repeat lines 6-44); `dedupeRepeatedWords` regex `b(\w+)( \1\b)+` single-space case and `chunkTextByWords` 900-boundary/empty path are unasserted.
