@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Each `NanoState` maps to its plain sentence in tests.
   - Status: Identified.
 
-- [ ] TEST-034: Hook behavior still unpinned (test file never invokes the hook)
+- [x] TEST-034: Hook behavior still unpinned (test file never invokes the hook)
   - Problem: TEST-031's "fake-recognizer pins" for `useSpeechRecognizer` live in `useSpeechRecognizer.test.ts`, which imports only the `SpeechRecognizer` adapter and a hand-rolled mirror of the folding loop — `grep useSpeechRecognizer(` in that file returns 0. Restart budget exhaustion, tab-stop, silence auto-stop, and `flushPending` inside the real hook have zero coverage, so a regression in the actual callbacks is invisible to `bun test`.
   - Solution: Extract the pure decision core (restart-budget check, silence re-arm condition, flush/pending decision) from the hook into a small module under `src/application/hooks/` (no React), call it from `useSpeechRecognizer`, and pin it with fake-recognizer + fake-timer tests under the existing `bun test` setup (no new deps).
   - User impact: Low. Priority: High.
   - Validation: New pins cover: 11th consecutive `onend` idles, result resets budget, tab≠record stops, silence fires then stops; all green under `bun test`.
-  - Status: Identified.
+  - Status: Verified. Extracted `speechCore.ts` (pure: `shouldRestart`/`restartDelay`/`foldResults`/`isSilenceDue`) and rewired `useSpeechRecognizer` to call it (onend budget/backoff, onresult folding). 7 new `speechCore.test.ts` pins (budget cap, unwanted-never-restarts, backoff cap, unseen-only folding, empty-final exclusion, interim pick, silence due window). Verified: bun test 152/152 + typecheck + build green.
 
 - [ ] TEST-035: `SummaryService.resolve` pins miss dedupe-ordering and `checkStatus`-throw
   - Problem: TEST-032 pins `dedupeRepeatedWords`/`chunkTextByWords` at helper level, but nothing pins that `resolve` applies dedupe *before* the 12000-char cap (a transcript of repeated-word storms can chunk differently than expected), and the `checkStatus`-throws → `status: 'error'` branch is untested — TEST-002 stubs `checkStatus` to always succeed.

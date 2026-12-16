@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ISpeechRecognizer, SpeechRecognizerLike } from '../../domain/ports/ISpeechRecognizer'
 import { countWords } from '../../domain/services/summaryHelpers'
 import type { MicErrorCode } from '../../domain/services/summaryHelpers'
+// TEST-034 — decisions are pinned in speechCore; the hook only calls them.
+import { SILENCE_AUTO_STOP_MS, foldResults, restartDelay, shouldRestart } from './speechCore'
 
 // ENG-030 — recorder state machine extracted from NanoSummary so the
 // component only renders state. Testable with a fake ISpeechRecognizer.
@@ -12,9 +14,6 @@ export interface UseSpeechRecognizerOptions {
   onError: (msg: string, code: MicErrorCode | null) => void
   tab: string
 }
-
-const MAX_RESTARTS = 10
-const SILENCE_AUTO_STOP_MS = 300000
 
 export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, tab }: UseSpeechRecognizerOptions) {
   const [listening, setListening] = useState(false)
@@ -87,21 +86,19 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
           seenResultsRef.current = 0
           lastFoldedRef.current = -1
         }
+        // TEST-034 — folding is decided by the pinned core, not inline.
+        const likes = []
         for (let i = 0; i < results.length; i++) {
           const r = results[i]!
-          if (r.isFinal && i > lastFoldedRef.current) {
-            const t = (r[0]?.transcript || '').trim()
-            if (t) finalAccumRef.current = (finalAccumRef.current + ' ' + t).trim()
-            lastFoldedRef.current = i
-          }
+          likes.push({ isFinal: r.isFinal, transcript: (r[0]?.transcript || '') })
         }
+        const fold = foldResults(likes, lastFoldedRef.current)
+        for (const t of fold.newFinals) {
+          finalAccumRef.current = (finalAccumRef.current + ' ' + t).trim()
+        }
+        lastFoldedRef.current = fold.newLastFolded
         seenResultsRef.current = results.length
-        let interim = ''
-        for (let i = 0; i < results.length; i++) {
-          const r = results[i]!
-          if (!r.isFinal) interim = (r[0]?.transcript || '').trim()
-        }
-        scheduleTranscript(interim ? (finalAccumRef.current + ' ' + interim).trim() : finalAccumRef.current)
+        scheduleTranscript(fold.interim ? (finalAccumRef.current + ' ' + fold.interim).trim() : finalAccumRef.current)
       }
       rec.onerror = (e) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -120,10 +117,11 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       }
       rec.onend = () => {
         if (recRef.current !== rec) return
-        if (wantListeningRef.current && restartsRef.current < MAX_RESTARTS) {
+        // TEST-034 — budget + backoff are decided by the pinned core.
+        if (shouldRestart(restartsRef.current, wantListeningRef.current)) {
           restartsRef.current += 1
           setRestarting(true)
-          const delay = Math.min(250 * restartsRef.current, 1500)
+          const delay = restartDelay(restartsRef.current)
           restartTimerRef.current = setTimeout(() => {
             restartTimerRef.current = null
             if (!wantListeningRef.current || recRef.current !== rec) return

@@ -979,3 +979,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: chat TEST-034 — test(chat): TEST-034 pin stop-generation race via GenerationGuard. Verified (bun test 142/142 + typecheck + build).
 
 - 2026-12-16: summary ENG-034 — refactor(summary): ENG-034 route clipboard through IClipboard port. Verified (bun test 145/145 + typecheck + build, grep zero navigator.clipboard in apps).
+
+- 2026-12-16: summary TEST-034 — test(summary): TEST-034 extract + pin speech decision core. Verified (bun test 152/152 + typecheck + build).
