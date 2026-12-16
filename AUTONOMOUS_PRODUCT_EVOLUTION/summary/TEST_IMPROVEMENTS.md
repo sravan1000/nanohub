@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` includes a 2500-word resolve test with per-chunk success + final merge.
   - Status: Verified. Added 3 TEST-029 pins: 2500w 3+1 merge, 12k cap chunk bounds, joined fallback head+tail. bun test 125/125 + typecheck green.
 
-- [ ] TEST-030: No `LocalStorageSummaryDraftRepository` round-trip/corrupt tests
+- [x] TEST-030: No `LocalStorageSummaryDraftRepository` round-trip/corrupt tests
   - Problem: `loadDraft/saveDraft/clearDraft` has zero tests; `loadDraft` returns null on non-string `transcript` and `saveDraft` silently swallows quota errors (both unpinned).
   - Solution: Add repo tests for round-trip, corrupt JSON, missing transcript, and quota-throw.
   - User impact: Low. Priority: High.
   - Validation: New `LocalStorageSummaryDraftRepository.test.ts` covers the four cases.
-  - Status: Identified.
+  - Status: Verified. Created LocalStorageSummaryDraftRepository.test.ts with 6 pins (round-trip, corrupt, missing, non-string, quota-swallow, clear). bun test 131/131 + typecheck green.
 
 - [ ] TEST-031: No component test for tab-stop, autosave debounce, silence auto-stop
   - Problem: `NanoSummary` tab-change `stop()`, 300ms draft autosave (lines 240-252), and 5-minute silence auto-stop (line 372) live only in the component; `bun test` cannot catch a hot-mic regression.

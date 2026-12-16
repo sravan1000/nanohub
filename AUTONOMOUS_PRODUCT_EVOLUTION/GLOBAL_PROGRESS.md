@@ -951,3 +951,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: summary ENG-030 — refactor(summary): ENG-030 extract speech port + hook. Added ISpeechRecognizer/SpeechRecognizer/useSpeechRecognizer (fake tests); NanoSummary 786→636 no any. Verified: bun test 122/122 + typecheck + build green.
 
 - 2026-12-16: summary TEST-029 — test(summary): TEST-029 chunk-path coverage for SummaryService. Added 2500w merge, 12k cap bounds, joined fallback head+tail pins. Verified: bun test 125/125 + typecheck green.
+
+- 2026-12-16: summary TEST-030 — test(summary): TEST-030 LocalStorageSummaryDraftRepository coverage. Created 6 pins: round-trip, corrupt, missing/non-string, quota swallow, clear. Verified: bun test 131/131 + typecheck green.
