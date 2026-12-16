@@ -350,13 +350,15 @@ export default function NanoSummary({ onBack }: Props) {
   }
 
   const pasteFromClipboard = async () => {
-    try {
-      const text = await navigator.clipboard.readText()
-      if (text) setTranscript((t) => (t ? `${t} ${text}` : text))
-      clearError()
-    } catch {
+    // ENG-034 — clipboard reads go through the port (mockable, consistent
+    // with Chat); null means blocked/unavailable.
+    const text = await getContainer().clipboard.readText()
+    if (text === null) {
       setMicError('Clipboard read blocked — paste manually in the review tab.', null)
+      return
     }
+    if (text) setTranscript((t) => (t ? `${t} ${text}` : text))
+    clearError()
   }
 
   const openInNotebook = () => {
@@ -595,7 +597,7 @@ export default function NanoSummary({ onBack }: Props) {
               )}
 
               <div className="g-actions">
-                <button className="g-btn g-btn-light" onClick={() => { let token = ''; try { const bytes = new TextEncoder().encode(transcript.slice(0, 2000)); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b); token = btoa(bin); } catch { try { token = btoa(unescape(encodeURIComponent(transcript.slice(0, 2000)))) } catch {} } try { getContainer().summarySettingsRepo.saveShare(token) } catch {} void navigator.clipboard.writeText(token).catch(() => {}) }}>Share link</button>
+                <button className="g-btn g-btn-light" onClick={() => { let token = ''; try { const bytes = new TextEncoder().encode(transcript.slice(0, 2000)); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b); token = btoa(bin); } catch { try { token = btoa(unescape(encodeURIComponent(transcript.slice(0, 2000)))) } catch {} } try { getContainer().summarySettingsRepo.saveShare(token) } catch {} void getContainer().clipboard.writeText(token) }}>Share link</button>
                 <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
                   Save to NoteBook
                 </button>

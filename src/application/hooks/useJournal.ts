@@ -197,6 +197,16 @@ export function useJournal() {
     return r
   }, [])
 
+  // ENG-034 — clipboard writes go through the port (mockable, consistent
+  // across apps); presentation never touches navigator.clipboard.
+  const copyText = useCallback(async (text: string): Promise<boolean> => {
+    try {
+      return await getContainer().clipboard.writeText(text)
+    } catch {
+      return false
+    }
+  }, [])
+
   const handleExport = useCallback((format: 'json' | 'markdown' = 'json') => {
     try {
       if (format === 'markdown') {
@@ -347,7 +357,7 @@ export function useJournal() {
     entries, setEntries, title, setTitle, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, restoreEntry, toggleStar, setArchived, updateNote, handleExport, handleClearAll,
+    handleSave, handleDelete, restoreEntry, toggleStar, setArchived, updateNote, copyText, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
   }

@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Share Unicode transcript; link encodes/decodes without `unescape`.
   - Status: Identified.
 
-- [ ] ENG-034: `navigator.clipboard` bypasses the `IClipboard` port
+- [x] ENG-034: `navigator.clipboard` bypasses the `IClipboard` port
   - Problem: `pasteFromClipboard` calls `navigator.clipboard.readText()` directly and the Share button calls `navigator.clipboard.writeText()` inline. AGENTS.md §3 requires browser APIs to go through container ports; `BrowserClipboard.ts` exists among the adapters but Summary never uses it. ENG-029 moved lang/handoff/share localStorage behind `ISummarySettingsRepository` but left clipboard reads/writes direct, so Summary's clipboard behavior is unmockable in tests and inconsistent with Chat's path.
   - Solution: Route both clipboard reads and writes through the container (`getContainer().clipboard`), keeping error mapping in `summaryHelpers.ts` (already the single copy site, UX-029 pattern).
   - User impact: Low. Priority: High.
   - Validation: `grep navigator.clipboard src/presentation/apps` returns zero; clipboard read/write covered by a fake in `bun test`.
-  - Status: Identified.
+  - Status: Verified. `IClipboard` gained `readText(): Promise<string|null>`, `BrowserClipboard` implements it; Summary paste + share write and NoteBook copy-summary (via new `useJournal.copyText`) route through the container port. Verified: bun test 145/145 (3 new `BrowserClipboard.test.ts` pins: success, denied, missing-API) + typecheck + build green, `grep -rn navigator.clipboard src/presentation/apps/` returns zero.
 
 - [ ] ENG-035: Silence auto-stop is a wall-clock timer, never reset by speech
   - Problem: In `useSpeechRecognizer.ts`, `SILENCE_AUTO_STOP_MS` fires 5 minutes after Start regardless of activity; `onresult` never resets `silenceTimerRef`. PROD-006 promises "auto-stop after 5 min of *silence*", but a continuous 6-minute meeting is cut at minute 5 mid-sentence.

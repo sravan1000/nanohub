@@ -628,7 +628,7 @@ export default function NoteBook({ onBack }: Props) {
               ))}
               {selected.summary && (
                 <>
-                  <button className="g-btn g-btn-text g-btn-small" onClick={() => void navigator.clipboard.writeText(selected.summary!).catch(()=>{})}>copy summary</button>
+                  <button className="g-btn g-btn-text g-btn-small" onClick={() => void j.copyText(selected.summary!)}>copy summary</button>
                   <div className="g-summary">
                     <strong>Summary</strong>
                     <p>{selected.summary}</p>
