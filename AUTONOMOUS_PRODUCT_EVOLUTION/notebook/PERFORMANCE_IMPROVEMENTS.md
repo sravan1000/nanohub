@@ -238,7 +238,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: incremental reveal (show next 100) or true windowing instead of all-at-once.
   - User impact: Medium. Priority: Medium.
   - Validation: 2k seeded notes → "show all" no longer mounts 2k rows; profiler long-task count drops vs current.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 159/159 + typecheck + build green; `showAllNotes` replaced by `revealCount` — first paint mounts 100 rows, each 'show more' click adds 100, so a 2k notebook never mounts 2k rows at once; `rowDecor` follows the revealed slice), but the profiler long-task check could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (2k seeded notes → no 2k-row mount; long-task count drops) before flipping to Verified.
 
 - [ ] PERF-035: Five full-list passes per render for toolbar/stats counts
   - Problem: `hiddenCount`, `starredCount`, `linkCount`/`noteCount`/`withSummary` each run `j.entries.filter(...)` over the whole collection on every render (plus `j.stats`'s own pass), i.e. 5–6 O(n) scans per keystroke/selection change.

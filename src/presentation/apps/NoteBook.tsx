@@ -380,7 +380,8 @@ export default function NoteBook({ onBack }: Props) {
   // Hidden (archived) notes stay out of the list by default; the
   // hidden filter brings them back so they stay searchable (PROD-030).
   const hiddenCount = j.entries.filter((e) => e.archived).length
-  const [showAllNotes, setShowAllNotes] = useState(false)
+  // PERF-034 — incremental reveal: each click mounts at most 100 more rows.
+  const [revealCount, setRevealCount] = useState(100)
   // PERF-029 — stabilize the rendered set so snippet/highlight memoization
   // keyed by (entries, filter) survives unrelated parent renders.
   const visible = useMemo(() => {
@@ -394,7 +395,7 @@ export default function NoteBook({ onBack }: Props) {
     )
     return sorted
   }, [j.filtered, starredOnly, showHidden, withLinks, sort])
-  const displayNotes = useMemo(() => (showAllNotes ? visible : visible.slice(0, 100)), [visible, showAllNotes])
+  const displayNotes = useMemo(() => visible.slice(0, revealCount), [visible, revealCount])
   // PERF-029 — findSnippet + highlight do full toLowerCase scans per row.
   // Memoize them per (display set, filter) in id-keyed maps and skip all
   // work when the filter is empty, so selection/armed renders don't rescan.
@@ -783,7 +784,7 @@ export default function NoteBook({ onBack }: Props) {
 
             <span id="bulk-hint" className="sr-only">select notes to star or hide in bulk</span>
             <div className="g-list" >
-              {visible.length > 100 && !showAllNotes && <button className="link" onClick={() => setShowAllNotes(true)}>show all {visible.length} notes</button>}
+              {visible.length > revealCount && <button className="link" onClick={() => setRevealCount((n) => n + 100)}>show more ({visible.length - revealCount} left, shows next 100)</button>}
               {displayNotes.length === 0 && (
                 <div className="empty-state">
                   <div className="empty-icon"><Star size={22} aria-hidden="true" /></div>
