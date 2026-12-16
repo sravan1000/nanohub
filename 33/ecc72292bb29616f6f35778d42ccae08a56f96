@@ -1,0 +1,27 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/chat/FEATURE_DISCOVERY.md
+  s_d838f79ec292c0::t_cf6d023be36aaf 222,227
+src/application/container.ts
+  s_d838f79ec292c0::t_b959a5c5b3da28 15,24,40,62,67
+src/application/hooks/useChat.ts
+  s_d838f79ec292c0::t_823b0ead8037cd 44-47,187-193,199,201,203,205-220,242-243,294-304,308,311-342,463
+src/domain/ports/IChatQueue.ts
+  s_d838f79ec292c0::t_872d9746bf3911 1-14
+src/infrastructure/adapters/LocalStorageChatQueue.ts
+  s_d838f79ec292c0::t_31af551882b79a 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "33ecc72292bb29616f6f35778d42ccae08a56f96",
+  "prompts": {},
+  "sessions": {
+    "s_d838f79ec292c0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "acad4021-b004-43c5-a840-03367b0b9ad1",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
