@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: edit title in detail → Save → reload → new title persists; empty title re-derives.
   - Status: Blocked — implemented + unit-verified (bun test 137/137 incl. 2 new PROD-034 title-patch pins, typecheck + build green; `updateNote` now takes optional `title`, `saveEdit` passes `draftTitle`, empty re-derives via `deriveAutoTitle`), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (edit title in detail → Save → reload → new title persists; empty title re-derives) before flipping to Verified.
 
-- [ ] PROD-035: Bare-domain pastes (`example.com/page`, no scheme/`www.`) are never kept as links
+- [x] PROD-035: Bare-domain pastes (`example.com/page`, no scheme/`www.`) are never kept as links
   - Problem: `JournalEntry.allUrlsInText` (`URL_RE = https?://…|www.…`) misses bare domains, so the add-box shows no `link kept` chip, `links[]` stays empty, and links-vs-notes filtering/search/ask degrade for exactly the paste style users type.
   - Solution: extend detection (or as a scoped slice, a "keep as link" affordance) with one normalization path in `JournalEntry.ts` shared by `allUrlsInText`/`deriveAutoTitle`.
   - User impact: Medium. Priority: Medium.
   - Validation: paste `example.com/page hello` → chip `example.com`, saved entry has it in `links[]`; existing `www.`/`https?://` pins unchanged.
-  - Status: Identified.
+  - Status: Verified. `allUrlsInText` now also keeps bare domains with a path (`example.com/page` → `https://example.com/page`, TLD-gated, in text order with scheme hits; plain words/versions/filenames never match; existing www/https pins unchanged). Pinned by 3 new tests (keep, no-false-positives, mixed-order). Verified: bun test 163/163 + typecheck + build green.

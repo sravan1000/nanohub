@@ -39,6 +39,22 @@ describe('allUrlsInText', () => {
   test('returns an empty array without any link', () => {
     expect(allUrlsInText('just a thought, no link')).toEqual([])
   })
+
+  test('keeps bare domains with a path (PROD-035)', () => {
+    expect(allUrlsInText('example.com/page hello')).toEqual(['https://example.com/page'])
+    expect(allUrlsInText('read sub.example.org/docs now')).toEqual(['https://sub.example.org/docs'])
+  })
+
+  test('never turns plain words, versions, or filenames into links (PROD-035)', () => {
+    expect(allUrlsInText('meet at 3.30pm tomorrow')).toEqual([])
+    expect(allUrlsInText('v1.2 notes only')).toEqual([])
+    expect(allUrlsInText('save note.txt please')).toEqual([])
+    expect(allUrlsInText('call me at 5/2')).toEqual([])
+  })
+
+  test('mixed schemes keep text order (PROD-035)', () => {
+    expect(allUrlsInText('example.com/a and https://b.com')).toEqual(['https://example.com/a', 'https://b.com'])
+  })
 })
 
 describe('deriveAutoTitle', () => {

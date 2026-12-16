@@ -33,15 +33,28 @@ export function createJournalEntryId(): string {
 }
 
 const URL_RE = /(https?:\/\/[^\s)"']+|www\.[^\s)"']+)/gi
+// PROD-035 — bare domains with a path (`example.com/page`): the slash is
+// what keeps this precise, so plain words, versions, and filenames never
+// become links. Shape is shared with deriveAutoTitle below.
+const BARE_DOMAIN_PATH_RE = /\b(?:[a-zA-Z0-9-]+\.)+(?:com|org|net|io|dev|app|ai|co|site|blog|me|us|uk|de|fr|in|jp|cn|ru|info|edu|gov|xyz|online|store|tech|sh|gg|ly|to|it|es|nl|se|ch|tv|fm)\/[^\s)"']+/gi
 
 /** Every URL in the text, in order, deduplicated — not just the first one. */
 export function stripTrailingPunct(url: string): string {
   return url.replace(/[.,!?;:]+$/, '')
 }
 export function allUrlsInText(text: string): string[] {
-  const matches = text.match(URL_RE) ?? []
-  const normalized = matches.map((raw) => stripTrailingPunct(raw).replace(/^www\./i, 'https://www.').replace(/^www\./, 'https://www.')).map((raw) => (raw.startsWith('http') ? raw : `https://${raw}`)).map((u) => stripTrailingPunct(u))
-  return Array.from(new Set(normalized))
+  // Collect scheme/www and bare-domain hits with their offsets so the
+  // merged result stays in text order (deriveAutoTitle titles from [0]).
+  const hits: Array<{ index: number; url: string }> = []
+  for (const m of text.matchAll(URL_RE)) {
+    const raw = stripTrailingPunct(m[0] ?? '').replace(/^www\./i, 'https://www.').replace(/^www\./, 'https://www.')
+    hits.push({ index: m.index ?? 0, url: stripTrailingPunct(raw.startsWith('http') ? raw : `https://${raw}`) })
+  }
+  for (const m of text.matchAll(BARE_DOMAIN_PATH_RE)) {
+    hits.push({ index: m.index ?? 0, url: stripTrailingPunct(`https://${m[0] ?? ''}`) })
+  }
+  hits.sort((a, b) => a.index - b.index)
+  return Array.from(new Set(hits.map((h) => h.url)))
 }
 
 export function firstUrlInText(text: string): string | null {
