@@ -719,6 +719,7 @@ export default function NoteBook({ onBack }: Props) {
                 )}
                 <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json')}>Export</button>
                 <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('markdown')} title="Download a readable markdown digest">MD</button>
+                <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json', { starredOnly: true })} title="Download only your starred notes">starred export</button>
                 <label
                   className="g-btn g-btn-light g-btn-small"
                   style={{ cursor: 'pointer' }}

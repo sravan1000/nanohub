@@ -207,11 +207,15 @@ export function useJournal() {
     }
   }, [])
 
-  const handleExport = useCallback((format: 'json' | 'markdown' = 'json') => {
+  // FEAT-030 — `starredOnly` narrows the export to favourites.
+  const handleExport = useCallback((format: 'json' | 'markdown' = 'json', opts?: { starredOnly?: boolean }) => {
     try {
+      const { journalService } = getContainer()
+      const scoped = journalService.selectExportEntries(entries, opts)
+      const stem = opts?.starredOnly ? 'notebook-starred' : 'notebook'
       if (format === 'markdown') {
         const datePart = new Date().toISOString().slice(0, 10)
-        const body = entries.map((e) => {
+        const body = scoped.map((e) => {
           const lines = [`## ${e.title}`, '']
           if (e.links?.length) { lines.push(...e.links.map((l) => `- ${l}`), '') }
           if (e.summary) lines.push(e.summary, '')
@@ -223,18 +227,18 @@ export function useJournal() {
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        a.download = `notebook-${datePart}.md`
+        a.download = `${stem}-${datePart}.md`
         document.body.appendChild(a)
         a.click()
         document.body.removeChild(a)
         window.setTimeout(() => URL.revokeObjectURL(url), 1000)
         return
       }
-      const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' })
+      const blob = new Blob([JSON.stringify(scoped, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `notebook-${new Date().toISOString().slice(0, 10)}.json`
+      a.download = `${stem}-${new Date().toISOString().slice(0, 10)}.json`
       // The anchor must be attached to the document for Firefox to honor a
       // synthetic click — an unattached anchor silently does nothing there.
       document.body.appendChild(a)

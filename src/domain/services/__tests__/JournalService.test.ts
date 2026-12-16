@@ -341,3 +341,20 @@ describe('JournalService.setArchivedMany — ENG-029', () => {
     repo.saveEntries = orig
   })
 })
+
+describe('JournalService.selectExportEntries — FEAT-030', () => {
+  test('starredOnly narrows to favourites (2 of 5)', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    for (const t of ['A', 'B', 'C', 'D', 'E']) {
+      await svc.createEntry({ title: t, content: t, links: [], summary: '' })
+    }
+    const all = svc.loadEntries()
+    svc.updateEntry(all[0]!.id, { starred: true })
+    svc.updateEntry(all[2]!.id, { starred: true })
+    const starred = svc.selectExportEntries(svc.loadEntries(), { starredOnly: true })
+    expect(starred.length).toBe(2)
+    expect(starred.every((e) => e.starred)).toBe(true)
+    expect(svc.selectExportEntries(svc.loadEntries()).length).toBe(5)
+  })
+})

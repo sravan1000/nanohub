@@ -29,6 +29,13 @@ export class JournalService {
     )
   }
 
+  // FEAT-030 — export scope selection, pure so the starred digest is
+  // testable without a download. `starredOnly` narrows to favourites.
+  selectExportEntries(entries: JournalEntry[], opts?: { starredOnly?: boolean }): JournalEntry[] {
+    if (opts?.starredOnly) return entries.filter((e) => e.starred)
+    return entries
+  }
+
   computeStats(entries: JournalEntry[]): JournalStats {
     const total = entries.length
     const words = entries.reduce(
