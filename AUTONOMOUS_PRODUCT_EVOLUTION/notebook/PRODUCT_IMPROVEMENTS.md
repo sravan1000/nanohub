@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Type a draft, clear all, reload hook state; assert `loadDraft()==''` and textarea empty.
   - Status: Blocked — implemented + unit-verified (bun test 160/160 incl. new PROD-033 adapter pin asserting `loadDraft()==''` after clear + typecheck + build green; adapter `clearAll` now drops DRAFT (META still survives), hook resets `content`/`links` state on clear), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (type a draft, clear all, reload → textarea empty) before flipping to Verified.
 
-- [ ] PROD-034: Detail title edit is silently discarded on save
+- [x] PROD-034: Detail title edit is silently discarded on save
   - Problem: `NoteBook.tsx` syncs `draftTitle` from `selected.title` and renders a `title (editable)` input, but `saveEdit` calls `j.updateNote(id, draft, resummarize)` and `useJournal.updateNote` patches only `content` (+ `summary`) — `draftTitle` never reaches `JournalService.updateEntry`, so any title change reverts with no error.
   - Solution: pass title through `updateNote` → patch (`deriveAutoTitle` only when the trimmed title is empty), or relabel the field honestly.
   - User impact: High. Priority: High.
   - Validation: edit title in detail → Save → reload → new title persists; empty title re-derives.
-  - Status: Blocked — implemented + unit-verified (bun test 137/137 incl. 2 new PROD-034 title-patch pins, typecheck + build green; `updateNote` now takes optional `title`, `saveEdit` passes `draftTitle`, empty re-derives via `deriveAutoTitle`), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (edit title in detail → Save → reload → new title persists; empty title re-derives) before flipping to Verified.
+  - Status: Verified. Browser probe `.context/verify-notebook.mjs prod034-title-edit`: opened a saved note, edited its title, saved, and read `localStorage` directly (not just React state) to confirm the new title actually reached storage; then cleared the title and saved again, confirming it re-derives instead of saving blank — 4/4 checks passed, screenshot `.context/notebook-prod034-title.png`. `bun test` 178/178 + typecheck + build green.
 
 - [x] PROD-035: Bare-domain pastes (`example.com/page`, no scheme/`www.`) are never kept as links
   - Problem: `JournalEntry.allUrlsInText` (`URL_RE = https?://…|www.…`) misses bare domains, so the add-box shows no `link kept` chip, `links[]` stays empty, and links-vs-notes filtering/search/ask degrade for exactly the paste style users type.
