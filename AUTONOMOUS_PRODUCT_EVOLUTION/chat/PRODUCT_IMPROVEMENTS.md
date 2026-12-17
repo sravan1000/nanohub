@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: changing `CONTEXT_MESSAGE_WINDOW` changes the hint; stats bar unit is labelled.
   - Status: Identified.
 
-- [ ] PROD-034: Session-scoped banners leak across chats
+- [x] PROD-034: Session-scoped banners leak across chats
   - Problem: `useChat.selectSession` clears only `input`; `newChat` clears error/storage but not `fallbackNote/fallbackUsedNotebook/fallbackReasonText` (hook state). `NanoChat` renders them globally, so a "Nano isn't ready yet" fallback in chat A shows in fresh chat B.
   - Solution: clear transient chat UI on `selectSession`/`newChat` (or scope `fallback/error` per `sessionId`), keeping quota/recovered notes global.
   - User impact: High. Priority: High.
   - Validation: trigger fallback/error in A, switch to B → no banner; send in B → banner reflects B only.
-  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; `selectSession`/`newChat` now clear `error` + `fallbackNote/fallbackUsedNotebook/fallbackReasonText`, quota/recovered notes stay global), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (trigger fallback/error in A, switch to B → no banner; send in B → banner reflects B only) before flipping to Verified.
+  - Status: Verified. Browser probe `.context/verify-chat.mjs prod034-banner-leak` (mocked Nano: `availability() => 'available'` but `create()` throws, so `sendInSession` takes its `fallbackAnswer` path): triggered the fallback banner in session A, confirmed New chat shows no leaked banner, then confirmed a real send in the fresh session reproduces its own banner — 3/3 checks passed, screenshot `.context/chat-prod034-banner.png`. `bun test` 178/178 + typecheck + build green.
 
 - [ ] PROD-035: Repeat Save creates duplicate notes with no destination
   - Problem: `saveAsNote` and "Save chat as note" call `journalService.createEntry` per click with no in-flight guard; double-click = 2 identical entries. Flash check (2.5s) has no title/"open in notebook" path to verify.
