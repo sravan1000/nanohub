@@ -370,11 +370,17 @@ export default function NoteBook({ onBack }: Props) {
   const onNoteChange = (text: string) => {
     j.setContent(text)
     if (linkDebounceRef.current) clearTimeout(linkDebounceRef.current)
-    // PERF-031 — count snapshot settles with link detection (120ms).
-    linkDebounceRef.current = setTimeout(() => { j.setLinks(allUrlsInText(text)); setCountText(text) }, 120)
-    // Keep stale-summary protection but don't discard on backspace to saved text.
-    if (lastSummarizedRef.current && text === lastSummarizedRef.current) return
-    if (lastSummarizedRef.current) j.setSummary('')
+    // ENG-034 — clearing the summary per-keystroke meant a single char typed
+    // then immediately backspaced (text ends up identical) still wiped it,
+    // since the intermediate mismatched keystroke already fired the clear
+    // and nothing restores it once gone. Defer the stale check to the same
+    // debounce as link detection (120ms), so only the settled final text is
+    // compared — a type+backspace within that window never diverges.
+    linkDebounceRef.current = setTimeout(() => {
+      j.setLinks(allUrlsInText(text))
+      setCountText(text)
+      if (lastSummarizedRef.current && text !== lastSummarizedRef.current) j.setSummary('')
+    }, 120)
   }
 
   const canSave = j.title.trim() || j.content.trim() || j.links.length > 0

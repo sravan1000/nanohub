@@ -1057,3 +1057,4 @@ This session's sandbox (unlike prior ones) has a real network stack and headless
 All 10 High/High tasks now cleared. Moving into High/Medium.
 
 - notebook A11Y-034 — a11y(notebook): A11Y-034 verify notes search aria-label. Already implemented+unit-verified; DOM probe confirms `input[placeholder="Search saved"]` carries `aria-label="Search saved notes"`. Verified (bun test 178/178 + typecheck + build).
+- notebook ENG-034 — fix(notebook): ENG-034 debounce stale-summary clear to survive type+backspace. The browser probe caught a real gap: the ref-write fix was correct, but `onNoteChange` still cleared the summary synchronously per-keystroke, so a char typed then immediately backspaced (net-identical text) wiped the summary anyway via the intermediate mismatched keystroke. Fixed by deferring the stale check to the same 120ms settle debounce used for link detection. Verified (bun test 178/178 + typecheck + build, 3/3 browser checks).
