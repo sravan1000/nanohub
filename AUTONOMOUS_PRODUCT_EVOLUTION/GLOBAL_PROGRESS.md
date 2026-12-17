@@ -1053,3 +1053,7 @@ This session's sandbox (unlike prior ones) has a real network stack and headless
 
 - notebook PROD-030 — fix(notebook): PROD-030 verify bulk hide/show via JournalService. Already implemented+unit-verified; browser probe confirmed "hide selected" removes notes from the default visible list, the "hidden (N)" filter chip reveals them (still searchable), and "show hidden" bulk-unhides everything through JournalService. Verified (bun test 178/178 + typecheck + build, 7/7 browser checks).
 - notebook PROD-034 — fix(notebook): PROD-034 verify title-edit reaches storage. Already implemented+unit-verified; browser probe confirmed an edited detail title actually reaches `localStorage` (not just React state) after Save, and an emptied title re-derives instead of saving blank. Verified (bun test 178/178 + typecheck + build, 4/4 browser checks).
+
+All 10 High/High tasks now cleared. Moving into High/Medium.
+
+- notebook A11Y-034 — a11y(notebook): A11Y-034 verify notes search aria-label. Already implemented+unit-verified; DOM probe confirms `input[placeholder="Search saved"]` carries `aria-label="Search saved notes"`. Verified (bun test 178/178 + typecheck + build).

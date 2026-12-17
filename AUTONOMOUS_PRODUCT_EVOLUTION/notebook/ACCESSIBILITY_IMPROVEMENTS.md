@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: With screen reader, activate a chip; assert "Searching…" is announced before the answer arrives.
   - Status: Identified.
 
-- [ ] A11Y-034: Notes search input has placeholder-only labeling
+- [x] A11Y-034: Notes search input has placeholder-only labeling
   - Problem: the `notes` toolbar search (`placeholder="Search saved"`, `NoteBook.tsx`) has neither `aria-label` nor a `<label>`, unlike the home askbar which sets `aria-label="Search your saved notes only"`; placeholder text disappears on type and is unreliable for screen readers.
   - Solution: `aria-label="Search saved notes"` (same pattern as home).
   - User impact: Medium. Priority: High.
   - Validation: axe/keyboard walkthrough — search reaches a named control; placeholder no longer the sole label.
-  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; notes search input now carries aria-label="Search saved notes", grep-confirmed, matching the home askbar pattern), but the DOM probe asserting the attribute in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (notes search reaches a named control; placeholder no longer the sole label) before flipping to Verified.
+  - Status: Verified. DOM probe in a real headless Chrome confirms `input[placeholder="Search saved"]` carries `aria-label="Search saved notes"`. `bun test` 178/178 + typecheck + build green.
 
 - [ ] A11Y-035: Bulk checkbox accessible names collide on duplicate titles
   - Problem: `aria-label={`Select ${e.title} for bulk`}` is identical for every auto-titled `Note` (or same-hostname link note), so screen-reader users cannot distinguish checkboxes in a long list.
