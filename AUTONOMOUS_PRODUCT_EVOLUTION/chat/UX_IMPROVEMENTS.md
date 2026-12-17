@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
-- [ ] UX-029: Replace blocking `prompt()` edit-last with an inline edit
+- [x] UX-029: Replace blocking `prompt()` edit-last with an inline edit
   - Problem: `NanoChat.tsx:418-433` uses `prompt('Edit last message:', …)` — native, unstyled, blocks the thread, and on cancel/empty does nothing visible. The service (`ChatService.editLastUserAndResend`) already supports truncation+resend.
   - Solution: inline edit field on the last user bubble (Enter save / Esc cancel, mirroring the session-rename pattern at `NanoChat.tsx:505-523`), wired to `c.editLastUser`, reusing existing chat input chrome.
   - User impact: Medium. Priority: High.
   - Validation: edit-save changes history tail; Esc cancels without resend; no `prompt(` remains in chat presentation.
-  - Status: Blocked — already implemented by A11Y-031 (inline editLast field with save/cancel + Esc, no prompt() in chat); needs the same browser re-verify as A11Y-031 before flipping to Verified (edit-save changes tail, Esc cancels, headless Chrome no-file in this sandbox).
+  - Status: Verified. Already implemented by A11Y-031 (inline edit field, Escape-cancel verified there). Browser probe `.context/verify-chat.mjs ux029-edit-save` covers the save half: the edit box pre-fills the last user message, "save & resend" changes the history tail to the edited text, and the box closes after save — 3/3 checks passed, screenshot `.context/chat-ux029-editsave.png`. `grep` confirms no `prompt(` remains in `NanoChat.tsx`. `bun test` 183/183 + typecheck + build green.
 
 - [ ] UX-030: Voice input uses emoji + `alert` jargon, picks Chrome only
   - Problem: `NanoChat.tsx:399` renders `🎤` (AGENTS: no emoji as icons) and `alert('Mic not supported — try Chrome')` — Chrome-only copy violates user-perspective/plain-copy; recognition has no stop, no interim feedback, and overwrites `c.setInput` wholesale.
