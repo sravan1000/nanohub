@@ -1025,3 +1025,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: notebook UX-035 — fix(notebook): UX-035 empty-state for empty-notebook asks. Implemented + unit-verified (bun test 174/174 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
 
 - 2026-12-16: chat A11Y-032 — a11y(chat): A11Y-032 consistent timestamps + rail landmark. Implemented + unit-verified (bun test 174/174 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
+
+- 2026-12-16: chat A11Y-033 — a11y(chat): A11Y-033 per-tab h1, 44px targets, search status. Implemented + unit-verified (bun test 174/174 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).

@@ -231,7 +231,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: one `h1` per tab surface, visible focus + 44px targets for actions (no hover-only reveals), and `role="status"` ("3 chats found") + keep the existing jump snippet.
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard tab-order audit; search announces count; CSS confirms targets.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; chat-empty h2→h1, sr-only h1 on chats/stats tabs, `.msg-copy` raised to 44px targets (focus-visible global), chats search announces 'N chats found' via `role="status"` from one shared `visibleChats` memo), but the DOM probe (keyboard tab-order audit) could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (tab-order audit; search announces count) before flipping to Verified.
 
 - [ ] A11Y-034: Density toggle label/`aria-pressed` mismatch
   - Problem: density toggle flips text `compact ↔ full` while `aria-pressed={density==='compact'}` tracks state. In compact, SR hears "full, pressed" (action + state clash); sighted sees action "show full."

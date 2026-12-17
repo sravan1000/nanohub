@@ -153,7 +153,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
       {messages.length === 0 ? (
         <div className="chat-empty">
           <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>
-          <h2>How can I help?</h2>
+          <h1>How can I help?</h1>
           <p>Chatting with Gemini Nano on this device. I see your notebook (links + notes) so answers feel personal.</p>
           <div className="gpt-starters">
             <button className="gpt-starter" onClick={() => onStarter('What links did I save about Nano?')}>
@@ -280,6 +280,12 @@ export default function NanoChat({ onBack }: Props) {
 
   const canSend = c.input.trim() && !c.loading
   const sortedSessions = useMemo(() => [...c.sessions], [c.sessions])
+  // A11Y-033 — one filtered list drives both the rows and the announced count.
+  const visibleChats = useMemo(() => {
+    if (!chatQuery.trim()) return sortedSessions
+    const q = chatQuery.trim().toLowerCase()
+    return sortedSessions.filter((s) => s.title.toLowerCase().includes(q) || s.messages.some((m) => m.content.toLowerCase().includes(q)))
+  }, [sortedSessions, chatQuery])
   const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages])
   // PERF-029 — totals rescan every session; memoize so typing (input state)
   // doesn't rescan on each keystroke.
@@ -588,6 +594,8 @@ export default function NanoChat({ onBack }: Props) {
 
       {tab === 'chats' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chats">
+          {/* A11Y-033 — one h1 per tab surface. */}
+          <h1 className="sr-only">chats</h1>
           <aside className="gpt-sidebar" style={{ position: 'static', height: 'auto', maxHeight: 'none' }}>
             <input
               value={chatQuery}
@@ -612,15 +620,8 @@ export default function NanoChat({ onBack }: Props) {
             </div>
             <div className="gpt-sessions">
               {c.sessions.length === 0 && <p className="muted small" style={{ padding: 10 }}>No chats yet.</p>}
-              {sortedSessions
-                .filter((s) => {
-                  if (!chatQuery.trim()) return true
-                  const q = chatQuery.trim().toLowerCase()
-                  return (
-                    s.title.toLowerCase().includes(q) ||
-                    s.messages.some((m) => m.content.toLowerCase().includes(q))
-                  )
-                })
+              {chatQuery.trim() && <p className="muted tiny" role="status" aria-live="polite" style={{ padding: '0 10px' }}>{visibleChats.length} {visibleChats.length === 1 ? 'chat' : 'chats'} found</p>}
+              {visibleChats
                 
                 .map((s) => {
                 const active = s.id === c.activeId
@@ -736,6 +737,8 @@ export default function NanoChat({ onBack }: Props) {
 
       {tab === 'stats' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-stats">
+          {/* A11Y-033 — one h1 per tab surface. */}
+          <h1 className="sr-only">chat stats</h1>
           <StatsPanel
             stats={[
               { label: 'chats', value: c.sessions.length },

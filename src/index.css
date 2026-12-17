@@ -273,7 +273,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 }
 .msg-copy {
   margin-left: 8px; vertical-align: -2px;
-  width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+  /* A11Y-033 — 44px minimum target (was 28px, below the minimum). */
+  width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text-2); display: inline-grid; place-items: center;
 }
 @media (prefers-color-scheme: dark) { .alert { background: #3d1a1a; border-color: #6b2d2d; color: #f2b8b5; } }
