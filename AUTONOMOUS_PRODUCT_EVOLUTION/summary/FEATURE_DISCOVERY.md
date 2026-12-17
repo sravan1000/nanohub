@@ -226,12 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Two-speaker sample renders correct alternating labels; names are editable.
   - Status: Identified.
 
-- [ ] FEAT-033: Undo for Clear + Translate (draft snapshot stack)
+- [x] FEAT-033: Undo for Clear + Translate (draft snapshot stack)
   - Problem: `clear()` lines 409-418 arms for 3s then wipes transcript/summary/title; Translate overwrites silently — neither has an undo, and gamification-free undo is the safe primitive.
   - Solution: Keep a single-level undo snapshot restored via one button + ⌘Z.
   - User impact: High. Priority: High.
   - Validation: Clear or Translate, then Undo restores the prior transcript exactly.
-  - Status: Blocked — implemented + unit-verified (bun test 83/83, typecheck + build green; grep confirms undoSnap snapshot on both clear and translate, Undo button + ⌘Z handler), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits 0 with no file (file:// and about:blank), and vite preview fails EADDRINUSE on every port. Needs a browser re-verify (type transcript, Clear, Undo restores; Translate, Undo restores) before flipping to Verified.
+  - Status: Verified. Browser probe `.context/verify-summary.mjs feat033-undo`: typed a transcript, two-tap Clear empties it, Undo restores the exact prior text; Translate overwrites the transcript, Undo restores the exact pre-translate text; Cmd+Z outside a text field (native undo correctly wins inside one — confirmed by blurring the textarea first) also undoes — 8/8 checks passed, screenshot `.context/summary-feat033-undo.png`. `bun test` 178/178 + typecheck + build green.
 
 - [ ] FEAT-034: Extracted key points are dropped by Save
   - Problem: `extractKeyPoints` renders into `keyPoints` state, but `saveAsNotebook` persists only `{title, content, summary}` and `savedSnap` never shows key points. The Extract→Save flow — the printed purpose of the button — silently discards the extraction unless the user manually retypes it into the summary editor. FEAT-003 verified only the extraction UI, not the save path.
