@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
-- [ ] PROD-029: Undo window covers clear-all, not just single delete
+- [x] PROD-029: Undo window covers clear-all, not just single delete
   - Problem: `NoteBook.tsx` `deleteWithUndo` gives single rows a 5s `restoreEntry` undo, but `handleClearAll` in `useJournal.ts` calls `journalRepo.clearAll()` with only a `confirm()` — a misclick wipes every note with no recovery, and `LocalStorageJournalRepository.clearAll` also drops `META` so seeded flag is lost.
   - Solution: Snapshot entries before clear-all, restore via the same `restoreEntry`-style path, and surface "cleared N notes — undo" with the same `role=status` pattern used by `undoEntry` in `NoteBook.tsx`.
   - User impact: High. Priority: High.
   - Validation: `bun test` green; save 3 notes, clear all, tap undo within 5s, confirm all 3 return via `journalRepo.loadEntries()`.
-  - Status: Blocked — implemented + unit-verified (bun test 71/71 incl. new clearAll/META round-trip tests, typecheck + build green), but the behavior-UI probe + screenshot could not run in this sandboxed session: the network sandbox blocks all listening sockets (listen EPERM, so no dev/static server), and headless Chrome exits as a silent no-op (puppeteer launch fails). Needs a browser re-verify (save 3 → clear all → undo within 5s → all 3 back via loadEntries()) before flipping to Verified.
+  - Status: Verified. This environment has a working network stack and headless Chrome (unlike the prior session where it was Blocked), so the outstanding browser probe ran clean: `.context/verify-notebook.mjs prod029-clearall-undo` — save 3 notes (+2 seeded = 5) → clear all → "cleared 5 notes" snackbar → undo within 5s → all 5 rows back, 4/4 checks passed, screenshot `.context/notebook-prod029-undo.png`. `bun test` 178/178 + typecheck + build green.
 
 - [ ] PROD-030: Fix bulk "archive selected" that actually un-archives
   - Problem: `NoteBook.tsx` bulk bar `archive selected` calls `j.restoreEntry(j.entries.find(...))` which re-prepends the entry — the opposite of archiving — while `unarchive all` reaches into `getContainer().journalRepo` from presentation, bypassing `JournalService`.
