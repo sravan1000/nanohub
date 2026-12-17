@@ -1,0 +1,32 @@
+src/application/hooks/__tests__/useJournal.test.ts
+  s_c0f39ab63cb315::t_f49491b8eaa3f3 1-132
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  s_c0f39ab63cb315::t_9489de3baa151f 1061
+package.json
+  s_c0f39ab63cb315::t_f541f7499888bc 21
+  s_c0f39ab63cb315::t_362526715c8b93 22-23
+  s_c0f39ab63cb315::t_9ce229b84ffa12 27
+src/presentation/apps/NanoChat.tsx
+  s_c0f39ab63cb315::t_24ca35783eeb97 376
+  s_c0f39ab63cb315::t_25dbfe357ac249 359
+AUTONOMOUS_PRODUCT_EVOLUTION/notebook/TEST_IMPROVEMENTS.md
+  s_c0f39ab63cb315::t_673c01df954808 201,206
+bun.lock
+  s_c0f39ab63cb315::t_6d69ff5c0247f7 14-16,20,29-36,93-100,107-110,125-127,129,141-142,181-182,187-188,193-194,247-248,293-294,325-326,375-376,385-386,435-436,445-446,471-472,477-478
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2c1c8267274056ec463cbd226b7591defbc84950",
+  "prompts": {},
+  "sessions": {
+    "s_c0f39ab63cb315": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e2878b3a-a739-4321-9c3b-64e70331745d",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
