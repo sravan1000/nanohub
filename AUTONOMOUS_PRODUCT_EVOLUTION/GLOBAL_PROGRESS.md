@@ -1029,3 +1029,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: chat A11Y-033 — a11y(chat): A11Y-033 per-tab h1, 44px targets, search status. Implemented + unit-verified (bun test 174/174 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
 
 - 2026-12-16: chat A11Y-035 — a11y(chat): A11Y-035 thinking pending announcement. Implemented + unit-verified (bun test 174/174 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
+
+- 2026-12-16: chat ENG-033 — fix(chat): ENG-033 userFacingError boundary, no adapter jargon. Verified (bun test 176/176 + typecheck + build).

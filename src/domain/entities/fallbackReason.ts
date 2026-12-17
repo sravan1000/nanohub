@@ -13,6 +13,26 @@ export function fallbackNoMatchReason(): string {
   return 'Nano isn’t ready yet — I couldn’t find a matching note for that. Try asking about something in your notes, or add the note first.'
 }
 
+/**
+ * ENG-033 — one grounding path, no adapter jargon on any face. Raw
+ * `NanoAdapter`/repository messages (`chrome://flags…`, `Session not
+ * found`, `Save failed`, `No Nano session API…`) are mapped to plain
+ * user sentences here, at the service boundary — never string-patched
+ * in the composer. Unknown messages pass through unchanged.
+ */
+export function userFacingError(msg: string): string {
+  if (/chrome:\/\/flags|no nano session api|session not found|message not found/i.test(msg)) {
+    return 'that chat is gone or not ready yet — start a new one and try again'
+  }
+  if (/save failed|storage quota exceeded|could not save/i.test(msg)) {
+    return 'couldn’t save — your messages are kept in memory, tap Retry when storage is free'
+  }
+  if (/service not running|no nano/i.test(msg)) {
+    return 'Nano isn’t ready yet — your message is queued until it is'
+  }
+  return msg
+}
+
 export function fallbackReason(state: NanoState | undefined): string {
   switch (state) {
     case 'available':

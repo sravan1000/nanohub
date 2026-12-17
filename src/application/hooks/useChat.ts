@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatSession } from '../../domain/entities/Chat'
 import type { ChatLoadMeta } from '../../domain/ports/IChatRepository'
-import { fallbackNoMatchReason, fallbackReason } from '../../domain/entities/fallbackReason'
+import { fallbackNoMatchReason, fallbackReason, userFacingError } from '../../domain/entities/fallbackReason'
 import { GenerationGuard } from './generationGuard'
 import { getContainer } from '../container'
 
@@ -145,7 +145,7 @@ export function useChat() {
       if (r.kind === 'quota') {
         setStorageError(r.error || 'Storage quota exceeded — title change is kept in memory, tap Retry when storage is free')
       } else {
-        setError(r.error || 'Could not rename')
+        setError(userFacingError(r.error || 'Could not rename'))
       }
       return
     }
@@ -163,7 +163,7 @@ export function useChat() {
       setSessions((prev) => prev.map((s) => (s.id === r.session.id ? r.session : s)))
       if (r.quotaError) setStorageError(r.quotaError)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
     }
   }, [activeId])
 
@@ -176,7 +176,7 @@ export function useChat() {
       if (r.kind === 'quota') {
         setStorageError(r.error || 'Storage quota exceeded — delete is kept in memory, tap Retry when storage is free')
       } else {
-        setError(r.error || 'Could not delete')
+        setError(userFacingError(r.error || 'Could not delete'))
       }
       return
     }
@@ -319,7 +319,8 @@ export function useChat() {
         } catch { /* ignore */ }
         return false
       } else {
-        setError(msg)
+        // ENG-033 — never surface raw adapter/repository jargon.
+        setError(userFacingError(msg))
         return false
       }
     } finally { if (guardRef.current.isCurrent(generation)) setLoading(false) }
@@ -388,7 +389,7 @@ export function useChat() {
         }
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
     } finally { setLoading(false) }
   }, [activeId, loading, withNotebook])
 
@@ -422,7 +423,7 @@ export function useChat() {
         setFallbackReasonText('')
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
     } finally { setLoading(false) }
   }, [activeId, loading, sessions, withNotebook])
 
@@ -449,7 +450,7 @@ export function useChat() {
       setError('')
       setStorageError('')
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
     }
   }, [activeId])
 
@@ -461,13 +462,13 @@ export function useChat() {
       const r = chatService.saveSessions(sessions)
       if (!r.ok) {
         if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — still full, free space and retry')
-        else setError(r.error || 'Could not save chats')
+        else setError(userFacingError(r.error || 'Could not save chats'))
       } else {
         setStorageError('')
         setError('')
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
     }
   }, [storageError, sessions])
 

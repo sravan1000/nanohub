@@ -186,6 +186,24 @@ describe('countWordsWithoutLinks — PERF-031', () => {
   })
 })
 
+describe('userFacingError — ENG-033 no adapter jargon', () => {
+  test('flag/build/api strings become plain sentences', async () => {
+    const { userFacingError } = await import('../entities/fallbackReason')
+    expect(userFacingError('Chrome Built-in AI not found. Use Chrome 127+ with Gemini Nano enabled: chrome://flags/#optimization-guide-on-device-model')).toBe(
+      'that chat is gone or not ready yet — start a new one and try again',
+    )
+    expect(userFacingError('Session not found')).toContain('start a new one')
+    expect(userFacingError('No Nano session API in this browser')).toContain('start a new one')
+    expect(userFacingError('Save failed')).toContain('couldn’t save')
+    expect(userFacingError('service not running')).toContain('queued')
+  })
+
+  test('unknown messages pass through unchanged', async () => {
+    const { userFacingError } = await import('../entities/fallbackReason')
+    expect(userFacingError('plot twist: the model said no')).toBe('plot twist: the model said no')
+  })
+})
+
 describe('computeStats — edge cases (TEST-004)', () => {
   test('empty list yields zeros', async () => {
     const { JournalService } = await import('../services/JournalService')
