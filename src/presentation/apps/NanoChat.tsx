@@ -185,7 +185,10 @@ const ChatMessagesList = memo(function ChatMessagesList({
                 {(() => {
     const d = new Date(m.createdAt)
     const today = new Date().toDateString() === d.toDateString()
-    return today ? d.toLocaleTimeString() : d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    // A11Y-032 — one consistent time format everywhere (locale seconds were
+    // inconsistent between today/other days).
+    const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    return today ? time : d.toLocaleDateString() + ' ' + time
   })()}
                 {m.role === 'assistant' && (
                   <>
@@ -420,7 +423,7 @@ export default function NanoChat({ onBack }: Props) {
       {tab === 'chat' && (
         <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
-            {pinned.length > 0 && <div className="g-summary" style={{margin:"0 10px 8px"}}><strong aria-live="polite" aria-label="Key points rail">Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <button className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</button>}</li> })}</ul></div>}
+            {pinned.length > 0 && <div className="g-summary" role="region" aria-label="Key points" style={{margin:"0 10px 8px"}}><strong>Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <button className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</button>}</li> })}</ul></div>}
             <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
               <ChatMessagesList
                 messages={c.messages}

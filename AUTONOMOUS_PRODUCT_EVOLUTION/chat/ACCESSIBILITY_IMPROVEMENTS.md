@@ -224,7 +224,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: `role="img"`/`aria-label` with the percentage + label on bars, one consistent chat timestamp format, and `role="region" aria-label="Key points"` on the rail.
   - User impact: Medium. Priority: Medium.
   - Validation: AT reads bar value, date, and rail heading.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; bars already carry role=img labels via shared `StatsPanel` from notebook A11Y-030; chat timestamps use one consistent `hour/minute` format; key-points rail is now `role="region" aria-label="Key points"`), but the DOM probe asserting AT output could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (AT reads bar value, date, and rail heading) before flipping to Verified.
 
 - [ ] A11Y-033: Heading order, row buttons, and unannounced search results
   - Problem: Home uses `h1` (`345`), chat-empty uses `h2` (`156`) with no `h1` on `chat`/`chats`/`stats` tabs; per-message 12px `msg-copy` buttons (`190-200`) are hover-adjacent (CSS not inspected — verify visible focus + ≥44px targets); chats search (`464-471`) returns no count/`role="status"`.
