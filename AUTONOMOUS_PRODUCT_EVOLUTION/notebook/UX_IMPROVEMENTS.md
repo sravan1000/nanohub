@@ -245,4 +245,4 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: explicit empty state ("save something first — nothing to search yet") instead of silence.
   - User impact: Medium. Priority: Medium.
   - Validation: fresh notebook → type + Search → empty-state message renders; with entries, normal answer flow unchanged.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; empty-notebook asks now set an explicit 'save something first — nothing to search yet' answer through the existing answer surface), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (fresh notebook type + Search → empty-state renders; with entries, normal flow unchanged) before flipping to Verified.

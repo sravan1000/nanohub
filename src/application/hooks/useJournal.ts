@@ -132,7 +132,14 @@ export function useJournal() {
   }, [title, content, links, summary, entries])
 
   const handleAsk = useCallback(async () => {
-    if (!question.trim() || entries.length === 0) return
+    // UX-035 — first-run asks (nothing saved yet) get an explicit empty
+    // state instead of silence.
+    if (entries.length === 0) {
+      if (!question.trim()) return
+      setAnswer({ answer: 'save something first — nothing to search yet', fallback: true })
+      return
+    }
+    if (!question.trim()) return
     setAsking(true)
     setAnswer(null)
     try {

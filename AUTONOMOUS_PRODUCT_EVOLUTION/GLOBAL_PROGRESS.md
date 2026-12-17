@@ -1021,3 +1021,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: notebook UX-031 — fix(notebook): UX-031 React-state Clear arm, no DOM mutation. Implemented + unit-verified (bun test 174/174 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
 
 - 2026-12-16: notebook UX-034 — fix(notebook): UX-034 bind add box to j.textareaRef. Implemented + unit-verified (bun test 174/174 + typecheck + build), Blocked on DOM probe (headless Chrome silent no-op).
+
+- 2026-12-16: notebook UX-035 — fix(notebook): UX-035 empty-state for empty-notebook asks. Implemented + unit-verified (bun test 174/174 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
