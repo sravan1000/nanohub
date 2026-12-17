@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Record a 2-speaker passage; labels appear or copy no longer claims them.
   - Status: Verified. Changed copy to honest manual-labeling hint (no auto-label promise); real diarization tracked in FEAT-032; bun test 103/103 + typecheck + build green; grep confirms promise gone.
 
-- [ ] PROD-031: Translate destructively overwrites dictation
+- [x] PROD-031: Translate destructively overwrites dictation
   - Problem: Line 600 replaces `transcript` via `summaryService.resolve('Translate to English: '+...)` with no backup; draft autosave persists the overwrite within 300ms.
   - Solution: Keep original + translated side-by-side or add single-level undo before overwrite.
   - User impact: High. Priority: High.
   - Validation: Translate a transcript, then restore original in one click.
-  - Status: Blocked — fixed by FEAT-033's single-level undo (translate now snapshots before overwrite, Undo button + ⌘Z restores original); needs the same browser re-verify as FEAT-033 before flipping to Verified (headless Chrome no-file, preview EADDRINUSE in this sandbox).
+  - Status: Verified. Fixed by FEAT-033's single-level undo (translate snapshots before overwrite). The browser re-verify this needed is the same probe FEAT-033 ran: `.context/verify-summary.mjs feat033-undo` — "translate changes the transcript" + "Undo restores the exact pre-translate transcript" both passed. `bun test` 178/178 + typecheck + build green.
 
 - [ ] PROD-032: Share link is write-only (no load path)
   - Problem: Line 683 writes `btoa(unescape(encodeURIComponent(transcript.slice(0,2000))))` to `nano-hub:summary:share` + clipboard; nothing reads that key on load, so reload/deep-link restores nothing and truncates to 2000 chars silently.
