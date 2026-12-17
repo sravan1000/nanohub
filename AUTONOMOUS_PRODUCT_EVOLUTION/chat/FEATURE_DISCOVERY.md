@@ -210,7 +210,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: `Duplicate` (copies messages with new id + "copy of" title), undo-delete toast (session restore window), and `Export all chats` as `chats-YYYY-MM-DD.json` alongside per-session MD — all plain-language, no new routes.
   - User impact: Medium. Priority: Medium.
   - Validation: duplicate preserves messages; undo restores in window; export JSON contains all sessions.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 178/178 incl. new duplicate pin asserting fresh message ids + typecheck + build green; `ChatService.duplicateSession` with 'copy of' title, hook undo-delete snapshot toast + restore, 'export all chats' as chats-YYYY-MM-DD.json via the share port), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (duplicate preserves messages; undo restores in window; export JSON contains all sessions) before flipping to Verified.
 
 - [ ] FEAT-031: Clickable link chips inside assistant answers
   - Problem: Notebook harvests every URL (`allUrlsInText`, chips on detail view) but chat bubbles render `m.content` as plain `<p>` (`NanoChat:181`) even when Nano cites links — users must copy-paste.

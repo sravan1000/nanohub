@@ -169,8 +169,57 @@ export function useChat() {
 
   // A11Y-031 — confirmation lives in presentation (inline dialog with
   // Escape + focus return), never a blocking native here.
+  // FEAT-030 — last-deleted snapshot powers the undo-delete toast.
+  const [deletedSnapshot, setDeletedSnapshot] = useState<ChatSession | null>(null)
+
+  const duplicateSession = useCallback((id: string) => {
+    try {
+      const { chatService } = getContainer()
+      const r = chatService.duplicateSession(id)
+      setSessions((prev) => (prev.some((p) => p.id === r.session.id) ? prev : [r.session, ...prev]))
+      if (r.quotaError) setStorageError(r.quotaError)
+      setActiveId(r.session.id)
+      activeIdRef.current = r.session.id
+      setIsDraft(false)
+      isDraftRef.current = false
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+    }
+  }, [])
+
+  const undoDelete = useCallback(() => {
+    const snap = deletedSnapshot
+    if (!snap) return
+    try {
+      const { chatService } = getContainer()
+      const r = chatService.saveSessions([snap, ...sessions])
+      if (!r.ok) {
+        if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — restore is kept in memory, tap Retry when storage is free')
+        else setError(userFacingError(r.error || 'Could not restore'))
+        return
+      }
+      setSessions((prev) => (prev.some((p) => p.id === snap.id) ? prev : [snap, ...prev]))
+      setDeletedSnapshot(null)
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+    }
+  }, [deletedSnapshot, sessions])
+
+  const dismissUndoDelete = useCallback(() => setDeletedSnapshot(null), [])
+
+  const exportAllChats = useCallback(() => {
+    try {
+      const date = new Date().toISOString().slice(0, 10)
+      getContainer().chatShare.downloadText(`chats-${date}.json`, JSON.stringify(sessions, null, 2), 'application/json')
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+    }
+  }, [sessions])
+
   const deleteSession = useCallback((id: string) => {
     const { chatService } = getContainer()
+    // FEAT-030 — snapshot before the wipe so undo can restore in window.
+    const doomed = sessions.find((s) => s.id === id) ?? null
     const r = chatService.deleteSession(id)
     if (!r.ok) {
       if (r.kind === 'quota') {
@@ -195,7 +244,8 @@ export function useChat() {
       }
       return next
     })
-  }, [activeId])
+    if (doomed) setDeletedSnapshot(doomed)
+  }, [activeId, sessions])
 
   const stopGeneration = useCallback(() => {
     // FEAT-032 — invalidate the in-flight send; its late result will be ignored.
@@ -484,5 +534,5 @@ export function useChat() {
     setError('')
   }, [])
 
-  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, dismissUndoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }

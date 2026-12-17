@@ -708,6 +708,13 @@ export default function NanoChat({ onBack }: Props) {
                             <button className="gpt-del" onClick={() => { const s=c.sessions.find(x=>x.id===c.activeId); if(s){ getContainer().chatShare.downloadText('thread.txt', s.messages.map(m=>m.content).join('\n'), 'text/plain') } }}>Thread</button>
                           <button
                             className="gpt-del"
+                            aria-label={`Duplicate ${s.title}`}
+                            onClick={() => c.duplicateSession(s.id)}
+                          >
+                            <Copy size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} /> Duplicate
+                          </button>
+                          <button
+                            className="gpt-del"
                             aria-label={`Rename ${s.title}`}
                             onClick={() => { setRenamingId(s.id); setRenameDraft(s.title) }}
                           >
@@ -731,9 +738,15 @@ export default function NanoChat({ onBack }: Props) {
             <div className="gpt-side-foot">
               <span className="muted tiny" aria-label="chat volume">saved on this device{ c.sessions.length > 0 && ` — ${c.sessions.reduce((n,s)=>n+s.messages.length,0)} messages total`}</span>
               {c.sessions.length > 0 && (
+                <button className="link" onClick={() => c.exportAllChats()}>export all chats</button>
+              )}
+              {c.sessions.length > 0 && (
                 <button className="link" aria-haspopup="dialog" onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmState({ kind: 'clear' }) }}>clear active</button>
               )}
             </div>
+            {c.deletedSnapshot && (
+              <button className="link" role="status" aria-live="polite" onClick={() => c.undoDelete()} style={{ display: 'block', textAlign: 'left', width: '100%', minHeight: 44 }}>deleted “{c.deletedSnapshot.title.slice(0, 40)}” — undo delete</button>
+            )}
           </aside>
         </div>
       )}

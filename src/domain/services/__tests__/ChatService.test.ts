@@ -135,6 +135,20 @@ describe('ChatService.sendInSession', () => {
     expect(svc.getSession(s.id)?.messages).toHaveLength(2)
   })
 
+  test('FEAT-030 — duplicate copies messages with fresh ids', async () => {
+    const { svc } = make()
+    const s = svc.createSession('beach day')
+    await svc.sendInSession(s.id, 'hello beach', [])
+    const { session: copy } = svc.duplicateSession(s.id)
+    expect(copy.id).not.toBe(s.id)
+    expect(copy.title).toBe('copy of hello beach')
+    expect(copy.messages.length).toBe(svc.getSession(s.id)!.messages.length)
+    for (const m of copy.messages) {
+      expect(svc.getSession(s.id)!.messages.some((o) => o.id === m.id)).toBe(false)
+    }
+    expect(svc.loadSessions().length).toBe(2)
+  })
+
   test('fallback path when nano.prompt throws', async () => {
     const { svc } = make(true)
     const s = svc.createSession('New chat')

@@ -1033,3 +1033,5 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: chat ENG-033 — fix(chat): ENG-033 userFacingError boundary, no adapter jargon. Verified (bun test 176/176 + typecheck + build).
 
 - 2026-12-16: chat ENG-035 — fix(chat): ENG-035 structured usedNotebook signal. Verified (bun test 177/177 + typecheck + build).
+
+- 2026-12-16: chat FEAT-030 — feat(chat): FEAT-030 duplicate + undo-delete + export all. Implemented + unit-verified (bun test 178/178 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).

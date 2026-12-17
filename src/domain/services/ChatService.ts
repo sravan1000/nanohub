@@ -2,7 +2,7 @@ import type { ChatStorageResult, IChatRepository } from '../ports/IChatRepositor
 import type { INanoService } from '../ports/INanoService'
 import type { ChatMessage, ChatSession } from '../entities/Chat'
 import type { JournalEntry } from '../entities/JournalEntry'
-import { createAssistantMessage, createUserMessage, makeSessionTitle } from '../entities/Chat'
+import { createAssistantMessage, createId, createUserMessage, makeSessionTitle } from '../entities/Chat'
 
 // Windowing for the model prompt: only the most recent context is sent, so
 // long chats/old notes silently fall out of context. Truncation is reported
@@ -45,6 +45,29 @@ export class ChatService {
   createSession(title = 'New chat'): ChatSession { return this.repo.createSession(title) }
   renameSession(id: string, title: string) { return this.repo.renameSession(id, title) }
   deleteSession(id: string) { return this.repo.deleteSession(id) }
+
+  // FEAT-030 — fork: copy messages (fresh ids) under a "copy of" title.
+  duplicateSession(id: string): { session: ChatSession; storage: ChatStorageResult; quotaError?: string } {
+    const sessions = this.loadSessions()
+    const src = sessions.find((s) => s.id === id)
+    if (!src) throw new Error('Session not found')
+    const now = new Date().toISOString()
+    const copy: ChatSession = {
+      id: createId(),
+      title: `copy of ${src.title}`,
+      messages: src.messages.map((m) => ({ ...m, id: createId() })),
+      createdAt: now,
+      updatedAt: now,
+    }
+    const r = this.repo.saveSessions([copy, ...sessions])
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        return { session: copy, storage: r, quotaError: r.error || 'Storage quota exceeded — copy is kept in memory, tap Retry when storage is free' }
+      }
+      throw new Error(r.error || 'Save failed')
+    }
+    return { session: copy, storage: r }
+  }
   clearAll() { return this.repo.clearAll() }
   // ENG-031 — single-session clear through the service so hooks never
   // reach past it into the repository.
