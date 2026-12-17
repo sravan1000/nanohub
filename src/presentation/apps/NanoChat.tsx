@@ -328,18 +328,26 @@ export default function NanoChat({ onBack }: Props) {
   }, [confirmState])
 
   // A11Y-031 — inline edit focus: into the box on open, back to the
-  // trigger on cancel/save.
+  // trigger on cancel/save. The trigger button unmounts while editing (it's
+  // swapped for the textarea), so editTriggerRef.current is null for the
+  // whole time Escape/save/cancel could fire — focusing it must happen here,
+  // after editingLast flips back to false and the trigger has remounted,
+  // not inline inside the handler that flips it.
+  const wasEditingLastRef = useRef(false)
   useEffect(() => {
-    if (!editingLast) return
-    editBoxRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setEditingLast(false)
-        editTriggerRef.current?.focus()
+    if (editingLast) {
+      wasEditingLastRef.current = true
+      editBoxRef.current?.focus()
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setEditingLast(false)
       }
+      document.addEventListener('keydown', onKey)
+      return () => document.removeEventListener('keydown', onKey)
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    if (wasEditingLastRef.current) {
+      wasEditingLastRef.current = false
+      editTriggerRef.current?.focus()
+    }
   }, [editingLast])
   // PERF-029 — stable list callbacks so memo(ChatMessagesList) survives
   // composer keystrokes (input lives above and re-renders this parent).
@@ -514,12 +522,10 @@ export default function NanoChat({ onBack }: Props) {
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') {
                           setEditingLast(false)
-                          editTriggerRef.current?.focus()
                         }
                         if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && editLastDraft.trim()) {
                           void c.editLastUser(editLastDraft)
                           setEditingLast(false)
-                          editTriggerRef.current?.focus()
                         }
                       }}
                       style={{ minHeight: 44, width: '100%' }}
@@ -533,7 +539,6 @@ export default function NanoChat({ onBack }: Props) {
                           if (!editLastDraft.trim()) return
                           void c.editLastUser(editLastDraft)
                           setEditingLast(false)
-                          editTriggerRef.current?.focus()
                         }}
                         disabled={!editLastDraft.trim() || c.loading}
                       >
@@ -542,10 +547,7 @@ export default function NanoChat({ onBack }: Props) {
                       <button
                         className="g-btn g-btn-light g-btn-small"
                         style={{ minHeight: 44 }}
-                        onClick={() => {
-                          setEditingLast(false)
-                          editTriggerRef.current?.focus()
-                        }}
+                        onClick={() => setEditingLast(false)}
                       >
                         cancel
                       </button>

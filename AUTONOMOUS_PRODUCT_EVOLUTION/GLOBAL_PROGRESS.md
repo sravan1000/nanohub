@@ -1035,3 +1035,10 @@ Cycle log: date, what was added, what was implemented. Append-only; never delete
 - 2026-12-16: chat ENG-035 — fix(chat): ENG-035 structured usedNotebook signal. Verified (bun test 177/177 + typecheck + build).
 
 - 2026-12-16: chat FEAT-030 — feat(chat): FEAT-030 duplicate + undo-delete + export all. Implemented + unit-verified (bun test 178/178 + typecheck + build), Blocked on browser probe (headless Chrome silent no-op).
+
+## 2026-12-17 — Resuming the drain (103 unchecked tasks) — environment now has working Chrome + network
+
+This session's sandbox (unlike prior ones) has a real network stack and headless Chrome at `/Applications/Google Chrome.app`, so tasks previously left `Blocked` purely on "no Chrome"/"network blocked" are being re-verified with real browser probes instead of staying Blocked. Built reusable per-app harnesses `.context/verify-notebook.mjs` and `.context/verify-chat.mjs` (scenario-argument pattern, one shared browser/page setup, extended per task).
+
+- notebook PROD-029 — fix(notebook): PROD-029 verify clear-all undo browser probe. Was implemented+unit-verified already; ran the outstanding browser probe clean (save 3 → clear all → "cleared N notes" snackbar → undo within 5s → all rows back). Verified (bun test 178/178 + typecheck + build).
+- chat A11Y-031 — fix(chat): A11Y-031 fix dead focus-return ref, verify dialogs. The browser probe caught a real bug the unit tests missed: `editTriggerRef.current?.focus()` was called while the trigger button was unmounted (swapped for the edit textarea), so focus silently fell back to `<body>` instead of returning to the trigger after Escape/save/cancel. Fixed by deferring the focus-return into the `editingLast` effect via a `wasEditingLastRef` flag, so it fires only after the trigger remounts. Verified (bun test 178/178 + typecheck + build, 11/11 browser checks).
