@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Pick standup then free; prefix disappears, title independently editable.
   - Status: Identified.
 
-- [ ] PROD-034: Start wipes an existing transcript with no arm or undo
+- [x] PROD-034: Start wipes an existing transcript with no arm or undo
   - Problem: `start()` in `NanoSummary.tsx` calls `reset()` which blanks `transcript`/`summary`/`notesTitle`, and the 300ms draft autosave then persists the wipe. The two-step arm (UX-003) guards only the `Clear` button; FEAT-033's `pushUndoSnap` fires only on `clear()`/`translate()`. A user who typed or pasted 500 words in the record field (editable) and then taps Start loses everything silently.
   - Solution: Before `hookStart(reset)`, `pushUndoSnap` the current draft (same primitive as Clear/Translate). No new confirm dialog — one Undo click is the recovery path.
   - User impact: High. Priority: High.
   - Validation: Type 100 words in record, tap Start, tap Undo → transcript restored exactly; `bun test` + typecheck green.
-  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; `start` snapshots the current draft via `pushUndoSnap` before `hookStart(reset)`, hoisted the undo block above `start`, guarded to non-empty drafts; Undo button + ⌘Z restore), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (type/wrap 100 words in record, tap Start, tap Undo → transcript restored exactly) before flipping to Verified.
+  - Status: Verified. Browser probe `.context/verify-summary.mjs prod034-start-undo`: typed a draft in the record field's live transcript, tapped Start listening (a mocked `window.SpeechRecognition` makes it testable headless), confirmed the draft is wiped, and the Undo button in the review tab restores the exact pre-Start draft — 4/4 checks passed, screenshot `.context/summary-prod034-start-undo.png`. `bun test` 178/178 + typecheck + build green.
 
 - [ ] PROD-035: Double-save creates duplicate notebook entries
   - Problem: `saveAsNotebook` has no busy/idempotency guard and the Save button stays enabled after a save (`disabled={!transcript.trim()}` — transcript is kept). A double-click or a later second save creates a second entry; since `notesTitle` was cleared, the duplicate only differs by the fallback `Listen HH:MM` title.
