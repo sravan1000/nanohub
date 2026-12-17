@@ -277,7 +277,8 @@ export default function NoteBook({ onBack }: Props) {
   const clearUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevCount = useRef(j.entries.length)
   const saveArmedRef = useRef(false)
-  const noteRef = useRef<HTMLTextAreaElement | null>(null)
+  // UX-034 — the unified textarea binds to `j.textareaRef` (one owner), so
+  // handleSave's focus() actually lands after every save.
   // UX-031 — Clear arm lives in React state (was direct DOM mutation).
   const [clearArmed, setClearArmed] = useState(false)
   // PERF-031 — debounced snapshot for the word count so the link-stripping
@@ -584,7 +585,7 @@ export default function NoteBook({ onBack }: Props) {
             <label className="g-label" htmlFor="notebook-unified">your note</label>
             <textarea
               id="notebook-unified"
-              ref={noteRef}
+              ref={j.textareaRef}
               rows={6}
               value={j.content}
               onChange={(e) => onNoteChange(e.target.value)}

@@ -238,7 +238,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: bind the add textarea to `j.textareaRef` (or focus `noteRef` when `savedFlash` appears), keeping one owner.
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard-only save → `document.activeElement` is the add textarea; `grep` shows a single bound ref.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; unified textarea now binds `j.textareaRef`, dropped the dead local `noteRef` — single bound ref, `handleSave` focus lands), but the DOM probe asserting `document.activeElement` after a keyboard save could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard-only save → activeElement is the add textarea) before flipping to Verified.
 
 - [ ] UX-035: Ask with an empty notebook fails silently
   - Problem: `useJournal.handleAsk` returns early when `entries.length === 0` with no surface, while the home Search button is enabled whenever the question is non-empty — first-run users get zero feedback.
