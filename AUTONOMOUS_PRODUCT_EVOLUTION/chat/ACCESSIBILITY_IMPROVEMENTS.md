@@ -245,4 +245,4 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: `role="status"` `aria-live="polite"` on typing container ("thinking, reply coming"), removed on completion; no double-announce with atomic last row.
   - User impact: Medium. Priority: Medium.
   - Validation: SR announces pending then arrival once.
-  - Status: Identified.
+  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; typing bubble now carries `role="status" aria-live="polite"` 'thinking, reply coming' with decorative dots hidden, removed on completion, separate from the last row's atomic arrival region so no double-announce), but the DOM probe asserting SR announcements could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (SR announces pending then arrival once) before flipping to Verified.

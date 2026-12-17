@@ -217,7 +217,10 @@ const ChatMessagesList = memo(function ChatMessagesList({
         <div className="chat-row assistant">
           <div className="chat-bubble assistant">
             <div className="chat-bubble-label">Nano Chat</div>
-            <p className="typing">Thinking on-device<span className="typing-dots"><span /><span /><span /></span></p>
+            {/* A11Y-035 — pending announcement (arrival is announced by the
+                last row's atomic live region; this does not double-announce).
+                Removed on completion by the conditional render. */}
+            <p className="typing" role="status" aria-live="polite" aria-label="thinking, reply coming">Thinking on-device<span className="typing-dots" aria-hidden="true"><span /><span /><span /></span></p>
           </div>
         </div>
       )}
