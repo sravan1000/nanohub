@@ -153,14 +153,15 @@ export class NanoAdapter implements INanoService {
     try {
       const prompt = `User asks: "${question}"\n\nAnswer ONLY using these notes/links below (do not invent). If not found, say "Not in your notebook" and give closest.\n\nNOTEBOOK:\n${context}\n\n${contextScope}\n\nAnswer concisely, friendly, and cite the note title or link when relevant. If the context scope was truncated, answer only from the shown notes and note that older notes exist beyond this context.`
       const answer = await this.prompt(prompt)
-      return { answer, fallback: false, status, contextScope: memories.length > ranked.length ? contextScope : undefined }
+      // Grounded in the notebook whenever context was supplied.
+      return { answer, fallback: false, usedNotebook: ranked.length > 0, status, contextScope: memories.length > ranked.length ? contextScope : undefined }
     } catch (e: unknown) {
       const fallback = this.keywordSearch(question, memories)
       return { ...fallback, status, error: e instanceof Error ? e.message : String(e) }
     }
   }
 
-  private keywordSearch(question: string, memories: JournalEntry[]): { answer: string; fallback: boolean } {
+  private keywordSearch(question: string, memories: JournalEntry[]): { answer: string; fallback: boolean; usedNotebook: boolean } {
     const qLower = question.toLowerCase()
     const scored = memories
       .map((m) => {
@@ -178,6 +179,8 @@ export class NanoAdapter implements INanoService {
       return {
         answer: `No strong match in your notebook for "${question}". Closest note:\n\n${last?.title || 'No notes yet'} - ${(last?.summary || last?.content || '').slice(0, 200)}`,
         fallback: true,
+        // ENG-035 — a no-score closest-note is not grounded.
+        usedNotebook: false,
       }
     }
     const best = scored[0]!.m
@@ -185,6 +188,7 @@ export class NanoAdapter implements INanoService {
     return {
       answer: `Based on "${best.title}" (${best.date})${linkLine}:\n${best.summary || best.content.slice(0, 400)}`,
       fallback: true,
+      usedNotebook: true,
     }
   }
 }

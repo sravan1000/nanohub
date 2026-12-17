@@ -15,6 +15,8 @@ export interface SummarizeOptions {
 export interface AskResult {
   answer: string
   fallback: boolean
+  // ENG-035 — structured grounding signal (never string-sniffed).
+  usedNotebook?: boolean
   status?: NanoStatus
   error?: string
   contextScope?: string

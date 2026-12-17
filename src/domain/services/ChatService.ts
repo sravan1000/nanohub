@@ -32,7 +32,9 @@ export class ChatService {
       if (!text) {
         return { text: "I couldn't find a matching note yet — try wording it closer to your note, or add the note first.", usedNotebook: false }
       }
-      return { text, usedNotebook: text.startsWith('Based on') }
+      // ENG-035 — structured signal from the port; `startsWith` kept only
+      // as a legacy-stub fallback for adapters that predate the field.
+      return { text, usedNotebook: r.usedNotebook ?? text.startsWith('Based on') }
     } catch {
       return { text: "Nano isn't ready yet — I couldn't find a matching note for that.", usedNotebook: false }
     }

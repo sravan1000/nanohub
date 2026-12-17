@@ -80,6 +80,7 @@ class StubNano implements INanoService {
       return {
         answer: `No strong match in your notebook for "${question}". Closest note:\n\n${last?.title || 'No notes yet'} - ${(last?.summary || last?.content || '').slice(0, 200)}`,
         fallback: true,
+        usedNotebook: false,
       }
     }
     const best = scored[0]!.m
@@ -87,6 +88,7 @@ class StubNano implements INanoService {
     return {
       answer: `Based on "${best.title}" (${best.date})${linkLine}:\n${best.summary || best.content.slice(0, 400)}`,
       fallback: true,
+      usedNotebook: true,
     }
   }
 }
@@ -167,6 +169,21 @@ describe('ChatService.sendInSession', () => {
     expect(usedNotebook).toBe(false)
     expect(assistantMsg.content).toContain('No strong match')
     expect(assistantMsg.content).toContain('No notes yet')
+  })
+
+  test('ENG-035 — structured usedNotebook wins over answer phrasing', async () => {
+    // Stub adapter that answers WITHOUT the legacy prefix but says it used
+    // a note: the banner must be grounded (no sniffing).
+    const nano = new StubNano(true)
+    nano.askMemory = async () => ({ answer: 'the beach was calm', fallback: true, usedNotebook: true })
+    const svc = new ChatService(new MemoryChatRepo(), nano)
+    const s = svc.createSession('New chat')
+    const r1 = await svc.sendInSession(s.id, 'beach?', [{ id: 'n1', title: 't', content: 'the beach sunset', links: [], mood: 'neutral', summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }])
+    expect(r1.usedNotebook).toBe(true)
+    // And the inverse: prefix present but structured false → not grounded.
+    nano.askMemory = async () => ({ answer: 'Based on "x" (2026-01-01): hi', fallback: true, usedNotebook: false })
+    const r2 = await svc.sendInSession(s.id, 'beach?', [])
+    expect(r2.usedNotebook).toBe(false)
   })
 
   test('PROD-031 — ignoreNotebook fallback never cites a note', async () => {

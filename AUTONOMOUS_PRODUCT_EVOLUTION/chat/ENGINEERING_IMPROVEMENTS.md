@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: queue offline in A, switch to B, `send queued` → text lands in A, B unchanged; still-offline → entry stays.
   - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; `send` refactored to `sendText(text, targetId?)` returning boolean, `retryQueued` replays explicit text to origin `sessionId` and removes only on success, re-queue keeps + stops, replay never clears composer draft), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (queue offline in A, switch to B, send queued → text lands in A, B unchanged; still-offline → entry stays) before flipping to Verified.
 
-- [ ] ENG-035: `usedNotebook` via `startsWith('Based on')` sniff
+- [x] ENG-035: `usedNotebook` via `startsWith('Based on')` sniff
   - Problem: `ChatService` derives grounding truth from answer phrasing. Any `NanoAdapter.keywordSearch` rephrase/case/punctuation drift flips the PROD-031 banner even when a note was hit (or vice versa).
   - Solution: `INanoService.askMemory` returns `{answer, usedNotebook}` through ports; `fallbackAnswer` passes through, string kept only as legacy-stub fallback.
   - User impact: Medium. Priority: Medium.
   - Validation: stub answer without prefix but matched note → `true`; stub with prefix but no match → `false`.
-  - Status: Identified.
+  - Status: Verified. `AskResult` carries structured `usedNotebook` (NanoAdapter sets it from the keyword score / context presence; `startsWith` kept only as a legacy-stub fallback in `ChatService.fallbackAnswer`). New pins: structured true without prefix grounds, prefix with structured false does not (ChatService), adapter best-match true / no-match false. Verified: bun test 177/177 + typecheck + build green.

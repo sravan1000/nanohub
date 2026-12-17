@@ -25,6 +25,7 @@ describe('NanoAdapter.keywordSearch — TEST-031', () => {
     const svc = new FakeStatusAdapter({ state: 'unsupported', message: 'x' })
     const res = await svc.askMemory('banana flour recipe', memories)
     expect(res.fallback).toBe(true)
+    expect(res.usedNotebook).toBe(true)
     expect(res.answer).toContain('"banana bread" (2026-12-10)')
     expect(res.answer).toContain('Links: https://example.com/bread')
   })
@@ -40,6 +41,7 @@ describe('NanoAdapter.keywordSearch — TEST-031', () => {
   test('no match returns the closest note (last memory)', async () => {
     const svc = new FakeStatusAdapter({ state: 'unsupported', message: 'x' })
     const res = await svc.askMemory('quantum zeta', memories)
+    expect(res.usedNotebook).toBe(false)
     expect(res.answer).toContain('Closest note:')
     expect(res.answer).toContain('random other')
   })
