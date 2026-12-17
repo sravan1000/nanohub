@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: click each starter → input contains prompt; `grep __chatSetInput` finds a definition.
   - Status: Verified. Starters now call onStarter (c.setInput + setTab chat); dead window hook retired; bun test 101/101 + typecheck + build green; grep __chatSetInput empty.
 
-- [ ] PROD-030: "New chat" violates the no-starter-session rule and "send" steals focus across sessions
+- [x] PROD-030: "New chat" violates the no-starter-session rule and "send" steals focus across sessions
   - Problem: `useChat.ts:49-56` (`c.newChat()` via `NanoChat.handleNewChat`) persists an empty session on click, contradicting AGENTS "no starter session — first message creates it" (only `send` at 91-96 honors it). Also `send:98-99` force-sets `activeId=session.id` after `await`, so switching chats while a send is in flight yanks the user back.
   - Solution: make New-chat only switch to an ephemeral draft (persist on first send), and guard send completion with a session token so late results don't re-target a session the user left.
   - User impact: High. Priority: High.
   - Validation: click New chat → no stored session until sent; switch session mid-send → user stays.
-  - Status: Blocked — implemented + unit-verified (bun test 80/80, typecheck + build green; grep confirms newChat no longer calls createSession — only send creates on first message — and send completion is guarded by the activeId token so a mid-send switch stays), but the behavior probe + screenshot could not run in this sandboxed session: puppeteer launch fails (Code null) and direct `--headless --screenshot` exits 0 with no file for file:// targets. Needs a browser re-verify (New chat leaves stored count unchanged; draft first-send persists; mid-send switch stays on the chosen session) before flipping to Verified. Probe kept at /tmp/verify-chat-prod030.mjs.
+  - Status: Verified. Browser probe `.context/verify-chat.mjs prod030-newchat-midsend`: clicking New chat leaves the stored session count unchanged; with a mocked slow (1.8s) Nano reply, sending from session A then switching to session B mid-send keeps the user on B (A's content never bleeds in), the send still completes and persists into A once it resolves, and B stays untouched — 4/4 checks passed, screenshot `.context/chat-prod030-midsend.png`. `bun test` 178/178 + typecheck + build green.
 
 - [x] PROD-031: Chat fallback claims "this answer is from your notebook" but contains zero notebook content
   - Problem: `ChatService.ts:38-42,76-81,112-117` catch path returns the static string `Nano isn't ready yet — this answer is from your notebook…` regardless of notebook matches. Tests only assert `length>0` (`ChatService.test.ts:110-118`), so the misleading copy is pinned.
