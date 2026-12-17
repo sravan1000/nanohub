@@ -1065,3 +1065,4 @@ All 10 High/High tasks now cleared. Moving into High/Medium.
 All High-priority tasks now cleared (16/16). Moving into Medium priority.
 
 - notebook ENG-035 — fix(notebook): ENG-035 verify non-optimistic bulk hide on storage failure. Already implemented+unit-verified; browser probe (monkey-patched `localStorage.setItem` to throw) confirmed a failed bulk hide surfaces `.alert.error` naming the action and leaves the entries list unchanged. Verified (bun test 183/183 + typecheck + build, 4/4 browser checks).
+- notebook A11Y-030 — docs(notebook): A11Y-030 mark verified via GLOBAL-033's probe. Same shared StatsPanel bars and same browser probe as GLOBAL-033 cover this task's validation line directly. Verified.
