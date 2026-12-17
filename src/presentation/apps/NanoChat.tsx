@@ -356,7 +356,7 @@ export default function NanoChat({ onBack }: Props) {
     if (!ok) return
     setCopiedId(id)
     if (copyTimer.current) clearTimeout(copyTimer.current)
-    copyTimer.current = window.setTimeout(() => setCopiedId(null), 1500)
+    copyTimer.current = setTimeout(() => setCopiedId(null), 1500)
   }, [])
 
   // Keep good answers: save one straight into the notebook (auto-title).
@@ -373,7 +373,7 @@ export default function NanoChat({ onBack }: Props) {
       setSaveNoteError('')
       setSavedNoteId(id)
       if (saveTimer.current) clearTimeout(saveTimer.current)
-      saveTimer.current = window.setTimeout(() => setSavedNoteId(null), 2500)
+      saveTimer.current = setTimeout(() => setSavedNoteId(null), 2500)
     } catch (e) {
       setSaveNoteError(`Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
     }
