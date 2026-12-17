@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: no `chrome://flags`, `Session not found`, or `Save failed` reaches the composer; chat fallback cites notes or says no match.
   - Status: Verified. `userFacingError` in `fallbackReason.ts` maps all raw adapter/repository jargon (chrome://flags, No Nano session API, Session/Message not found, Save failed, quota, service-not-running) to plain sentences; every `useChat` error surface (send, edit-last, regenerate, pin, clear, retry, rename, delete) routes through it. Chat already falls back to `askMemory` on prompt failure (PROD-031 path); unknown messages pass through. Verified: bun test 176/176 (2 new mapping pins) + typecheck + build green.
 
-- [ ] ENG-034: `retryQueued` replays stale input into the wrong session
+- [x] ENG-034: `retryQueued` replays stale input into the wrong session
   - Problem: `useChat` retry path does `setInput(item.text)` then `await send()` — `send` closes over stale `input`, so first replay sends prior input (often `''` → early return) yet still removes the entry. `item.sessionId` captured is never read; replay lands in current `activeId`, not origin.
   - Solution: extract `sendText(text, targetId?)` core used by `send` + `retryQueued`; pass explicit text + original `sessionId`, remove only on success.
   - User impact: High. Priority: High.
   - Validation: queue offline in A, switch to B, `send queued` → text lands in A, B unchanged; still-offline → entry stays.
-  - Status: Blocked — implemented + unit-verified (bun test 137/137 + typecheck + build green; `send` refactored to `sendText(text, targetId?)` returning boolean, `retryQueued` replays explicit text to origin `sessionId` and removes only on success, re-queue keeps + stops, replay never clears composer draft), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (queue offline in A, switch to B, send queued → text lands in A, B unchanged; still-offline → entry stays) before flipping to Verified.
+  - Status: Verified. Browser probe `.context/verify-chat.mjs eng034-retry-queued`: seeded session A + B, sent a message in A while `window.LanguageModel` is absent (queues with `sessionId: 'sess-a'`), switched to B, confirmed the queue entry's origin id, mocked Nano available, clicked "send queued" from B, confirmed the reply landed only in A's messages and B stayed empty, and the queue entry was removed — 5/5 checks passed, screenshot `.context/chat-eng034-retry.png`. `bun test` 178/178 + typecheck + build green.
 
 - [x] ENG-035: `usedNotebook` via `startsWith('Based on')` sniff
   - Problem: `ChatService` derives grounding truth from answer phrasing. Any `NanoAdapter.keywordSearch` rephrase/case/punctuation drift flips the PROD-031 banner even when a note was hit (or vice versa).
