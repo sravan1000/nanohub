@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `bun test` green; save 3 notes, clear all, tap undo within 5s, confirm all 3 return via `journalRepo.loadEntries()`.
   - Status: Verified. This environment has a working network stack and headless Chrome (unlike the prior session where it was Blocked), so the outstanding browser probe ran clean: `.context/verify-notebook.mjs prod029-clearall-undo` — save 3 notes (+2 seeded = 5) → clear all → "cleared 5 notes" snackbar → undo within 5s → all 5 rows back, 4/4 checks passed, screenshot `.context/notebook-prod029-undo.png`. `bun test` 178/178 + typecheck + build green.
 
-- [ ] PROD-030: Fix bulk "archive selected" that actually un-archives
+- [x] PROD-030: Fix bulk "archive selected" that actually un-archives
   - Problem: `NoteBook.tsx` bulk bar `archive selected` calls `j.restoreEntry(j.entries.find(...))` which re-prepends the entry — the opposite of archiving — while `unarchive all` reaches into `getContainer().journalRepo` from presentation, bypassing `JournalService`.
   - Solution: Route both through `JournalService.updateEntry(id,{archived:true/false})` + a `useJournal` bulk helper; label them "hide"/"show" in plain UI words and add the archived filter the `archived` field already supports.
   - User impact: High. Priority: High.
   - Validation: Select 2 notes, run bulk hide, confirm `archived:true` set and notes disappear from `visible` but remain searchable when un-hidden.
-  - Status: Blocked — implemented + unit-verified (bun test 73/73 incl. 2 new PROD-030 bulk hide/show pins, typecheck + build green), but the behavior-UI probe + screenshot could not run in this sandboxed session: the network sandbox blocks all listening sockets (bind EPERM, so no dev/static server), and headless Chrome exits as a silent no-op (exit 0, no file, for both deployed and file:// targets). Needs a browser re-verify (select 2 → hide → archived:true + disappear from visible → show → searchable) before flipping to Verified.
+  - Status: Verified. Browser probe `.context/verify-notebook.mjs prod030-bulk-hide`: selected 2 notes, "hide selected" removes them from the default visible list; the "hidden (N)" filter chip reveals them again (still searchable by text); "show hidden" bulk-unhides everything back through `JournalService`, and the hidden chip disappears once nothing is archived — 7/7 checks passed, screenshot `.context/notebook-prod030-hide.png`. `bun test` 178/178 + typecheck + build green.
 
 - [x] PROD-031: Stop leaking raw error text into saved summaries
   - Problem: `useJournal.handleSummarize` catch writes `[Local fallback] ${content.slice(0,180)}... (Nano summarize failed: ${e.message})` as the summary — persisted by `JournalService.createEntry` — exposing dev jargon and a raw exception string in the notes list.
