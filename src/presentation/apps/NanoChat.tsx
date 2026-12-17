@@ -122,7 +122,32 @@ import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import { useChat } from '../../application/hooks/useChat'
+import { allUrlsInText } from '../../domain/entities/JournalEntry'
 import { getContainer } from '../../application/container'
+
+// FEAT-031 — clickable link chips: Notebook harvests every URL; chat
+// bubbles stay plain text so Nano citations were copy-paste only.
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '') || url
+  } catch {
+    return url
+  }
+}
+function AssistantLinks({ content }: { content: string }) {
+  const urls = allUrlsInText(content)
+  if (!urls.length) return null
+  return (
+    <div className="chat-links" aria-label="links in this answer">
+      {urls.slice(0, 6).map((u) => (
+        <a key={u} href={u} target="_blank" rel="noreferrer" className="link tiny" title={u}>
+          {hostOf(u)}
+        </a>
+      ))}
+      {urls.length > 6 && <span className="tiny muted">+{urls.length - 6} more</span>}
+    </div>
+  )
+}
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Square, Trash2 } from 'lucide-react'
@@ -181,6 +206,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
             <div className={`chat-bubble ${m.role}`}>
               <div className="chat-bubble-label">{m.role === 'user' ? 'You' : 'Nano Chat'}</div>
               <p>{m.content}</p>
+              {m.role === 'assistant' && <AssistantLinks content={m.content} />}
               <div className="chat-bubble-time muted tiny">
                 {(() => {
     const d = new Date(m.createdAt)
@@ -416,7 +442,7 @@ export default function NanoChat({ onBack }: Props) {
       >
 
       {tab === 'home' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-home">
+        <div className="tab-panel" id="chat-panel-home" role="tabpanel" aria-labelledby="chat-tab-home">
           <div className="g-hero">
             <h1>talk to nano, on your device.</h1>
             <p>it reads your notebook, so answers feel personal.</p>
@@ -438,7 +464,7 @@ export default function NanoChat({ onBack }: Props) {
       )}
 
       {tab === 'chat' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chat">
+        <div className="tab-panel" id="chat-panel-chat" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
             {pinned.length > 0 && <div className="g-summary" role="region" aria-label="Key points" style={{margin:"0 10px 8px"}}><strong>Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <button className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</button>}</li> })}</ul></div>}
             <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
@@ -598,7 +624,7 @@ export default function NanoChat({ onBack }: Props) {
       )}
 
       {tab === 'chats' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-chats">
+        <div className="tab-panel" id="chat-panel-chats" role="tabpanel" aria-labelledby="chat-tab-chats">
           {/* A11Y-033 — one h1 per tab surface. */}
           <h1 className="sr-only">chats</h1>
           <aside className="gpt-sidebar" style={{ position: 'static', height: 'auto', maxHeight: 'none' }}>
@@ -618,9 +644,10 @@ export default function NanoChat({ onBack }: Props) {
                 className="gpt-del"
                 onClick={toggleDensity}
                 aria-pressed={density === 'compact'}
+                aria-label="toggle compact cards"
                 title={density === 'compact' ? 'Show full cards' : 'Show compact cards'}
               >
-                {density === 'compact' ? 'full' : 'compact'}
+                compact view
               </button>
             </div>
             <div className="gpt-sessions">
@@ -754,7 +781,7 @@ export default function NanoChat({ onBack }: Props) {
       )}
 
       {tab === 'stats' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="chat-tab-stats">
+        <div className="tab-panel" id="chat-panel-stats" role="tabpanel" aria-labelledby="chat-tab-stats">
           {/* A11Y-033 — one h1 per tab surface. */}
           <h1 className="sr-only">chat stats</h1>
           <StatsPanel

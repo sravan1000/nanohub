@@ -24,8 +24,13 @@ class MemoryJournalRepo implements IJournalRepository {
   draft = ''
   meta: Record<string, unknown> = { seeded: '1' } // skip the sample-data seed effect — not under test here
   failNextSave = false
+  failNextSaveEntries = false
   loadEntries() { return [...this.entries] }
   saveEntries(entries: JournalEntry[]): StorageResult {
+    if (this.failNextSaveEntries) {
+      this.failNextSaveEntries = false
+      return { ok: false, error: 'disk full' }
+    }
     this.entries = [...entries]
     return { ok: true }
   }
@@ -124,6 +129,53 @@ describe('useJournal — draft autosave/restore + save-error routing (TEST-029)'
     expect(result.current.content).toBe('')
     expect(repo.entries.length).toBe(1)
     await waitFor(() => expect(repo.draft).toBe(''), { timeout: 1000 })
+  })
+})
+
+// TEST-032 — restoreEntry id-collision + storage-failure paths the undo
+// window (deleteWithUndo/applyUndo) depends on.
+describe('useJournal — restoreEntry id-collision and storage-failure paths (TEST-032)', () => {
+  function makeEntry(id: string, title = 't'): JournalEntry {
+    return toJournalEntry({ title, content: `content ${id}` })
+      ? { id, title, content: `content ${id}`, links: [], mood: 'neutral' as const, summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }
+      : (null as unknown as JournalEntry)
+  }
+
+  test('duplicate-id restore is a no-op (never force-inserts)', async () => {
+    const repo = freshRepo()
+    repo.entries = [makeEntry('n1')]
+    const { result } = renderHook(() => useJournal())
+    let res: StorageResult
+    act(() => { res = result.current.restoreEntry(makeEntry('n1', 'hijack')) })
+    expect(res!.ok).toBe(true)
+    expect(repo.entries.filter((e) => e.id === 'n1').length).toBe(1)
+    expect(repo.entries[0]!.title).toBe('t')
+  })
+
+  test('failed restore surfaces saveError and persists nothing', async () => {
+    const repo = freshRepo()
+    repo.entries = [makeEntry('kept')]
+    repo.failNextSaveEntries = true
+    const { result } = renderHook(() => useJournal())
+    let res: StorageResult
+    act(() => { res = result.current.restoreEntry(makeEntry('gone')) })
+    expect(res!.ok).toBe(false)
+    expect(result.current.saveError).toContain("Couldn't undo delete")
+    expect(repo.entries.length).toBe(1)
+    expect(repo.entries[0]!.id).toBe('kept')
+  })
+
+  test('single-entry undo round-trip restores the exact entry', async () => {
+    const repo = freshRepo()
+    const entry = makeEntry('n9', 'to undo')
+    repo.entries = [entry]
+    const { result } = renderHook(() => useJournal())
+    act(() => { result.current.handleDelete('n9') })
+    expect(repo.entries.length).toBe(0)
+    act(() => { result.current.restoreEntry(entry) })
+    expect(repo.entries.length).toBe(1)
+    expect(repo.entries[0]!.id).toBe('n9')
+    expect(repo.entries[0]!.title).toBe('to undo')
   })
 })
 

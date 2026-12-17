@@ -519,7 +519,7 @@ export default function NoteBook({ onBack }: Props) {
       >
 
       {tab === 'home' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-home">
+        <div className="tab-panel" id="notebook-panel-home" role="tabpanel" aria-labelledby="notebook-tab-home">
           <div className="g-hero">
             <h1>what's on your mind?</h1>
             <p>search your saved notes only — nothing else.</p>
@@ -569,7 +569,7 @@ export default function NoteBook({ onBack }: Props) {
       )}
 
       {tab === 'add' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-add">
+        <div className="tab-panel" id="notebook-panel-add" role="tabpanel" aria-labelledby="notebook-tab-add">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
               <h2>add</h2>
@@ -652,7 +652,7 @@ export default function NoteBook({ onBack }: Props) {
       )}
 
       {tab === 'notes' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-notes">
+        <div className="tab-panel" id="notebook-panel-notes" role="tabpanel" aria-labelledby="notebook-tab-notes">
           {selected ? (
             <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
               <div style={{display:'flex',gap:6,marginBottom:8,alignItems:'center'}}>
@@ -898,7 +898,7 @@ export default function NoteBook({ onBack }: Props) {
       )}
 
       {tab === 'stats' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="notebook-tab-stats">
+        <div className="tab-panel" id="notebook-panel-stats" role="tabpanel" aria-labelledby="notebook-tab-stats">
           <StatsPanel
             stats={[
               { label: 'notes saved', value: j.entries.length },

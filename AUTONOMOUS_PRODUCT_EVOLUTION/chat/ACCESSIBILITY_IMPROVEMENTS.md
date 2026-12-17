@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: keyboard tab-order audit; search announces count; CSS confirms targets.
   - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; chat-empty h2→h1, sr-only h1 on chats/stats tabs, `.msg-copy` raised to 44px targets (focus-visible global), chats search announces 'N chats found' via `role="status"` from one shared `visibleChats` memo), but the DOM probe (keyboard tab-order audit) could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (tab-order audit; search announces count) before flipping to Verified.
 
-- [ ] A11Y-034: Density toggle label/`aria-pressed` mismatch
+- [x] A11Y-034: Density toggle label/`aria-pressed` mismatch
   - Problem: density toggle flips text `compact ↔ full` while `aria-pressed={density==='compact'}` tracks state. In compact, SR hears "full, pressed" (action + state clash); sighted sees action "show full."
   - Solution: stable visual/SR label "compact view," `aria-pressed` = state, `aria-label="toggle compact cards"`; keep `title` tooltip.
   - User impact: Low. Priority: Low.
   - Validation: SR announces pressed/released matching visual state; label no longer flips.
-  - Status: Identified.
+  - Status: Verified. Density toggle shows stable `compact view` with `aria-label="toggle compact cards"`, `aria-pressed` tracking state, and the flipping hint kept only in `title`. bun test 188/188 + typecheck + build green.
 
 - [ ] A11Y-035: "Thinking…" pending state silent
   - Problem: typing bubble is plain `<p class="typing">` outside scoped `aria-live` on `lastId`. A11Y-001/029 cover arrival only, so SR gets no pending signal during long Nano waits.

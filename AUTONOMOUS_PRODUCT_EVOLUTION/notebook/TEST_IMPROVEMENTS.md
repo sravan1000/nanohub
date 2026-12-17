@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Mock `checkStatus` per state; assert `fallback:true` return shapes and cited title/date.
   - Status: Verified. New `NanoAdapter.test.ts` pins scoring order (best-match cites title/date/links), ≤2-char words never score, no-match closest-note, empty-notebook shape, and all 7 `NanoStatus.state` branches returning `fallback:true` with status attached. Verified: bun test 174/174 + typecheck + build green.
 
-- [ ] TEST-032: `restoreEntry` id-collision and storage-failure paths untested
+- [x] TEST-032: `restoreEntry` id-collision and storage-failure paths untested
   - Problem: `useJournal.restoreEntry` silently returns `{ok:true}` when the id already exists and sets `saveError` on persist failure — the undo window in `NoteBook.tsx` (`deleteWithUndo`/`applyUndo`) depends on both behaviors with no test.
   - Solution: Test duplicate-id restore no-op, failed-restore `saveError`, and single-entry undo→restore round-trip via `JournalService`.
   - User impact: Low. Priority: Medium.
   - Validation: New tests fail if `restoreEntry` is changed to force-insert duplicates.
-  - Status: Identified.
+  - Status: Verified. Three `useJournal.restoreEntry` pins: duplicate-id restore is a no-op (no force-insert), failed restore sets `saveError` via `Couldn’t undo delete`, and delete→restore round-trips the exact entry. bun test 188/188 + typecheck + build green.
 
 - [ ] TEST-033: Export filename/date and markdown escaping untested
   - Problem: `handleExport` builds `notebook-YYYY-MM-DD.json/.md` from `entries.map` with raw title/link interpolation — titles with newlines or `##` break the digest, and the Firefox attach-to-DOM fix (ENG-002) has no regression pin.

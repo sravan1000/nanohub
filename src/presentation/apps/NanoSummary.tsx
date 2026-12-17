@@ -179,14 +179,17 @@ export default function NanoSummary({ onBack }: Props) {
     tab,
   })
 
+  const [liveSummary, setLiveSummary] = useState('')
   const stop = useCallback(() => {
     const was = listening
     hookStop(transcriptStateRef.current)
     if (was) {
       const n = countWords(transcriptStateRef.current)
-      setAnnounce(`stopped — ${n} words captured`)
+      // A11Y-035 — Stop is also the moment the silent preview becomes
+      // hearable, once, as a word count (no timer spam while listening).
+      setAnnounce(liveSummary.trim() ? `stopped — ${n} words captured — live preview — ${countWords(liveSummary)} words` : `stopped — ${n} words captured`)
     }
-  }, [hookStop, listening])
+  }, [hookStop, listening, liveSummary])
 
   // Persist an in-progress listen through the container draft repository so
   // switching tabs or reloading never destroys the captured transcript.
@@ -219,9 +222,13 @@ export default function NanoSummary({ onBack }: Props) {
     try {
       const { summaryService } = getContainer()
       const prefix = template === 'standup' ? 'Format as a standup update: Done / Doing / Blocked.\n\n' : template === 'idea' ? 'Format as idea capture: capture open loops and hunches, not tasks.\n\n' : template === '1:1' ? 'Format as a 1:1 recap: goals, updates, asks.\n\n' : ''
-      const { summary, fallback, status } = await summaryService.resolve(prefix + text.trim())
+      // ENG-032 — templates map to structured opts (standup = bulleted).
+      const opts = template === 'standup' ? { format: 'bulleted' as const, type: 'key-points' as const } : undefined
+      const { summary, fallback, status } = await summaryService.resolve(prefix + text.trim(), opts)
       setSummary(summary)
       setFallbackReasonText(fallback ? fallbackReason(status) : '')
+      // A11Y-034 — completion is announced once (fallback notes itself).
+      setAnnounce(fallback ? `${fallbackReason(status)} — summary ready in plain words — ${countWords(summary)} words` : `summary ready — ${countWords(summary)} words`)
     } finally { setBusy(false) }
   }
 
@@ -344,8 +351,10 @@ export default function NanoSummary({ onBack }: Props) {
     try {
       const { summaryService } = getContainer()
       const prompt = `From this transcript, list ONLY decisions and action items as short bullets. If none, say "no decisions found".\n\n${transcript.trim().slice(0, 8000)}`
-      const { summary } = await summaryService.resolve(prompt)
+      const { summary } = await summaryService.resolve(prompt, { type: 'key-points', format: 'bulleted' })
       setKeyPoints(summary)
+      // A11Y-034 — same completion announcement for extraction.
+      setAnnounce(`key points ready — ${countWords(summary)} words`)
     } finally { setExtractingKP(false) }
   }
 
@@ -365,10 +374,31 @@ export default function NanoSummary({ onBack }: Props) {
     window.history.pushState(null, '', '#/notebook'); window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
 
+  // ENG-033 — TextEncoder/base64 share token with one visible error path
+  // (.alert.error via setMicError, matching saveAsNotebook). Clipboard
+  // failures used to be silent (`void` write + swallowed saveShare).
+  const handleShareLink = async () => {
+    clearError()
+    try {
+      const bytes = new TextEncoder().encode(transcript.slice(0, 2000))
+      let bin = ''
+      for (const b of bytes) bin += String.fromCharCode(b)
+      const token = btoa(bin)
+      getContainer().summarySettingsRepo.saveShare(token)
+      const ok = await getContainer().clipboard.writeText(token)
+      if (!ok) {
+        setMicError('Could not copy the share link — copy it manually and try again.', null)
+        return
+      }
+      setAnnounce('share link copied')
+    } catch (e: unknown) {
+      setMicError(e instanceof Error ? e.message : 'Could not create share link', null)
+    }
+  }
+
   const words = React.useMemo(() => countWords(transcript), [transcript])
   const minutes = React.useMemo(() => estimateMinutes(words), [words])
 
-  const [liveSummary, setLiveSummary] = useState('')
   // PERF-029 — latest transcript via ref so the 8s interval survives
   // continuous interim results instead of restarting on every keystroke.
   const transcriptRef = useRef(transcript)
@@ -417,7 +447,7 @@ export default function NanoSummary({ onBack }: Props) {
       >
 
       {tab === 'home' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="summary-tab-home">
+        <div className="tab-panel" id="summary-panel-home" role="tabpanel" aria-labelledby="summary-tab-home">
           <div className="g-hero">
             <h1>talk. it becomes notes.</h1>
             <p>press start, speak, then save once to notebook.</p>
@@ -434,7 +464,7 @@ export default function NanoSummary({ onBack }: Props) {
       )}
 
       {tab === 'record' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="summary-tab-record">
+        <div className="tab-panel" id="summary-panel-record" role="tabpanel" aria-labelledby="summary-tab-record">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
             <div className="g-panel-head">
               <h2>Record</h2>
@@ -487,14 +517,14 @@ export default function NanoSummary({ onBack }: Props) {
               aria-live={listening ? 'off' : 'polite'}
             />
             {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}><span aria-hidden="true">{words} words captured{listening ? ' …hearing' : ''}</span>{!listening && <span className="sr-only"> — {words} words captured</span>}</p>}
-            {liveSummary && <div className="g-summary" style={{marginTop:10}}><strong>live preview</strong><p className="tiny">{liveSummary}</p></div>}
+            {liveSummary && <div className="g-summary" style={{marginTop:10}} role="region" aria-label="live summary preview"><strong>live preview</strong><p className="tiny">{liveSummary}</p></div>}
             <p className="muted tiny center">private — mic, transcript, and summary stay in this browser.</p>
           </div>
         </div>
       )}
 
       {tab === 'review' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="summary-tab-review">
+        <div className="tab-panel" id="summary-panel-review" role="tabpanel" aria-labelledby="summary-tab-review">
           <div className="g-grid summary-grid" style={{ marginTop: 0 }}>
             <div className="g-panel">
               <div className="g-panel-head">
@@ -597,7 +627,7 @@ export default function NanoSummary({ onBack }: Props) {
               )}
 
               <div className="g-actions">
-                <button className="g-btn g-btn-light" onClick={() => { let token = ''; try { const bytes = new TextEncoder().encode(transcript.slice(0, 2000)); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b); token = btoa(bin); } catch { try { token = btoa(unescape(encodeURIComponent(transcript.slice(0, 2000)))) } catch {} } try { getContainer().summarySettingsRepo.saveShare(token) } catch {} void getContainer().clipboard.writeText(token) }}>Share link</button>
+                <button className="g-btn g-btn-light" onClick={() => void handleShareLink()}>Share link</button>
                 <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
                   Save to NoteBook
                 </button>
@@ -624,7 +654,7 @@ export default function NanoSummary({ onBack }: Props) {
       )}
 
       {tab === 'stats' && (
-        <div className="tab-panel" role="tabpanel" aria-labelledby="summary-tab-stats">
+        <div className="tab-panel" id="summary-panel-stats" role="tabpanel" aria-labelledby="summary-tab-stats">
           <StatsPanel
             stats={[
               { label: 'words captured', value: words },

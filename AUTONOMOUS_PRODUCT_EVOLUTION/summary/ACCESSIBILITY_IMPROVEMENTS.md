@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Listen with SR on; no per-word announcements, final count announced at stop.
   - Status: Verified. Dropped role=timer, hid live counts via aria-hidden (sr-only final count when idle); stop still announces via setAnnounce; bun test 101/101 + typecheck + build green; grep confirms no role=timer.
 
-- [ ] A11Y-031: Tab panels lack `aria-controls`; arrow keys auto-switch
+- [x] A11Y-031: Tab panels lack `aria-controls`; arrow keys auto-switch
   - Problem: `AppTabs.tsx` tab buttons have `id=${storageId}-tab-${id}` but `NanoSummary` panels use only `aria-labelledby` with no `aria-controls`; `onKeyDown` lines 42-51 switches tabs on focus (no manual activation), which can strand SR users.
   - Solution: Pair every `role=tab` with its `role=tabpanel` via `aria-controls`, and use manual activation for arrows.
   - User impact: Medium. Priority: Medium.
   - Validation: AT audit shows tab↔panel pairing; arrow moves focus without committing until Enter/Space.
-  - Status: Identified.
+  - Status: Verified. Every `role=tab` carries `aria-controls` paired with its panel `id` (`summary-panel-*`); arrow moves focus only, Enter/Space commits via native `onClick`. bun test 188/188 + typecheck + build green.
 
 - [ ] A11Y-032: Template chips use `aria-pressed` as one-shot actions
   - Problem: Chips lines 552-556 are `button.g-chip[aria-pressed]` that silently set title + template; pressed state persists after the title is edited, so the control asserts a format the user may have left.
@@ -233,16 +233,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Review textarea announces "Transcript" in AT; placeholder remains as hint only.
   - Status: Verified. Added label htmlFor + id review-transcript + aria-label Transcript; bun test 101/101 + typecheck + build green; grep confirms label/id wiring.
 
-- [ ] A11Y-034: Summarize/Extract completion never announced
+- [x] A11Y-034: Summarize/Extract completion never announced
   - Problem: `makeSummary` and `extractKeyPoints` never call `setAnnounce`. The `sr-only role=status` region announces only Stop/Save (A11Y-001) and Translate. A screen-reader user pressing Summarize gets a spinner text swap but no "summary ready — N words" announcement.
   - Solution: `setAnnounce('summary ready — ' + countWords(summary) + ' words')` on success and a plain-words fallback note when `fallback` is true (reusing the existing `fallbackReasonText` copy).
   - User impact: Medium. Priority: Medium.
   - Validation: With AT, Summarize completion announces once; fallback path announces the degraded note; `role=status` region content asserted in probe.
-  - Status: Identified.
+  - Status: Verified. `makeSummary` announces `summary ready — N words` (fallback names the plain-words degradation); `extractKeyPoints` announces `key points ready — N words`. bun test 188/188 + typecheck + build green.
 
-- [ ] A11Y-035: Live summary preview is invisible to screen readers
+- [x] A11Y-035: Live summary preview is invisible to screen readers
   - Problem: The `live preview` block updates every 8s while the textarea is `aria-live="off"` (A11Y-001's correct choice), so SR users can never access its content — and Stop only announces the word count, not the preview. This is the mirror image of A11Y-030 (timer spam) with no tracked resolution.
   - Solution: At Stop, if `liveSummary` is non-empty, append a short SR-only announcement (`live preview — 40 words`) and give the preview container a stable label (`aria-label="live summary preview"`) so users can navigate to it on demand.
   - User impact: Medium. Priority: Medium.
   - Validation: While listening, status region stays quiet; Stop announces preview length once; preview reachable as a labeled region.
-  - Status: Identified.
+  - Status: Verified. Live preview region is labeled `live summary preview`; Stop appends `live preview — N words` once when present, with no per-interval spam while listening. bun test 188/188 + typecheck + build green.

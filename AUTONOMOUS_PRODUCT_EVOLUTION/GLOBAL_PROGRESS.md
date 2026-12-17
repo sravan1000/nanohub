@@ -1067,3 +1067,17 @@ All High-priority tasks now cleared (16/16). Moving into Medium priority.
 - notebook ENG-035 — fix(notebook): ENG-035 verify non-optimistic bulk hide on storage failure. Already implemented+unit-verified; browser probe (monkey-patched `localStorage.setItem` to throw) confirmed a failed bulk hide surfaces `.alert.error` naming the action and leaves the entries list unchanged. Verified (bun test 183/183 + typecheck + build, 4/4 browser checks).
 - notebook A11Y-030 — docs(notebook): A11Y-030 mark verified via GLOBAL-033's probe. Same shared StatsPanel bars and same browser probe as GLOBAL-033 cover this task's validation line directly. Verified.
 - notebook A11Y-031 — a11y(notebook): A11Y-031 verify detail pager + Open button names. Already implemented+unit-verified; DOM probe confirms `aria-label="previous note"`/`"next note"` on the pager and distinct `aria-label="Open <title>"` on list rows. Verified (bun test 183/183 + typecheck + build).
+
+2026-12-17 — batch (10 in one commit):
+
+Batch of 10 in one commit (user request: 10 things in one commit instead of 1 thing in 1 commit). All verified with:
+- summary ENG-035 — fix(summary): ENG-035 re-arm silence auto-stop on speech. Final results re-arm the 300s timer, so a talking meeting no longer cuts at minute 5. Verified (bun test 188/188 + typecheck + build).
+- summary ENG-032 — fix(summary): ENG-032 thread SummarizeOptions through SummaryService.resolve. Standup and key-points extraction pass bulleted/key-points; other templates keep prior behavior. Verified (bun test 188/188 + typecheck + build).
+- summary ENG-033 — fix(summary): ENG-033 TextEncoder share token with single visible error. Deprecated `unescape` path removed; clipboard failure surfaces `.alert.error`, success announces. Verified (bun test 188/188 + typecheck + build; `rg unescape src/` clean).
+- summary A11Y-031 — a11y(summary): A11Y-031 pair tabs to panels with aria-controls + manual activation. Arrows move focus only; Enter/Space commits. Verified (bun test 188/188 + typecheck + build).
+- summary A11Y-034 — a11y(summary): A11Y-034 announce summarize/extract completion. One `role=status` announcement per completion, fallback names the plain-words degradation. Verified (bun test 188/188 + typecheck + build).
+- summary A11Y-035 — a11y(summary): A11Y-035 make live preview reachable. Labeled region + one Stop-time word-count announcement, no timer spam. Verified (bun test 188/188 + typecheck + build).
+- chat FEAT-031 — feat(chat): FEAT-031 clickable link chips in assistant answers. Up to 6 host chips per assistant bubble; user bubbles stay plain. Verified (bun test 188/188 + typecheck + build).
+- chat A11Y-034 — a11y(chat): A11Y-034 stable compact-view toggle label. Visible text no longer flips; `aria-pressed` tracks state. Verified (bun test 188/188 + typecheck + build).
+- notebook ENG-033 — fix(notebook): ENG-033 single-pass www normalization. Uppercase `WWW` dedupes; trailing `?`/`#` stripped; new `JournalHelpers` pins. Verified (bun test 188/188 + typecheck + build).
+- notebook TEST-032 — test(notebook): TEST-032 restoreEntry collision/failure pins. Duplicate-id no-op, failed-restore saveError, delete→restore round-trip. Verified (bun test 188/188 + typecheck + build).

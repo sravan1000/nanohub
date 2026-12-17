@@ -1,5 +1,5 @@
 import type { INanoService } from '../ports/INanoService'
-import type { NanoState } from '../entities/NanoTypes'
+import type { NanoState, SummarizeOptions } from '../entities/NanoTypes'
 
 /** Characters of head excerpt a failed Nano summarize degrades to. */
 export const SUMMARY_FALLBACK_CHARS = 360
@@ -30,7 +30,9 @@ export function chunkTextByWords(text: string, chunkWords = 900): string[] {
 export class SummaryService {
   constructor(private readonly nano: INanoService) {}
 
-  async resolve(text: string): Promise<SummaryResolution> {
+  // ENG-032 — SummarizeOptions thread through to Nano (bulleted standup,
+  // key-points extraction); callers that omit opts keep prior behavior.
+  async resolve(text: string, opts?: SummarizeOptions): Promise<SummaryResolution> {
     const trimmed = dedupeRepeatedWords(text.trim())
     if (!trimmed) return { summary: '', fallback: false }
     const capped = trimmed.length > 12000 ? `${trimmed.slice(0, 6000)}\n\n…[middle omitted for length]…\n\n${trimmed.slice(-6000)}` : trimmed
@@ -42,7 +44,7 @@ export class SummaryService {
         let sawChunkFallback = false
         let chunkStatus: NanoState | undefined
         for (const ch of chunks) {
-          try { partSummaries.push(await this.nano.summarize(ch)) } catch {
+          try { partSummaries.push(await this.nano.summarize(ch, opts)) } catch {
             sawChunkFallback = true
             partSummaries.push(ch.slice(0, 500))
           }
@@ -56,7 +58,7 @@ export class SummaryService {
         }
         const joined = partSummaries.join('\n\n')
         try {
-          const final = await this.nano.summarize(joined)
+          const final = await this.nano.summarize(joined, opts)
           return sawChunkFallback ? { summary: final, fallback: true, status: chunkStatus } : { summary: final, fallback: false }
         } catch {
           const excerpt = joined.length > 1200 ? `${joined.slice(0, 600)}\n\n…[middle omitted for length]…\n\n${joined.slice(-600)}` : joined
@@ -71,7 +73,7 @@ export class SummaryService {
           return { summary: excerpt, fallback: true, status }
         }
       }
-      return { summary: await this.nano.summarize(capped), fallback: false }
+      return { summary: await this.nano.summarize(capped, opts), fallback: false }
     } catch {
       let status: NanoState | undefined
       try {

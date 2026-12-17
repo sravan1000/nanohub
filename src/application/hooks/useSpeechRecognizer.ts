@@ -79,6 +79,12 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
         return
       }
 
+      // ENG-035 — silence means silence: every final result is speech, so
+      // re-arm the auto-stop timer (a 6-min meeting must not cut at 5 min).
+      const rearmSilence = () => {
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+        silenceTimerRef.current = setTimeout(() => { if (wantListeningRef.current) stop() }, SILENCE_AUTO_STOP_MS)
+      }
       rec.onresult = (event) => {
         restartsRef.current = 0
         const results = event.results
@@ -96,6 +102,7 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
         for (const t of fold.newFinals) {
           finalAccumRef.current = (finalAccumRef.current + ' ' + t).trim()
         }
+        if (fold.newFinals.length > 0) rearmSilence()
         lastFoldedRef.current = fold.newLastFolded
         seenResultsRef.current = results.length
         scheduleTranscript(fold.interim ? (finalAccumRef.current + ' ' + fold.interim).trim() : finalAccumRef.current)
@@ -147,8 +154,7 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       seenResultsRef.current = 0
       lastFoldedRef.current = -1
       wantListeningRef.current = true
-      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
-      silenceTimerRef.current = setTimeout(() => { if (wantListeningRef.current) stop() }, SILENCE_AUTO_STOP_MS)
+      rearmSilence()
       rec.start()
       setListening(true)
     } catch (e: unknown) {

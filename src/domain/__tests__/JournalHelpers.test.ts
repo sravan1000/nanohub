@@ -204,6 +204,17 @@ describe('userFacingError — ENG-033 no adapter jargon', () => {
   })
 })
 
+// ENG-033 — single case-insensitive www. normalization + trailing punct.
+describe('allUrlsInText — ENG-033 www/punct normalization', () => {
+  test('uppercase WWW normalizes once to https', () => {
+    expect(allUrlsInText('see WWW.example.com/doc now')).toEqual(['https://www.example.com/doc'])
+  })
+  test('trailing ? and # are not part of the URL', () => {
+    expect(allUrlsInText('see https://a.com? next')).toEqual(['https://a.com'])
+    expect(allUrlsInText('see https://a.com# next')).toEqual(['https://a.com'])
+  })
+})
+
 describe('computeStats — edge cases (TEST-004)', () => {
   test('empty list yields zeros', async () => {
     const { JournalService } = await import('../services/JournalService')

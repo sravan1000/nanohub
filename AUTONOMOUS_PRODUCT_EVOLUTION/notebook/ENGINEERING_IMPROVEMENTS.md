@@ -226,12 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Edit detail note, run Save+new summary; assert `repo` entry has new `updatedAt` and summary computed from current stored links (pinned by test).
   - Status: Verified. `useJournal.updateNote` now pushes the prior `{at, content, summary}` onto `history` on every edit (summary resynthesizes from the currently stored links; the repo already stamps `updatedAt`). Pinned by a domain test (history round-trips, `updatedAt` advances). Verified: bun test 153/153 + typecheck + build green.
 
-- [ ] ENG-033: `allUrlsInText` double-normalizes `www.`
+- [x] ENG-033: `allUrlsInText` double-normalizes `www.`
   - Problem: `JournalEntry.allUrlsInText` chains `.replace(/^www\./i,'https://www.').replace(/^www\./,'https://www.')` — the second replace is dead but signals confusion about case handling, and `stripTrailingPunct` then runs twice.
   - Solution: Single case-insensitive normalization pass; add a test for uppercase `WWW.example.com` and trailing `?`/`#` handling.
   - User impact: Low. Priority: Medium.
   - Validation: `allUrlsInText('WWW.EXAMPLE.COM and https://a.com,')` returns `['https://WWW.EXAMPLE.COM'→hostname 'example.com'…]` pinned in `JournalHelpers.test.ts`.
-  - Status: Identified.
+  - Status: Verified. `allUrlsInText` uses a single case-insensitive `www.` normalization; scheme+host lowercased via `withLowerHost` so `WWW.example.com` dedupes; trailing `?`/`#` stripped. New pins cover `WWW.example.com/doc` and trailing `?`/`#`. bun test 188/188 + typecheck + build green.
 
 - [x] ENG-034: `lastSummarizedRef` is read but never written — stale-summary protection is dead (ENG-003 regressed/never landed)
   - Problem: `NoteBook.tsx` declares `lastSummarizedRef = useRef('')` and guards `onNoteChange` with it, but nothing ever assigns `.current`, so the guard (`text === lastSummarizedRef.current`) can never be true and every keystroke after a summarize clears the summary.

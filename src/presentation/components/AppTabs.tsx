@@ -39,7 +39,9 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, o
 
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([])
 
-  // Vertical-rail keyboard nav: ↑/↓ (and ←/→) move focus and switch tabs.
+  // Vertical-rail keyboard nav: ↑/↓ (and ←/→) move focus only (manual
+  // activation: Enter/Space commits). Auto-switching on arrow strands SR
+  // users without a chance to stop on each panel.
   const onKeyDown = (e: React.KeyboardEvent, i: number) => {
     let j = -1
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % tabs.length
@@ -47,7 +49,6 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, o
     if (j >= 0) {
       e.preventDefault()
       btnRefs.current[j]?.focus()
-      onChange(tabs[j]!.id)
     }
   }
 
@@ -76,6 +77,7 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, o
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={`${storageId}-panel-${t.id}`}
               aria-label={t.label}
               title={t.label}
               tabIndex={active ? 0 : -1}

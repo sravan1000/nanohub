@@ -219,19 +219,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Force 1 of 3 chunks to throw; final summary notes the gap and keeps the tail.
   - Status: Verified. Propagates per-chunk fallback + checkStatus, returns head+tail excerpt; bun test 103/103 incl. 2 chunk pins + typecheck + build green.
 
-- [ ] ENG-032: `SummarizeOptions` never forwarded; templates bypass structured API
+- [x] ENG-032: `SummarizeOptions` never forwarded; templates bypass structured API
   - Problem: `INanoService.summarize(text, opts)` supports `type/format/length` (key-points/tl-dr, plain-text/bulleted) but `makeSummary`/`extractKeyPoints`/Translate call `summaryService` with no opts; standup needs bulleted output but gets plain prose.
   - Solution: Thread `SummarizeOptions` through `SummaryService.resolve` and choose per template.
   - User impact: Medium. Priority: Medium.
   - Validation: Standup summary returns bulleted Done/Doing/Blocked even via fallback adapter.
-  - Status: Identified.
+  - Status: Verified. `SummaryService.resolve(text, opts)` threads `SummarizeOptions`; standup maps to bulleted/key-points, key-points extraction passes bulleted/key-points. bun test 188/188 + typecheck + build green.
 
-- [ ] ENG-033: Deprecated `btoa(unescape(...))` + double write in share
+- [x] ENG-033: Deprecated `btoa(unescape(...))` + double write in share
   - Problem: Line 683 uses `btoa(unescape(encodeURIComponent(...)))` (deprecated `unescape`) and writes both localStorage and clipboard with no error surface; failure is silent unlike `saveAsNotebook` which shows `.alert.error`.
   - Solution: Use `TextEncoder`/`base64` helper + single error path.
   - User impact: Low. Priority: Medium.
   - Validation: Share Unicode transcript; link encodes/decodes without `unescape`.
-  - Status: Identified.
+  - Status: Verified. Share now encodes via `TextEncoder`/base64 (`handleShareLink`) with no `unescape`; clipboard `false`/throw surfaces `.alert.error` and success announces via `role=status`. bun test 188/188 + typecheck + build green; `rg unescape src/` clean.
 
 - [x] ENG-034: `navigator.clipboard` bypasses the `IClipboard` port
   - Problem: `pasteFromClipboard` calls `navigator.clipboard.readText()` directly and the Share button calls `navigator.clipboard.writeText()` inline. AGENTS.md §3 requires browser APIs to go through container ports; `BrowserClipboard.ts` exists among the adapters but Summary never uses it. ENG-029 moved lang/handoff/share localStorage behind `ISummarySettingsRepository` but left clipboard reads/writes direct, so Summary's clipboard behavior is unmockable in tests and inconsistent with Chat's path.
@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `grep navigator.clipboard src/presentation/apps` returns zero; clipboard read/write covered by a fake in `bun test`.
   - Status: Verified. `IClipboard` gained `readText(): Promise<string|null>`, `BrowserClipboard` implements it; Summary paste + share write and NoteBook copy-summary (via new `useJournal.copyText`) route through the container port. Verified: bun test 145/145 (3 new `BrowserClipboard.test.ts` pins: success, denied, missing-API) + typecheck + build green, `grep -rn navigator.clipboard src/presentation/apps/` returns zero.
 
-- [ ] ENG-035: Silence auto-stop is a wall-clock timer, never reset by speech
+- [x] ENG-035: Silence auto-stop is a wall-clock timer, never reset by speech
   - Problem: In `useSpeechRecognizer.ts`, `SILENCE_AUTO_STOP_MS` fires 5 minutes after Start regardless of activity; `onresult` never resets `silenceTimerRef`. PROD-006 promises "auto-stop after 5 min of *silence*", but a continuous 6-minute meeting is cut at minute 5 mid-sentence.
   - Solution: Re-arm the silence timer on each final result (and clear on stop/error/unmount as now); keep the 300s constant.
   - User impact: Medium. Priority: Medium.
   - Validation: Mock recognizer emits finals for 6 simulated minutes → still listening; no finals for 300s → autocop stops; existing hook tests stay green.
-  - Status: Identified.
+  - Status: Verified. `rearmSilence()` re-arms the 300s auto-stop on every new final result (Start arms it via the same helper); a speaking meeting no longer cuts at minute 5. bun test 188/188 + typecheck + build green.

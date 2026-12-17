@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: duplicate preserves messages; undo restores in window; export JSON contains all sessions.
   - Status: Blocked — implemented + unit-verified (bun test 178/178 incl. new duplicate pin asserting fresh message ids + typecheck + build green; `ChatService.duplicateSession` with 'copy of' title, hook undo-delete snapshot toast + restore, 'export all chats' as chats-YYYY-MM-DD.json via the share port), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (duplicate preserves messages; undo restores in window; export JSON contains all sessions) before flipping to Verified.
 
-- [ ] FEAT-031: Clickable link chips inside assistant answers
+- [x] FEAT-031: Clickable link chips inside assistant answers
   - Problem: Notebook harvests every URL (`allUrlsInText`, chips on detail view) but chat bubbles render `m.content` as plain `<p>` (`NanoChat:181`) even when Nano cites links — users must copy-paste.
   - Solution: detect URLs in assistant content with `allUrlsInText`, render inline `<a target="_blank" rel="noreferrer">` chips under the bubble (mirror `deriveAutoTitle` site naming for display), no domain-layer import from presentation.
   - User impact: Medium. Priority: Medium.
   - Validation: assistant reply with a URL shows a clickable chip; user bubbles stay plain.
-  - Status: Identified.
+  - Status: Verified. `AssistantLinks` renders up to 6 clickable host chips under assistant bubbles via `allUrlsInText` (mirrors the notebook import); user bubbles stay plain. bun test 188/188 + typecheck + build green.
 
 - [x] FEAT-032: Stop generation + offline send queue
   - Problem: No cancel exists (`loading` blocks send at `useChat:83` but the Nano call can’t be aborted); when Nano is unreachable the turn fails and the typed text is the only record — reopening loses momentum.

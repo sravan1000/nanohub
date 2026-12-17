@@ -40,18 +40,27 @@ const BARE_DOMAIN_PATH_RE = /\b(?:[a-zA-Z0-9-]+\.)+(?:com|org|net|io|dev|app|ai|
 
 /** Every URL in the text, in order, deduplicated — not just the first one. */
 export function stripTrailingPunct(url: string): string {
-  return url.replace(/[.,!?;:]+$/, '')
+  return url.replace(/[.,!?;:#]+$/, '')
+}
+// ENG-033 — scheme + host are case-insensitive, so one lowercase pass here
+// is what makes `WWW.example.com` dedupe against `www.example.com` (the
+// bare-domain branch otherwise preserves the pasted case). Path/query/
+// fragment case is significant and is left untouched.
+function withLowerHost(url: string): string {
+  const m = url.match(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/?#]*)([\s\S]*)$/)
+  if (!m) return url
+  return `${(m[1] ?? '').toLowerCase()}${(m[2] ?? '').toLowerCase()}${m[3] ?? ''}`
 }
 export function allUrlsInText(text: string): string[] {
   // Collect scheme/www and bare-domain hits with their offsets so the
   // merged result stays in text order (deriveAutoTitle titles from [0]).
   const hits: Array<{ index: number; url: string }> = []
   for (const m of text.matchAll(URL_RE)) {
-    const raw = stripTrailingPunct(m[0] ?? '').replace(/^www\./i, 'https://www.').replace(/^www\./, 'https://www.')
-    hits.push({ index: m.index ?? 0, url: stripTrailingPunct(raw.startsWith('http') ? raw : `https://${raw}`) })
+    const raw = stripTrailingPunct(m[0] ?? '').replace(/^www\./i, 'https://www.')
+    hits.push({ index: m.index ?? 0, url: withLowerHost(stripTrailingPunct(raw.startsWith('http') ? raw : `https://${raw}`)) })
   }
   for (const m of text.matchAll(BARE_DOMAIN_PATH_RE)) {
-    hits.push({ index: m.index ?? 0, url: stripTrailingPunct(`https://${m[0] ?? ''}`) })
+    hits.push({ index: m.index ?? 0, url: withLowerHost(stripTrailingPunct(`https://${m[0] ?? ''}`)) })
   }
   hits.sort((a, b) => a.index - b.index)
   return Array.from(new Set(hits.map((h) => h.url)))
