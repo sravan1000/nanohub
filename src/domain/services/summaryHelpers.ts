@@ -59,6 +59,12 @@ export interface RecordingExportInput {
   createdAt: string
 }
 
+/** FEAT-031 — the transcript .txt payload: the full listen verbatim
+ *  (the old Share path sliced at 2000 chars; a download never truncates). */
+export function recordingTranscriptText(transcript: string): string {
+  return transcript
+}
+
 /** CRIT-044 — per-recording Markdown export (chat per-chat MD parity):
  *  title + date, then summary/action-items sections when present, then
  *  the full transcript. Empty sections are omitted, never stubbed. */

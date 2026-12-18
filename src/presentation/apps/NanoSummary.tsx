@@ -7,7 +7,7 @@ import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { SummaryDraftEntry } from '../../domain/ports/ISummaryDraftRepository'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
-import { countWords, draftPreview, micRecoveryHint, segmentTranscript, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { countWords, draftPreview, micRecoveryHint, recordingMarkdown, recordingTranscriptText, segmentTranscript, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { getContainer } from '../../application/container'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
@@ -31,15 +31,6 @@ interface Props {
 
 type Tab = 'record' | 'saved'
 const SUMMARY_TABS: Tab[] = ['record', 'saved']
-
-function noteAsMarkdown(entry: JournalEntry): string {
-  const lines = [`# ${entry.title}`, '']
-  if (entry.tags?.length) lines.push(`Tags: ${entry.tags.join(', ')}`, '')
-  if (entry.summary.trim()) lines.push('## Summary', '', entry.summary.trim(), '')
-  if (entry.actionItems?.trim()) lines.push('## Action items', '', entry.actionItems.trim(), '')
-  lines.push('## Note', '', entry.content.trim(), '')
-  return lines.join('\n')
-}
 
 export default function NanoSummary({ onOpenApp }: Props) {
   const { notify } = useToast()
@@ -448,11 +439,28 @@ export default function NanoSummary({ onOpenApp }: Props) {
     if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
   }, [])
 
-  const exportNote = (entry: JournalEntry) => {
+  // FEAT-031 — review downloads: full transcript .txt + summary-led .md
+  // (domain builders; the old single Export used a local markdown copy).
+  const recordingFileBase = (entry: JournalEntry) => {
     const date = new Date().toISOString().slice(0, 10)
-    const safe = entry.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
-    getContainer().chatShare.downloadText(`recording-${date}-${safe || 'recording'}.md`, noteAsMarkdown(entry), 'text/markdown')
-    notify('info', `note “${entry.title}” exported`)
+    const safe = entry.title.replace(/[\\/:*?"<>|]/g, '').trim() || 'recording'
+    return `recording-${date}-${safe}`
+  }
+
+  const downloadTranscript = (entry: JournalEntry) => {
+    getContainer().chatShare.downloadText(`${recordingFileBase(entry)}-transcript.txt`, recordingTranscriptText(entry.content), 'text/plain')
+    notify('info', 'transcript downloaded')
+  }
+
+  const downloadSummaryMd = (entry: JournalEntry) => {
+    getContainer().chatShare.downloadText(`${recordingFileBase(entry)}.md`, recordingMarkdown({
+      title: entry.title,
+      transcript: entry.content,
+      summary: entry.summary,
+      actionItems: entry.actionItems,
+      createdAt: entry.createdAt,
+    }), 'text/markdown')
+    notify('info', 'summary downloaded')
   }
 
   const exportAllSummaryNotes = () => {
@@ -680,8 +688,11 @@ export default function NanoSummary({ onOpenApp }: Props) {
                       <Button variant="text" className="g-btn g-btn-text" onClick={() => { try { getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes' }) } catch {} onOpenApp('notebook') }}>
                         Open in NoteBook
                       </Button>
-                      <Button variant="text" className="g-btn g-btn-text" onClick={() => exportNote(selectedNote)} aria-label={`Export ${selectedNote.title}`}>
-                        Export
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => downloadTranscript(selectedNote)} disabled={!selectedNote.content.trim()} aria-label={`Download transcript (.txt) for ${selectedNote.title}`}>
+                        Download transcript
+                      </Button>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => downloadSummaryMd(selectedNote)} disabled={!selectedNote.summary.trim() && !selectedNote.actionItems?.trim()} aria-label={`Download summary (.md) for ${selectedNote.title}`}>
+                        Download summary
                       </Button>
                       <Button variant="text" className="g-btn g-btn-text" onClick={() => void regenerateDetail()} disabled={regenerating}>
                         {regenerating ? 'Working…' : 'Regenerate'}
@@ -775,10 +786,10 @@ export default function NanoSummary({ onOpenApp }: Props) {
                           <span className="bo-cell-date bo-col-sm">{rec.date}</span>
                           <div className="bo-row-actions">
                             <RowIconAction
-                              label="Export"
-                              tooltip="Export markdown"
-                              ariaLabel={`Export ${rec.title}`}
-                              onClick={() => exportNote(rec)}
+                              label="Export summary"
+                              tooltip="Download summary (.md)"
+                              ariaLabel={`Download summary (.md) for ${rec.title}`}
+                              onClick={() => downloadSummaryMd(rec)}
                               icon={<Download size={16} aria-hidden="true" />}
                             />
                             <RowIconAction

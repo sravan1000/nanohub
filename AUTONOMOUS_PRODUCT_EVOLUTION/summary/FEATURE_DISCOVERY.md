@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Record two short listens; both drafts restorable before any notebook save.
   - Status: Verified — `ISummaryDraftRepository` is now a capped list (`nano-hub:summary:drafts:v1`, cap 4, newest first; legacy single draft migrates on first load; `upsertDraft`/`deleteDraft` report quota per §7). NanoSummary: newest entry restores into the editor as the active draft; autosave upserts the active entry; Start listening and rail New recording park the current text synchronously (replacing the one-shot in-memory undo ref, which lost drafts on reload); parked entries render under the transcript (`earlier drafts` label + `draftPreview` first-line preview) with one-tap Restore (parks current first, swaps active) / Discard (deleted toast + Undo re-upsert). AGENTS §7 draft exception + CLAUDE.md synced. Verified: 9 rewritten adapter tests (round-trip, replace-by-id, cap drops oldest, delete no-op, clear both keys, corrupt→[], coercion, legacy migration, quota ok:false) + 3 `draftPreview` tests + probe `.context/tmp/verify-pe-summary.mjs` 25/25 (two listens park/restore both ways, discard+Undo, reload restores active + keeps parked; screenshot read back) + suite 426/426 + typecheck + build.
 
-- [ ] FEAT-031: Export transcript + summary as .txt/.md
+- [x] FEAT-031: Export transcript + summary as .txt/.md
   - Problem: NoteBook has JSON export but Summary review has no download; only Share (2000-char base64 slice) exists, so the full listen cannot leave the browser as a file.
   - Solution: Add Download transcript (.txt) + Download summary (.md) in review, keeping local-only promise.
   - User impact: Medium. Priority: Medium.
   - Validation: Download from review yields the full transcript and summary files.
-  - Status: Identified.
+  - Status: Verified — detail (review) actions now carry `Download transcript` (.txt, full verbatim transcript via new pure `recordingTranscriptText`, disabled when empty) and `Download summary` (.md via the existing CRIT-044 `recordingMarkdown` builder, disabled when no summary/action items); the duplicated local `noteAsMarkdown` is deleted and the saved-list row icon now downloads the same summary .md. Each download toasts (`transcript downloaded` / `summary downloaded`). AGENTS §7 recordings row + CLAUDE.md synced. Verified: 2 new domain tests (verbatim passthrough >2000 chars, empty) + probe `.context/tmp/verify-pe-summary.mjs` 31/31 (seeded 2639-char recording opened in review; captured blobs asserted byte-equal transcript and title/summary/full-transcript .md; toasts seen; screenshot read back) + suite 428/428 + typecheck + build.
 
 - [ ] FEAT-032: Speaker-label heuristic (You/Other diarization)
   - Problem: Copy promises labels (line 646) with no implementation; cheapest v1 is punctuation/turn-based labels users can correct.

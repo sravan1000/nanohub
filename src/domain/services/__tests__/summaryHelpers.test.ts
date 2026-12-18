@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview } from '../summaryHelpers'
+import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview, recordingTranscriptText } from '../summaryHelpers'
 
 describe('sampleBatches', () => {
   test('passes short lists through untouched', () => {
@@ -215,5 +215,18 @@ describe('draftPreview — FEAT-030', () => {
   test('empty and whitespace-only text preview empty', () => {
     expect(draftPreview('')).toBe('')
     expect(draftPreview('  \n  \n')).toBe('')
+  })
+})
+
+describe('recordingTranscriptText — FEAT-031', () => {
+  test('returns the full transcript verbatim, no slicing', () => {
+    const long = 'budget sentence. '.repeat(300) // >5000 chars: past the old 2000-char share slice
+    expect(long.length).toBeGreaterThan(2000)
+    expect(recordingTranscriptText(long)).toBe(long)
+  })
+
+  test('short and empty transcripts pass through unchanged', () => {
+    expect(recordingTranscriptText('short listen')).toBe('short listen')
+    expect(recordingTranscriptText('')).toBe('')
   })
 })
