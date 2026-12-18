@@ -60,6 +60,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // CRIT-030 — another tab's appearance choice syncs here via `storage`
+  // (fires only in non-writer tabs); re-read through the port.
+  useEffect(() => {
+    const onStorage = () => setPreferenceState(loadPreference())
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   const resolved = resolveTheme(preference, systemDark)
 
   useEffect(() => {

@@ -369,14 +369,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: Hub/explore/help screenshots show compliant copy; pre-push grep for banned strings over `AppConfig.ts` clean.
   - Status: Verified. `AppConfig` desc/why rewritten in the §1 voice (lowercase, plain, right-here locality; no on-device/ChatGPT/no-key/no-cloud claims) — this single source feeds home, explore, and AppHelp. Verified: suite 300/300 + build; banned-string grep over `AppConfig.ts` clean; probe `.context/tmp/verify-crit029.mjs` PASS (hub body carries zero banned strings; screenshot `.context/critique-run2/51-hub-copy.png` read back). AppHelp's separate model-privacy claims remain CRIT-031 (Owner decision).
 
-- [ ] CRIT-030: Model selection (and theme/nav) is single-tab state — the gate never lifts in other open tabs, and there is no deselect.
+- [x] CRIT-030: Model selection (and theme/nav) is single-tab state — the gate never lifts in other open tabs, and there is no deselect.
   - Evidence: Fact — `App.tsx` reads `selectedModelId` once at mount (`loadSelectedModelId`, `App.tsx:158-168`); `grep storage src/presentation/App.tsx` finds no `storage`-event listener. Chat handoff already syncs cross-tab (`LocalStorageChatPrefs.onHandoff`), proving the pattern exists. Settings offers select/test only — `ModelService` has no clear path, so selection is a one-way door.
   - Question: Two tabs open, model picked in one — the other still says "first, choose your model" until reload. Is per-tab amnesia acceptable for a preference the copy calls "saved on this device"?
   - Direction: Listen for `storage` changes on model/theme/nav keys in the shell and re-read; decide whether settings needs a "forget model" (re-gate) action.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Probe: select model in tab A → gate lifts in already-open tab B without reload; theme/nav switches sync likewise (or the limitation is documented as decided).
-  - Status: Identified.
+  - Status: Verified.
 
 ### Settings
 

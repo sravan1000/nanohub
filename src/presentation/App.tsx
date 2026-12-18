@@ -192,6 +192,21 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  // CRIT-030 — cross-tab sync: a settings write in another tab fires
+  // `storage` here (never in the writer tab). Re-read the shell prefs
+  // through their ports (keys stay in adapters); unchanged values bail
+  // out of render, so unrelated data writes cost nothing.
+  useEffect(() => {
+    const onStorage = () => {
+      setSelectedModelId(loadSelectedModelId())
+      try {
+        setNavPosition(getContainer().navPrefs.load())
+      } catch { /* keep current placement */ }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   const goHome = useCallback(() => {
     setView('home')
     if (location.hash) history.pushState('', document.title, location.pathname + location.search)
