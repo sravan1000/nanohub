@@ -88,14 +88,21 @@ export function useChat() {
   const active = activeId ? sessions.find((s) => s.id === activeId) ?? null : null
   const messages = active?.messages ?? []
 
-  // Only yank the viewport when the user is already near the bottom —
-  // scrolling up to read history must not be overridden by every incoming
-  // message. The buffer covers one bubble appended below the fold.
+  // Only yank the thread viewport when the user is already near the
+  // bottom — scrolling up to read history must not be overridden by
+  // every incoming message. Scroll the messages container itself, never
+  // the window: scrollIntoView also scrolls the page, which slid the
+  // whole thread panel up under the sticky app bar on mount.
   useEffect(() => {
     const el = bottomRef.current
     if (!el) return
-    const nearBottom = el.getBoundingClientRect().top <= window.innerHeight + 400
-    if (nearBottom) el.scrollIntoView({ behavior: 'smooth' })
+    let scroller: HTMLElement | null = el.parentElement
+    while (scroller && scroller !== document.body && scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement
+    if (!scroller || scroller === document.body) return
+    const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 400
+    if (!nearBottom) return
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior })
   }, [messages, loading])
 
   const refresh = useCallback(() => {

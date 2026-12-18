@@ -15,4 +15,5 @@ export const STORAGE_KEYS = {
   SUMMARY_SHARE: 'nano-hub:summary:share',
   THEME: 'nano-hub:theme:v1',
   MODEL: 'nano-hub:model:v1',
+  NAV: 'nano-hub:nav:v1',
 } as const

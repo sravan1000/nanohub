@@ -141,7 +141,8 @@ import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
-import { dateRangePreset, withinDateRange } from '../../domain/services/dateRange'
+import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
+import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { useJournal } from '../../application/hooks/useJournal'
 import { allUrlsInText, countWordsWithoutLinks } from '../../domain/entities/JournalEntry'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
@@ -260,13 +261,14 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
   const [withLinks, setWithLinks] = useState(false)
-  // FEAT-034 — list sort: newest first by default (storage order).
-  const [sort, setSort] = useState<'newest' | 'oldest' | 'title'>('newest')
+  // Table-header sorting: newest first by default; click a column to
+  // sort by it, click again to flip direction.
+  const [sort, setSort] = useState<SortSpec>({ key: 'date', dir: 'desc' })
   // Back-office date range over createdAt (local day, inclusive bounds).
-  const [dateChip, setDateChip] = useState<'all' | 'today' | 'last7' | 'custom'>('all')
+  const [dateChip, setDateChip] = useState<DateChip>('all')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  const applyDatePreset = (preset: 'all' | 'today' | 'last7') => {
+  const applyDatePreset = (preset: 'all' | 'today' | 'yesterday' | 'last7') => {
     const range = dateRangePreset(preset)
     setDateFrom(range.from ?? '')
     setDateTo(range.to ?? '')
@@ -317,6 +319,13 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
 
   // CREATE entry point (app bar + page heads): land on the unified form
   // with everything visible and the cursor in the box.
+  // Focus the ask box without scrolling the page under the sticky app bar
+  // (MUI autoFocus scrolls; preventScroll keeps the panel where it is).
+  const askInputRef = useRef<HTMLInputElement | null>(null)
+  useEffect(() => {
+    if (tab === 'home' && window.innerWidth > 860) askInputRef.current?.focus({ preventScroll: true })
+  }, [tab])
+
   const goCreateNote = () => {
     setSelectedId(null)
     setTab('add')
@@ -494,11 +503,8 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
       baseVisible = baseVisible.filter((e) => withinDateRange(e.createdAt || `${e.date}T12:00:00`, { from: dateFrom, to: dateTo }))
     }
     const kept = showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
-    // FEAT-034 — sort newest/oldest/title (copy, never mutate storage order).
-    const sorted = [...kept].sort((a, b) =>
-      sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? (a.createdAt ?? '').localeCompare(b.createdAt ?? '') : (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
-    )
-    return sorted
+    // Table-header sort (copy, never mutate storage order).
+    return sortItems(kept, sort, (e) => e.createdAt || `${e.date}T12:00:00`, (e) => e.title, (e) => e.links.length)
   }, [j.filtered, starredOnly, showHidden, withLinks, sort, dateFrom, dateTo])
   const displayNotes = useMemo(() => visible.slice(0, revealCount), [visible, revealCount])
   // PERF-029 — findSnippet + highlight do full toLowerCase scans per row.
@@ -640,7 +646,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 placeholder="search your saved notes — e.g. what links did I save?"
                
                 className="g-ask-input"
-                autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
+                inputRef={askInputRef}
                 sx={{ flex: 1, '& .MuiInput-underline:before, & .MuiInput-underline:after': { borderBottom: 'none' }, '& .MuiInputBase-input': { fontSize: 16, px: 1.5 } }}
                slotProps={{ input: { 'aria-label': "Search your saved notes only" } }} />
               <Button variant="contained" className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
@@ -685,7 +691,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
 
       {tab === 'add' && (
         <div className="tab-panel" id="notebook-panel-add" role="tabpanel" aria-labelledby="notebook-tab-add">
-          <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
+          <div className="g-panel bo-panel">
             <div className="bo-pagehead">
               <div>
                 <h2>create a note</h2>
@@ -772,7 +778,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
       {tab === 'notes' && (
         <div className="tab-panel" id="notebook-panel-notes" role="tabpanel" aria-labelledby="notebook-tab-notes">
           {selected ? (
-            <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
+            <div className="g-panel bo-panel">
               <div style={{display:'flex',gap:6,marginBottom:8,alignItems:'center'}}>
                 <Button variant="text" className="g-btn g-btn-text" onClick={() => closeDetail(selectedId)}>← all saved</Button>
                 {/* UX-030 — page within the filtered `visible` set, disable at
@@ -827,46 +833,66 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 {detailDirty && (<>
                   <span className="tiny muted" role="status">unsaved changes</span>
                   <Button variant="contained" className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
-                    {updating ? 'Saving…' : 'Save changes'}
+                    {updating ? 'Saving…' : 'save changes'}
                   </Button>
                   <Button variant="outlined" className="g-btn g-btn-light" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
-                    Save + new summary
+                    save + new summary
                   </Button>
                 </>)}
                 <Button variant="text" className="g-btn g-btn-text" onClick={() => starWithToast(selected.id)}>
                   {selected.starred ? '★ starred' : '☆ star'}
                 </Button>
-                <Button variant="text" className="g-btn g-btn-text" onClick={() => { deleteWithUndo(selected); setSelectedId(null) }}>Delete</Button>
+                <Button variant="text" className="g-btn g-btn-text" onClick={() => { deleteWithUndo(selected); setSelectedId(null) }}>delete</Button>
               </div>
             </div>
           ) : (
-          <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
-            <div className="g-panel-head spread bo-pagehead">
+          <div className="g-panel bo-panel">
+            <div className="bo-pagehead">
               <h2>saved notes ({visible.length})</h2>
-              <div className="g-sources-tools">
-                <CreateButton label="New note" shortLabel="New" onClick={goCreateNote} />
+            </div>
+            <div className="bo-listbar">
+                <TextField
+                  size="small"
+                  className="bo-search"
+                  value={j.filter}
+                  onChange={(e) => j.setFilter(e.target.value)}
+                  placeholder="Search saved"
+                 slotProps={{ input: { 'aria-label': "Search saved notes" } }} />
+                <DateSeg
+                  chip={dateChip}
+                  onPreset={applyDatePreset}
+                  onCustom={() => setDateChip('custom')}
+                  from={dateFrom}
+                  to={dateTo}
+                  onFrom={(v) => { setDateFrom(v); setDateChip('custom') }}
+                  onTo={(v) => { setDateTo(v); setDateChip('custom') }}
+                  idPrefix="nb"
+                  fromLabel="Notes from date"
+                  toLabel="Notes to date"
+                  groupLabel="Filter notes by date"
+                />
+                <span style={{ display: 'contents' }}>
                 <Button
-                  variant={starredOnly ? 'contained' : 'outlined'}
-                  className="g-chip"
+                  variant="outlined"
+                  type="button"
+                  className="bo-chip"
                   onClick={() => setStarredOnly((v) => !v)}
                   aria-pressed={starredOnly}
-                  startIcon={<Star size={13} aria-hidden="true" />}
                 >
                   starred ({starredCount})
                 </Button>
                 <Button variant="outlined"
-                  className="g-chip"
-                  style={withLinks ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
+                  type="button"
+                  className="bo-chip"
                   onClick={() => setWithLinks((v) => !v)}
                   aria-pressed={withLinks}
                 >
-                  <Link2 size={13} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />
                   with links ({linkCount})
                 </Button>
                 {hiddenCount > 0 && (
                   <Button variant="outlined"
-                    className="g-chip"
-                    style={showHidden ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
+                    type="button"
+                    className="bo-chip"
                     onClick={() => setShowHidden((v) => !v)}
                     aria-pressed={showHidden}
                     aria-label="Show hidden notes"
@@ -874,139 +900,121 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                     hidden ({hiddenCount})
                   </Button>
                 )}
-                <TextField
-                  size="small"
-                  value={j.filter}
-                  onChange={(e) => j.setFilter(e.target.value)}
-                  placeholder="Search saved"
-                 
-                  style={{ width: 140 }}
-                 slotProps={{ input: { 'aria-label': "Search saved notes" } }} />
-                {(['newest', 'oldest', 'title'] as const).map((s) => (
-                  <Button variant="outlined"
-                    key={s}
-                    className="g-chip"
-                    style={sort === s ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
-                    onClick={() => setSort(s)}
-                    aria-pressed={sort === s}
-                  >
-                    {s}
-                  </Button>
-                ))}
                 {selectedForBulk.size > 0 && (
                   <>
-                    <Button variant="outlined" className="g-chip" onClick={() => { const n = selectedForBulk.size; const allOk = [...selectedForBulk].map((id) => j.toggleStar(id)).every(Boolean); if (!allOk) return; setSelectedForBulk(new Set()); notify('updated', crudToastText('updated', `${n} note${n === 1 ? '' : 's'}`)) }} aria-label="Star selected">star selected</Button>
-                    <Button variant="outlined" className="g-chip" onClick={() => { const n = selectedForBulk.size; if (!j.setArchived([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', `${n} note${n === 1 ? '' : 's'} hidden`) }} aria-label="Hide selected">hide selected</Button>
-                    <Button variant="outlined" className="g-chip" onClick={deleteSelectedWithUndo} aria-label="Delete selected">delete selected</Button>
-                    <Button variant="outlined" className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</Button>
+                    <Button variant="outlined" type="button" className="bo-chip" onClick={() => { const n = selectedForBulk.size; const allOk = [...selectedForBulk].map((id) => j.toggleStar(id)).every(Boolean); if (!allOk) return; setSelectedForBulk(new Set()); notify('updated', crudToastText('updated', `${n} note${n === 1 ? '' : 's'}`)) }} aria-label="Star selected">star selected</Button>
+                    <Button variant="outlined" type="button" className="bo-chip" onClick={() => { const n = selectedForBulk.size; if (!j.setArchived([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', `${n} note${n === 1 ? '' : 's'} hidden`) }} aria-label="Hide selected">hide selected</Button>
+                    <Button variant="outlined" type="button" className="bo-chip" onClick={deleteSelectedWithUndo} aria-label="Delete selected">delete selected</Button>
+                    <Button variant="outlined" type="button" className="bo-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</Button>
                     <span className="tiny muted">{selectedForBulk.size} selected</span>
                   </>
                 )}
-                {hiddenCount > 0 && (
-                  <Button variant="outlined" className="g-chip" onClick={() => { if (!j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false)) return; setShowHidden(false); notify('updated', `${hiddenCount} hidden note${hiddenCount === 1 ? '' : 's'} shown`) }} aria-label="Show hidden">show hidden</Button>
-                )}
-                <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json')}>Export</Button>
-                <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('markdown')} title="Download a readable markdown digest">MD</Button>
-                <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json', { starredOnly: true })} title="Download only your starred notes">starred export</Button>
-                <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json', { matches: visible })} title="Download only the notes shown now">export matches</Button>
-                <Button
-                  variant="outlined"
-                  component="label"
-                  title="Import a notebook-*.json backup"
-                >
-                  Import
-                  <input
-                    type="file"
-                    accept=".json,application/json"
-                    aria-label="Import notebook JSON"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0]
-                      if (f) void j.handleImport(f)
-                      e.target.value = ''
-                    }}
-                  />
-                </Button>
-              </div>
+              </span>
             </div>
 
             <span id="bulk-hint" className="sr-only">select notes to star or hide in bulk</span>
-            <div className="bo-list-tools" aria-label="Filter notes by date">
-              <span className="tiny muted">saved</span>
-              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'all'} onClick={() => applyDatePreset('all')}>all dates</Button>
-              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'today'} onClick={() => applyDatePreset('today')}>today</Button>
-              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'last7'} onClick={() => applyDatePreset('last7')}>last 7 days</Button>
-              <label className="tiny muted" htmlFor="nb-from">from</label>
-              <TextField id="nb-from" type="date" size="small" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setDateChip('custom') }} className="g-input-sm bo-date-input"  slotProps={{ input: { 'aria-label': "Notes from date" } }} />
-              <label className="tiny muted" htmlFor="nb-to">to</label>
-              <TextField id="nb-to" type="date" size="small" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateChip('custom') }} className="g-input-sm bo-date-input"  slotProps={{ input: { 'aria-label': "Notes to date" } }} />
-              {dateActive && <Button variant="text" type="button" className="g-btn g-btn-text g-btn-small" onClick={() => applyDatePreset('all')}>clear dates</Button>}
-            </div>
-            <div className="g-list" >
-              {visible.length > revealCount && <Button variant="text" className="link" onClick={() => setRevealCount((n) => n + 100)}>show more ({visible.length - revealCount} left, shows next 100)</Button>}
+            {visible.length > revealCount && <Button variant="text" className="link" onClick={() => setRevealCount((n) => n + 100)}>show more ({visible.length - revealCount} left, shows next 100)</Button>}
               {displayNotes.length === 0 && (
                 <div className="empty-state">
                   <div className="empty-icon"><Star size={22} aria-hidden="true" /></div>
                   <p className="empty-title">{starredOnly ? 'no starred notes yet' : withLinks ? 'no notes with links yet' : dateActive ? 'no notes in this date range' : 'nothing saved yet'}</p>
-                  <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : dateActive ? 'try Last 7 days or clear the dates.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
+                  <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : dateActive ? 'try last week, or pick all dates.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
                   {dateActive && <Button variant="outlined" className="g-btn g-btn-light" onClick={() => applyDatePreset('all')} style={{ marginRight: 8 }}>clear dates</Button>}
                   <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={goCreateNote}>Create note</Button>
                 </div>
               )}
-              {displayNotes.map((e, idx) => (
-                <motion.article
-                  key={e.id}
-                  className="g-row"
-                  initial={reduced ? false : { opacity: 1, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.15 }}
-                >
-                  <div className="g-row-top">
-                    <Checkbox aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`} size="small" />
-                    <strong>{filter.trim() ? (rowDecor.titleById.get(e.id) ?? e.title) : e.title}</strong>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <Button variant="outlined"
-                        className="g-x"
-                        onClick={() => starWithToast(e.id)}
-                        aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
-                        aria-pressed={Boolean(e.starred)}
-                        style={e.starred ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
-                      >
-                        <Star size={14} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
-                      </Button>
-                      <Button variant="outlined" className="g-x" onClick={() => deleteWithUndo(e)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></Button>
-                    </div>
+              {displayNotes.length > 0 && (
+                <>
+                  <div className="bo-thead bo-row-notes">
+                    <span />
+                    <SortTh label="title" sortKey="title" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} />
+                    <SortTh label="links" sortKey="count" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} className="bo-col-sm" />
+                    <SortTh label="date" sortKey="date" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} className="bo-col-sm" />
+                    <span className="sr-only">actions</span>
                   </div>
-                  {e.links.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                      {e.links.map((url) => (
-                        <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer">
-                          {filter.trim() ? (rowDecor.hostByUrl.get(url) ?? hostnameOf(url)) : hostnameOf(url)}
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                  {e.summary ? <p className="g-row-summary">{filter.trim() ? (rowDecor.summaryById.get(e.id) ?? e.summary) : e.summary}</p> : <p className="g-row-body">{filter.trim() ? (rowDecor.bodyById.get(e.id) ?? e.content) : e.content}</p>}
-                  {filter.trim() && (() => {
-                    const s = rowDecor.snippetById.get(e.id)
-                    if (!s) return null
-                    const fieldLabel = s.field ? ` in ${s.field}` : ''
-                    return (
-                      <p className="g-row-snippet" aria-label={`matched snippet${fieldLabel}`}>
-                        <span className="muted tiny">…{fieldLabel.slice(1) || ''} …</span>{' '}
-                        {s.hits.length === 3 ? (
-                          <>{s.hits[0]}<mark>{s.hits[1]}</mark>{s.hits[2]}</>
-                        ) : (
-                          s.text
-                        )}
-                      </p>
-                    )
-                  })()}
-                  <div className="g-row-meta">
-                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''}{e.archived ? ' • hidden' : ''} • <Button variant="text" className="link" ref={(el) => { if (el) openersRef.current.set(e.id, el) }} onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</Button>
-                  </div>
-                </motion.article>
-              ))}
+                  {displayNotes.map((e, idx) => (
+                    <motion.article
+                      key={e.id}
+                      className="g-row bo-row bo-row-notes"
+                      initial={reduced ? false : { opacity: 1, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.15 }}
+                    >
+                      <Checkbox aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`} size="small" />
+                      <div style={{ minWidth: 0 }}>
+                        <button type="button" className="bo-open" ref={(el) => { if (el) openersRef.current.set(e.id, el) }} onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} title={e.title}>
+                          {filter.trim() ? (rowDecor.titleById.get(e.id) ?? e.title) : e.title}
+                        </button>
+                        <p className="bo-preview">
+                          {e.summary ? (filter.trim() ? (rowDecor.summaryById.get(e.id) ?? e.summary) : e.summary) : (filter.trim() ? (rowDecor.bodyById.get(e.id) ?? e.content) : e.content)}
+                          <span className="bo-only-sm"> · {e.date}{e.starred ? ' · ★' : ''}{e.archived ? ' · hidden' : ''}</span>
+                        </p>
+                      </div>
+                      <span className="bo-cell-num bo-col-sm">
+                        {e.links.length > 0 ? (
+                          <>{e.links.length} link{e.links.length === 1 ? '' : 's'}<br /><span className="tiny muted">{filter.trim() ? (rowDecor.hostByUrl.get(e.links[0]!) ?? hostnameOf(e.links[0]!)) : hostnameOf(e.links[0]!)}</span></>
+                        ) : '—'}
+                      </span>
+                      <span className="bo-cell-date bo-col-sm">{e.date}</span>
+                      <div className="bo-row-actions">
+                        <Button variant="outlined"
+                          className="g-x"
+                          onClick={() => starWithToast(e.id)}
+                          aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
+                          aria-pressed={Boolean(e.starred)}
+                          style={e.starred ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
+                        >
+                          <Star size={14} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
+                        </Button>
+                        <Button variant="outlined" className="g-x" onClick={() => deleteWithUndo(e)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></Button>
+                      </div>
+                      {filter.trim() && (() => {
+                        const s = rowDecor.snippetById.get(e.id)
+                        if (!s) return null
+                        const fieldLabel = s.field ? ` in ${s.field}` : ''
+                        return (
+                          <p className="g-row-snippet bo-row-snippet" aria-label={`matched snippet${fieldLabel}`}>
+                            <span className="muted tiny">…{fieldLabel.slice(1) || ''} …</span>{' '}
+                            {s.hits.length === 3 ? (
+                              <>{s.hits[0]}<mark>{s.hits[1]}</mark>{s.hits[2]}</>
+                            ) : (
+                              s.text
+                            )}
+                          </p>
+                        )
+                      })()}
+                    </motion.article>
+                  ))}
+                </>
+              )}
+            <div className="bo-actions" style={{ marginTop: 14 }}>
+              <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => j.handleExport('json')}>Export</Button>
+              <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => j.handleExport('markdown')} title="Download a readable markdown digest">MD</Button>
+              <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => j.handleExport('json', { starredOnly: true })} title="Download only your starred notes">starred export</Button>
+              <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => j.handleExport('json', { matches: visible })} title="Download only the notes shown now">export matches</Button>
+              <Button
+                variant="text"
+                className="g-btn g-btn-text g-btn-small"
+                component="label"
+                title="Import a notebook-*.json backup"
+              >
+                Import
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  aria-label="Import notebook JSON"
+                  className="sr-only"
+                  onChange={(ev) => {
+                    const f = ev.target.files?.[0]
+                    if (f) void j.handleImport(f)
+                    ev.target.value = ''
+                  }}
+                />
+              </Button>
+              {hiddenCount > 0 && (
+                <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => { if (!j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false)) return; setShowHidden(false); notify('updated', `${hiddenCount} hidden note${hiddenCount === 1 ? '' : 's'} shown`) }} aria-label="Show hidden">show hidden</Button>
+              )}
+              {j.entries.length > 0 && <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={clearAllWithUndo}>clear all sources</Button>}
             </div>
             {j.importResult && (
               <div
@@ -1020,7 +1028,6 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                   : `imported ${j.importResult.added} note${j.importResult.added === 1 ? '' : 's'}, skipped ${j.importResult.skipped} ${j.importResult.skipped === 1 ? 'duplicate' : 'duplicates'}`}
               </div>
             )}
-            {j.entries.length > 0 && <Button variant="text" className="link" onClick={clearAllWithUndo}>clear all sources</Button>}
             {j.clearedSnapshot && j.clearedSnapshot.length > 0 && (
               <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
                 cleared {j.clearedSnapshot.length} notes — <Button variant="text" className="link" onClick={applyClearAllUndo} style={{ minHeight: 0, padding: 0 }}>undo</Button>
@@ -1031,7 +1038,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 deleted “{undoEntry.title.slice(0, 40)}” — <Button variant="text" className="link" onClick={applyUndo} style={{ minHeight: 0, padding: 0 }}>undo</Button>
               </div>
             )}
-            <p className="muted tiny">Stored locally — localStorage, private.</p>
+            <p className="muted tiny">stored locally · private</p>
           </div>
           )}
         </div>
