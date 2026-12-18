@@ -167,9 +167,10 @@ type Tab = 'home' | 'chat' | 'chats' | 'stats'
 const CHAT_TABS: Tab[] = ['home', 'chat', 'chats', 'stats']
 
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
+  messages, loading, reduced, copiedId, savedNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
 }: {
   messages: ReturnType<typeof useChat>['messages']
+  notebookEmpty: boolean
   loading: boolean
   reduced: boolean
   copiedId: string | null
@@ -194,18 +195,37 @@ const ChatMessagesList = memo(function ChatMessagesList({
         <div className="chat-empty">
           <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>
           <h1>how can I help?</h1>
-          <p>Ask anything — answers draw on your notebook (links + notes), right here on this device.</p>
-          <div className="gpt-starters">
-            <button className="gpt-starter" onClick={() => onStarter('What links did I save about Nano?')}>
-              <strong>Notebook</strong><span>what links did I save?</span>
-            </button>
-            <button className="gpt-starter" onClick={() => onStarter('Summarize what I saved today')}>
-              <strong>Summarize</strong><span>what I saved today</span>
-            </button>
-            <button className="gpt-starter" onClick={() => onStarter('Help me plan tomorrow')}>
-              <strong>Plan</strong><span>help me plan tomorrow</span>
-            </button>
-          </div>
+          {notebookEmpty ? (
+            <>
+              <p>your notebook is empty for now — save a link or a thought in NoteBook, then ask here and it will remember.</p>
+              <div className="gpt-starters">
+                <button className="gpt-starter" onClick={() => onStarter('Remember this: ')}>
+                  <strong>Save your first note</strong><span>paste a link or a thought</span>
+                </button>
+                <button className="gpt-starter" onClick={() => onStarter('What can you do?')}>
+                  <strong>Ask anything</strong><span>answers grow as you save</span>
+                </button>
+                <button className="gpt-starter" onClick={() => onStarter('Help me plan tomorrow')}>
+                  <strong>Plan</strong><span>help me plan tomorrow</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Ask anything — answers draw on your notebook (links + notes), right here on this device.</p>
+              <div className="gpt-starters">
+                <button className="gpt-starter" onClick={() => onStarter('What links did I save about Nano?')}>
+                  <strong>Notebook</strong><span>what links did I save?</span>
+                </button>
+                <button className="gpt-starter" onClick={() => onStarter('Summarize what I saved today')}>
+                  <strong>Summarize</strong><span>what I saved today</span>
+                </button>
+                <button className="gpt-starter" onClick={() => onStarter('Help me plan tomorrow')}>
+                  <strong>Plan</strong><span>help me plan tomorrow</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -542,6 +562,7 @@ export default function NanoChat({ onBack }: Props) {
         return
       }
       setSaveNoteError('')
+      try { setNotebookCount(getContainer().journalRepo.loadEntries().length) } catch { /* count stays stale-safe */ }
       setSavedNoteId(id)
       notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)))
       if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -581,6 +602,11 @@ export default function NanoChat({ onBack }: Props) {
   // PROD-029 — starters draft the prompt and land in chat (retires the dead
   // window starter hook that never had a definition).
   const handleStarter = useCallback((prompt: string) => { c.setInput(prompt); setTab('chat') }, [c, setTab])
+  // CRIT-014 — starters must not promise notebook answers on an empty
+  // notebook; count once at mount, recount after a successful save-as-note.
+  const [notebookCount, setNotebookCount] = useState<number>(() => {
+    try { return getContainer().journalRepo.loadEntries().length } catch { return 0 }
+  })
 
   const lastSession = c.sessions[0] ?? null
 
@@ -662,6 +688,7 @@ export default function NanoChat({ onBack }: Props) {
                 reduced={reduced ?? false}
                 copiedId={copiedId}
                 savedNoteId={savedNoteId}
+                notebookEmpty={notebookCount === 0}
                 lastId={c.messages[c.messages.length - 1]?.id}
                 onCopy={copyMessage}
                 onSave={saveAsNote}

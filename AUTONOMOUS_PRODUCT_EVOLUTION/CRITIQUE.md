@@ -182,14 +182,14 @@ raises critiques the backlog does not already carry as doubts.
   - Validation: No `⚠` in UI; warning copy states consequence + action; probe with >6 messages shows the new treatment.
   - Status: Verified. The ⚠ glyph is gone (`grep ⚠ src/` empty); copy now states consequence + action ("long chat — nano only sees the last 6 messages. earlier ones stay here but aren't sent. start a new chat to keep answers focused.") and the threshold uses the real `CONTEXT_MESSAGE_WINDOW` constant (was hardcoded >8 while the cut starts at >6, leaving 7–8-message threads silently truncated). Retained as a footnote line rather than a blocking prompt — the rail's New chat button is always on screen as the action target. Verified: suite 300/300 + typecheck + build; probe `.context/tmp/verify-crit013.mjs` PASS (10-message thread warns, 3-message thread doesn't, no glyph; screenshot `.context/critique-run2/49-context-warning.png` read back).
 
-- [ ] CRIT-014: Chat starters promise notebook answers even when the notebook is empty.
+- [x] CRIT-014: Chat starters promise notebook answers even when the notebook is empty.
   - Evidence: Judgment — the empty-chat starters ("what links did I save?", "summarize what I saved today") render identically on a first-run install with zero notes, where both can only disappoint or fall back.
   - Question: First impressions are set against an empty notebook answering "not in your notebook" forever. Should starters be notebook-aware (empty → teach-by-example instead)?
   - Direction: When the journal is empty, swap starters for first-note prompts; restore question starters once notes exist.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Probe with empty journal shows teaching starters; after seeding one note, question starters return.
-  - Status: Identified.
+  - Status: Verified. Empty-chat starters now branch on notebook emptiness (`notebookEmpty` from a mount-time journal count, recounted after save-as-note): empty → "Save your first note / Ask anything / Plan" teaching starters + "your notebook is empty for now…" copy; non-empty → the original question starters. Verified: suite 300/300 + typecheck + build; probe `.context/tmp/verify-crit014.mjs` PASS (empty profile shows teaching starters, seeded-note profile restores question starters; screenshot `.context/critique-run2/50a-starters-empty.png` read back).
 
 - [ ] CRIT-015: Pinning splits attention between per-message pins and a "Key points" region with its own expand logic.
   - Evidence: Fact/Judgment — messages carry pin toggles (`togglePinned`) rendered as a separate key-points list above the thread with 140-char truncation + show-more state (`expandedPinId`).
