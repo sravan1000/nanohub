@@ -55,14 +55,14 @@ raises critiques the backlog does not already carry as doubts.
   - Validation: Force a throw in one app view in a browser probe; shell + nav survive, recovery panel shows, hub/settings still reachable.
   - Status: Verified. Shell `ErrorBoundary` (`presentation/components/ErrorBoundary.tsx`, wired in `App.tsx` around view content with `resetKey={view}` so nav survives and switching views recovers) shows a calm panel ("your notes, chats and recordings are still saved on this device") with reload + back-to-hub actions. Verified: `ErrorBoundary.test.tsx` 3/3 (throw→panel, healthy children untouched, back-to-hub reset) + full suite 270/270 + typecheck + build; browser probe `.context/tmp/verify-crit001.mjs` PASS (corrupt-shaped chat session throws in render → panel + nav alive → back to hub; screenshot `.context/critique-run2/35-error-boundary-chat.png` read back).
 
-- [ ] CRIT-002: The whole product ships as one 1.67 MB JS chunk with no app-level splitting.
+- [x] CRIT-002: The whole product ships as one 1.67 MB JS chunk with no app-level splitting.
   - Evidence: Fact — `dist/assets/index-*.js` is 1,669,758 bytes (plus 40 KB CSS); vite warns chunks >500 kB; hub, all three apps, MUI, and framer-motion load before the homepage hero paints.
   - Question: Why does reading the homepage require downloading the chat, summary, settings, and an animation/motion stack? What does a first-visit user on a slow connection actually wait for?
   - Direction: Lazy-load the three app views (and settings) behind the existing router so hub/explore paint from a small shell chunk; keep the obfuscate step working per chunk.
   - User impact: High. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Build output shows separate app chunks; hub first-load JS drops materially; e2e still 53/53.
-  - Status: Identified.
+  - Status: Verified. NoteBook/NanoChat/NanoSummary are `React.lazy` behind the router with a calm Suspense fallback (inside the CRIT-001 boundary, so a failed chunk shows recovery, not a hang). Build now emits shell `index` 589.8 kB minified / 1,213 KB obfuscated + NoteBook 74 KB / NanoChat 85 KB / NanoSummary 80 KB / shared 204 KB (all obfuscated per asset) — hub first paint downloads only the shell (was 1,638 KB single chunk). Verified: suite 298/298 + typecheck; probe `.context/tmp/verify-crit002.mjs` PASS (hub requests only `index-*.js`; app chunks fetch on open); full e2e 60/60 under lazy loading. The obfuscator's ~2× cost itself remains CRIT-020 (Owner decision).
 
 - [ ] CRIT-003: App files open with ~120 autonomous-round marker comments each; the archaeology now costs more than it explains.
   - Evidence: Fact — `grep -c "slice$"` = 119–120 per app file (`// FEAT-027 — slice`, `// GLOBAL-031 — prune5 bell`, …); NoteBook.tsx is 1,058 lines of which ~135 are these markers before the first import.
