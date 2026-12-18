@@ -82,14 +82,14 @@ raises critiques the backlog does not already carry as doubts.
   - Validation: `grep tabRailPrefs src/` → only tests if any; typecheck/tests/e2e green.
   - Status: Identified.
 
-- [ ] CRIT-005: The presentation layer has one unit test file for ~4,000 lines of UI.
+- [x] CRIT-005: The presentation layer has one unit test file for ~4,000 lines of UI.
   - Evidence: Fact — `find src/presentation -name "*.test.*"` returns only `components/__tests__/toastStore.test.ts`; NoteBook/NanoChat/NanoSummary/SettingsPage have zero component tests and rely on the single 53-check e2e script.
   - Question: What actually guards visible behavior between e2e runs — or is every visual regression (see CRIT-009) discovered by the owner by eye?
   - Direction: Pin the highest-risk surfaces with component/DOM tests (AppTabs rail contract, SettingsPage section switching, ModelGate routing) using the existing happy-dom/testing-library setup.
   - User impact: Medium. Priority: High.
   - Bucket: Actionable.
   - Validation: New presentation tests run under `bun test`; deliberately breaking a rail contract (tab id/aria) fails a test.
-  - Status: Identified.
+  - Status: Verified (slice). `AppTabs.test.tsx` 4/4 pins tab/panel id pairing, aria-selected, roving tabIndex, click→onChange, and arrows-move-focus-only (manual activation); `SettingsPage.test.tsx` 4/4 pins section landing (appearance with model, model without), section switching, theme radio apply+persist (`data-theme` + `nano-hub:theme:v1`), and nav-position reporting — the CRIT-009 incident surface. Full suite 292/292 + typecheck + build green (test-only slice; no browser needed). ModelGate itself remains covered indirectly (settings landing default + router tests); a full App-level gate render test is a possible follow-up, not required by the contract pins above.
 
 ### Storage
 
