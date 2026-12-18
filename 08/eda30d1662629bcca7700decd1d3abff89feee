@@ -1,0 +1,36 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 508,515
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1091
+src/application/container.ts
+  h_09f63a8dabfb49 14,38,64,93,95
+src/application/hooks/__tests__/useChat.test.tsx
+  h_09f63a8dabfb49 1-52
+src/application/hooks/useChat.ts
+  h_09f63a8dabfb49 15-23,35-46
+src/domain/ports/IUiStatePreferences.ts
+  h_09f63a8dabfb49 1-16
+src/infrastructure/adapters/LocalStorageUiState.ts
+  h_09f63a8dabfb49 1-30
+src/infrastructure/adapters/__tests__/LocalStorageUiState.test.ts
+  h_09f63a8dabfb49 1-49
+src/infrastructure/persistence/keys.ts
+  h_09f63a8dabfb49 20
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 166-167,279-290
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 145-146,151-162
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 146,161-162,261-272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "08eda30d1662629bcca7700decd1d3abff89feee",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
