@@ -133,14 +133,14 @@ raises critiques the backlog does not already carry as doubts.
 
 ### Settings
 
-- [ ] CRIT-009: The settings page broke visually once and no automated check noticed.
+- [x] CRIT-009: The settings page broke visually once and no automated check noticed.
   - Evidence: Fact/Judgment — the settings nav was styled by the `.app-tabs` card class; when the app rails were rebuilt and that class deleted, settings kept a boxed Paper card on a deleted style contract (owner screenshot 2026-12-18, "this is still broken"). Fixed the same day by moving settings onto `.app-rail`, but `scripts/verify-e2e.mjs` never opens `#/settings`.
   - Question: How many other shared-class contracts between views are one refactor away from silently breaking a screen the harness never visits?
   - Direction: Add settings to the e2e harness (both sections render, theme + nav-position apply and persist, model gate lifts) and screenshot-assert the rail shape class.
   - User impact: Medium. Priority: High.
   - Bucket: Actionable.
   - Validation: Harness visits `#/settings`, switches sections, changes theme/nav position, reloads to confirm persistence; deliberate class removal fails the run.
-  - Status: Identified.
+  - Status: Verified. `scripts/verify-e2e.mjs` gained a settings section (8b): rail-shape assertion (`.settings-layout .app-rail` + tab ids — class removal fails the run), section switching, model catalog + seeded selection, theme/nav apply+persist across a real reload (screenshot `.context/verify/e2e-settings-dark-right.png` read back: dark + right sidebar). Two harness fixes rode along: the storage stub now clears once per session instead of per navigation (it was wiping the persistence it should measure), legacy-hash checks assert app landing instead of panel text (tabs restore per CRIT-039), and the verify dir is created on fresh checkouts. Full harness 60/60 against the preview build.
 
 ### NoteBook
 
