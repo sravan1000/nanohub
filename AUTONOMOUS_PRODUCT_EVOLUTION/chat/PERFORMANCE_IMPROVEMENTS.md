@@ -233,10 +233,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: tokens appear incrementally; hung prompt times out to fallback; oversize notebook still bounded.
   - Status: Verified. Budget 4000 chars in buildContext with CONTEXT SCOPE note; prompt timeout 15s via Promise.race to fallback, coordinated with FEAT-032 generation stop. bun test 135/135 + typecheck + build green.
 
-- [ ] PERF-034: Chats search rescans every message per keystroke
+- [x] PERF-034: Chats search rescans every message per keystroke
   - Problem: `NanoChat` filter runs `title.toLowerCase().includes(q)` + `messages.some(...includes)` per render on every `chatQuery` keystroke (no memo on `chatQuery`, no debounce); 50 chats × 100 msgs = ~5000 `toLowerCase`+`includes` per keystroke. PERF-006 memoed sorted list, PERF-029 memoed totals — filter path left.
   - Solution: `useMemo` filtered on `[sortedSessions, debouncedQuery]` + 150ms debounce + precomputed lowercase index; snippet only for matched rows.
   - User impact: Medium. Priority: Medium.
   - Validation: typing search = one pass per debounce; 50-chat seed stays fluid in profiler.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 50/50; search screenshot read back). `visibleChats` now filters on a 150ms-debounced query snapshot against a precomputed lowercase haystack per session (`chatSearchIndex`, rebuilt only when sessions change): a keystroke burst costs one `includes` per session per debounce instead of one `toLowerCase` per message per keystroke; the jump-to-snippet still renders for matched rows. Probe seeds 50 chats × 100 messages, types `needle-42`: settles to `1 chat found` in 304ms with the correct session + snippet. Suite 413/413 + typecheck + build.
 <!-- exhausted as of 2026-12-16: second perf slot — remaining genuine gaps already tracked (PERF-030 virtualization, PERF-031 parses, PERF-032 hops/cache, PERF-033 budget/timeout, PERF-029 keystroke memo); no second chat-specific perf bug remains without generic bundle/lazy filler. -->

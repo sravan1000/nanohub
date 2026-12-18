@@ -231,6 +231,13 @@ export default function NanoChat({ onOpenApp }: Props) {
     try { return getContainer().chatPrefs.loadDensity() } catch { return 'full' }
   })
   const [chatQuery, setChatQuery] = useState('')
+  // PERF-034 — filter on a 150ms-debounced snapshot so a keystroke burst
+  // costs one indexed pass, not one full rescan per character.
+  const [debouncedChatQuery, setDebouncedChatQuery] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedChatQuery(chatQuery), 150)
+    return () => clearTimeout(t)
+  }, [chatQuery])
   const [chatSort, setChatSort] = useState<SortSpec>({ key: 'date', dir: 'desc' })
   const [chatDateChip, setChatDateChip] = useState<DateChip>('all')
   const [chatDateFrom, setChatDateFrom] = useState('')
@@ -302,17 +309,24 @@ export default function NanoChat({ onOpenApp }: Props) {
 
   const canSend = c.input.trim() && !c.loading
   const sortedSessions = useMemo(() => [...c.sessions], [c.sessions])
+  // PERF-034 — precomputed lowercase haystack per session (title + all
+  // message bodies), rebuilt only when sessions change; a search keystroke
+  // then costs one `includes` per session instead of one `toLowerCase`
+  // per message.
+  const chatSearchIndex = useMemo(() => new Map(
+    c.sessions.map((s) => [s.id, `${s.title}\n${s.messages.map((m) => m.content).join('\n')}`.toLowerCase()]),
+  ), [c.sessions])
   const visibleChats = useMemo(() => {
     let list = sortedSessions
-    if (chatQuery.trim()) {
-      const q = chatQuery.trim().toLowerCase()
-      list = list.filter((s) => s.title.toLowerCase().includes(q) || s.messages.some((m) => m.content.toLowerCase().includes(q)))
+    if (debouncedChatQuery.trim()) {
+      const q = debouncedChatQuery.trim().toLowerCase()
+      list = list.filter((s) => chatSearchIndex.get(s.id)?.includes(q))
     }
     if (chatDateFrom || chatDateTo) {
       list = list.filter((s) => withinDateRange(s.updatedAt, { from: chatDateFrom, to: chatDateTo }))
     }
     return sortItems(list, chatSort, (s) => s.updatedAt, (s) => s.title, (s) => s.messages.length)
-  }, [sortedSessions, chatQuery, chatSort, chatDateFrom, chatDateTo])
+  }, [sortedSessions, debouncedChatQuery, chatSearchIndex, chatSort, chatDateFrom, chatDateTo])
 
   const [chatReveal, setChatReveal] = useState(100)
   useEffect(() => { setChatReveal(100) }, [chatQuery, chatDateFrom, chatDateTo])
