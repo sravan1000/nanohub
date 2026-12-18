@@ -1,0 +1,34 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 325,332
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1090
+src/application/hooks/__tests__/useJournal.test.ts
+  h_09f63a8dabfb49 29
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 13-25,434
+src/domain/ports/IJournalRepository.ts
+  h_09f63a8dabfb49 14-22,25
+src/domain/services/JournalService.ts
+  h_09f63a8dabfb49 36-40
+src/domain/services/__tests__/JournalService.test.ts
+  h_09f63a8dabfb49 15
+src/infrastructure/adapters/LocalStorageJournalRepository.ts
+  h_09f63a8dabfb49 2,15-20,29-40,42-61,63,65,69-102,106,108-123,159-161
+src/infrastructure/adapters/__tests__/LocalStorageJournalRepository.test.ts
+  h_09f63a8dabfb49 87-145
+src/infrastructure/persistence/keys.ts
+  h_09f63a8dabfb49 3
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 838
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8f77541fec3af799e4ce19c52aa81d6075e3c919",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
