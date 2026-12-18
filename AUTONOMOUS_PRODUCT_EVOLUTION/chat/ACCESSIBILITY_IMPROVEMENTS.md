@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: SR announces pressed/released matching visual state; label no longer flips.
   - Status: Verified. Density toggle shows stable `compact view` with `aria-label="toggle compact cards"`, `aria-pressed` tracking state, and the flipping hint kept only in `title`. bun test 188/188 + typecheck + build green.
 
-- [ ] A11Y-035: "Thinking…" pending state silent
+- [x] A11Y-035: "Thinking…" pending state silent
   - Problem: typing bubble is plain `<p class="typing">` outside scoped `aria-live` on `lastId`. A11Y-001/029 cover arrival only, so SR gets no pending signal during long Nano waits.
   - Solution: `role="status"` `aria-live="polite"` on typing container ("thinking, reply coming"), removed on completion; no double-announce with atomic last row.
   - User impact: Medium. Priority: Medium.
   - Validation: SR announces pending then arrival once.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; typing bubble now carries `role="status" aria-live="polite"` 'thinking, reply coming' with decorative dots hidden, removed on completion, separate from the last row's atomic arrival region so no double-announce), but the DOM probe asserting SR announcements could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (SR announces pending then arrival once) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 18/18; pending screenshot read back). Typing bubble carries `role="status" aria-live="polite" aria-label="thinking, reply coming"` with dots `aria-hidden`, removed on completion; arrival lives on the last message's own polite region. Probe with a 1.8s delayed model stub: pending status present while waiting, gone after reply, exactly one polite region contains the reply text (no double-announce). No code change.
