@@ -345,6 +345,18 @@ export default function NanoSummary({ onOpenApp }: Props) {
     window.setTimeout(() => liveRef.current?.focus(), 0)
   }
 
+  // UX-032 — Discard on the restore note: same executed branch as Clear
+  // (undoable), without the arm-then-confirm dance.
+  const discardRestoredDraft = () => {
+    if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
+    setClearArmed(false)
+    undoDraftRef.current = transcript
+    setTranscript('')
+    clearError()
+    setDraftRestored(false)
+    notify('deleted', 'draft discarded', { actionLabel: 'Undo', onAction: restoreClearedDraft })
+  }
+
   const clearDraft = () => {
     if (!clearArmed) {
       setClearArmed(true)
@@ -601,6 +613,21 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     </>
                   ) : undefined}
                 />
+
+                {draftRestored && (
+                  <div className="draft-restore-note" role="status">
+                    <span>draft restored — this text was autosaved on this device.</span>
+                    <Button
+                      type="button"
+                      variant="text"
+                      className="g-btn g-btn-text"
+                      aria-label="Discard restored draft"
+                      onClick={discardRestoredDraft}
+                    >
+                      Discard
+                    </Button>
+                  </div>
+                )}
 
                 {segments.length >= 2 && (
                   <div className="segment-index" role="group" aria-label={`transcript chapters, ${segments.length} parts`}>

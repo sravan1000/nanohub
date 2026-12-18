@@ -580,6 +580,9 @@ button:disabled { cursor: not-allowed; }
 .segment-chip { max-width: 240px; overflow: hidden; }
 .segment-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* UX-032 — restore note when the editor opens on an autosaved draft */
+.draft-restore-note { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--text-2); }
+
 /* FEAT-030 — parked earlier drafts under the transcript */
 .draft-list { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
 .draft-list-label { color: var(--text-2); }

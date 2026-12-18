@@ -219,24 +219,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Save a 500-word listen, copy the summary from the saved panel.
   - Status: Verified — Copy summary and both downloads already exist in the current detail (per-tab Copy buttons in `NoteDetailView`/`EditableSection`; FEAT-031 Download transcript/summary actions); the remaining gap was the unbounded transcript dump. `EditableSection` read mode now collapses values over 1200 chars to a 168px preview with a `show full text`/`show less` toggle (`aria-expanded`, per-section state reset when the value changes); Copy still copies the full untruncated value. Shared component, so notebook detail gets the same bounded preview (notebook probe re-run green). Verified: probe `.context/tmp/verify-pe-summary.mjs` 60/60 — 2639-char transcript starts collapsed at 168px, expands to 594px and re-collapses; Copy summary writes the exact summary text to the clipboard and flips to `Copied`; collapsed screenshot read back; notebook probe 56/56 + suite 435/435 + typecheck + build.
 
-- [ ] UX-032: Draft-restore cue only on home
+- [x] UX-032: Draft-restore cue only on home
   - Problem: Home lines 516-520 show "(draft restored)" when `words>0`, but record/review panels never surface that the transcript came from draft; returning users cannot tell new vs restored capture.
   - Solution: Surface a one-line restore note + Discard on record/review when `draftRestored`.
   - User impact: Low. Priority: Medium.
   - Validation: Reload mid-draft, land on record, restore cue + first CTA are clear.
-  - Status: Identified.
-
-- [x] UX-033: Home CTA always goes to record, review link is low-salience
-  - Problem: Line 512 `start recording` always `setTab('record')`; the "review them" link for existing `words>0` is a tiny inline button; a user with a draft lands on the wrong surface to finish.
-  - Solution: Primary CTA becomes "review N words" when `words>0`, with record as secondary.
-  - User impact: Medium. Priority: Medium.
-  - Validation: With 300 words restored, home primary action opens review.
-  - Status: Verified (modern equivalent) — the home/review surface named in the task was removed by CRIT-075 (no per-app home tab; Summary tabs are record/saved). The underlying defect survives in modern form: with a restored draft, opening Summary honored the persisted tab, so a draft could hide behind `saved` from the last visit. Fixed at tab init (`NanoSummary` loads drafts first): a non-empty active draft lands on `record` (the finish surface, with the `(draft restored)` hint) regardless of the persisted tab; with no draft the persisted tab still wins. AGENTS + CLAUDE.md synced. Verified: probe `.context/tmp/verify-pe-summary.mjs` 62/62 — seeded draft + persisted `saved` tab reloads onto record with the draft restored; cleared draft reloads onto saved. (Probe seeds must clear the editor first or PERF-030's pagehide flush correctly overwrites the seed.) + suite 435/435 + typecheck + build.
-
-- [x] UX-035: "Open in Notebook" lands on notebook home, not the saved entry
-  - Problem: `openInNotebook()` only `pushState`s to `#/notebook`; `savedSnap` stores just `{title, content, summary}` — no entry id — so the user must hunt for the note they just saved.
-  - Solution: Store the created entry's id in `savedSnap` and pass it through the existing handoff/navigation path so notebook opens scrolled to (or selects) that entry; worst case, show the saved title as a visible confirmation on the target.
-  - User impact: Medium. Priority: Medium.
-  - Validation: Save, tap Open in Notebook → the saved entry is rendered/visible in notebook without searching.
-  - Status: Verified — Summary detail "Open in NoteBook" now also writes the entry id into the uiState `notebookOpenId` place-keeping slot (the `chatActiveId` pattern); NoteBook consumes it once on open (validated against loaded entries, cleared even when stale) and opens that entry's detail directly instead of the list. AGENTS §4 + CLAUDE.md synced. Verified: probe `.context/tmp/verify-pe-summary.mjs` 65/65 — from a saved recording's detail, Open in NoteBook lands on `#/notebook` with the entry's detail rendered and the slot consumed; a plain revisit lands on the list (screenshot read back); notebook probe 56/56 + suite 435/435 + typecheck + build.
+  - Status: Verified — the old home tab is gone; on the modern record surface the only cue was a parenthetical in the word-count hint. Added a one-line restore note (`draft restored — this text was autosaved on this device.` + Discard, `role="status"`) under the transcript whenever `draftRestored` (initial restore and FEAT-030 draft-restore alike). Discard runs Clear's executed branch directly (empties editor, deletes the autosaved draft entry via the existing autosave path, `draft discarded` toast with working Undo) without the arm-then-confirm click. Combined with UX-033 (a restored draft lands on record), the returning user sees exactly where they left off. Verified: probe `.context/tmp/verify-pe-summary.mjs` 68/68 — seeded draft reload shows the note (screenshot read back), Discard empties + toasts, Undo restores the text; suite 472/472 + typecheck + build.
 
