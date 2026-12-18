@@ -1,5 +1,5 @@
 import type { IThemePreferences, ThemePreference } from '../../domain/ports/IThemePreferences'
-import { normalizeThemePreference } from '../../domain/services/theme'
+import { DEFAULT_THEME_PREFERENCE, normalizeThemePreference } from '../../domain/services/theme'
 import { STORAGE_KEYS } from '../persistence/keys'
 
 // Owns the theme localStorage key so presentation stays pure (AGENTS §3).
@@ -9,7 +9,7 @@ export class LocalStorageTheme implements IThemePreferences {
     try {
       return normalizeThemePreference(localStorage.getItem(STORAGE_KEYS.THEME))
     } catch {
-      return 'system'
+      return DEFAULT_THEME_PREFERENCE
     }
   }
 

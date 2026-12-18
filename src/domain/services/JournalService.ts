@@ -85,9 +85,16 @@ export class JournalService {
 
   // FEAT-030 — export scope selection, pure so the starred digest is
   // testable without a download. `starredOnly` narrows to favourites;
-  // FEAT-035 — `matches` is the caller's already-filtered view.
-  selectExportEntries(entries: JournalEntry[], opts?: { starredOnly?: boolean; matches?: JournalEntry[] }): JournalEntry[] {
+  // FEAT-035 — `matches` is the caller's already-filtered view;
+  // `selectedIds` narrows to the ticked rows (entries order kept,
+  // unknown ids ignored) behind the notebook export button's
+  // "selected (n)" options.
+  selectExportEntries(entries: JournalEntry[], opts?: { starredOnly?: boolean; matches?: JournalEntry[]; selectedIds?: string[] }): JournalEntry[] {
     if (opts?.matches) return opts.matches
+    if (opts?.selectedIds) {
+      const picked = new Set(opts.selectedIds)
+      return entries.filter((e) => picked.has(e.id))
+    }
     if (opts?.starredOnly) return entries.filter((e) => e.starred)
     return entries
   }

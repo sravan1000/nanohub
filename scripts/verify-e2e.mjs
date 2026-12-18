@@ -210,12 +210,56 @@ try {
   check('undo restores the row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === rowsNow)
   const cdp = await page.createCDPSession()
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT })
+  const { readdirSync, unlinkSync } = await import('node:fs')
+  // ⋮ sits last in the notebook listbar, after the starred filter.
+  const exportIsLast = await page.evaluate(() => {
+    const bar = document.querySelector('.bo-listbar')
+    if (!bar) return false
+    const btns = [...bar.querySelectorAll('button')]
+    const exportIdx = btns.findIndex((b) => b.getAttribute('aria-label') === 'Export options' && (b.innerText || '').trim() === 'export')
+    const starIdx = btns.findIndex((b) => (b.getAttribute('aria-label') || '').startsWith('Starred notes'))
+    return exportIdx >= 0 && exportIdx === btns.length - 1 && (starIdx === -1 || exportIdx > starIdx)
+  })
+  check('export menu is the last listbar control', exportIsLast)
   await page.evaluate(() => document.querySelector('button[aria-label="Export options"]')?.click()); await sleep(400)
-  await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((b) => b.innerText?.trim() === 'Export')?.click())
+  const selectedHiddenBefore = await page.evaluate(() => {
+    const items = [...document.querySelectorAll('[role="menuitem"]')]
+    return !items.some((b) => (b.innerText || '').trim().startsWith('selected ('))
+  })
+  check('selected options hidden with nothing ticked', selectedHiddenBefore)
+  // All-notes download runs unticked — ticked, those options leave the menu.
+  const staleAll = readdirSync(OUT).find((f) => /^notebook-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+  if (staleAll) unlinkSync(OUT + staleAll)
+  await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((b) => b.innerText?.trim() === 'all notes (JSON)')?.click())
   await sleep(1500)
-  const { readdirSync } = await import('node:fs')
   const jsonFile = readdirSync(OUT).find((f) => /^notebook-\d{4}-\d{2}-\d{2}\.json$/.test(f))
   check('export downloads notebook JSON', !!jsonFile, jsonFile || 'no file')
+  await page.keyboard.press('Escape'); await sleep(300)
+  // Tick the row: the selected export item wakes up.
+  await page.evaluate(() => document.querySelector('input[aria-label^="Select note"]')?.click()); await sleep(400)
+  await page.evaluate(() => document.querySelector('button[aria-label="Export options"]')?.click()); await sleep(400)
+  const selectedLeadsAfter = await page.evaluate(() => {
+    const items = [...document.querySelectorAll('[role="menuitem"]')]
+    const texts = items.map((b) => (b.innerText || '').trim())
+    const first = items[0]
+    const second = items[1]
+    const leads = !!first && texts[0].startsWith('selected (') && !first.classList.contains('Mui-disabled') && first.getAttribute('aria-disabled') !== 'true'
+    const markdownFollows = !!second && texts[1].startsWith('selected (') && !second.classList.contains('Mui-disabled')
+    const allNotesHidden = !texts.some((t) => t === 'all notes (JSON)' || t === 'all notes (markdown)')
+    return leads && markdownFollows && allNotesHidden
+  })
+  check('selected options lead and all-notes options hide after ticking a note', selectedLeadsAfter)
+  await page.keyboard.press('Escape'); await sleep(300)
+  await page.evaluate(() => document.querySelector('button[aria-label="Export options"]')?.click()); await sleep(400)
+  const staleSelected = readdirSync(OUT).find((f) => /^notebook-selected-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+  if (staleSelected) unlinkSync(OUT + staleSelected)
+  await page.evaluate(() => document.querySelector('button[aria-label="Export options"]')?.click()); await sleep(400)
+  await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((b) => (b.innerText || '').trim().startsWith('selected ('))?.click())
+  await sleep(1500)
+  const selectedFile = readdirSync(OUT).find((f) => /^notebook-selected-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+  check('export selected downloads the ticked notes', !!selectedFile, selectedFile || 'no file')
+  // Unticking restores the empty selection section 6b expects.
+  await page.evaluate(() => document.querySelector('input[aria-label^="Select note"]')?.click()); await sleep(300)
 
   // ---- 4. Ask in Chat (CRIT-089: single ask surface; keyword fallback) ----
   await page.evaluate(() => { location.hash = '#/chat' }); await sleep(700)

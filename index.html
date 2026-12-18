@@ -4,11 +4,13 @@
     <meta charset="UTF-8" />
     <script>
       // Pre-paint theme boot: read the saved appearance choice (same key
-      // LocalStorageTheme writes) so first paint already uses it. Any
-      // failure falls back to the CSS prefers-color-scheme tokens.
+      // LocalStorageTheme writes) so first paint already uses it. With
+      // nothing saved the default is dark, matching normalizeThemePreference.
+      // Any failure falls back to the CSS prefers-color-scheme tokens.
       try {
         var saved = localStorage.getItem('nano-hub:theme:v1');
-        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var pref = (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'dark';
+        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       } catch (e) { /* CSS media fallback takes over */ }
     </script>

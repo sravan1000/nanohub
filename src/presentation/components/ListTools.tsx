@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { IconButton, InputAdornment, Menu, MenuItem, TextField } from '@mui/material'
-import { ArrowDown, ArrowUp, ArrowUpDown, MoreVertical, X } from 'lucide-react'
+import { Button, IconButton, InputAdornment, Menu, MenuItem, TextField } from '@mui/material'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, MoreVertical, X } from 'lucide-react'
 import type { SortKey, SortSpec } from '../../domain/services/dateRange'
 
 export type DateChip = 'all' | 'today' | 'yesterday' | 'last7' | 'custom'
@@ -138,31 +138,55 @@ interface ExportMenuItem {
   label: string
   onClick: () => void
   title?: string
+  /** Greys the item out (nothing in this scope to export yet) — the
+   *  label carries the count/state so no tooltip is needed. */
+  disabled?: boolean
 }
 
-/** CRIT-093 — export-family actions behind one ⋮ overflow menu in list
- *  footers instead of a horizontal queue of download buttons. Import
- *  and destructive clears stay visible in the footer itself. */
-export function ExportMenu({ items }: { items: ExportMenuItem[] }) {
+/** CRIT-093 — export-family actions behind one export menu in the
+ *  listbar instead of a horizontal queue of download buttons. Import
+ *  and destructive clears stay visible in the footer itself. The
+ *  trigger is a ⋮ icon button by default; pass `label` (notebook) to
+ *  render a labelled "export" button with a chevron instead. */
+export function ExportMenu({ items, disabled, label }: { items: ExportMenuItem[]; disabled?: boolean; label?: string }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   return (
     <>
-      <IconButton
-        size="small"
-        aria-label="Export options"
-        aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        title="Export options"
-        onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ width: 34, height: 34, borderRadius: '10px', color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}
-      >
-        <MoreVertical size={17} aria-hidden="true" />
-      </IconButton>
+      {label ? (
+        <Button
+          variant="outlined"
+          size="small"
+          className="bo-toolbar-btn"
+          aria-label="Export options"
+          aria-haspopup="menu"
+          aria-expanded={anchor !== null}
+          disabled={disabled}
+          title="Export options"
+          onClick={(e) => setAnchor(e.currentTarget)}
+          endIcon={<ChevronDown size={15} aria-hidden="true" />}
+        >
+          {label}
+        </Button>
+      ) : (
+        <IconButton
+          size="small"
+          aria-label="Export options"
+          aria-haspopup="menu"
+          aria-expanded={anchor !== null}
+          disabled={disabled}
+          title="Export options"
+          onClick={(e) => setAnchor(e.currentTarget)}
+          sx={{ width: 34, height: 34, borderRadius: '10px', color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}
+        >
+          <MoreVertical size={17} aria-hidden="true" />
+        </IconButton>
+      )}
       <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
         {items.map((item) => (
           <MenuItem
             key={item.label}
             title={item.title}
+            disabled={item.disabled}
             onClick={() => { setAnchor(null); item.onClick() }}
           >
             {item.label}

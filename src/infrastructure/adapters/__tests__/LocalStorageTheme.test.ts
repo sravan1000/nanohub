@@ -17,8 +17,8 @@ beforeEach(() => {
 })
 
 describe('LocalStorageTheme', () => {
-  test('defaults to system when nothing saved', () => {
-    expect(new LocalStorageTheme().load()).toBe('system')
+  test('defaults to dark when nothing saved', () => {
+    expect(new LocalStorageTheme().load()).toBe('dark')
   })
 
   test('save and load round-trips each choice', () => {
@@ -30,18 +30,18 @@ describe('LocalStorageTheme', () => {
     }
   })
 
-  test('stored garbage fails closed to system', () => {
+  test('stored garbage fails closed to the dark default', () => {
     localStorage.setItem('nano-hub:theme:v1', 'neon')
-    expect(new LocalStorageTheme().load()).toBe('system')
+    expect(new LocalStorageTheme().load()).toBe('dark')
   })
 
-  test('throwing storage falls back to system and never throws on save', () => {
+  test('throwing storage falls back to the dark default and never throws on save', () => {
     ;(globalThis as any).localStorage = {
       getItem: () => { throw new Error('blocked') },
       setItem: () => { throw new Error('blocked') },
     }
     const prefs = new LocalStorageTheme()
-    expect(prefs.load()).toBe('system')
+    expect(prefs.load()).toBe('dark')
     expect(() => prefs.save('dark')).not.toThrow()
   })
 })
