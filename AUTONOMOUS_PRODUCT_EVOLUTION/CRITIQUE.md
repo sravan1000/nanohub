@@ -360,14 +360,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
 
 ### Hub + shell
 
-- [ ] CRIT-029: Hub index copy violates §1's own calm/no-jargon rule in plain sight.
+- [x] CRIT-029: Hub index copy violates §1's own calm/no-jargon rule in plain sight.
   - Evidence: Fact — `AppConfig.ts` descriptions render on home/explore (`AppRow`) and in `AppHelp`: "Chat with Nano like ChatGPT. It watches your notebook and answers on-device — free, no key." / "…always on this device." (screenshot `01-hub` desktop + `21-hub-phone`). §1 bans `On-device / Gemini Nano / Chrome` and dev vocabulary on the hub; titles are capitalized brand strings ("Nano NoteBook") against the lowercase microcopy rule.
   - Question: The hub is the one surface §1 polices hardest, yet its three index rows carry the banned vocabulary. Are `AppConfig.desc/why` held to the rule, or exempt by being "data"?
   - Direction: Rewrite desc/why in the §1 voice (lowercase, plain, user-perspective; no on-device/ChatGPT/no-key claims) — the strings are user copy wherever they render.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Hub/explore/help screenshots show compliant copy; pre-push grep for banned strings over `AppConfig.ts` clean.
-  - Status: Identified.
+  - Status: Verified. `AppConfig` desc/why rewritten in the §1 voice (lowercase, plain, right-here locality; no on-device/ChatGPT/no-key/no-cloud claims) — this single source feeds home, explore, and AppHelp. Verified: suite 300/300 + build; banned-string grep over `AppConfig.ts` clean; probe `.context/tmp/verify-crit029.mjs` PASS (hub body carries zero banned strings; screenshot `.context/critique-run2/51-hub-copy.png` read back). AppHelp's separate model-privacy claims remain CRIT-031 (Owner decision).
 
 - [ ] CRIT-030: Model selection (and theme/nav) is single-tab state — the gate never lifts in other open tabs, and there is no deselect.
   - Evidence: Fact — `App.tsx` reads `selectedModelId` once at mount (`loadSelectedModelId`, `App.tsx:158-168`); `grep storage src/presentation/App.tsx` finds no `storage`-event listener. Chat handoff already syncs cross-tab (`LocalStorageChatPrefs.onHandoff`), proving the pattern exists. Settings offers select/test only — `ModelService` has no clear path, so selection is a one-way door.
