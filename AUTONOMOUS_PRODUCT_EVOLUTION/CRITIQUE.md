@@ -46,14 +46,14 @@ raises critiques the backlog does not already carry as doubts.
 
 ### Cross-cutting
 
-- [ ] CRIT-001: No React error boundary exists anywhere in the app.
+- [x] CRIT-001: No React error boundary exists anywhere in the app.
   - Evidence: Fact — `grep ErrorBoundary|componentDidCatch|getDerivedStateFromError src/` returns nothing; `App.tsx` renders all views bare.
   - Question: When (not if) a render throws on bad stored data, the user gets a white screen with the global nav gone — is "reload and hope" really the recovery story for a private-memory product?
   - Direction: One boundary at the shell (and optionally per app) with a calm recovery panel ("something broke — your data is still saved" + reload/back-to-hub actions).
   - User impact: High. Priority: High.
   - Bucket: Actionable.
   - Validation: Force a throw in one app view in a browser probe; shell + nav survive, recovery panel shows, hub/settings still reachable.
-  - Status: Identified.
+  - Status: Verified. Shell `ErrorBoundary` (`presentation/components/ErrorBoundary.tsx`, wired in `App.tsx` around view content with `resetKey={view}` so nav survives and switching views recovers) shows a calm panel ("your notes, chats and recordings are still saved on this device") with reload + back-to-hub actions. Verified: `ErrorBoundary.test.tsx` 3/3 (throw→panel, healthy children untouched, back-to-hub reset) + full suite 270/270 + typecheck + build; browser probe `.context/tmp/verify-crit001.mjs` PASS (corrupt-shaped chat session throws in render → panel + nav alive → back to hub; screenshot `.context/critique-run2/35-error-boundary-chat.png` read back).
 
 - [ ] CRIT-002: The whole product ships as one 1.67 MB JS chunk with no app-level splitting.
   - Evidence: Fact — `dist/assets/index-*.js` is 1,669,758 bytes (plus 40 KB CSS); vite warns chunks >500 kB; hub, all three apps, MUI, and framer-motion load before the homepage hero paints.

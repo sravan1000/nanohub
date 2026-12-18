@@ -9,6 +9,7 @@ import AppIcon from './components/AppIcon'
 import { ToastProvider } from './components/Toast'
 import { ThemeProvider } from './components/ThemeProvider'
 import SettingsButton from './components/SettingsButton'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import SettingsPage from './SettingsPage'
 import { getContainer } from '../application/container'
 import { APPS, type AppId, type AppInfo } from '../domain/entities/AppConfig'
@@ -400,10 +401,12 @@ export default function App() {
           transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
           style={{ display: 'contents' }}
         >
+          <ErrorBoundary resetKey={viewKey} onBackToHub={goHome}>
           {view === 'home' && <Home onExplore={goExplore} onOpenApp={openApp} />}
           {view === 'apps' && <ExploreApps onBack={goHome} onOpenApp={openApp} />}
           {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
           {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : <ActiveApp onBack={goHome} />)}
+          </ErrorBoundary>
         </motion.div>
       </AnimatePresence>
     </div>
