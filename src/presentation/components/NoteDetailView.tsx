@@ -85,7 +85,7 @@ interface NoteDetailViewProps {
   alerts?: ReactNode
   onSaveTitle: (nextTitle: string) => Promise<boolean | void> | boolean | void
   onSaveNote: (nextContent: string) => Promise<boolean | void> | boolean | void
-  onCopy: (text: string) => void
+  onCopy: (text: string) => boolean | Promise<boolean> | void
   // FEAT-031 — optional so surfaces without links (saved recordings)
   // render no check affordance; only the notebook passes it.
   onCheckLink?: (url: string) => Promise<LinkHealth>

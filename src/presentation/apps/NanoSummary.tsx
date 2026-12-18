@@ -708,7 +708,17 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   ) : undefined}
                   onSaveTitle={saveTitleEdit}
                   onSaveNote={saveContentEdit}
-                  onCopy={(txt) => void j.copyText(txt)}
+                  onCopy={async (txt) => {
+                    // UX-032 — truthful copy outcome (mirrors NoteBook).
+                    const ok = await j.copyText(txt)
+                    if (ok) {
+                      setUpdateFlash('copied')
+                      window.setTimeout(() => setUpdateFlash(null), 4000)
+                    } else {
+                      notify('error', 'couldn’t copy — select it manually')
+                    }
+                    return ok
+                  }}
                   actions={(
                     <>
                       <Button variant="text" className="g-btn g-btn-text" onClick={() => { try { getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes', notebookOpenId: selectedNote.id }) } catch {} onOpenApp('notebook') }}>

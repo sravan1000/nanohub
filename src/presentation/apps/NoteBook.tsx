@@ -593,7 +593,18 @@ export default function NoteBook({ onOpenApp }: Props) {
                   updateFlash={updateFlash}
                   onSaveTitle={saveTitleEdit}
                   onSaveNote={saveContentEdit}
-                  onCopy={(txt) => void j.copyText(txt)}
+                  onCopy={async (txt) => {
+                    // UX-032 — truthful copy outcome: flash on success,
+                    // error toast when the clipboard refuses the write.
+                    const ok = await j.copyText(txt)
+                    if (ok) {
+                      setUpdateFlash('copied')
+                      window.setTimeout(() => setUpdateFlash(null), 4000)
+                    } else {
+                      notify('error', 'couldn’t copy — select it manually')
+                    }
+                    return ok
+                  }}
                   onCheckLink={j.checkLink}
                   actions={(
                     <>

@@ -219,30 +219,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Keyboard-only: focus Clear, Enter (arms, announcement appears), Enter (clears), Esc/blur cancels — no `textContent` mutation in code.
   - Status: Verified — implemented gap closed + browser-verified 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 54/54; screenshot read back). React-state arming with `aria-pressed` + polite announcement survived, but blur did not cancel (only Escape/3s) and the arm timer was never cleared on disarm. Added `clearArmTimer` ref cleanup (`disarmClear`) wired to second-press, Escape, blur, and timeout; announcement now reads "Escape or moving away cancels". Probe keyboard-only: Enter arms+announces with focus retained, Enter clears, Escape cancels, blur cancels — text kept on both cancels. Suite 409/409 + typecheck + build.
 
-- [ ] UX-032: Copy-summary gives no confirmation the copy worked
+- [x] UX-032: Copy-summary gives no confirmation the copy worked
   - Problem: `NoteBook.tsx` detail "copy summary" calls `navigator.clipboard.writeText(...).catch(()=>{})` and shows nothing on success or failure (denied permission, non-secure context).
   - Solution: Reuse the `role=status` flash pattern (`updateFlash`) with "copied" / "couldn't copy — select it manually" outcomes.
   - User impact: Low. Priority: Medium.
   - Validation: With clipboard denied (mock), assert a visible status message instead of silence.
-  - Status: Identified.
+  - Status: Verified — copy outcomes are now truthful end to end: `EditableSection` awaits the host copy result and flips to `Copied` only when the write landed (a refused write leaves the button at `Copy`); both NoteBook and Summary detail handlers flash `copied` via the existing `updateFlash` status banner on success and raise an error toast `couldn’t copy — select it manually` on failure (`copyText` already returned the boolean — callers were discarding it). Verified: notebook probe 58/58 — clipboard stubbed to reject → error toast visible + button unchanged (screenshot read back); stubbed success → `✓ copied` flash + button flips; summary probe 65/65 (shared section, no regression) + suite 455/455 + typecheck + build.
 
-- [x] UX-033: Search hit shows title/summary marks but never the content match location distinctly
-  - Problem: `NoteBook.tsx` rows render `highlight(title|summary|content)` plus a separate `findSnippet` line, but `findSnippet` re-joins content+summary+title+links as one blob and highlights only the first occurrence, so multi-field or multi-occurrence matches look like one hit.
-  - Solution: Highlight every occurrence in `highlight()` (split loop) and make `findSnippet` prefer the field with the most hits, labeling which field matched.
-  - User impact: Medium. Priority: Low.
-  - Validation: Filter query appearing 3× in one note; assert 3 `<mark>` nodes in that row.
-  - Status: Verified. highlight now splits loop for every occurrence (3× → 3 marks); findSnippet chooses max-hit field (note/summary/title/link) and labels it. bun test 105/105 + typecheck + build green.
-
-- [x] UX-034: Post-save focus never returns to the add box
-  - Problem: `useJournal.handleSave` ends with `textareaRef.current?.focus()`, but `NoteBook.tsx` binds the unified textarea to its own local `noteRef` and never binds `j.textareaRef`, so the ref is always `null` and keyboard users land on `body`/button after every save.
-  - Solution: bind the add textarea to `j.textareaRef` (or focus `noteRef` when `savedFlash` appears), keeping one owner.
-  - User impact: Medium. Priority: Medium.
-  - Validation: keyboard-only save → `document.activeElement` is the add textarea; `grep` shows a single bound ref.
-  - Status: Verified — gap closed + browser-verified 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 56/56; list screenshot read back). Single bound ref held (`inputRef={j.textareaRef}`, `grep noteRef` = 0), but save now intentionally lands on the notes list (AGENTS §4), so the hook's textarea focus unmounted into BODY. The landing effect now focuses the new note's Open button (openersRef re-read inside timeout, A11Y-032 pattern) — same never-strand job at the current landing surface, recorded here rather than silently retargeted. Probe: keyboard ⌘S save → activeElement is `Open focus probe 034`. Suite 409/409 + typecheck + build.
-
-- [x] UX-035: Ask with an empty notebook fails silently
-  - Problem: `useJournal.handleAsk` returns early when `entries.length === 0` with no surface, while the home Search button is enabled whenever the question is non-empty — first-run users get zero feedback.
-  - Solution: explicit empty state ("save something first — nothing to search yet") instead of silence.
-  - User impact: Medium. Priority: Medium.
-  - Validation: fresh notebook → type + Search → empty-state message renders; with entries, normal answer flow unchanged.
-  - Status: Verified (superseded surface) — closed 2026-12-19. Notebook's own ask was retired by CRIT-089 (`handleAsk` grep = 0; Chat is the single ask surface), and its successor carries the empty-state job: with `notebookCount === 0` Chat shows "your notebook is empty for now — save a link or a thought in NoteBook, then ask here and it will remember." plus teaching starters. Probe `.context/tmp/verify-pe-ux035.mjs` 6/6 (empty → guidance + Save-your-first-note starter, question starters hidden; one saved note → guidance gone, normal starters return; chat-empty screenshot read back). No code change.

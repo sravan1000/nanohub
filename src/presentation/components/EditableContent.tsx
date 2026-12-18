@@ -129,7 +129,8 @@ interface EditableSectionProps {
   saving?: boolean
   editAriaLabel?: string
   copyAriaLabel?: string
-  onCopy?: () => void
+  /** UX-032 — return false when the clipboard write failed (no Copied flip). */
+  onCopy?: () => boolean | Promise<boolean> | void
   onSave?: (nextValue: string) => Promise<boolean | void> | boolean | void
   extraHeader?: ReactNode
   renderDisplay?: (value: string) => ReactNode
@@ -178,9 +179,12 @@ export function EditableSection({
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
   }, [])
 
-  const triggerCopy = () => {
+  const triggerCopy = async () => {
     if (!onCopy || !value.trim()) return
-    onCopy()
+    // UX-032 — only claim "Copied" when the write actually landed; on
+    // failure the button stays "Copy" and the host app surfaces why.
+    const ok = await onCopy()
+    if (ok === false) return
     setCopied(true)
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
     copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800)
