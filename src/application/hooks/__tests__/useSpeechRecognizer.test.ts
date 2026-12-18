@@ -24,8 +24,6 @@ class FakeRecognizer implements SpeechRecognizerLike {
   stop() { this.stopped = true }
 }
 
-// Fake port used to verify adapter creation without window; kept for
-// completeness (not directly instantiated in these pure tests).
 class FakePort implements ISpeechRecognizer {
   supported = true
   lastCreated: FakeRecognizer | null = null
@@ -37,7 +35,6 @@ class FakePort implements ISpeechRecognizer {
   }
   isSupported() { return this.supported }
 }
-export const _fakePort = FakePort
 
 describe('SpeechRecognizer adapter — ENG-030', () => {
   test('isSupported false without window', () => {

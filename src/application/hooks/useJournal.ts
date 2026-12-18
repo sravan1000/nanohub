@@ -48,7 +48,6 @@ export function useJournal(options?: UseJournalOptions) {
   const [content, setContent] = useState(() => initialDraft.current ?? '')
   const [links, setLinks] = useState<string[]>(() => allUrlsInText(initialDraft.current ?? ''))
   const [summary, setSummary] = useState('')
-  const [summarizing, setSummarizing] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [filter, setFilter] = useState('')
   const [generatingIds, setGeneratingIds] = useState<ReadonlySet<string>>(new Set())
@@ -95,25 +94,6 @@ export function useJournal(options?: UseJournalOptions) {
     const { journalService } = getContainer()
     return journalService.computeStats(entries)
   }, [entries])
-
-  const handleSummarize = useCallback(async () => {
-    const text = [...links, content.trim()].filter(Boolean).join('\n\n')
-    if (!text) return
-    setSummarizing(true)
-    try {
-      const { journalService } = getContainer()
-      const s = await journalService.summarizeContent(text)
-      setSummary(s)
-    } catch {
-      // PROD-031 — never persist a raw exception into a saved summary.
-      // Keep the plain slice the service fallback would produce; any
-      // failure detail stays in transient saveError UI, not entry.summary.
-      setSummary(text)
-      setSaveError('summarize isn’t ready — kept a plain preview. you can still save.')
-    } finally {
-      setSummarizing(false)
-    }
-  }, [content, links])
 
   // UX-029 — the duplicate carries its id so "jump to it" opens the exact
   // entry instead of filtering by a 12-char title prefix.
@@ -390,10 +370,6 @@ export function useJournal(options?: UseJournalOptions) {
 
   const [importResult, setImportResult] = useState<{ added: number; skipped: number; error?: string } | null>(null)
 
-  const handleSaveForce = useCallback(async (force: boolean) => {
-    if (!force) return handleSave()
-  }, [handleSave])
-
   const handleImport = useCallback(async (file: File) => {
     try {
       const text = await file.text()
@@ -473,12 +449,12 @@ export function useJournal(options?: UseJournalOptions) {
   )
 
   return {
-    entries, setEntries, content, setContent, links, setLinks,
-    summary, setSummary, summarizing, handleSummarize, saveError, draftError,
+    entries, content, setContent, links, setLinks,
+    summary, setSummary, saveError, draftError,
     generatingIds, runEntryInsights, createNote,
     filter, setFilter, filtered, stats,
     handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, starMany, setArchived, updateNote, copyText, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, recoveredNote, dismissRecoveredNote, textareaRef,
-    handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
+    handleImport, importResult, dupWarning, setDupWarning,
   }
 }

@@ -285,8 +285,6 @@ export function useVideos(options?: UseVideosOptions) {
     }
   }, [])
 
-  const getDownload = useCallback((id: string, format: string) => downloadsRef.current.get(`${id}:${format}`) ?? null, [])
-
   /** Render (or fetch the cached) downloadable file for a ready export:
    *  a video container, or the rebuilt .pptx deck. */
   const ensureDownload = useCallback(async (id: string, format: VideoDownloadFormat | 'pptx'): Promise<{ url: string; fileName: string } | null> => {
@@ -313,9 +311,6 @@ export function useVideos(options?: UseVideosOptions) {
     generatingIds: workingIds,
     blobVersion,
     createExport,
-    createAndGenerate: createExport,
-    startScriptJob,
-    startGenerationJob,
     acceptAndGenerate,
     reviseWithThoughts,
     moveCard,
@@ -326,7 +321,6 @@ export function useVideos(options?: UseVideosOptions) {
     restoreVideo,
     clearAllVideos,
     undoClearAll,
-    getDownload,
     ensureDownload,
   }
 }

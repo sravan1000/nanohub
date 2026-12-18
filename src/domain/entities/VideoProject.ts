@@ -147,10 +147,6 @@ export interface CreateVideoInput {
   captions: boolean
 }
 
-/** Export-facing name for the same collection (the card on the board). */
-export type ExportProject = VideoProject
-export type CreateExportInput = CreateVideoInput
-
 export function kindOf(project: Pick<VideoProject, 'kind'>): ExportKind {
   return project.kind === 'ppt' || project.kind === 'podcast' ? project.kind : 'video'
 }
