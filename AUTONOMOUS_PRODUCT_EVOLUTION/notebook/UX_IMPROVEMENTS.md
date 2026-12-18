@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Save a note, re-save identical content, click "jump to it"; assert detail view opens on the original id.
   - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 44/44; detail screenshot read back). `dupWarning` carries the entry id and 'jump to it' calls `openNote(id)` — no fuzzy prefix filter remains. Probe saves a note through the real create flow, re-saves identical content (banner `already saved as “zebra unique note 029”` with jump action, list stays at 6), clicks jump, and lands in detail on the original note. No code change.
 
-- [ ] UX-030: Detail pager wraps silently and strands the reader at list ends
+- [x] UX-030: Detail pager wraps silently and strands the reader at list ends
   - Problem: `NoteBook.tsx` detail `← prev` / `next →` compute from `j.entries.map(x=>x.id)` with `(idx±1+len)%len`, so pressing prev on the newest note jumps to the oldest with no cue; order also ignores the current `visible` filter.
   - Solution: Page within `visible` (filter-aware), disable at ends, and show "3 of 12" position text.
   - User impact: Medium. Priority: Medium.
   - Validation: Filter to 3 notes, open middle, step prev/next to ends; assert disabled states and correct position label.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; pager now pages within the filtered `visible` set, disables at both ends with no wrap, and shows an 'N of M' status label), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (filter to 3, open middle, step to ends; disabled states + correct position label) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 48/48; pager screenshot read back). Pager pages within the filtered `visible` set (filter `summary pe-` → total 5 of 6 notes), shows `N of M`, disables at both ends with no wrap. Probe: open middle (Gamma, `3 of 5`, both enabled) → step to last (Alpha trip, `5 of 5`, next disabled) → step to first (`1 of 5`, prev disabled). No code change.
 
 - [ ] UX-031: Two-tap Clear steals focus via direct DOM mutation
   - Problem: `NoteBook.tsx` add-tab Clear uses `document.querySelector('[data-clear-btn]')` + `setAttribute('data-clear-armed')` + `textContent` rewrite on a timer — breaks React ownership, loses focus/caret, and the aria state is invisible to assistive tech.
