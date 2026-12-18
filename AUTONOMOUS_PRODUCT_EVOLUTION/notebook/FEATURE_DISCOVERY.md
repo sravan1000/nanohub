@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: In detail, tap "ask about this"; assert `home` tab active with question prefilled and answer cites that note.
   - Status: Verified.
 
-- [ ] FEAT-030: Export starred-only digest (JSON + markdown)
+- [x] FEAT-030: Export starred-only digest (JSON + markdown)
   - Problem: `handleExport` exports exactly what `entries` holds — starred favourites (the pinned set the UI already highlights with `starredOnly`) cannot be taken out separately for backup/sharing.
   - Solution: Add `handleExport(format, {starredOnly:true})` overload through `JournalService` and a "starred export" button beside `Export`/`MD` on the notes toolbar.
   - User impact: Medium. Priority: Medium.
   - Validation: Star 2 of 5 notes, export starred JSON; assert file contains exactly 2 entries and round-trips via `handleImport`.
-  - Status: Blocked — implemented + unit-verified (bun test 154/154 incl. new `selectExportEntries` 2-of-5 pin + typecheck + build green; `handleExport(format, {starredOnly:true})` overload through `JournalService.selectExportEntries`, filename `notebook-starred-<date>`, 'starred export' button on the notes toolbar), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (star 2 of 5 → starred export → file with exactly those 2, round-trips via import) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 17/17; export-menu screenshot read back). Current UI ships it as the shared ExportMenu item `starred notes (n)` → `handleExport('json', {starredOnly:true})` (`notebook-starred-<date>`): with 2 of 5 starred the file holds exactly pe-3/pe-4 (all starred), re-imports through the real file input with duplicate-skip, and re-exports identically. Markdown all-notes digest unchanged; starred scope is JSON per the Validation line. No code change.
 
 - [ ] FEAT-031: Link health check for saved URLs from detail
   - Problem: Detail renders every link as `<a target=_blank>` with no fetch/status affordance — dead/redirected links are discovered only by clicking away, and `hostnameOf` only formats the host.
