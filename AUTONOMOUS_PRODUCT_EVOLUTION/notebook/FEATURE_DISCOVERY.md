@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: With mixed notebook, toggle shows only link-bearing notes and count matches `linkCount`.
   - Status: Verified (superseded) — closed 2026-12-19 without re-adding the chip: CRIT-095 (owner decision REMOVE, Verified 2026-12-18 drain) deleted the with-links filter as duplicating the LINKS column, and re-adding it would revert that call. Current-code evidence: `grep withLinks` = 0 across presentation/application/domain; probe `.context/tmp/verify-pe-notebook.mjs` 23/23 asserts no with-links chip in the listbar while the LINKS column (sortable, per-row link count/host) is present (list screenshot read back). The "what links did I save?" job is answered by the column + Reports share bar, which CRIT-095 kept.
 
-- [ ] FEAT-034: Saved list has no sort control (storage order only)
+- [x] FEAT-034: Saved list has no sort control (storage order only)
   - Problem: `NoteBook.tsx` exposes `starredOnly`/`showHidden`/text search but no newest/oldest/title sort — `visible` follows repo order, so finding a recent note in a 200-note list is manual.
   - Solution: a sort chip (newest/oldest/title) beside the search, sorted in the `visible` memo (dates already exist for ordering).
   - User impact: Medium. Priority: Medium.
   - Validation: toggle sort → list order changes and persists while filtering; counts unchanged.
-  - Status: Blocked — implemented + unit-verified (bun test 157/157 + typecheck + build green; newest/oldest/title aria-pressed chips beside search, sorting a copy in the `visible` memo so storage order and counts are untouched), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (toggle sort → order changes and persists while filtering; counts unchanged) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 30/30; sort screenshot read back). Current UI ships the successor control: sortable column headers (`SortTh` title/links/date, click sorts, click again flips) over the domain `sortItems`/`nextSort`. Probe: date-desc default → title asc → title desc, counts unchanged, order persists under the starred filter and restores on clear. No code change.
 
 - [ ] FEAT-035: Export always dumps the whole notebook, ignoring the current search/filter
   - Problem: Export/MD call `j.handleExport(format)` which serializes `entries`, so a user who just filtered to 3 matches cannot take out just those.
