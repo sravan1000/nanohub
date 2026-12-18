@@ -226,12 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Print preview shows only the chosen thread; all blobs revoked; Thread keeps roles.
   - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 80/80; share-menu screenshot read back). The row's lone Export icon became a per-session share menu (`markdown` / `plain text` / `print this chat`, `ExportMenu` gained an `ariaLabel` prop): markdown keeps `**You:**`/`**Nano:**` roles (and fixed a garbled-body bug where the joined string was spread into the sections array), plain text keeps `You:`/`Nano:` roles, and print renders a portal sheet outside `.app-shell` with print CSS hiding the hub chrome so only the chosen thread prints (unmounts on `afterprint`). Blob revocation already lived in `BrowserChatShare` (1s deferred revoke) — now probe-asserted per download. Probe: menu items, both formats' role text, revoke counts, sheet contents, print-media computed styles + topmost-paint proof.
 
-- [ ] UX-033: "Key points" rail can never appear and truncates to 140 chars
+- [x] UX-033: "Key points" rail can never appear and truncates to 140 chars
   - Problem: `Chat.ts:6 pinned?` exists but no service/hook ever sets it; `NanoChat.tsx:367` computes `pinned` via `useMemo` inside JSX (hook called conditionally — rules violation) and renders `content.slice(0,140)` with no expand. Dead surface that reads broken to readers.
   - Solution: add `ChatService.toggleMessagePinned(id, msgId)`, a pin/unpin action on assistant bubbles mirroring copy/save, lift `pinned` `useMemo` to component scope, and show full text with ellipsis + expand.
   - User impact: Medium. Priority: Medium.
   - Validation: pin → rail appears in chat tab; unpin → removed; `bun test` covers toggle.
-  - Status: Identified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 85/85; rail screenshot read back). Current code already carries the full Solution: `ChatService.togglePinned` + bubble pin/unpin action (pinned tests in `ChatService.test.ts` FEAT-029 cover toggle/unknown ids), `pinned` computed at component scope, and the rail renders full message text (no 140-char slice; expand unnecessary). Probe: pin a >300-char assistant message → rail appears with complete text and pin persists to storage → unpin → rail removed. No code change.
 
 - [ ] UX-034: "copy first question" is fire-and-forget
   - Problem: "copy first question" does `void clipboard.writeText(...)` ignoring `ok`, no Check flash — unlike `copyMessage` (checks `ok`, flashes 1.5s). Failure or success is invisible.
