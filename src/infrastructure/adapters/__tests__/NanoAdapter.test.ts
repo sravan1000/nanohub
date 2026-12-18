@@ -411,3 +411,87 @@ describe('NanoAdapter.checkStatus cache — PERF-032', () => {
     })
   })
 })
+
+describe('NanoAdapter session reuse — PERF-031', () => {
+  const withWindow = async (win: unknown, run: () => Promise<void>) => {
+    const g = globalThis as any
+    const prev = g.window
+    g.window = win
+    try { await run() } finally {
+      if (prev === undefined) delete g.window
+      else g.window = prev
+    }
+  }
+  const geminiPrefs = { loadSelected: () => 'gemini-nano', saveSelected: () => {} }
+
+  test('sequential prompt calls (the chunk loop) create one session', async () => {
+    let creates = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => { creates += 1; return { prompt: async () => 'ok', destroy: () => {} } },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      for (let i = 0; i < 4; i++) await expect(svc.prompt(`chunk ${i}`)).resolves.toBe('ok')
+      expect(creates).toBe(1)
+    })
+  })
+
+  test('summarize via prompt fallback (no Summarizer) reuses the session', async () => {
+    let creates = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => { creates += 1; return { prompt: async () => 'brief', destroy: () => {} } },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      for (let i = 0; i < 3; i++) await svc.summarize(`note text ${i}`)
+      expect(creates).toBe(1)
+    })
+  })
+
+  test('Summarizer path caches one summarizer per options key', async () => {
+    let creates = 0
+    await withWindow({
+      Summarizer: {
+        create: async () => { creates += 1; return { summarize: async () => 's', destroy: () => {} } },
+      },
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => { throw new Error('prompt fallback must not run') },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      await svc.summarize('one')
+      await svc.summarize('two')
+      await svc.summarize('three')
+      expect(creates).toBe(1)
+      await svc.summarize('four', { length: 'long' })
+      expect(creates).toBe(2)
+    })
+  })
+
+  test('a throwing prompt poisons the cache; the next call recreates (CRIT-052)', async () => {
+    let creates = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => {
+          creates += 1
+          const mine = creates
+          return {
+            prompt: async () => { if (mine === 1) throw new Error('session died'); return 'ok' },
+            destroy: () => {},
+          }
+        },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      await expect(svc.prompt('first')).rejects.toThrow()
+      await expect(svc.prompt('second')).resolves.toBe('ok')
+      expect(creates).toBe(2)
+    })
+  })
+})

@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Type then close within 300ms; tail survives; quota-full shows a visible note.
   - Status: Verified — one ref-based `flushDraftSave` now backs the 300ms debounce, `visibilitychange`→hidden, and `pagehide` (the reliable close signal), so the tail survives a close inside the debounce window; `parkCurrentDraft` delegates to it (no duplicated upsert logic). Whole-value writes remain (localStorage has no incremental write; debounce already bounds frequency — the fix removes the loss window, not the write). Quota failures already surfaced the `couldn’t save your draft` banner (CRIT-027/FEAT-030) and still do. AGENTS §7 + CLAUDE.md synced. Verified: probe `.context/tmp/verify-pe-summary.mjs` 41/41 — tail typed then hidden/pagehide dispatched at ~120ms (inside debounce) is in `nano-hub:summary:drafts:v1` immediately; forced quota throw shows the banner (screenshot read back) with editor text intact + suite 428/428 + typecheck + build.
 
-- [ ] PERF-031: New LanguageModel session per summarize chunk (N+1 creates)
+- [x] PERF-031: New LanguageModel session per summarize chunk (N+1 creates)
   - Problem: `NanoAdapter.prompt` lines 72-92 creates + destroys a session per call; `SummaryService` chunk loop calls `summarize` N+1 times sequentially, so a 2700-word listen pays 4 session setups.
   - Solution: Reuse one session for the chunk loop or batch the summarize call.
   - User impact: Medium. Priority: Medium.
   - Validation: Summarize a 2700-word transcript; session create count is 1.
-  - Status: Identified.
+  - Status: Verified (already implemented, now pinned) — the premise is stale: `NanoAdapter` caches one session (`getSession`, keyed by selected model) reused by every `prompt()` call until a call throws (CRIT-052 poisons + recreates), and `summarize()` caches the Chrome Summarizer per options key with prompt-fallback onto the same session. No production change needed; added 4 counting-stub tests in `NanoAdapter.test.ts` (sequential prompts → 1 create; summarize-via-prompt → 1 create; Summarizer cached per key, new key → new create; throwing prompt poisons cache → next call recreates). End-to-end: probe `.context/tmp/verify-pe-summary.mjs` 44/44 — ~2100-word listen saved through the UI with a counting LanguageModel stub: insights complete with creates=1. + suite 432/432 + typecheck + build.
 
 - [ ] PERF-032: Word count recomputed repeatedly per interim frame
   - Problem: `words` memo (line 461) + `minutes` memo (462) + `stop()` announce count (line 217) + home conditional (516) each traverse up to 20000 chars per rAF-coalesced frame; `scheduleTranscript` already batches renders but memos rerun per keystroke.
