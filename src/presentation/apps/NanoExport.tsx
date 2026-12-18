@@ -75,6 +75,7 @@ import AppHelp from '../components/AppHelp'
 import AppIcon from '../components/AppIcon'
 import AppTabs from '../components/AppTabs'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { triggerAnchorDownload } from '../components/downloadAnchor'
 import CreateButton from '../components/CreateButton'
 import EmptyState from '../components/EmptyState'
 import { InlineRenameForm, LabeledField } from '../components/LabeledField'
@@ -108,10 +109,9 @@ const PODCAST_PACES: Array<{ id: string; label: string; desc: string; rate: numb
 function downloadTextFile(filename: string, text: string, mime = 'text/markdown') {
   const blob = new Blob([text], { type: `${mime};charset=utf-8` })
   const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
+  // GLOBAL-039 — attached-anchor click (unattached anchors are silently
+  // ignored by Firefox); revoke stays on the delayed timer.
+  triggerAnchorDownload(url, filename)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
@@ -413,10 +413,7 @@ export default function NanoExport({ onOpenApp }: Props) {
       }
       setDlFormat(format)
       try { getContainer().uiStatePrefs.saveUiState({ videoDownloadFormat: format }) } catch { /* place-keeping is best-effort */ }
-      const a = document.createElement('a')
-      a.href = res.url
-      a.download = res.fileName
-      a.click()
+      triggerAnchorDownload(res.url, res.fileName)
     } finally {
       setDownloading(false)
     }
@@ -431,10 +428,7 @@ export default function NanoExport({ onOpenApp }: Props) {
         notify('error', 'couldn’t build the slides file — try again')
         return
       }
-      const a = document.createElement('a')
-      a.href = res.url
-      a.download = res.fileName
-      a.click()
+      triggerAnchorDownload(res.url, res.fileName)
     } finally {
       setDownloading(false)
     }

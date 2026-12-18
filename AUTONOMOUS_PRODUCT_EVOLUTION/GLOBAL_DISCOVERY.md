@@ -252,12 +252,21 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - Validation: `bun test` 237/237 + typecheck + build; probe `.context/tmp/verify-getting-ready.mjs` 13/13 (silence auto-save with no Stop press — probe shrinks the 5-min timer page-side only — getting-ready visible with a slow stub, Save changes hidden→appears on edit→disappears on save, worker persists + clears); regression probes autosave 10/10, toasts 29/29, backoffice 19/19, legacy e2e 53/53; screenshot read back.
   - Status: Verified. Meeting end (Stop or silence) = saved + processing in background; humans only save when they actually edited something.
 
-- [ ] GLOBAL-039: Export downloads click unattached anchors — silently dead in Firefox
+- [x] GLOBAL-039: Export downloads click unattached anchors — silently dead in Firefox
   - Problem: NanoExport's three download sites (`downloadTextFile` helper, `downloadVideoFile`, `downloadPptx`) create an `<a>`, set href/download and click it without attaching it to the document. Per ENG-002 (pinned for the notebook in TEST-033) an unattached anchor silently does nothing in Firefox, so every Export-app download (video file, pptx, board JSON/markdown, scripts, subtitles) is dead there while working in Chrome. `BrowserChatShare.downloadText` and `useJournal.handleExport` already attach→click→remove; NanoExport is the odd one out.
   - Solution: attach→click→remove in all three NanoExport sites (text downloads can share one local attached-anchor helper; video/pptx blob URLs stay owned by useVideos' cache/revoke lifecycle — do not revoke in presentation). Pin with a happy-dom test in the TEST-033 style asserting the anchor is in `document.body` at click time for the export detail downloads.
   - User impact: Medium. Priority: Medium.
   - Validation: happy-dom test records attached-at-click for video + pptx downloads; removing the append turns it red. Full suite + typecheck green.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, `triggerAnchorDownload` shared helper, 508 tests; mutation-checked pin).
+  New `presentation/components/downloadAnchor.ts` owns the attach→click→remove sequence; NanoExport's
+  `downloadTextFile`, `downloadVideoFile`, and `downloadPptx` all route through it (`grep createElement('a')`
+  in NanoExport now empty), joining the already-attaching BrowserChatShare/useJournal paths. URL lifecycle
+  unchanged: text downloads still revoke on the 1s timer; video/pptx URLs remain owned by useVideos'
+  cache (revoke on replace/unmount) — the helper only clicks. Test: new happy-dom suite
+  `components/__tests__/downloadAnchor.test.tsx` asserts attached-at-click, href/download attrs, and
+  detach after; removing the appendChild turns it red (mutation-verified, then reverted). AGENTS §7 +
+  CLAUDE exports rows synced. No browser probe: the defect is Firefox-specific anchor semantics, which
+  headless Chrome cannot demonstrate — the DOM pin is the honest layer, same as TEST-033.
 
 - [ ] GLOBAL-040: contextRank and navPosition are the last untested pure domain modules
   - Problem: `domain/services/contextRank.ts` (`rankNotesByRelevance` — relevance ranking shared by NanoAdapter.askMemory and ChatService context building) and `navPosition.ts` (`normalizeNavPosition`) have no tests, unlike every sibling pure module (dateRange, hostname, storageUsage, theme, summaryHelpers all have suites). Ranking regressions (wrong notes fed to the model) and nav-position parsing drift would land undetected.
