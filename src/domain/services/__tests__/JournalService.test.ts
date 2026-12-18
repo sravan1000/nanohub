@@ -12,6 +12,7 @@ class MemoryJournalRepo implements IJournalRepository {
   loadEntries() {
     return [...this.entries]
   }
+  getLoadMeta() { return { corrupt: false, recovered: false, hadBackup: false } }
   saveEntries(entries: JournalEntry[]) {
     this.entries = [...entries]
     return { ok: true }

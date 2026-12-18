@@ -10,6 +10,19 @@ export function useJournal() {
   const [entries, setEntries] = useState<JournalEntry[]>(() => {
     try { return getContainer().journalService.loadEntries() } catch { return [] }
   })
+  // CRIT-025 — surface corrupt-primary recovery (chat's recoveredNote parity)
+  // instead of silently showing an empty/recovered notebook.
+  const [recoveredNote, setRecoveredNote] = useState<string>(() => {
+    try {
+      const m = getContainer().journalService.getLoadMeta()
+      if (m.recovered) return 'recovered your notes from a backup — a damaged save was replaced with the last good copy.'
+      if (m.corrupt) return 'your saved notes couldn’t be read — the saved data may be damaged. anything you save now starts fresh.'
+      return ''
+    } catch {
+      return ''
+    }
+  })
+  const dismissRecoveredNote = useCallback(() => setRecoveredNote(''), [])
   // Restore the half-written note from the adapter draft on mount.
   const initialDraft = useRef<string | null>(null)
   if (initialDraft.current === null) {
@@ -418,7 +431,7 @@ export function useJournal() {
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
     handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, setArchived, updateNote, copyText, checkLink, handleExport, handleClearAll,
-    clearedSnapshot, undoClearAll, dismissClearedSnapshot, textareaRef,
+    clearedSnapshot, undoClearAll, dismissClearedSnapshot, recoveredNote, dismissRecoveredNote, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
   }
 }

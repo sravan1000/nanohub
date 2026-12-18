@@ -835,6 +835,7 @@ export default function NoteBook({ onBack }: Props) {
             <div className="bo-pagehead">
               <h2>saved notes ({visible.length})</h2>
             </div>
+            {j.recoveredNote && <div className="alert" role="status" style={{ marginBottom: 12 }}><span>{j.recoveredNote}</span> <Button variant="text" className="link" onClick={() => j.dismissRecoveredNote()}>got it</Button></div>}
             <div className="bo-listbar">
                 <TextField
                   size="small"

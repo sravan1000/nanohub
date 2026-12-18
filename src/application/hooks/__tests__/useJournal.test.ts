@@ -26,6 +26,7 @@ class MemoryJournalRepo implements IJournalRepository {
   failNextSave = false
   failNextSaveEntries = false
   loadEntries() { return [...this.entries] }
+  getLoadMeta() { return { corrupt: false, recovered: false, hadBackup: false } }
   saveEntries(entries: JournalEntry[]): StorageResult {
     if (this.failNextSaveEntries) {
       this.failNextSaveEntries = false

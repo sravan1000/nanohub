@@ -322,14 +322,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
 
 ### Storage
 
-- [ ] CRIT-025: A corrupt journal blob silently renders as an empty notebook; the next save overwrites the corruption permanently.
+- [x] CRIT-025: A corrupt journal blob silently renders as an empty notebook; the next save overwrites the corruption permanently.
   - Evidence: Fact — `LocalStorageJournalRepository.safeParse` returns the fallback (`[]`) on any parse error (`:6-13`, `:24-31`); no shape validation, no backup key, no load-meta surfacing. Observed in probe: after `localStorage.setItem('nano-hub:journal:v1', 'not-json{{{')` + reload, notes shows "saved notes (0) … nothing saved yet" with no recovery note — while chat recovers from `CHAT_BACKUP` + `recoveredNote` and summary recordings filter by shape (`isRecording`).
   - Question: Chat corruption got a versioned backup + visible note; notebook corruption — the primary memory — got silence. Why does the most important collection have the weakest failure story?
   - Direction: Parity with chat: keep a last-good backup on journal writes + shape-check on load + a visible "recovered / unreadable" note; never overwrite a corrupt primary without surfacing it.
   - User impact: High. Priority: High.
   - Bucket: Actionable.
   - Validation: Probe corrupts the journal blob → recovery note shows, prior notes restored from backup (or explicitly reported unrecoverable); a subsequent save never silently destroys the corrupt bytes first.
-  - Status: Identified.
+  - Status: Verified. `LocalStorageJournalRepository` now keeps the last shape-valid primary under `nano-hub:journal:backup:v1` on every save, shape-checks/salvages on load, restores a corrupt primary from backup (meta via new `IJournalRepository.getLoadMeta` → `JournalService`), and `useJournal` surfaces `recoveredNote` in the notes list (chat parity); clear-all stays cleared (missing primary never resurrects backup). Verified: adapter tests 13/13 (backup write, corrupt→recover+meta, corrupt-no-backup, non-array, salvage, clear-all) + full suite 276/276 + typecheck + build; probe `.context/tmp/verify-crit025.mjs` PASS (two UI-created notes → corrupt primary → first note restored + recovery note; screenshot `.context/critique-run2/37-journal-recovery.png` read back).
 
 - [ ] CRIT-026: Every notebook edit stores a full copy of the prior note in `history` — storage that no surface ever reads.
   - Evidence: Fact — `JournalEntry.history?: Array<{at, content, summary}>` (`JournalEntry.ts:13`); `useJournal.updateNote` appends the entire previous content+summary on every edit (`useJournal.ts:390-393`); `grep history src/presentation` returns nothing — no UI reads it. Each edit permanently grows the single journal blob by one full note copy, compounding CRIT-006/CRIT-028.

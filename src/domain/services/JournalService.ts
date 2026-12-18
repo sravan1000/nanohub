@@ -33,6 +33,11 @@ export class JournalService {
     return this.repo.loadEntries()
   }
 
+  /** CRIT-025 — load diagnostic (corrupt-primary backup recovery). */
+  getLoadMeta() {
+    return this.repo.getLoadMeta()
+  }
+
   getEntry(id: string): JournalEntry | undefined {
     return this.repo.loadEntries().find((e) => e.id === id)
   }
