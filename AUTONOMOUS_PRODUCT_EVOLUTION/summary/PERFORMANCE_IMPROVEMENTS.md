@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Speak continuously for 10s; live preview updates within ~8s without pausing.
   - Status: Verified. Interval now deps [listening, enoughWords] + transcriptRef; bun test 103/103 + typecheck + build green; grep confirms ref + minimal deps.
 
-- [ ] PERF-030: Draft autosave writes full JSON per pause; <300ms close loses tail
+- [x] PERF-030: Draft autosave writes full JSON per pause; <300ms close loses tail
   - Problem: Lines 240-252 debounce 300ms then `saveDraft({transcript, summary, notesTitle})` writes the entire transcript each pause; closing within 300ms of the last word loses the tail, and quota failures are silent.
   - Solution: Use `visibilitychange`/`beforeunload` flush + surface quota failure in the review panel.
   - User impact: Medium. Priority: Medium.
   - Validation: Type then close within 300ms; tail survives; quota-full shows a visible note.
-  - Status: Identified.
+  - Status: Verified — one ref-based `flushDraftSave` now backs the 300ms debounce, `visibilitychange`→hidden, and `pagehide` (the reliable close signal), so the tail survives a close inside the debounce window; `parkCurrentDraft` delegates to it (no duplicated upsert logic). Whole-value writes remain (localStorage has no incremental write; debounce already bounds frequency — the fix removes the loss window, not the write). Quota failures already surfaced the `couldn’t save your draft` banner (CRIT-027/FEAT-030) and still do. AGENTS §7 + CLAUDE.md synced. Verified: probe `.context/tmp/verify-pe-summary.mjs` 41/41 — tail typed then hidden/pagehide dispatched at ~120ms (inside debounce) is in `nano-hub:summary:drafts:v1` immediately; forced quota throw shows the banner (screenshot read back) with editor text intact + suite 428/428 + typecheck + build.
 
 - [ ] PERF-031: New LanguageModel session per summarize chunk (N+1 creates)
   - Problem: `NanoAdapter.prompt` lines 72-92 creates + destroys a session per call; `SummaryService` chunk loop calls `summarize` N+1 times sequentially, so a 2700-word listen pays 4 session setups.

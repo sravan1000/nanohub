@@ -214,52 +214,60 @@ export default function NanoSummary({ onOpenApp }: Props) {
   }, [hookStop, listening, saveCurrentListen])
 
   const [draftError, setDraftError] = useState('')
-  useEffect(() => {
-    const t = setTimeout(() => {
-      try {
-        const { summaryDraftRepo } = getContainer()
-        if (transcript.trim()) {
-          const id = activeDraftIdRef.current ?? mintDraftId()
-          const res = summaryDraftRepo.upsertDraft({ id, transcript, summary: '', notesTitle: '', updatedAt: Date.now() })
-          if (res.ok) {
-            setActiveDraft(id)
-            setDraftError('')
-            reloadDrafts()
-          } else {
-            setDraftError('couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
-          }
-        } else {
-          const id = activeDraftIdRef.current
-          if (id) {
-            summaryDraftRepo.deleteDraft(id)
-            setActiveDraft(null)
-            reloadDrafts()
-          }
+  // PERF-030 — one flush path for the debounce, tab-hide, and page-close:
+  // reads refs so listeners never act on stale text. The 300ms debounce
+  // alone lost the tail when the tab closed right after the last word.
+  const flushDraftSave = useCallback(() => {
+    const text = transcriptStateRef.current
+    try {
+      const { summaryDraftRepo } = getContainer()
+      if (text.trim()) {
+        const id = activeDraftIdRef.current ?? mintDraftId()
+        const res = summaryDraftRepo.upsertDraft({ id, transcript: text, summary: '', notesTitle: '', updatedAt: Date.now() })
+        if (res.ok) {
+          setActiveDraft(id)
           setDraftError('')
+          reloadDrafts()
+        } else {
+          setDraftError('couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
         }
-      } catch { /* storage unavailable */ }
-    }, 300)
+      } else {
+        const id = activeDraftIdRef.current
+        if (id) {
+          summaryDraftRepo.deleteDraft(id)
+          setActiveDraft(null)
+          reloadDrafts()
+        }
+        setDraftError('')
+      }
+    } catch { /* storage unavailable */ }
+  }, [mintDraftId, reloadDrafts, setActiveDraft])
+
+  useEffect(() => {
+    const t = setTimeout(flushDraftSave, 300)
     return () => clearTimeout(t)
-  }, [transcript, mintDraftId, reloadDrafts, setActiveDraft])
+  }, [transcript, flushDraftSave])
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushDraftSave()
+    }
+    const onPageHide = () => flushDraftSave()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+    }
+  }, [flushDraftSave])
 
   // FEAT-030 — synchronously park the editor's current text as its draft
   // entry, so starting a new listen/recording or restoring another draft
   // never loses unsaved words (the old single slot was just overwritten).
   const parkCurrentDraft = useCallback(() => {
-    const text = transcriptStateRef.current
-    if (!text.trim()) return
-    try {
-      const { summaryDraftRepo } = getContainer()
-      const id = activeDraftIdRef.current ?? mintDraftId()
-      const res = summaryDraftRepo.upsertDraft({ id, transcript: text, summary: '', notesTitle: '', updatedAt: Date.now() })
-      if (res.ok) {
-        setActiveDraft(id)
-        reloadDrafts()
-      } else {
-        setDraftError('couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
-      }
-    } catch { /* storage unavailable */ }
-  }, [mintDraftId, reloadDrafts, setActiveDraft])
+    if (!transcriptStateRef.current.trim()) return
+    flushDraftSave()
+  }, [flushDraftSave])
 
   const restoreDraft = useCallback((entry: SummaryDraftEntry) => {
     parkCurrentDraft()
