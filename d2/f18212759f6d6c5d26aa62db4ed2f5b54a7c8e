@@ -1,0 +1,20 @@
+src/domain/__tests__/JournalHelpers.test.ts
+  h_09f63a8dabfb49 3,261-286
+src/domain/entities/JournalEntry.ts
+  h_09f63a8dabfb49 109-125
+src/domain/services/JournalService.ts
+  h_09f63a8dabfb49 3,107-109
+src/infrastructure/adapters/NanoAdapter.ts
+  h_09f63a8dabfb49 24-37,493
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2f18212759f6d6c5d26aa62db4ed2f5b54a7c8e",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
