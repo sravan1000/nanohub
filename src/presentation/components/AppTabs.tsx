@@ -21,14 +21,14 @@ interface Props {
 
 export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, onBack, children }: Props) {
   const reduced = useReducedMotion()
-  // Collapsed to icons by default; expanding persists per app via port.
+  // Back-office rail: expanded with labels by default on wider screens
+  // (icons-only on phones); the user's toggle persists per app via port.
   const [collapsed, setCollapsed] = useState(() => {
     try {
       const saved = getContainer().tabRailPrefs.loadCollapsed(storageId)
-      return saved === null ? true : saved
-    } catch {
-      return true
-    }
+      if (saved !== null) return saved
+    } catch { /* fall through to the width-based default */ }
+    return typeof window !== 'undefined' && window.innerWidth < 880
   })
 
   useEffect(() => {

@@ -5,6 +5,7 @@ import NoteBook from './apps/NoteBook'
 import NanoChat from './apps/NanoChat'
 import NanoSummary from './apps/NanoSummary'
 import AppIcon from './components/AppIcon'
+import { ToastProvider } from './components/Toast'
 import { APPS } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
 
@@ -135,6 +136,7 @@ export default function App() {
   const viewKey = view
 
   return (
+    <ToastProvider>
     <div className="app-shell">
       {isHubView && (
         <>
@@ -178,5 +180,6 @@ export default function App() {
         </motion.div>
       </AnimatePresence>
     </div>
+    </ToastProvider>
   )
 }

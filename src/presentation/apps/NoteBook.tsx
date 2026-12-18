@@ -138,13 +138,16 @@ import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
+import CreateButton from '../components/CreateButton'
+import { useToast, crudToastText } from '../components/Toast'
+import { dateRangePreset, withinDateRange } from '../../domain/services/dateRange'
 import { useJournal } from '../../application/hooks/useJournal'
 import { allUrlsInText, countWordsWithoutLinks } from '../../domain/entities/JournalEntry'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { NanoStatus } from '../../domain/entities/NanoTypes'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ChartColumn, House, Link2, NotebookPen, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
+import { ChartColumn, House, Link2, NotebookPen, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -247,6 +250,7 @@ function highlightHostname(url: string, query: string): React.ReactNode {
 
 export default function NoteBook({ onBack }: Props) {
   const j = useJournal()
+  const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'notebook')!
   const [tab, setTab] = useState<Tab>('home')
@@ -255,6 +259,17 @@ export default function NoteBook({ onBack }: Props) {
   const [withLinks, setWithLinks] = useState(false)
   // FEAT-034 — list sort: newest first by default (storage order).
   const [sort, setSort] = useState<'newest' | 'oldest' | 'title'>('newest')
+  // Back-office date range over createdAt (local day, inclusive bounds).
+  const [dateChip, setDateChip] = useState<'all' | 'today' | 'last7' | 'custom'>('all')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const applyDatePreset = (preset: 'all' | 'today' | 'last7') => {
+    const range = dateRangePreset(preset)
+    setDateFrom(range.from ?? '')
+    setDateTo(range.to ?? '')
+    setDateChip(preset)
+  }
+  const dateActive = Boolean(dateFrom || dateTo)
   const [showHidden, setShowHidden] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -297,20 +312,57 @@ export default function NoteBook({ onBack }: Props) {
   }, [j.summary])
   const linkDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // CREATE entry point (app bar + page heads): land on the unified form
+  // with everything visible and the cursor in the box.
+  const goCreateNote = () => {
+    setSelectedId(null)
+    setTab('add')
+    window.setTimeout(() => j.textareaRef.current?.focus(), 0)
+  }
+
   // Single-row delete gets a 5-second undo window; clear-all keeps its confirm.
   const deleteWithUndo = (entry: typeof j.entries[number]) => {
     j.handleDelete(entry.id)
     setUndoEntry(entry)
     if (undoTimer.current) clearTimeout(undoTimer.current)
     undoTimer.current = setTimeout(() => setUndoEntry(null), 5000)
+    notify('deleted', crudToastText('deleted', 'note', entry.title), {
+      actionLabel: 'Undo',
+      onAction: () => {
+        if (!j.restoreEntry(entry).ok) return
+        setUndoEntry(null)
+        if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
+        notify('restored', crudToastText('restored', 'note', entry.title))
+      },
+    })
+  }
+
+  const starWithToast = (id: string) => {
+    const entry = j.entries.find((e) => e.id === id)
+    if (!entry || !j.toggleStar(id)) return
+    notify('updated', entry.starred ? crudToastText('updated', 'note', entry.title) : `${crudToastText('updated', 'note', entry.title)} — starred`)
   }
 
   const applyUndo = () => {
     if (!undoEntry) return
-    j.restoreEntry(undoEntry)
+    const restored = undoEntry
+    if (!j.restoreEntry(restored).ok) return
     setUndoEntry(null)
     if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
+    notify('restored', crudToastText('restored', 'note', restored.title))
   }
+
+  const applyClearAllUndo = () => {
+    if (!j.clearedSnapshot) return
+    const restoredCount = j.clearedSnapshot.length
+    if (!j.undoClearAll(j.clearedSnapshot).ok) return
+    if (clearUndoTimer.current) { clearTimeout(clearUndoTimer.current); clearUndoTimer.current = null }
+    notify('restored', crudToastText('restored', `${restoredCount} note${restoredCount === 1 ? '' : 's'}`))
+  }
+  // Toast Undo actions fire long after their render — always call the
+  // latest handler (which reads the post-delete snapshot), never a stale one.
+  const applyClearAllUndoRef = useRef(applyClearAllUndo)
+  useEffect(() => { applyClearAllUndoRef.current = applyClearAllUndo })
 
   // Clear-all gets the same 5s undo window as a single delete. The hook
   // snapshots first and reports the count; only a real clear starts the timer.
@@ -321,6 +373,10 @@ export default function NoteBook({ onBack }: Props) {
     if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
     if (clearUndoTimer.current) clearTimeout(clearUndoTimer.current)
     clearUndoTimer.current = setTimeout(() => j.dismissClearedSnapshot(), 5000)
+    notify('deleted', crudToastText('deleted', `${cleared} note${cleared === 1 ? '' : 's'}`), {
+      actionLabel: 'Undo',
+      onAction: () => applyClearAllUndoRef.current(),
+    })
   }
 
   // Bulk delete of the multi-selected notes shares clear-all's undo
@@ -333,12 +389,10 @@ export default function NoteBook({ onBack }: Props) {
     if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
     if (clearUndoTimer.current) clearTimeout(clearUndoTimer.current)
     clearUndoTimer.current = setTimeout(() => j.dismissClearedSnapshot(), 5000)
-  }
-
-  const applyClearAllUndo = () => {
-    if (!j.clearedSnapshot) return
-    j.undoClearAll(j.clearedSnapshot)
-    if (clearUndoTimer.current) { clearTimeout(clearUndoTimer.current); clearUndoTimer.current = null }
+    notify('deleted', crudToastText('deleted', `${deleted} note${deleted === 1 ? '' : 's'}`), {
+      actionLabel: 'Undo',
+      onAction: () => applyClearAllUndoRef.current(),
+    })
   }
 
   useEffect(() => () => {
@@ -360,10 +414,20 @@ export default function NoteBook({ onBack }: Props) {
 
   // The save-failure alert only renders on the `add` tab — jump there so a storage
   // failure triggered from any other tab (e.g. ⌘S pressed while on `notes`/`stats`)
-  // is never swallowed silently.
+  // is never swallowed silently. The toast mirrors it everywhere (back-office
+  // rule: a failed write is announced, never silent, never dressed as success).
+  const saveErrorToastRef = useRef('')
   useEffect(() => {
-    if (j.saveError) setTab('add')
-  }, [j.saveError])
+    if (j.saveError) {
+      setTab('add')
+      if (j.saveError !== saveErrorToastRef.current) {
+        saveErrorToastRef.current = j.saveError
+        notify('error', j.saveError)
+      }
+    } else {
+      saveErrorToastRef.current = ''
+    }
+  }, [j.saveError, notify])
 
   // Confirm a landed save with a jump line; stays quiet on delete/clear.
   // The flash is armed only by a user save (Save button / ⌘S) so the
@@ -373,9 +437,22 @@ export default function NoteBook({ onBack }: Props) {
       saveArmedRef.current = false
       const latest = [...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]
       setSavedFlash(latest ? `saved “${latest.title.slice(0, 40)}”` : 'saved')
+      notify('created', crudToastText('created', 'note', latest?.title))
     }
     prevCount.current = j.entries.length
-  }, [j.entries])
+  }, [j.entries, notify])
+
+  // Import outcome is a create (or a failure) — announce it like any save.
+  const importToastRef = useRef<typeof j.importResult>(null)
+  useEffect(() => {
+    if (!j.importResult || j.importResult === importToastRef.current) return
+    importToastRef.current = j.importResult
+    if (j.importResult.error) {
+      notify('error', `Couldn't import: ${j.importResult.error}`)
+    } else if (j.importResult.added > 0) {
+      notify('created', crudToastText('created', `${j.importResult.added} note${j.importResult.added === 1 ? '' : 's'}`))
+    }
+  }, [j.importResult, notify])
 
   // One field for notes + links: typing any URLs detects all of them and keeps them as the entry's links.
   // Editing after a summarize drops the stale summary so saving re-summarizes the fresh text.
@@ -410,13 +487,16 @@ export default function NoteBook({ onBack }: Props) {
     let baseVisible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
     // FEAT-033 — "with links" slice matches the stats tab's linkCount.
     if (withLinks) baseVisible = baseVisible.filter((e) => e.links.length > 0)
+    if (dateFrom || dateTo) {
+      baseVisible = baseVisible.filter((e) => withinDateRange(e.createdAt || `${e.date}T12:00:00`, { from: dateFrom, to: dateTo }))
+    }
     const kept = showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
     // FEAT-034 — sort newest/oldest/title (copy, never mutate storage order).
     const sorted = [...kept].sort((a, b) =>
       sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? (a.createdAt ?? '').localeCompare(b.createdAt ?? '') : (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
     )
     return sorted
-  }, [j.filtered, starredOnly, showHidden, withLinks, sort])
+  }, [j.filtered, starredOnly, showHidden, withLinks, sort, dateFrom, dateTo])
   const displayNotes = useMemo(() => visible.slice(0, revealCount), [visible, revealCount])
   // PERF-029 — findSnippet + highlight do full toLowerCase scans per row.
   // Memoize them per (display set, filter) in id-keyed maps and skip all
@@ -442,6 +522,12 @@ export default function NoteBook({ onBack }: Props) {
   }, [displayNotes, filter])
   const starredCount = j.entries.filter((e) => e.starred).length
   const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
+  // Save affordances appear only when the drafts actually differ.
+  const detailDirty = !!selected && (
+    draft.trim() !== selected.content.trim() ||
+    draftTitle.trim() !== selected.title.trim() ||
+    draftSummary.trim() !== (selected.summary ?? '').trim()
+  )
   useEffect(() => { if (selected) { setDraftTitle(selected.title); setDraftSummary(selected.summary ?? '') } }, [selected?.id, selected?.title])
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null)
   useEffect(() => {
@@ -494,8 +580,10 @@ export default function NoteBook({ onBack }: Props) {
     setUpdating(false)
     if (ok) {
       setUpdateFlash(resummarize ? 'saved with a fresh summary' : 'saved')
-      window.setTimeout(() => { /* toast */ }, 10)
+      notify('updated', `${crudToastText('updated', 'note', draftTitle.trim() || selected.title)}${resummarize ? ' — fresh summary saved' : ''}`)
       window.setTimeout(() => setUpdateFlash(null), 4000)
+    } else {
+      notify('error', "Couldn't save changes — see the alert above")
     }
   }
 
@@ -511,7 +599,7 @@ export default function NoteBook({ onBack }: Props) {
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
     >
       <div className="g-appbar g-appbar-centered">
-        <span aria-hidden="true" />
+        <CreateButton label="New note" shortLabel="New" onClick={goCreateNote} ariaLabel="Create a new note" />
         <div className="g-title-center">{appInfo.title}</div>
         <div className="g-right">
           <AppHelp app={appInfo} />
@@ -575,9 +663,14 @@ export default function NoteBook({ onBack }: Props) {
                 {j.answer.contextScope && <p className="muted tiny" style={{ marginTop: 6 }} data-context-scope>{j.answer.contextScope}</p>}
               </div>
             )}
-            <p className="tiny" style={{ marginTop: 18 }}>
-              <button className="link" onClick={() => setTab('add')}>save a note or link <ArrowRight size={13} aria-hidden="true" style={{ verticalAlign: -2 }} /></button>
-            </p>
+            <div style={{ marginTop: 18, display: 'flex', justifyContent: 'center' }}>
+              <CreateButton label="Create note" shortLabel="New" onClick={goCreateNote} />
+            </div>
+            <div className="bo-stat-chips" aria-label="Notebook counts">
+              <button type="button" className="bo-stat-chip" onClick={() => setTab('notes')}><strong>{j.entries.length}</strong> notes saved</button>
+              <button type="button" className="bo-stat-chip" onClick={() => { setWithLinks(true); setTab('notes') }}><strong>{linkCount}</strong> with links</button>
+              <button type="button" className="bo-stat-chip" onClick={() => { setStarredOnly(true); setTab('notes') }}><strong>{starredCount}</strong> starred</button>
+            </div>
           </div>
         </div>
       )}
@@ -585,9 +678,11 @@ export default function NoteBook({ onBack }: Props) {
       {tab === 'add' && (
         <div className="tab-panel" id="notebook-panel-add" role="tabpanel" aria-labelledby="notebook-tab-add">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
-            <div className="g-panel-head">
-              <h2>add</h2>
-              <span>paste a link or a few lines</span>
+            <div className="bo-pagehead">
+              <div>
+                <h2>create a note</h2>
+                <p>paste a link or a few lines — every link is kept, and the title is made for you on save.</p>
+              </div>
             </div>
 
             {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
@@ -643,8 +738,8 @@ export default function NoteBook({ onBack }: Props) {
               <button className="g-btn g-btn-light" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && j.links.length === 0)}>
                 {j.summarizing ? 'Summarizing…' : 'Summarize'}
               </button>
-              <button className="g-btn g-btn-dark" onClick={() => { saveArmedRef.current = true; void j.handleSave() }} disabled={!canSave}>
-                Save <kbd>⌘S</kbd>
+              <button className="g-btn g-btn-dark bo-save-btn" onClick={() => { saveArmedRef.current = true; void j.handleSave() }} disabled={!canSave}>
+                Create note <kbd>⌘S</kbd>
               </button>
               {/* UX-031 — armed state lives in React (no DOM mutation); Escape
                   or a 3s timeout cancels; the message is announced politely. */}
@@ -718,13 +813,16 @@ export default function NoteBook({ onBack }: Props) {
                 <button className="g-btn g-btn-light" onClick={askAboutSelected}>
                   ask about this
                 </button>
-                <button className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
-                  {updating ? 'Saving…' : 'Save changes'}
-                </button>
-                <button className="g-btn g-btn-light" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
-                  Save + new summary
-                </button>
-                <button className="g-btn g-btn-text" onClick={() => j.toggleStar(selected.id)}>
+                {detailDirty && (<>
+                  <span className="tiny muted" role="status">unsaved changes</span>
+                  <button className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
+                    {updating ? 'Saving…' : 'Save changes'}
+                  </button>
+                  <button className="g-btn g-btn-light" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
+                    Save + new summary
+                  </button>
+                </>)}
+                <button className="g-btn g-btn-text" onClick={() => starWithToast(selected.id)}>
                   {selected.starred ? '★ starred' : '☆ star'}
                 </button>
                 <button className="g-btn g-btn-text" onClick={() => { deleteWithUndo(selected); setSelectedId(null) }}>Delete</button>
@@ -732,9 +830,10 @@ export default function NoteBook({ onBack }: Props) {
             </div>
           ) : (
           <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
-            <div className="g-panel-head spread">
-              <h2>Saved ({visible.length})</h2>
+            <div className="g-panel-head spread bo-pagehead">
+              <h2>saved notes ({visible.length})</h2>
               <div className="g-sources-tools">
+                <CreateButton label="New note" shortLabel="New" onClick={goCreateNote} />
                 <button
                   className={starredOnly ? 'g-chip' : 'g-chip'}
                   style={starredOnly ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
@@ -785,15 +884,15 @@ export default function NoteBook({ onBack }: Props) {
                 ))}
                 {selectedForBulk.size > 0 && (
                   <>
-                    <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => j.toggleStar(id)); setSelectedForBulk(new Set()) }} aria-label="Star selected">star selected</button>
-                    <button className="g-chip" onClick={() => { j.setArchived([...selectedForBulk], true); setSelectedForBulk(new Set()) }} aria-label="Hide selected">hide selected</button>
+                    <button className="g-chip" onClick={() => { const n = selectedForBulk.size; const allOk = [...selectedForBulk].map((id) => j.toggleStar(id)).every(Boolean); if (!allOk) return; setSelectedForBulk(new Set()); notify('updated', crudToastText('updated', `${n} note${n === 1 ? '' : 's'}`)) }} aria-label="Star selected">star selected</button>
+                    <button className="g-chip" onClick={() => { const n = selectedForBulk.size; if (!j.setArchived([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', `${n} note${n === 1 ? '' : 's'} hidden`) }} aria-label="Hide selected">hide selected</button>
                     <button className="g-chip" onClick={deleteSelectedWithUndo} aria-label="Delete selected">delete selected</button>
                     <button className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</button>
                     <span className="tiny muted">{selectedForBulk.size} selected</span>
                   </>
                 )}
                 {hiddenCount > 0 && (
-                  <button className="g-chip" onClick={() => { j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false); setShowHidden(false) }} aria-label="Show hidden">show hidden</button>
+                  <button className="g-chip" onClick={() => { if (!j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false)) return; setShowHidden(false); notify('updated', `${hiddenCount} hidden note${hiddenCount === 1 ? '' : 's'} shown`) }} aria-label="Show hidden">show hidden</button>
                 )}
                 <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json')}>Export</button>
                 <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('markdown')} title="Download a readable markdown digest">MD</button>
@@ -821,14 +920,26 @@ export default function NoteBook({ onBack }: Props) {
             </div>
 
             <span id="bulk-hint" className="sr-only">select notes to star or hide in bulk</span>
+            <div className="bo-list-tools" aria-label="Filter notes by date">
+              <span className="tiny muted">saved</span>
+              <button type="button" className="bo-chip" aria-pressed={dateChip === 'all'} onClick={() => applyDatePreset('all')}>all dates</button>
+              <button type="button" className="bo-chip" aria-pressed={dateChip === 'today'} onClick={() => applyDatePreset('today')}>today</button>
+              <button type="button" className="bo-chip" aria-pressed={dateChip === 'last7'} onClick={() => applyDatePreset('last7')}>last 7 days</button>
+              <label className="tiny muted" htmlFor="nb-from">from</label>
+              <input id="nb-from" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setDateChip('custom') }} className="g-input g-input-sm bo-date-input" aria-label="Notes from date" />
+              <label className="tiny muted" htmlFor="nb-to">to</label>
+              <input id="nb-to" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateChip('custom') }} className="g-input g-input-sm bo-date-input" aria-label="Notes to date" />
+              {dateActive && <button type="button" className="g-btn g-btn-text g-btn-small" onClick={() => applyDatePreset('all')}>clear dates</button>}
+            </div>
             <div className="g-list" >
               {visible.length > revealCount && <button className="link" onClick={() => setRevealCount((n) => n + 100)}>show more ({visible.length - revealCount} left, shows next 100)</button>}
               {displayNotes.length === 0 && (
                 <div className="empty-state">
                   <div className="empty-icon"><Star size={22} aria-hidden="true" /></div>
-                  <p className="empty-title">{starredOnly ? 'no starred notes yet' : withLinks ? 'no notes with links yet' : 'nothing saved yet'}</p>
-                  <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
-                  <button className="g-btn g-btn-dark" onClick={() => setTab('add')}>add something</button>
+                  <p className="empty-title">{starredOnly ? 'no starred notes yet' : withLinks ? 'no notes with links yet' : dateActive ? 'no notes in this date range' : 'nothing saved yet'}</p>
+                  <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : dateActive ? 'try Last 7 days or clear the dates.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
+                  {dateActive && <button className="g-btn g-btn-light" onClick={() => applyDatePreset('all')} style={{ marginRight: 8 }}>clear dates</button>}
+                  <button className="g-btn g-btn-dark bo-save-btn" onClick={goCreateNote}>Create note</button>
                 </div>
               )}
               {displayNotes.map((e, idx) => (
@@ -845,7 +956,7 @@ export default function NoteBook({ onBack }: Props) {
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button
                         className="g-x"
-                        onClick={() => j.toggleStar(e.id)}
+                        onClick={() => starWithToast(e.id)}
                         aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
                         aria-pressed={Boolean(e.starred)}
                         style={e.starred ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}

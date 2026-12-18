@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, micRecoveryHint } from '../summaryHelpers'
+import { countWords, estimateMinutes, extractActionItems, micRecoveryHint } from '../summaryHelpers'
 
 describe('countWords', () => {
   test('empty and whitespace-only are zero', () => {
@@ -60,4 +60,27 @@ describe("micRecoveryHint — UX-029", () => {
   test("unsupported shows try-Chrome steps", () => { expect(micRecoveryHint("unsupported")).toContain("Try Chrome/Edge") })
   test("speech shows try-Chrome steps", () => { expect(micRecoveryHint("speech")).toContain("Try Chrome/Edge") })
   test("null shows generic paste hint", () => { expect(micRecoveryHint(null)).toContain("Paste below") })
+})
+
+describe('extractActionItems — offline fallback extraction', () => {
+  test('commitment sentences become bullets', () => {
+    const out = extractActionItems('We talked about the roadmap. Priya will ship onboarding next week. Budget was approved. I need to write the checklist by Friday.')
+    const lines = out.split('\n')
+    expect(lines.length).toBe(2)
+    expect(lines[0]).toContain('Priya will ship onboarding')
+    expect(lines[1]).toContain('write the checklist')
+  })
+
+  test('no commitments yields the explicit none-found line', () => {
+    expect(extractActionItems('The weather is nice today. We had coffee and chatted.')).toBe('No decisions or action items found.')
+  })
+
+  test('empty transcript yields the none-found line', () => {
+    expect(extractActionItems('   ')).toBe('No decisions or action items found.')
+  })
+
+  test('line-based transcript without sentence punctuation still extracts', () => {
+    const out = extractActionItems('standup notes\nwe decided to delay launch\nrandom chatter here')
+    expect(out).toContain('decided to delay launch')
+  })
 })

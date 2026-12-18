@@ -13,9 +13,13 @@ export interface UseSpeechRecognizerOptions {
   onTranscript: (text: string) => void
   onError: (msg: string, code: MicErrorCode | null) => void
   tab: string
+  /** Fired when the silence auto-stop ends a listen (final transcript included) so the caller can save it like an explicit stop. */
+  onSilenceStop?: (finalTranscript: string) => void
 }
 
-export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, tab }: UseSpeechRecognizerOptions) {
+export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, tab, onSilenceStop }: UseSpeechRecognizerOptions) {
+  const onSilenceStopRef = useRef(onSilenceStop)
+  useEffect(() => { onSilenceStopRef.current = onSilenceStop })
   const [listening, setListening] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const recRef = useRef<SpeechRecognizerLike | null>(null)
@@ -46,12 +50,15 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
     const t = pendingTextRef.current
     pendingTextRef.current = null
     if (t !== null) onTranscript(t)
+    return t
   }, [onTranscript])
 
+  // Returns the final transcript incl. any just-flushed interim, so callers
+  // saving synchronously on Stop don't read a pre-flush ref and lose words.
   const stop = useCallback((currentTranscript = '') => {
     const wasListening = wantListeningRef.current
     if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
-    flushPending()
+    const flushed = flushPending()
     wantListeningRef.current = false
     if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
     setRestarting(false)
@@ -64,6 +71,11 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       // side-effect of onTranscript already.
       void n
     }
+    // rAF delivery clears the pending slot, so long after the last result
+    // flushPending is empty — the accumulated finals are the transcript.
+    // (An empty-string flush also falls through: it means finals were ''
+    // at schedule time, never a longer transcript than the accumulator.)
+    return flushed || (finalAccumRef.current || currentTranscript)
   }, [flushPending])
 
   const start = useCallback((reset: () => void) => {
@@ -83,7 +95,11 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       // re-arm the auto-stop timer (a 6-min meeting must not cut at 5 min).
       const rearmSilence = () => {
         if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
-        silenceTimerRef.current = setTimeout(() => { if (wantListeningRef.current) stop() }, SILENCE_AUTO_STOP_MS)
+        silenceTimerRef.current = setTimeout(() => {
+          if (!wantListeningRef.current) return
+          const finalText = stop()
+          onSilenceStopRef.current?.(finalText)
+        }, SILENCE_AUTO_STOP_MS)
       }
       rec.onresult = (event) => {
         restartsRef.current = 0

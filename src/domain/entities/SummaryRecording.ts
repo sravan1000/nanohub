@@ -9,6 +9,8 @@ export interface SummaryRecording {
   title: string
   transcript: string
   summary: string
+  /** Decisions & action items extracted from the transcript (bullets, one per line). Optional for saves predating extraction. */
+  actionItems?: string
   template: SummaryTemplate
   lang: string
   createdAt: string // ISO
@@ -19,6 +21,7 @@ export interface CreateSummaryRecordingInput {
   title?: string
   transcript: string
   summary?: string
+  actionItems?: string
   template?: SummaryTemplate
   lang?: string
 }
@@ -34,6 +37,7 @@ export function toSummaryRecording(input: CreateSummaryRecordingInput): SummaryR
     title: input.title?.trim() || deriveRecordingTitle(input.transcript),
     transcript: input.transcript.trim(),
     summary: input.summary?.trim() ?? '',
+    actionItems: input.actionItems?.trim() ?? '',
     template: input.template ?? 'free',
     lang: input.lang?.trim() || 'en-US',
     createdAt: now,
