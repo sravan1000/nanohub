@@ -11,6 +11,7 @@ export const STORAGE_KEYS = {
   DRAFT: 'nano-hub:journal:draft:v1',
   SUMMARY_DRAFT: 'nano-hub:summary:draft:v1',
   SUMMARY_RECORDINGS: 'nano-hub:summary:recordings:v1',
+  VIDEO: 'nano-hub:video:v1',
   SUMMARY_LANG: 'nano-hub:summary:lang',
   SUMMARY_TEMPLATE: 'nano-hub:summary:template',
   THEME: 'nano-hub:theme:v1',

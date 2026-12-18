@@ -12,11 +12,12 @@ const GROUPS: Array<{ id: StorageUsageEntry['id']; label: string; match: (key: s
   { id: 'notebook', label: 'notebook', match: (k) => k.includes(':journal') },
   { id: 'chat', label: 'chat', match: (k) => k.includes(':chat') },
   { id: 'summary', label: 'summary', match: (k) => k.includes(':summary') },
+  { id: 'video', label: 'video', match: (k) => k.includes(':video') },
   { id: 'other', label: 'settings & other', match: () => true },
 ]
 
 /** Group raw `nano-hub:` key sizes per collection. Always returns all
- *  four groups (0 when absent), largest first. */
+ *  five groups (0 when absent), largest first. */
 export function groupStorageUsage(raw: Array<{ key: string; valueLength: number }>): StorageUsageEntry[] {
   const totals = new Map<StorageUsageEntry['id'], number>(GROUPS.map((g) => [g.id, 0]))
   for (const { key, valueLength } of raw) {

@@ -6,6 +6,8 @@ export interface UiState {
   notebookTab?: string
   chatTab?: string
   summaryTab?: string
+  videoTab?: string
+  videoDownloadFormat?: string
   chatActiveId?: string
   chatDraft?: string
   /** CRIT-083 — last reports filter ('all' | app id), same place-keeping slot. */

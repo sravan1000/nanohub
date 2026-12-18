@@ -37,6 +37,11 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
     expect(resolveViewFromHash('#/summary')).toBe('summary')
   })
 
+  test('#/video resolves to video (Nice name, no day)', () => {
+    expect(resolveViewFromHash('#/video')).toBe('video')
+    expect(viewToHash('video')).toBe('#/video')
+  })
+
   test('legacy #/day1 #/day2 redirect to nice names', () => {
     expect(resolveViewFromHash('#/day1')).toBe('notebook')
     expect(resolveViewFromHash('#/day2')).toBe('chat')
@@ -65,7 +70,7 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
   })
 
   test('viewToHash round-trip', () => {
-    for (const v of ['home', 'apps', 'settings', 'reports', 'notebook', 'chat', 'summary'] as const) {
+    for (const v of ['home', 'apps', 'settings', 'reports', 'notebook', 'chat', 'summary', 'video'] as const) {
       expect(resolveViewFromHash(viewToHash(v))).toBe(v)
     }
   })

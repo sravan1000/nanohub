@@ -15,18 +15,21 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
   { id: 'notebook', label: 'notebook' },
   { id: 'chat', label: 'chat' },
   { id: 'summary', label: 'summary' },
+  { id: 'video', label: 'video' },
 ]
 
 function loadReports() {
   const c = getContainer()
   let entries: ReturnType<(typeof c.journalRepo)['loadEntries']> = []
   let sessions: ReturnType<(typeof c.chatService)['loadSessions']> = []
-  const failed = { notebook: false, chat: false, summary: false }
+  let videos: ReturnType<(typeof c.videoService)['loadVideos']> = []
+  const failed = { notebook: false, chat: false, summary: false, video: false }
   try { entries = c.journalRepo.loadEntries() } catch { failed.notebook = true; failed.summary = true }
   try { sessions = c.chatService.loadSessions() } catch { failed.chat = true }
+  try { videos = c.videoService.loadVideos() } catch { failed.video = true }
   try { if (c.journalRepo.getLoadMeta().corrupt) failed.notebook = true } catch { /* diagnostic only */ }
   try { if (c.chatService.getLoadMeta().corrupt) failed.chat = true } catch { /* diagnostic only */ }
-  return { entries, sessions, failed }
+  return { entries, sessions, videos, failed }
 }
 
 /** CRIT-100 — per-section couldn't-load note (never fake zeros). */
@@ -54,7 +57,7 @@ export default function ReportsPage() {
     try { getContainer().uiStatePrefs.saveUiState({ reportsFilter: f }) } catch { /* place-keeping is best-effort */ }
   }
   const [data] = useState(loadReports)
-  const { entries, sessions, failed } = data
+  const { entries, sessions, videos, failed } = data
   const show = (id: AppId) => filter === 'all' || filter === id
 
   const summaryNotes = entries.filter(isSummaryNote)
@@ -67,6 +70,10 @@ export default function ReportsPage() {
   const longest = sessions.reduce((m, s) => Math.max(m, s.messages.length), 0)
 
   const recStats = savedRecordingStats(summaryNotes.map((r) => r.content))
+
+  const readyVideos = videos.filter((x) => x.status === 'ready').length
+  const makingVideos = videos.filter((x) => x.status === 'processing').length
+  const notesTurnedVideos = videos.reduce((sum, x) => sum + x.noteIds.length, 0)
 
   return (
     <PageContainer>
@@ -151,6 +158,25 @@ export default function ReportsPage() {
                   { label: 'avg words', value: recStats.count ? Math.round(recStats.words / recStats.count) : 0, sub: 'per recording' },
                 ]}
                 note="recorded meetings live in your notes with the Summary tag"
+              />
+            )}
+          </SurfaceCard>
+        )}
+
+        {show('video') && (
+          <SurfaceCard as="section" aria-label="Video reports">
+            <SectionHeader title="video" meta={`${videos.length} total`} />
+            {failed.video ? (
+              <LoadFailedNote app="video" />
+            ) : (
+              <StatsPanel
+                stats={[
+                  { label: 'saved videos', value: videos.length },
+                  { label: 'ready to watch', value: readyVideos },
+                  { label: 'still making', value: makingVideos },
+                  { label: 'notes turned into videos', value: notesTurnedVideos, sub: 'across saved videos' },
+                ]}
+                note="videos are made from your notebook notes, right here in the video app"
               />
             )}
           </SurfaceCard>
