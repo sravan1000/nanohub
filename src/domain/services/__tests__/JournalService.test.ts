@@ -668,3 +668,44 @@ describe('notebookFlagCounts — PERF-035 single-pass counts', () => {
     expect(notebookFlagCounts([])).toEqual({ hidden: 0, starred: 0 })
   })
 })
+
+describe('JournalService.filterEntries — TEST-034 haystack semantics', () => {
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 't', content: '', links: [], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z', ...over,
+  })
+  const svc = () => new JournalService(new MemoryJournalRepo(), new EchoNano())
+
+  test("'neutral' matches nothing unless the text itself says neutral (no mood field in haystack)", () => {
+    const rows = [
+      entry({ id: 'a', title: 'Alpha', content: 'about cats' }),
+      entry({ id: 'b', title: 'Beta', content: 'about dogs' }),
+    ]
+    expect(svc().filterEntries(rows, 'neutral')).toEqual([])
+    const withWord = [...rows, entry({ id: 'c', content: 'a neutral tone' })]
+    expect(svc().filterEntries(withWord, 'neutral').map((e) => e.id)).toEqual(['c'])
+  })
+
+  test('date query returns that day\'s rows', () => {
+    const rows = [
+      entry({ id: 'a', date: '2026-12-10', content: 'first' }),
+      entry({ id: 'b', date: '2026-12-11', content: 'second' }),
+      entry({ id: 'c', date: '2026-12-10', content: 'third' }),
+    ]
+    expect(svc().filterEntries(rows, '2026-12-10').map((e) => e.id)).toEqual(['a', 'c'])
+    expect(svc().filterEntries(rows, '2026-12-11').map((e) => e.id)).toEqual(['b'])
+  })
+
+  test('title/content/summary/tags/links still match (case-insensitive)', () => {
+    const rows = [
+      entry({ id: 'a', title: 'Alpha', content: 'cats', summary: 'feline', tags: ['pets'], links: ['https://example.com/cats'] }),
+      entry({ id: 'b', title: 'Beta', content: 'dogs' }),
+    ]
+    const ids = (q: string) => svc().filterEntries(rows, q).map((e) => e.id)
+    expect(ids('ALPHA')).toEqual(['a'])
+    expect(ids('feline')).toEqual(['a'])
+    expect(ids('pets')).toEqual(['a'])
+    expect(ids('example.com/cats')).toEqual(['a'])
+    expect(ids('nomatch')).toEqual([])
+    expect(svc().filterEntries(rows, '  ')).toHaveLength(2)
+  })
+})

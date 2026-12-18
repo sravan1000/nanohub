@@ -102,8 +102,11 @@ export class JournalService {
   filterEntries(entries: JournalEntry[], query: string): JournalEntry[] {
     if (!query.trim()) return entries
     const q = query.toLowerCase()
+    // TEST-034 — date is searchable; there is deliberately no mood field in
+    // the haystack (entries don't carry one — searching 'neutral' must not
+    // match every row).
     return entries.filter((e) =>
-      `${e.title} ${e.content} ${e.summary} ${e.actionItems ?? ''} ${(e.tags ?? []).join(' ')} ${e.links.join(' ')}`.toLowerCase().includes(q),
+      `${e.title} ${e.content} ${e.summary} ${e.actionItems ?? ''} ${(e.tags ?? []).join(' ')} ${e.links.join(' ')} ${e.date}`.toLowerCase().includes(q),
     )
   }
 
