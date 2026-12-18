@@ -12,11 +12,14 @@ export class LocalStorageSummarySettings implements ISummarySettingsRepository {
     }
   }
 
-  saveLang(lang: string): void {
+  saveLang(lang: string): boolean {
     try {
       localStorage.setItem(STORAGE_KEYS.SUMMARY_LANG, lang)
+      return true
     } catch {
-      // noop — private mode
+      // private mode / quota — reported as false (ENG-036) so the caller
+      // can tell the user instead of silently reverting next launch.
+      return false
     }
   }
 

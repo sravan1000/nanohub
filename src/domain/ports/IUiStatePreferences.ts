@@ -21,5 +21,8 @@ export interface UiState {
 
 export interface IUiStatePreferences {
   loadUiState(): UiState
-  saveUiState(patch: Partial<UiState>): void
+  /** ENG-036 — false when storage refused the write (quota/private mode).
+   *  Place-keeping callers may ignore it; user-action callers (deep-link
+   *  handoffs) must surface the failure instead of pretending it landed. */
+  saveUiState(patch: Partial<UiState>): boolean
 }

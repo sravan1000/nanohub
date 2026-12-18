@@ -82,7 +82,14 @@ export default function NanoSummary({ onOpenApp }: Props) {
   const mintDraftId = useCallback(() =>
     `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, [])
   const [lang, setLang] = useState(() => { try { return getContainer().summarySettingsRepo.loadLang() } catch { return 'en-US' } })
-  useEffect(() => { try { getContainer().summarySettingsRepo.saveLang(lang) } catch {} }, [lang])
+  // ENG-036 — surface a refused language write instead of silently
+  // reverting next launch; the ref keeps mount/no-op saves toast-free.
+  const savedLangRef = useRef(lang)
+  useEffect(() => {
+    if (lang === savedLangRef.current) return
+    if (getContainer().summarySettingsRepo.saveLang(lang)) savedLangRef.current = lang
+    else notify('error', 'couldn’t save that language')
+  }, [lang, notify])
 
   const [transcript, setTranscript] = useState(() => initialDrafts.current?.[0]?.transcript ?? '')
   const applyTranscript = useCallback((next: string) => {
@@ -795,7 +802,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   }}
                   actions={(
                     <>
-                      <Button variant="text" className="g-btn g-btn-text" onClick={() => { try { getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes', notebookOpenId: selectedNote.id }) } catch {} onOpenApp('notebook') }}>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => { if (!getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes', notebookOpenId: selectedNote.id })) notify('error', 'couldn’t open that note in your notebook — find it in the notes list'); onOpenApp('notebook') }}>
                         Open in NoteBook
                       </Button>
                       <Button variant="text" className="g-btn g-btn-text" onClick={() => downloadTranscript(selectedNote)} disabled={!selectedNote.content.trim()} aria-label={`Download transcript (.txt) for ${selectedNote.title}`}>
