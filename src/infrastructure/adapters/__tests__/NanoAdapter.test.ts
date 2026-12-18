@@ -495,3 +495,86 @@ describe('NanoAdapter session reuse — PERF-031', () => {
     })
   })
 })
+
+describe('NanoAdapter askMemory/checkStatus direct — TEST-032', () => {
+  const withWindow = async (win: unknown, run: () => Promise<void>) => {
+    const g = globalThis as any
+    const prev = g.window
+    g.window = win
+    try { await run() } finally {
+      if (prev === undefined) delete g.window
+      else g.window = prev
+    }
+  }
+  const geminiPrefs = { loadSelected: () => 'gemini-nano', saveSelected: () => {} }
+
+  test('available model → cited answer, fallback:false', async () => {
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => ({ prompt: async () => 'From your banana bread note: flour, sugar, banana, oven.', destroy: () => {} }),
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      const res = await svc.askMemory('banana flour recipe', memories)
+      expect(res.fallback).toBe(false)
+      expect(res.answer).toContain('banana bread note')
+      expect(res.usedNotebook).toBe(true)
+      expect(res.status?.state).toBe('available')
+    })
+  })
+
+  test('available but prompt throws → keyword fallback with error + status attached', async () => {
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => { throw new Error('session refused') },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      const res = await svc.askMemory('banana flour recipe', memories)
+      expect(res.fallback).toBe(true)
+      expect(res.answer).toContain('"banana bread" (2026-12-10)')
+      expect(res.error).toContain('session refused')
+      expect(res.status?.state).toBe('available')
+    })
+  })
+
+  test('checkStatus maps every LanguageModel availability value', async () => {
+    const cases: Array<[string, string]> = [
+      ['available', 'available'],
+      ['downloadable', 'downloadable'],
+      ['downloading', 'downloading'],
+      ['unavailable', 'unavailable'],
+      ['something-else', 'unavailable'],
+    ]
+    for (const [availability, expected] of cases) {
+      await withWindow({
+        LanguageModel: {
+          availability: async () => availability,
+          create: async () => ({ prompt: async () => 'ok' }),
+        },
+      }, async () => {
+        const svc = new NanoAdapter(geminiPrefs)
+        expect((await svc.checkStatus()).state).toBe(expected)
+      })
+    }
+  })
+
+  test('checkStatus: availability throwing → error state; no APIs at all → unsupported', async () => {
+    await withWindow({
+      LanguageModel: {
+        availability: async () => { throw new Error('probe exploded') },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      const res = await svc.checkStatus()
+      expect(res.state).toBe('error')
+      expect(res.message).toContain('probe exploded')
+    })
+    await withWindow({}, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      expect((await svc.checkStatus()).state).toBe('unsupported')
+    })
+  })
+})

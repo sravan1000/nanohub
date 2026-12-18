@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: empty→send yields 1 session; empty→new→no-send yields 0.
   - Status: Verified — stale-active healing and clearActive/clearAll distinction were already pinned (CRIT-039/PROD-032 describes); added the missing first-send contract tests (stubbed available LanguageModel so send takes the normal path, not the offline queue): empty→send creates exactly 1 persisted session with both messages and clears the composer; `newChat()` persists nothing (0 stored) until send creates 1; second send reuses the same session (4 messages, no duplicate create). Mutation-verified: disabling the create-on-first-send block fails all 3 new tests (reverted after). No production change. Suite 458/458 + typecheck.
 
-- [ ] TEST-032: Test `NanoAdapter.askMemory`/`keywordSearch`/`checkStatus` directly
+- [x] TEST-032: Test `NanoAdapter.askMemory`/`keywordSearch`/`checkStatus` directly
   - Problem: Only stubs exist (`ChatService.test:63-65` throws); the word-length `w.length>2` filter (drops "AI"), last-note "closest" fabrication, and 3-tier status mismatch have no pins.
   - Solution: unit tests with stubbed `window.LanguageModel`: `available` → cited answer; `unsupported/unavailable` → keyword fallback with `fallback:true`; empty notebook → honest no-note; short-token query → documented behavior.
   - User impact: Low. Priority: Medium.
   - Validation: `NanoAdapter.test.ts` green; fallback text asserted.
-  - Status: Identified.
+  - Status: Verified — most pins already existed from the TEST-031-era describe blocks (every-state fallback table, ≤2-char token drop, closest-note path, empty-notebook shape, offline-skip). Added the missing direct-path pins to `NanoAdapter.test.ts`: available model → cited answer with `fallback:false` and status attached; available-but-prompt-throws → keyword fallback with error text + status; full `checkStatus` availability mapping (available/downloadable/downloading/unavailable/unknown→unavailable), throwing availability → `error`, no APIs → `unsupported`. No production change. Suite 462/462 + typecheck.
 
 - [ ] TEST-033: Pin dead-surface guards (memo, `__chatSetInput`, window constants)
   - Problem: `ChatMessagesList` memo is defeated by per-render closures; `__chatSetInput` is never defined; `6` is hardcoded at `NanoChat:396` vs `ChatService:11`; none fails any suite.
