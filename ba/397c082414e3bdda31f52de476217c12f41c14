@@ -1,0 +1,32 @@
+AGENTS.md
+  h_09f63a8dabfb49 16,18,58,78,103
+CLAUDE.md
+  h_09f63a8dabfb49 39-40,42,79
+src/index.css
+  h_09f63a8dabfb49 261-264,266,268-270,273-279,284,286,292-305,307-318,320-325,327-332,334-338,364,495,657,663,723-726,728-730
+src/presentation/App.tsx
+  h_09f63a8dabfb49 406
+src/presentation/SettingsPage.tsx
+  h_09f63a8dabfb49 1,3-4,95-106,116-166,170-177,202,231-232,234,239-245,299
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 228-229,234-235,237-238,240-241,243-244,246-247,272,567-569,583-588,596,607-624,721,729-730,828-829,863,868-869,874-875,886-887,893,902-906,929-934,945
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 145,821-823,838-843,845-856,946,949-951,954,956-957,1033,1036,1039,1138-1139,1178,1196-1198,1228-1233,1245
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 253,611-613,627-633,815,823,907,944,949,951,953,1032-1037,1051
+src/presentation/components/AppHelp.tsx
+  h_09f63a8dabfb49 22
+src/presentation/components/AppTabs.tsx
+  h_09f63a8dabfb49 1-3,17-22,27-33,36,50-93,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ba397c082414e3bdda31f52de476217c12f41c14",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
