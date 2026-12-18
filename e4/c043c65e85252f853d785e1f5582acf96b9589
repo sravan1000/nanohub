@@ -1,0 +1,36 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 343,350
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1096
+src/application/hooks/useChat.ts
+  h_09f63a8dabfb49 303-304,306-308,396-397,399-401,424-425,437-439,441-444
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 54-56,63-70,439
+src/domain/ports/IChatQueue.ts
+  h_09f63a8dabfb49 12-14
+src/domain/ports/ISummaryDraftRepository.ts
+  h_09f63a8dabfb49 9-10
+src/infrastructure/adapters/LocalStorageChatQueue.ts
+  h_09f63a8dabfb49 18-20,23-25
+src/infrastructure/adapters/LocalStorageSummaryDraftRepository.ts
+  h_09f63a8dabfb49 21-23,26-28
+src/infrastructure/adapters/__tests__/LocalStorageChatQueue.test.ts
+  h_09f63a8dabfb49 45-63
+src/infrastructure/adapters/__tests__/LocalStorageSummaryDraftRepository.test.ts
+  h_09f63a8dabfb49 50-52,63-66,71-75
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 400-402,408-409,412,414,970
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 704
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e4c043c65e85252f853d785e1f5582acf96b9589",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
