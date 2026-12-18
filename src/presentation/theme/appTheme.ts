@@ -26,6 +26,7 @@ const LIGHT = {
   hover: 'rgba(28, 27, 23, 0.05)',
   selected: 'rgba(28, 27, 23, 0.09)',
   well: '#f1f0ea',
+  disabledBg: '#e3e2d8',
 }
 
 const DARK = {
@@ -44,6 +45,7 @@ const DARK = {
   hover: 'rgba(240, 238, 230, 0.07)',
   selected: 'rgba(240, 238, 230, 0.13)',
   well: '#2a2924',
+  disabledBg: '#35342e',
 }
 
 const cache = new Map<AppThemeMode, Theme>()
@@ -67,7 +69,8 @@ export function createAppTheme(mode: AppThemeMode): Theme {
         hover: c.hover,
         selected: c.selected,
         focus: c.selected,
-        disabledBackground: c.well,
+        disabled: c.ink2,
+        disabledBackground: c.disabledBg,
       },
     },
     shape: { borderRadius: 14 },
@@ -83,8 +86,14 @@ export function createAppTheme(mode: AppThemeMode): Theme {
       MuiButton: {
         styleOverrides: {
           root: { borderRadius: 999, minHeight: 44, boxShadow: 'none', paddingInline: 20 },
-          contained: { boxShadow: 'none' },
-          outlined: { borderColor: c.borderStrong },
+          contained: {
+            boxShadow: 'none',
+            '&.Mui-disabled': { backgroundColor: c.disabledBg, color: c.ink2 },
+          },
+          outlined: {
+            borderColor: c.borderStrong,
+            '&.Mui-disabled': { borderColor: c.borderStrong, color: c.ink2 },
+          },
         },
       },
       MuiIconButton: {

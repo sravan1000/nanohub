@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
-import { BottomNavigation, BottomNavigationAction, Box, Button, Paper, Typography } from '@mui/material'
-import { ArrowRight, ArrowUpRight, Home as HomeIcon, LayoutGrid } from 'lucide-react'
+import { Box, Button, Paper, Typography } from '@mui/material'
+import { ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, Home as HomeIcon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Settings as SettingsIcon } from 'lucide-react'
 import NoteBook from './apps/NoteBook'
 import NanoChat from './apps/NanoChat'
 import NanoSummary from './apps/NanoSummary'
@@ -13,6 +13,7 @@ import SettingsPage from './SettingsPage'
 import { getContainer } from '../application/container'
 import { APPS, type AppId, type AppInfo } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
+import type { NavPosition } from '../domain/ports/INavPreferences'
 
 const fade = (reduced: boolean | null) =>
   reduced
@@ -193,6 +194,32 @@ export default function App() {
     setSelectedModelId(id)
   }, [])
 
+  // Global nav bar behaviour (back-office shell): auto-hide on scroll
+  // down, return on scroll up; the chevron collapses it manually to a
+  // slim strip. Manual state is session-only.
+  const [navCollapsed, setNavCollapsed] = useState(false)
+  const [navHidden, setNavHidden] = useState(false)
+  // Nav bar placement (settings → appearance): left sidebar / top
+  // header / bottom bar. Persisted via the navPrefs port.
+  const [navPosition, setNavPosition] = useState<NavPosition>(() => getContainer().navPrefs.load())
+  const changeNavPosition = useCallback((pos: NavPosition) => {
+    getContainer().navPrefs.save(pos)
+    setNavPosition(pos)
+    setNavHidden(false)
+  }, [])
+  const lastScrollY = useRef(0)
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY
+      if (y > lastScrollY.current + 4 && y > 140) setNavHidden(true)
+      else if (y < lastScrollY.current - 4) setNavHidden(false)
+      lastScrollY.current = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  useEffect(() => { setNavHidden(false) }, [view])
+
   const isHubView = view === 'home' || view === 'apps' || view === 'settings'
   // Gate: no tested model selected yet → apps ask for one instead of opening.
   const activeAppId = VIEW_TO_APP[view]
@@ -204,55 +231,167 @@ export default function App() {
   return (
     <ThemeProvider>
     <ToastProvider>
-    <div className="app-shell">
-      {isHubView && (
-        <>
-          <header className="hub-bar">
-            <div className="hub-bar-inner">
-              <span className="brand-mark" aria-hidden="true">◈</span>
-              <button type="button" className="brand-word" onClick={goHome} aria-label="nano hub home">
-                nano hub
+    <div className={`app-shell pos-${navPosition}${isHubView ? '' : ' app-shell-in-app'}${navCollapsed ? ' nav-collapsed' : ''}${navHidden && !navCollapsed ? ' nav-hidden' : ''}`}>
+      {/* Persistent global navigation on every view — hub, settings, and
+          inside all three apps. Position is configurable in settings
+          (appearance → navigation bar): left sidebar, right sidebar,
+          or bottom bar (sidebars become the bottom bar on phones). */}
+          {navPosition === 'left' && (
+            <aside className={`hub-side${navCollapsed ? ' is-collapsed' : ''}`} aria-label="primary navigation">
+              <button type="button" className="hub-side-brand" onClick={goHome} aria-label="nano hub home">
+                <span className="brand-mark" aria-hidden="true">◈</span>
+                {!navCollapsed && <span className="brand-word">nano hub</span>}
               </button>
-              <Box sx={{ flex: 1 }} />
-              <div className="topbar-actions">
-                <nav className="hub-nav" aria-label="primary">
+              <nav className="hub-side-nav" aria-label="primary">
+                <button
+                  type="button"
+                  className={view === 'home' ? 'hub-side-btn is-active' : 'hub-side-btn'}
+                  onClick={goHome}
+                  aria-label="Go to home"
+                  aria-current={view === 'home' ? 'page' : undefined}
+                >
+                  <HomeIcon size={19} aria-hidden="true" />
+                  {!navCollapsed && <span>home</span>}
+                </button>
+                {APPS.map((app) => (
                   <button
+                    key={app.id}
                     type="button"
-                    className={view === 'home' ? 'hub-nav-btn is-current' : 'hub-nav-btn'}
-                    onClick={goHome}
-                    aria-current={view === 'home' ? 'page' : undefined}
+                    className={view === app.id ? 'hub-side-btn is-active' : 'hub-side-btn'}
+                    onClick={() => openApp(app.id)}
+                    aria-label={`Go to ${app.title}`}
+                    aria-current={view === app.id ? 'page' : undefined}
                   >
-                    home
+                    <AppIcon id={app.id} fallback={app.icon} />
+                    {!navCollapsed && <span>{app.id}</span>}
                   </button>
-                  <button
-                    type="button"
-                    className={view === 'apps' ? 'hub-nav-btn is-current' : 'hub-nav-btn'}
-                    onClick={goExplore}
-                    aria-current={view === 'apps' ? 'page' : undefined}
-                  >
-                    apps
-                  </button>
-                </nav>
-                <SettingsButton onClick={goSettings} active={view === 'settings'} />
+                ))}
+              </nav>
+              <div className="hub-side-foot">
+                <button
+                  type="button"
+                  className={view === 'settings' ? 'hub-side-btn is-active' : 'hub-side-btn'}
+                  onClick={goSettings}
+                  aria-label="Settings"
+                  aria-current={view === 'settings' ? 'page' : undefined}
+                >
+                  <SettingsIcon size={19} aria-hidden="true" />
+                  {!navCollapsed && <span>settings</span>}
+                </button>
+                <button
+                  type="button"
+                  className="hub-side-btn"
+                  onClick={() => setNavCollapsed((v) => !v)}
+                  aria-expanded={!navCollapsed}
+                  aria-label={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
+                  title={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
+                >
+                  {navCollapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
+                  {!navCollapsed && <span>collapse</span>}
+                </button>
               </div>
-            </div>
-          </header>
-          <BottomNavigation
-            showLabels
-            value={view === 'settings' ? 'apps' : view}
-            onChange={(_, v) => { if (v === 'home') goHome(); else if (v === 'apps') goExplore() }}
-            sx={{
-              display: { xs: 'flex', md: 'none' },
-              position: 'fixed', left: 12, right: 12, bottom: 'calc(10px + env(safe-area-inset-bottom))',
-              zIndex: 40, borderRadius: '18px', border: '1px solid', borderColor: 'divider',
-              boxShadow: 3, bgcolor: 'background.paper', height: 64,
-            }}
-          >
-            <BottomNavigationAction value="home" label="home" icon={<HomeIcon size={20} aria-hidden="true" />} {...(view === 'home' ? { 'aria-current': 'page' as const } : {})} />
-            <BottomNavigationAction value="apps" label="apps" icon={<LayoutGrid size={20} aria-hidden="true" />} {...(view === 'apps' ? { 'aria-current': 'page' as const } : {})} />
-          </BottomNavigation>
-        </>
-      )}
+            </aside>
+          )}
+          {navPosition === 'right' && (
+            <aside className={`hub-side is-right${navCollapsed ? ' is-collapsed' : ''}`} aria-label="primary navigation">
+              <button type="button" className="hub-side-brand" onClick={goHome} aria-label="nano hub home">
+                <span className="brand-mark" aria-hidden="true">◈</span>
+                {!navCollapsed && <span className="brand-word">nano hub</span>}
+              </button>
+              <nav className="hub-side-nav" aria-label="primary">
+                <button
+                  type="button"
+                  className={view === 'home' ? 'hub-side-btn is-active' : 'hub-side-btn'}
+                  onClick={goHome}
+                  aria-label="Go to home"
+                  aria-current={view === 'home' ? 'page' : undefined}
+                >
+                  <HomeIcon size={19} aria-hidden="true" />
+                  {!navCollapsed && <span>home</span>}
+                </button>
+                {APPS.map((app) => (
+                  <button
+                    key={app.id}
+                    type="button"
+                    className={view === app.id ? 'hub-side-btn is-active' : 'hub-side-btn'}
+                    onClick={() => openApp(app.id)}
+                    aria-label={`Go to ${app.title}`}
+                    aria-current={view === app.id ? 'page' : undefined}
+                  >
+                    <AppIcon id={app.id} fallback={app.icon} />
+                    {!navCollapsed && <span>{app.id}</span>}
+                  </button>
+                ))}
+              </nav>
+              <div className="hub-side-foot">
+                <button
+                  type="button"
+                  className={view === 'settings' ? 'hub-side-btn is-active' : 'hub-side-btn'}
+                  onClick={goSettings}
+                  aria-label="Settings"
+                  aria-current={view === 'settings' ? 'page' : undefined}
+                >
+                  <SettingsIcon size={19} aria-hidden="true" />
+                  {!navCollapsed && <span>settings</span>}
+                </button>
+                <button
+                  type="button"
+                  className="hub-side-btn"
+                  onClick={() => setNavCollapsed((v) => !v)}
+                  aria-expanded={!navCollapsed}
+                  aria-label={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
+                  title={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
+                >
+                  {navCollapsed ? <PanelRightOpen size={19} aria-hidden="true" /> : <PanelRightClose size={19} aria-hidden="true" />}
+                  {!navCollapsed && <span>collapse</span>}
+                </button>
+              </div>
+            </aside>
+          )}
+            <nav className={`hub-bottom${navCollapsed ? ' is-collapsed' : ''}`} aria-label="primary">
+              <button type="button" className="hub-bottom-brand" onClick={goHome} aria-label="nano hub home">
+                <span className="brand-mark" aria-hidden="true">◈</span>
+              </button>
+              <span className="hub-bottom-current" aria-hidden="true">{view}</span>
+              <div className="hub-bottom-items">
+                <button
+                  type="button"
+                  className={view === 'home' ? 'hub-bottom-btn is-active' : 'hub-bottom-btn'}
+                  onClick={goHome}
+                  aria-label="Go to home"
+                  aria-current={view === 'home' ? 'page' : undefined}
+                >
+                  <HomeIcon size={20} aria-hidden="true" />
+                  <span>home</span>
+                </button>
+                {APPS.map((app) => (
+                  <button
+                    key={app.id}
+                    type="button"
+                    className={view === app.id ? 'hub-bottom-btn is-active' : 'hub-bottom-btn'}
+                    onClick={() => openApp(app.id)}
+                    aria-label={`Go to ${app.title}`}
+                    aria-current={view === app.id ? 'page' : undefined}
+                  >
+                    <AppIcon id={app.id} fallback={app.icon} />
+                    <span>{app.id}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="hub-bottom-actions">
+                {!navCollapsed && <SettingsButton onClick={goSettings} active={view === 'settings'} />}
+                <button
+                  type="button"
+                  className="hub-nav-toggle"
+                  onClick={() => setNavCollapsed((v) => !v)}
+                  aria-expanded={!navCollapsed}
+                  aria-label={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
+                  title={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
+                >
+                  {navCollapsed ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+                </button>
+              </div>
+            </nav>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={viewKey}
@@ -264,7 +403,7 @@ export default function App() {
         >
           {view === 'home' && <Home onExplore={goExplore} onOpenApp={openApp} />}
           {view === 'apps' && <ExploreApps onBack={goHome} onOpenApp={openApp} />}
-          {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} />}
+          {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
           {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : <ActiveApp onBack={goHome} onOpenSettings={goSettings} />)}
         </motion.div>
       </AnimatePresence>

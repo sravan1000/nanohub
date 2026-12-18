@@ -127,14 +127,15 @@ import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
 import { getContainer } from '../../application/container'
 import { countWords, estimateMinutes, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
-import { dateRangePreset, sortByTimestamp, withinDateRange, type ListSort } from '../../domain/services/dateRange'
+import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
+import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import type { SummaryRecording } from '../../domain/entities/SummaryRecording'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, MenuItem, TextField } from '@mui/material'
-import { Bookmark, ChartColumn, FileText, House, Mic, Pencil, Square, Trash2 } from 'lucide-react'
+import { Bookmark, ChartColumn, FileText, House, Mic, Square } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -186,11 +187,11 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
   const clearAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const recordingFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Back-office list controls: sort + inclusive date range over createdAt.
-  const [savedSort, setSavedSort] = useState<ListSort>('newest')
-  const [dateChip, setDateChip] = useState<'all' | 'today' | 'last7' | 'custom'>('all')
+  const [savedSort, setSavedSort] = useState<SortSpec>({ key: 'date', dir: 'desc' })
+  const [dateChip, setDateChip] = useState<DateChip>('all')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  const applyDatePreset = (preset: 'all' | 'today' | 'last7') => {
+  const applyDatePreset = (preset: 'all' | 'today' | 'yesterday' | 'last7') => {
     const range = dateRangePreset(preset)
     setDateFrom(range.from ?? '')
     setDateTo(range.to ?? '')
@@ -220,7 +221,7 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
     let list: SummaryRecording[]
     try { list = getContainer().summaryService.filterRecordings(recordings, savedQuery) } catch { list = recordings }
     list = list.filter((r) => withinDateRange(r.createdAt, { from: dateFrom, to: dateTo }))
-    return sortByTimestamp(list, savedSort, (r) => r.createdAt, (r) => r.title)
+    return sortItems(list, savedSort, (r) => r.createdAt, (r) => r.title, (r) => countWords(r.transcript))
   }, [recordings, savedQuery, savedSort, dateFrom, dateTo])
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
@@ -865,11 +866,11 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
 
       {tab === 'record' && (
         <div className="tab-panel" id="summary-panel-record" role="tabpanel" aria-labelledby="summary-tab-record">
-          <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
+          <div className="g-panel bo-panel">
             <div className="bo-pagehead">
               <div>
                 <h2>new recording</h2>
-                <p>press Start listening, talk, then Stop &amp; save — your meeting records itself.</p>
+                <p>press start listening, talk, then stop &amp; save — your meeting records itself.</p>
               </div>
             </div>
             <div className="summary-controls">
@@ -879,7 +880,7 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
                 <Button variant="contained" color="error" className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop &amp; save</Button>
               )}
               <span className="pill pill-soft"><span className={listening && !restarting ? 'waveform waveform-live' : 'waveform'} aria-hidden="true"><span /><span /><span /><span /><span /></span> {restarting ? 'restarting…' : listening ? 'live' : 'idle'} {listening ? <span aria-hidden="true">{words>0 ? `${words}w` : '0w'}</span> : ''}</span>
-              {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
+              {!supported && <span className="muted tiny">no mic support in this browser — paste a transcript below instead.</span>}
               {!listening && transcript.trim() && (
                 <Button variant="contained" className="g-btn bo-save-btn" onClick={() => saveCurrentListen()}>Save meeting</Button>
               )}
@@ -896,7 +897,8 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
               </TextField>
               <span className="tiny muted">applies on next Start</span>
             </div>
-            <div className="g-chips">
+            <div className="g-chips" style={{ alignItems: 'center' }}>
+              <span className="tiny muted">template</span>
               <Button variant="outlined" className="g-chip" onClick={() => { setNotesTitle('Team standup'); setTemplate('standup') }} aria-pressed={template === 'standup'}>standup</Button>
               <Button variant="outlined" className="g-chip" onClick={() => { setNotesTitle('Idea capture'); setTemplate('idea') }} aria-pressed={template === 'idea'}>idea capture</Button>
               <Button variant="outlined" className="g-chip" onClick={() => { setNotesTitle('Quick 1:1'); setTemplate('1:1') }} aria-pressed={template === '1:1'}>1:1</Button>
@@ -934,7 +936,7 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
           <div className="g-grid summary-grid" style={{ marginTop: 0 }}>
             <div className="g-panel">
               <div className="g-panel-head">
-                <h2>Transcript</h2>
+                <h2>transcript</h2>
                 <span>{transcript ? `${words} words` : 'paste or speak'}</span>
               </div>
               <label className="g-label" htmlFor="review-transcript">transcript</label>
@@ -989,8 +991,8 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
 
             <div className="g-panel">
               <div className="g-panel-head">
-                <h2>Notes + summary</h2>
-                <span>nano on-device</span>
+                <h2>notes + summary</h2>
+                <span>on this device</span>
               </div>
 
               <label className="g-label">save as note title</label>
@@ -1022,7 +1024,7 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
                   />
                 </div>
               ) : (
-                <p className="muted small" style={{ padding: '12px 4px' }}>Summarize will appear here. Nano runs locally — no cloud.</p>
+                <p className="muted small" style={{ padding: '12px 4px' }}>your summary will appear here — it stays on this device.</p>
               )}
               {/* PROD-029 — fake fixed-slice chapters removed: no segmentation
                   exists yet, so we never claim ready parts. Real chapter
@@ -1059,7 +1061,7 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
                   </div>
                 </div>
               )}
-              <p className="muted tiny" style={{ marginTop: 10 }}>Private — mic, transcript, and summary stay in this browser.</p>
+              <p className="muted tiny" style={{ marginTop: 10 }}>private — mic, transcript and summary stay in this browser.</p>
             </div>
           </div>
         </div>
@@ -1067,42 +1069,32 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
 
       {tab === 'saved' && (
         <div className="tab-panel" id="summary-panel-saved" role="tabpanel" aria-labelledby="summary-tab-saved">
-          <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
+          <div className="g-panel bo-panel">
             {!selectedRecording && (<>
-            <div className="g-panel-head spread bo-pagehead">
+            <div className="bo-pagehead">
               <h2>saved recordings ({visibleRecordings.length})</h2>
-              <div className="g-sources-tools">
-                <CreateButton label="New recording" shortLabel="New" onClick={startNewRecording} />
-                <TextField select size="small" value={savedSort} onChange={(e) => setSavedSort(e.target.value as ListSort)} style={{ width: 'auto' }} slotProps={{ select: { 'aria-label': "Sort recordings" } }}>
-                  <MenuItem value="newest">newest first</MenuItem>
-                  <MenuItem value="oldest">oldest first</MenuItem>
-                  <MenuItem value="title">title A–Z</MenuItem>
-                </TextField>
-                <TextField
-                  size="small"
-                  value={savedQuery}
-                  onChange={(e) => setSavedQuery(e.target.value)}
-                  placeholder="Search saved"
-                 
-                  style={{ width: 160 }}
-                 slotProps={{ input: { 'aria-label': "Search saved recordings" } }} />
-                {recordings.length > 0 && (
-                  <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-pressed={clearAllArmed} onClick={clearAllRecordings}>
-                    {clearAllArmed ? 'Tap again to clear all' : 'clear all'}
-                  </Button>
-                )}
-              </div>
             </div>
-            <div className="bo-list-tools" aria-label="Filter recordings by date">
-              <span className="tiny muted">recorded</span>
-              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'all'} onClick={() => applyDatePreset('all')}>all dates</Button>
-              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'today'} onClick={() => applyDatePreset('today')}>today</Button>
-              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'last7'} onClick={() => applyDatePreset('last7')}>last 7 days</Button>
-              <label className="tiny muted" htmlFor="rec-from">from</label>
-              <TextField id="rec-from" type="date" size="small" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setDateChip('custom') }} className="g-input-sm bo-date-input"  slotProps={{ input: { 'aria-label': "Recordings from date" } }} />
-              <label className="tiny muted" htmlFor="rec-to">to</label>
-              <TextField id="rec-to" type="date" size="small" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateChip('custom') }} className="g-input-sm bo-date-input"  slotProps={{ input: { 'aria-label': "Recordings to date" } }} />
-              {(dateFrom || dateTo) && <Button variant="text" type="button" className="g-btn g-btn-text g-btn-small" onClick={() => applyDatePreset('all')}>clear dates</Button>}
+            <div className="bo-listbar">
+              <TextField
+                size="small"
+                className="bo-search"
+                value={savedQuery}
+                onChange={(e) => setSavedQuery(e.target.value)}
+                placeholder="Search saved"
+               slotProps={{ input: { 'aria-label': "Search saved recordings" } }} />
+              <DateSeg
+                chip={dateChip}
+                onPreset={applyDatePreset}
+                onCustom={() => setDateChip('custom')}
+                from={dateFrom}
+                to={dateTo}
+                onFrom={(v) => { setDateFrom(v); setDateChip('custom') }}
+                onTo={(v) => { setDateTo(v); setDateChip('custom') }}
+                idPrefix="rec"
+                fromLabel="Recordings from date"
+                toLabel="Recordings to date"
+                groupLabel="Filter recordings by date"
+              />
             </div>
             </>)}
             {error && (
@@ -1151,28 +1143,36 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
                 <div className="g-actions">
                   {isDetailDirty && (<>
                     <span className="tiny muted" role="status">unsaved changes</span>
-                    <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={saveDetailChanges}>Save changes</Button>
+                    <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={saveDetailChanges}>save changes</Button>
                   </>)}
                   <Button variant="outlined" className="g-btn g-btn-light" onClick={() => void saveRecordingToNotes(selectedRecording)}>Save to notes</Button>
                   <Button variant="outlined" className="g-btn g-btn-light" onClick={() => void regenerateDetail()} disabled={regenerating}>{regenerating ? 'Working…' : 'Regenerate summary & action items'}</Button>
-                  <Button variant="text" className="g-btn g-btn-text" onClick={() => deleteRecording(selectedRecording)}>Delete</Button>
+                  <Button variant="text" className="g-btn g-btn-text" onClick={() => deleteRecording(selectedRecording)}>delete</Button>
                 </div>
               </div>
             )}
-            {!selectedRecording && (<div className="g-list">
+            {!selectedRecording && (<>
               {visibleRecordings.length === 0 && (
                 <div className="empty-state">
                   <div className="empty-icon"><Bookmark size={22} aria-hidden="true" /></div>
                   <p className="empty-title">{savedQuery.trim() ? 'no recordings match' : (dateFrom || dateTo) ? 'no recordings in this date range' : 'no saved recordings yet'}</p>
-                  <p className="empty-sub">{savedQuery.trim() ? 'try a different search.' : (dateFrom || dateTo) ? 'try Last 7 days or clear the dates.' : 'record something, then save it here to find it again.'}</p>
+                  <p className="empty-sub">{savedQuery.trim() ? 'try a different search.' : (dateFrom || dateTo) ? 'try last week, or pick all dates.' : 'record something, then save it here to find it again.'}</p>
                   {(dateFrom || dateTo) && <Button variant="outlined" className="g-btn g-btn-light" onClick={() => applyDatePreset('all')}>clear dates</Button>}
                   {!savedQuery.trim() && !dateFrom && !dateTo && <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={startNewRecording}>New recording</Button>}
                 </div>
               )}
+              {visibleRecordings.length > 0 && (
+                <div className="bo-thead bo-row-recs">
+                  <SortTh label="title" sortKey="title" spec={savedSort} onSort={(k) => setSavedSort(nextSort(savedSort, k))} />
+                  <SortTh label="words" sortKey="count" spec={savedSort} onSort={(k) => setSavedSort(nextSort(savedSort, k))} className="bo-col-sm" />
+                  <SortTh label="recorded" sortKey="date" spec={savedSort} onSort={(k) => setSavedSort(nextSort(savedSort, k))} className="bo-col-sm" />
+                  <span className="sr-only">actions</span>
+                </div>
+              )}
               {visibleRecordings.map((rec) => (
-                <article key={rec.id} className="g-row">
+                <article key={rec.id} className="g-row bo-row bo-row-recs">
                   {renamingRecordingId === rec.id ? (
-                    <div>
+                    <div style={{ gridColumn: '1 / -1' }}>
                       <TextField
                         fullWidth
                         size="small"
@@ -1192,25 +1192,34 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
                     </div>
                   ) : (
                     <>
-                      <div className="g-row-top">
-                        <strong>{rec.title}</strong>
+                      <div style={{ minWidth: 0 }}>
+                        <button type="button" className="bo-open" onClick={() => openRecordingById(rec.id)} aria-label={`Open ${rec.title}`} title={rec.title}>
+                          {rec.title}
+                        </button>
+                        <p className="bo-preview">
+                          {generatingIds.has(rec.id) ? 'getting ready — summary & action items…' : rec.summary ? rec.summary.slice(0, 140) : rec.transcript.slice(0, 140)}
+                          <span className="bo-only-sm"> · {new Date(rec.createdAt).toLocaleDateString()} · {countWords(rec.transcript)} words</span>
+                        </p>
                       </div>
-                      {rec.summary && <p className="g-row-summary">{rec.summary.slice(0, 200)}</p>}
-                      <p className="g-row-body">{rec.transcript.slice(0, 240)}</p>
-                      <div className="g-row-meta">
-                        {new Date(rec.createdAt).toLocaleString()} • {countWords(rec.transcript)} words • {rec.template}{generatingIds.has(rec.id) ? ' • getting ready…' : rec.actionItems?.trim() ? ' • action items ready' : ''}
-                      </div>
-                      <div className="g-actions" style={{ marginTop: 8 }}>
-                        <Button variant="contained" className="g-btn g-btn-dark g-btn-small" onClick={() => openRecordingById(rec.id)} aria-label={`Open ${rec.title}`}>Open</Button>
+                      <span className="bo-cell-num bo-col-sm">{countWords(rec.transcript)}</span>
+                      <span className="bo-cell-date bo-col-sm">{new Date(rec.createdAt).toLocaleDateString()} · {rec.template}</span>
+                      <div className="bo-row-actions">
                         <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => void saveRecordingToNotes(rec)} aria-label={`Save ${rec.title} to notes`}>Save to notes</Button>
-                        <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}><Pencil size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />Rename</Button>
-                        <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}><Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />Delete</Button>
+                        <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}>Rename</Button>
+                        <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}>Delete</Button>
                       </div>
                     </>
                   )}
                 </article>
               ))}
-            </div>)}
+              {recordings.length > 0 && (
+                <div className="bo-actions" style={{ marginTop: 14 }}>
+                  <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-pressed={clearAllArmed} onClick={clearAllRecordings}>
+                    {clearAllArmed ? 'Tap again to clear all' : 'clear all'}
+                  </Button>
+                </div>
+              )}
+            </>)}
             {deletedRecording && (
               <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
                 deleted “{deletedRecording.title.slice(0, 40)}” — <Button variant="text" className="link" onClick={undoDeleteRecording} style={{ minHeight: 0, padding: 0 }}>undo</Button>
@@ -1221,7 +1230,7 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
                 cleared {clearedRecordings.length} recordings — <Button variant="text" className="link" onClick={undoClearAllRecordings} style={{ minHeight: 0, padding: 0 }}>undo</Button>
               </div>
             )}
-            <p className="muted tiny">Stored locally — private.</p>
+            <p className="muted tiny">stored locally · private</p>
           </div>
         </div>
       )}

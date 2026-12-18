@@ -4,7 +4,7 @@
  */
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { dateRangePreset, isoLocalDay, localDayString, sortByTimestamp, withinDateRange } from '../services/dateRange'
+import { dateRangePreset, isoLocalDay, localDayString, nextSort, sortByTimestamp, sortItems, withinDateRange } from '../services/dateRange'
 
 describe('localDayString / isoLocalDay', () => {
   test('pads month and day', () => {
@@ -65,6 +65,36 @@ describe('dateRangePreset', () => {
 
   test('last7 spans today and the six prior days', () => {
     expect(dateRangePreset('last7', now)).toEqual({ from: '2026-01-02', to: '2026-01-08' })
+  })
+
+  test('yesterday pins both bounds to the prior local day', () => {
+    expect(dateRangePreset('yesterday', now)).toEqual({ from: '2026-01-07', to: '2026-01-07' })
+  })
+})
+
+describe('table sort (nextSort + sortItems)', () => {
+  const items = [
+    { t: '2026-01-02T00:00:00.000Z', title: 'bravo', n: 2 },
+    { t: '2026-01-03T00:00:00.000Z', title: 'alpha', n: 9 },
+    { t: '2026-01-01T00:00:00.000Z', title: 'charlie', n: 5 },
+  ]
+  const timeOf = (i: (typeof items)[number]) => i.t
+  const titleOf = (i: (typeof items)[number]) => i.title
+  const countOf = (i: (typeof items)[number]) => i.n
+
+  test('nextSort flips direction on the same key, defaults on a new key', () => {
+    expect(nextSort({ key: 'date', dir: 'desc' }, 'date')).toEqual({ key: 'date', dir: 'asc' })
+    expect(nextSort({ key: 'date', dir: 'desc' }, 'title')).toEqual({ key: 'title', dir: 'asc' })
+    expect(nextSort({ key: 'date', dir: 'desc' }, 'count')).toEqual({ key: 'count', dir: 'desc' })
+  })
+
+  test('sortItems orders by date / title / count in both directions', () => {
+    expect(sortItems(items, { key: 'date', dir: 'desc' }, timeOf, titleOf, countOf).map((i) => i.title)).toEqual(['alpha', 'bravo', 'charlie'])
+    expect(sortItems(items, { key: 'date', dir: 'asc' }, timeOf, titleOf, countOf).map((i) => i.title)).toEqual(['charlie', 'bravo', 'alpha'])
+    expect(sortItems(items, { key: 'title', dir: 'asc' }, timeOf, titleOf, countOf).map((i) => i.title)).toEqual(['alpha', 'bravo', 'charlie'])
+    expect(sortItems(items, { key: 'title', dir: 'desc' }, timeOf, titleOf, countOf).map((i) => i.title)).toEqual(['charlie', 'bravo', 'alpha'])
+    expect(sortItems(items, { key: 'count', dir: 'desc' }, timeOf, titleOf, countOf).map((i) => i.title)).toEqual(['alpha', 'charlie', 'bravo'])
+    expect(items.map((i) => i.title)).toEqual(['bravo', 'alpha', 'charlie'])
   })
 })
 

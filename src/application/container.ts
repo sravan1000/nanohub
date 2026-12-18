@@ -10,6 +10,7 @@ import { LocalStorageTabRail } from '../infrastructure/adapters/LocalStorageTabR
 import { NanoAdapter } from '../infrastructure/adapters/NanoAdapter'
 import { LocalStorageChatPrefs } from '../infrastructure/adapters/LocalStorageChatPrefs'
 import { LocalStorageTheme } from '../infrastructure/adapters/LocalStorageTheme'
+import { LocalStorageNav } from '../infrastructure/adapters/LocalStorageNav'
 import { LocalStorageModelPrefs } from '../infrastructure/adapters/LocalStorageModelPrefs'
 import { ModelService } from '../domain/services/ModelService'
 import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
@@ -33,6 +34,7 @@ import type { ISpeechInput } from '../domain/ports/ISpeechInput'
 import type { IChatShare } from '../domain/ports/IChatShare'
 import type { ILinkHealth } from '../domain/ports/ILinkHealth'
 import type { IThemePreferences } from '../domain/ports/IThemePreferences'
+import type { INavPreferences } from '../domain/ports/INavPreferences'
 import type { IModelPreferences } from '../domain/ports/IModelPreferences'
 
 export interface AppContainer {
@@ -56,6 +58,7 @@ export interface AppContainer {
   // FEAT-031 — notebook link health behind a port.
   linkHealth: ILinkHealth
   themePrefs: IThemePreferences
+  navPrefs: INavPreferences
   modelPrefs: IModelPreferences
   modelService: ModelService
 }
@@ -83,8 +86,9 @@ export function getContainer(): AppContainer {
   const chatShare = new BrowserChatShare()
   const linkHealth = new LinkHealthAdapter()
   const themePrefs = new LocalStorageTheme()
+  const navPrefs = new LocalStorageNav()
   const modelService = new ModelService(nanoService, modelPrefs)
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, modelPrefs, modelService }
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, navPrefs, modelPrefs, modelService }
   return _container
 }
 
