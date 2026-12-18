@@ -28,14 +28,17 @@ src/presentation/    App.tsx, components/AppHelp, apps/Day1Journal
 2. Adapters implement ports. Never put `localStorage` / `window.LanguageModel` outside adapters. UI gets data via `getContainer()` hooks. Chat browser APIs (density/handoff, clipboard, speech, print/download) sit behind `chatPrefs`/`clipboard`/`speechInput`/`chatShare` ports — `NanoChat` never calls them directly.
 3. `vite.config.ts` owns `@/` aliases (uses `fileURLToPath`, not `__dirname`).
 4. Day N = separate file under `presentation/apps/DayN.tsx`. Don't cram.
+5. Design system is MUI (`@mui/material`) in `presentation/` only — never hand-roll button/input/dialog CSS. Theme plug point: `presentation/theme/appTheme.ts`; sx `borderRadius` numbers are ×16 (use px strings); TextField `aria-label` goes via `slotProps.input`, not the wrapper.
 
-Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (now has `links: string[]`, `allUrlsInText`), `NanoAdapter.ts` (link-aware context + fallback), `LocalStorageJournalRepository.ts` (forces `StorageResult`, migrates old single-`link` saves to `links`), `application/router.ts` (pure hash helpers), `presentation/components/Toast.tsx` + `toastStore.ts` + `CreateButton.tsx` (back-office CREATE + per-verb toasts).
+Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (now has `links: string[]`, `allUrlsInText`), `NanoAdapter.ts` (link-aware context + fallback), `LocalStorageJournalRepository.ts` (forces `StorageResult`, migrates old single-`link` saves to `links`), `application/router.ts` (pure hash helpers), `presentation/components/Toast.tsx` + `toastStore.ts` + `CreateButton.tsx` (back-office CREATE + per-verb toasts), `presentation/components/ThemeProvider.tsx` + `presentation/SettingsPage.tsx` (settings page: appearance + models) + `domain/services/ModelService.ts`.
 
 ## Product — User Perspective Only
 
 - Home is one minimal card: `◈ / nano hub / your private memory that quietly grows with you.` + `explore apps` pill. No dev jargon, no stats, no benefit cards, no `NanoStatus` on hub.
 - Explore (`#/apps`) is `your apps` grid only.
-- App view (`#/day1`) is standalone back-office: hub header hidden; sticky app bar (solid surface) with **CREATE pinned left, always visible** (`New note`/`New chat`/`New recording`), centered title, `i` right. Same pattern for every future day.
+- App view (`#/day1`) is standalone back-office: hub header hidden; sticky app bar (solid surface) with **CREATE pinned left, always visible** (`New note`/`New chat`/`New recording`), centered title, gear + `i` right. Same pattern for every future day.
+- **Appearance — Whisper-Flow look, user-chosen theme, MUI design system:** floating pill chrome everywhere (hub bar, app bars, tab rail, composer) built from `@mui/material` primitives (AppBar, Paper/Card, Button, TextField, Dialog, Alert toasts, BottomNavigation) themed by `presentation/theme/appTheme.ts` (light/dark from the same preference port), warm paper / near-black ink, ink accent that inverts per theme, orange `--live` waveform in Summary. Gear (hub bar + every app bar) opens the settings **page** (`#/settings`, never a modal): **light / dark / system**, persisted via `IThemePreferences`→`LocalStorageTheme` (`nano-hub:theme:v1`), resolved in pure `domain/services/theme.ts`, applied by `ThemeProvider` stamping `data-theme` on `<html>` (plus the pre-paint boot script in `index.html`). Dark CSS keys off `[data-theme="dark"]`, never new `prefers-color-scheme` blocks; text on accents is `var(--on-accent)`.
+- **Models + gate:** settings page **model** section lists `domain/entities/Models.ts` (`gemini-nano`, `offline-basics`). `ModelService.testAndSelect` probes (`IModelProbe` on `NanoAdapter`: real LanguageModel session sanity / real keyword engine) and persists (`nano-hub:model:v1`) **only on pass**. Until a model is selected, notebook/chat/summary show `ModelGate` ("first, choose your model") instead of opening. Offline-basics selection forces keyword/excerpt fallbacks in `NanoAdapter`. New settings = new panels on `SettingsPage`.
 - Every app: `AppTabs` vertical rail (never horizontal), **expanded with labels by default ≥880px** (icons-only on phones, toggle persisted per app), `home` always first (minimal landing + CREATE primary + count chips), one job per tab, every app has a `stats` tab. No gamification.
 - Tabs: NoteBook `home(ask)/add/notes/stats` (unified link+note box, every URL auto-detects, starred filter), Chat `home/chat/chats/stats` (multi-session, rename/delete any session, every message editable/deletable), Summary `home/record/review/saved/stats` (saved recordings: save/open/rename/delete).
 
@@ -74,7 +77,7 @@ Full contract: `AGENTS.md` §7. Short version — every user-owned collection sh
 - [ ] `grep -r "Memory Journal\|On-device\|Bun + TS\|NanoStatus" src/presentation src/domain/entities/AppConfig.ts` empty for user copy
 - [ ] No `domain/` imports `infrastructure/`/`presentation/`
 - [ ] CRUD verbs present for any touched collection (create/read/update/delete + undo), CREATE visible in the app bar, and create→edit→delete→undo **plus the toast per verb** probed through the UI (`.context/tmp/verify-crud-toasts.mjs`)
-- [ ] Headless Chrome screenshots (`.context/*.png`) read back and crisp
+- [ ] Headless Chrome screenshots (`.context/*.png`) read back and crisp; for appearance/settings/model changes also `.context/tmp/verify-theme.mjs` (settings page + gate + test-before-select + both themes)
 - [ ] `AGENTS.md` + this file updated in same commit
 
 Full rules, pitfalls, and checklists: see `AGENTS.md`.

@@ -13,4 +13,6 @@ export const STORAGE_KEYS = {
   SUMMARY_RECORDINGS: 'nano-hub:summary:recordings:v1',
   SUMMARY_LANG: 'nano-hub:summary:lang',
   SUMMARY_SHARE: 'nano-hub:summary:share',
+  THEME: 'nano-hub:theme:v1',
+  MODEL: 'nano-hub:model:v1',
 } as const

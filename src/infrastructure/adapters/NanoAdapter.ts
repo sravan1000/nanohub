@@ -1,12 +1,27 @@
 import type { INanoService } from '../../domain/ports/INanoService'
+import type { IModelPreferences } from '../../domain/ports/IModelPreferences'
+import type { IModelProbe } from '../../domain/ports/IModelProbe'
 import type { JournalEntry } from '../../domain/entities/JournalEntry'
 import type { AskResult, NanoSessionLike, NanoStatus, SummarizeOptions } from '../../domain/entities/NanoTypes'
+import type { ModelAvailability, ModelProbeResult } from '../../domain/entities/Models'
 
 function isBrowser(): boolean {
   return typeof window !== 'undefined'
 }
 
-export class NanoAdapter implements INanoService {
+export class NanoAdapter implements INanoService, IModelProbe {
+  constructor(private readonly modelPrefs?: IModelPreferences) {}
+
+  // When the user picked offline basics in settings, the model paths step
+  // aside and callers land on their existing keyword/excerpt fallbacks.
+  private forceOffline(): boolean {
+    try {
+      return this.modelPrefs?.loadSelected() === 'offline-basics'
+    } catch {
+      return false
+    }
+  }
+
   async checkStatus(): Promise<NanoStatus> {
     if (!isBrowser()) return { state: 'unsupported', message: 'SSR', api: 'none' }
 
@@ -70,6 +85,7 @@ export class NanoAdapter implements INanoService {
   }
 
   async prompt(prompt: string, _opts?: { systemPrompt?: string; timeoutMs?: number }): Promise<string> {
+    if (this.forceOffline()) throw new Error('offline basics selected — answers come from simple matching over your notes')
     const timeoutMs = _opts?.timeoutMs ?? 15000
     const session = await this.createSession()
     try {
@@ -105,6 +121,7 @@ export class NanoAdapter implements INanoService {
   }
 
   async summarize(text: string, opts: SummarizeOptions = {}): Promise<string> {
+    if (this.forceOffline()) throw new Error('offline basics selected — summaries come from the built-in excerpt')
     if (window.Summarizer?.create) {
       try {
         const summarizer = await window.Summarizer.create({
@@ -143,6 +160,11 @@ export class NanoAdapter implements INanoService {
     const context = ranked
       .map((m) => `- ${m.title}${m.links.length ? ` [links: ${m.links.join(', ')}]` : ''} (${m.date}): ${m.summary || m.content.slice(0, 300)}`)
       .join('\n')
+
+    if (this.forceOffline()) {
+      const fallback = this.keywordSearch(question, memories)
+      return { ...fallback, status: { state: 'unsupported', message: 'offline basics selected', api: 'none' }, contextScope: memories.length > ranked.length ? contextScope : undefined }
+    }
 
     const status = await this.checkStatus()
     if (status.state === 'unsupported' || status.state === 'unavailable') {
@@ -189,6 +211,54 @@ export class NanoAdapter implements INanoService {
       answer: `Based on "${best.title}" (${best.date})${linkLine}:\n${best.summary || best.content.slice(0, 400)}`,
       fallback: true,
       usedNotebook: true,
+    }
+  }
+
+  async modelAvailability(id: string): Promise<ModelAvailability> {
+    if (id === 'offline-basics') return 'available'
+    if (id !== 'gemini-nano') return 'not-here'
+    const state = (await this.checkStatus()).state
+    if (state === 'available') return 'available'
+    if (state === 'downloadable' || state === 'downloading') return 'downloadable'
+    return 'not-here'
+  }
+
+  async probeModel(id: string): Promise<ModelProbeResult> {
+    if (id === 'offline-basics') {
+      const sample: JournalEntry[] = [
+        { id: 'probe-1', title: 'banana bread', content: 'flour sugar banana oven', links: [], mood: 'neutral', summary: '', date: '2026-01-01', createdAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'probe-2', title: 'standup notes', content: 'shipped the settings page', links: [], mood: 'neutral', summary: '', date: '2026-01-02', createdAt: '2026-01-02T00:00:00.000Z' },
+      ]
+      const result = this.keywordSearch('banana bread flour', sample)
+      const ok = result.usedNotebook && result.answer.includes('banana bread')
+      return ok
+        ? { ok: true, detail: 'works — simple matching over your notes.' }
+        : { ok: false, detail: 'built-in matching did not answer as expected. try again.' }
+    }
+    if (id !== 'gemini-nano') return { ok: false, detail: 'that model is not here.' }
+    if (!isBrowser() || !window.LanguageModel) {
+      return { ok: false, detail: 'gemini nano is not available in this browser. try chrome, or pick offline basics.' }
+    }
+    try {
+      const availability = await window.LanguageModel.availability()
+      if (availability === 'downloadable' || availability === 'downloading') {
+        return { ok: false, detail: 'gemini nano is still downloading on this device — try again in a bit, or pick offline basics.' }
+      }
+      if (availability !== 'available') {
+        return { ok: false, detail: 'gemini nano is not available on this device yet. try chrome, or pick offline basics.' }
+      }
+      const session = await window.LanguageModel.create({})
+      try {
+        const reply = String((await session.prompt?.('Reply with the word: ok')) ?? '')
+        const ok = reply.trim().length > 0
+        return ok
+          ? { ok: true, detail: 'works — gemini nano answered on this device.' }
+          : { ok: false, detail: 'gemini nano did not answer. try again.' }
+      } finally {
+        try { session.destroy?.() } catch { /* noop */ }
+      }
+    } catch {
+      return { ok: false, detail: 'gemini nano could not start here. try again, or pick offline basics.' }
     }
   }
 }

@@ -54,8 +54,13 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
     expect(resolveViewFromHash('#/apps/extra')).toBe('home')
   })
 
+  test('#/settings resolves to the settings page', () => {
+    expect(resolveViewFromHash('#/settings')).toBe('settings')
+    expect(viewToHash('settings')).toBe('#/settings')
+  })
+
   test('viewToHash round-trip', () => {
-    for (const v of ['home', 'apps', 'notebook', 'chat', 'summary'] as const) {
+    for (const v of ['home', 'apps', 'settings', 'notebook', 'chat', 'summary'] as const) {
       expect(resolveViewFromHash(viewToHash(v))).toBe(v)
     }
   })

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useReducer, useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { AlertTriangle, Check, Info, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
+import { Alert, Button } from '@mui/material'
 import {
   TOAST_DURATIONS,
   toastsReducer,
@@ -27,13 +27,13 @@ export function useToast(): { notify: Notify } {
   return useContext(ToastContext)
 }
 
-const KIND_ICON: Record<ToastKind, typeof Check> = {
-  created: Check,
-  updated: Pencil,
-  deleted: Trash2,
-  restored: RotateCcw,
-  error: AlertTriangle,
-  info: Info,
+const KIND_SEVERITY: Record<ToastKind, 'success' | 'info' | 'warning' | 'error'> = {
+  created: 'success',
+  updated: 'info',
+  deleted: 'warning',
+  restored: 'success',
+  error: 'error',
+  info: 'info',
 }
 
 interface ToastRecord extends ToastItem {
@@ -75,46 +75,40 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="toast-stack" aria-label="Notifications">
         <AnimatePresence>
-          {toasts.map((toast) => {
-            const Icon = KIND_ICON[toast.kind]
-            return (
-              <motion.div
-                key={toast.id}
+          {toasts.map((toast) => (
+            <motion.div
+              key={toast.id}
+              initial={reduced ? { opacity: 1 } : { opacity: 1, y: 14, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduced ? { opacity: 1 } : { opacity: 1, y: 8, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+              layout={reduced ? undefined : 'position'}
+            >
+              <Alert
                 className={`toast toast-${toast.kind}`}
-                role={toast.kind === 'error' ? 'alert' : 'status'}
-                initial={reduced ? { opacity: 1 } : { opacity: 1, y: 14, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={reduced ? { opacity: 1 } : { opacity: 1, y: 8, scale: 0.98 }}
-                transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-                layout={reduced ? undefined : 'position'}
-              >
-                <span className="toast-icon" aria-hidden="true">
-                  <Icon size={16} aria-hidden="true" />
-                </span>
-                <span className="toast-message">{toast.message}</span>
-                {toast.actionLabel && toast.onAction && (
-                  <button
+                severity={KIND_SEVERITY[toast.kind]}
+                variant="standard"
+                onClose={() => dismiss(toast.id)}
+                closeText="Dismiss notification"
+                action={toast.actionLabel && toast.onAction ? (
+                  <Button
                     type="button"
-                    className="toast-action"
+                    color="inherit"
+                    size="small"
                     onClick={() => {
                       toast.onAction?.()
                       dismiss(toast.id)
                     }}
                   >
                     {toast.actionLabel}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="toast-close"
-                  aria-label="Dismiss notification"
-                  onClick={() => dismiss(toast.id)}
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
-              </motion.div>
-            )
-          })}
+                  </Button>
+                ) : undefined}
+                sx={{ alignItems: 'center', boxShadow: 3 }}
+              >
+                {toast.message}
+              </Alert>
+            </motion.div>
+          ))}
         </AnimatePresence>
       </div>
     </ToastContext.Provider>

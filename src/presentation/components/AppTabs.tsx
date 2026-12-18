@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { ButtonBase, Paper } from '@mui/material'
 import { ArrowLeft, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
 import { getContainer } from '../../application/container'
 
@@ -20,7 +20,6 @@ interface Props {
 }
 
 export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, onBack, children }: Props) {
-  const reduced = useReducedMotion()
   // Back-office rail: expanded with labels by default on wider screens
   // (icons-only on phones); the user's toggle persists per app via port.
   const [collapsed, setCollapsed] = useState(() => {
@@ -54,23 +53,24 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, o
 
   return (
     <div className={collapsed ? 'app-layout is-collapsed' : 'app-layout'}>
-      <div className="app-tabs">
-        <button
+      <Paper variant="outlined" elevation={0} className="app-tabs" sx={{ borderRadius: '24px', bgcolor: 'background.paper' }}>
+        <ButtonBase
           type="button"
           className="app-tab app-back"
           onClick={onBack}
           aria-label="Back to nano hub"
           title="Back to nano hub"
+          sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
         >
           <ArrowLeft size={18} aria-hidden="true" />
           <span className="app-tab-label">back</span>
-        </button>
+        </ButtonBase>
         <div role="tablist" aria-label={ariaLabel} style={{ display: 'contents' }}>
         {tabs.map((t, i) => {
           const active = t.id === value
           const Icon = t.icon
           return (
-            <motion.button
+            <ButtonBase
               key={t.id}
               ref={(el) => { btnRefs.current[i] = el }}
               id={`${storageId}-tab-${t.id}`}
@@ -84,25 +84,26 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, o
               className={active ? 'app-tab is-active' : 'app-tab'}
               onClick={() => onChange(t.id)}
               onKeyDown={(e) => onKeyDown(e, i)}
-              whileTap={reduced ? undefined : { scale: 0.97 }}
+              sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
             >
               <Icon size={18} aria-hidden="true" />
               <span className="app-tab-label">{t.label}</span>
-            </motion.button>
+            </ButtonBase>
           )
         })}
         </div>
-        <button
+        <ButtonBase
           type="button"
           className="app-tab app-tab-toggle"
           onClick={() => setCollapsed((v) => !v)}
           aria-label={collapsed ? 'Expand tabs' : 'Collapse tabs'}
           title={collapsed ? 'Expand tabs' : 'Collapse tabs'}
+          sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
         >
           {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
           <span className="app-tab-label">{collapsed ? 'expand' : 'collapse'}</span>
-        </button>
-      </div>
+        </ButtonBase>
+      </Paper>
       <div className="app-panels">{children}</div>
     </div>
   )
