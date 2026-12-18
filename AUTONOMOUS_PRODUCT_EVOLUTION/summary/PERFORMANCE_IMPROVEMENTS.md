@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Stubbed Nano with 12s latency → session-create count stays ≤1 per 8s window; preview still ticks within ~8s on fast hardware.
   - Status: Identified.
 
-- [ ] PERF-035: `visibilitychange` permanently kills the live-summary interval
+- [x] PERF-035: `visibilitychange` permanently kills the live-summary interval
   - Problem: `onVis` calls `clearInterval(t!)` but never restarts it, and the effect only re-runs when `[listening, enoughWords]` changes. PERF-006 "pauses when hidden" is implemented as kill-forever: tab away once during a listen and the live preview silently stops until a state toggle.
   - Solution: Replace the permanent clear with a pause/resume guard (check `document.hidden` at tick start and return early), removing the `visibilitychange` listener entirely.
   - User impact: Medium. Priority: Medium.
   - Validation: Listen, hide tab for 10s, show → interval ticks within 8s without any state change; no duplicate intervals.
-  - Status: Identified.
+  - Status: Verified-superseded — the live-summary interval no longer exists. Commit `52c4c9c` (UI unification) deleted the `setInterval`/`onVis` live-preview from NanoSummary (git-verified; today the only interval in src is the Export board's 1.2s reload poll, properly cleaned up). Listening now streams transcript text via `onTranscript` with no periodic model resolve, so there is no interval for `visibilitychange` to kill. The only visibility listener left is PERF-030's draft flush, which persists for the component's life. Verified behaviorally: probe `.context/tmp/verify-pe-summary.mjs` 50/50 — after a hidden→visible cycle, typing more text still autosaves on the debounce with no state toggle. No code change.
