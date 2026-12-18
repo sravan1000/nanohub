@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test'
 import { SUMMARY_FALLBACK_CHARS, SummaryService } from '../SummaryService'
 import type { INanoService } from '../../ports/INanoService'
 import type { AskResult, NanoSessionLike } from '../../entities/NanoTypes'
+import type { ISummaryRecordingRepository, SummarySaveResult, SummaryStorageResult } from '../../ports/ISummaryRecordingRepository'
+import { toSummaryRecording, type CreateSummaryRecordingInput, type SummaryRecording } from '../../entities/SummaryRecording'
 
 const stubNano = (result: string | Error): INanoService => ({
   async checkStatus() {
@@ -174,5 +176,99 @@ describe('SummaryService chunked path — ENG-031', () => {
     expect(r.summary.startsWith('PART-1-')).toBe(true)
     expect(r.summary.endsWith('x'.repeat(100))).toBe(true)
     expect(r.summary.length).toBeGreaterThan(1200)
+  })
+})
+
+class MemoryRecordingRepo implements ISummaryRecordingRepository {
+  recordings: SummaryRecording[] = []
+  loadRecordings() {
+    return [...this.recordings]
+  }
+  saveRecordings(recordings: SummaryRecording[]): SummaryStorageResult {
+    this.recordings = [...recordings]
+    return { ok: true }
+  }
+  getRecording(id: string) {
+    return this.recordings.find((r) => r.id === id)
+  }
+  createRecording(input: CreateSummaryRecordingInput): SummarySaveResult<SummaryRecording> {
+    const record = toSummaryRecording(input)
+    this.recordings = [record, ...this.recordings]
+    return { data: record, recordings: [...this.recordings], result: { ok: true } }
+  }
+  updateRecording(id: string, patch: Partial<SummaryRecording>): SummarySaveResult<void> {
+    this.recordings = this.recordings.map((r) => (r.id === id ? { ...r, ...patch, id: r.id } : r))
+    return { recordings: [...this.recordings], result: { ok: true } }
+  }
+  deleteRecording(id: string): SummarySaveResult<void> {
+    this.recordings = this.recordings.filter((r) => r.id !== id)
+    return { recordings: [...this.recordings], result: { ok: true } }
+  }
+  clearAll(): SummaryStorageResult {
+    this.recordings = []
+    return { ok: true }
+  }
+}
+
+describe('SummaryService recordings CRUD — parity', () => {
+  function svcWithRepo() {
+    const repo = new MemoryRecordingRepo()
+    return { repo, svc: new SummaryService(stubNano('x'), repo) }
+  }
+
+  test('create → get → list round-trips; title derives from transcript when omitted', () => {
+    const { svc } = svcWithRepo()
+    const { recording, recordings, ok } = svc.createRecording({ transcript: 'we shipped the thing today\nmore detail', summary: 'shipped' })
+    expect(ok).toBe(true)
+    expect(recording.title).toBe('we shipped the thing today')
+    expect(recordings.length).toBe(1)
+    expect(svc.getRecording(recording.id)?.summary).toBe('shipped')
+    expect(svc.getRecording('missing')).toBeUndefined()
+    expect(svc.loadRecordings().length).toBe(1)
+  })
+
+  test('explicit title/template/lang win; update patches only the target', () => {
+    const { svc } = svcWithRepo()
+    const a = svc.createRecording({ title: 'Standup', transcript: 'one', template: 'standup', lang: 'hi-IN' }).recording
+    const b = svc.createRecording({ transcript: 'two' }).recording
+    expect(a.template).toBe('standup')
+    expect(a.lang).toBe('hi-IN')
+    expect(b.template).toBe('free')
+    const r = svc.updateRecording(a.id, { title: 'Standup renamed', summary: 'new sum' })
+    expect(r.ok).toBe(true)
+    expect(svc.getRecording(a.id)?.title).toBe('Standup renamed')
+    expect(svc.getRecording(a.id)?.transcript).toBe('one')
+    expect(svc.getRecording(b.id)?.title).toBe('two')
+  })
+
+  test('delete removes only the target; clearAll empties', () => {
+    const { svc } = svcWithRepo()
+    const a = svc.createRecording({ transcript: 'one' }).recording
+    svc.createRecording({ transcript: 'two' })
+    const d = svc.deleteRecording(a.id)
+    expect(d.ok).toBe(true)
+    expect(d.recordings.length).toBe(1)
+    expect(svc.getRecording(a.id)).toBeUndefined()
+    const c = svc.clearAllRecordings()
+    expect(c.ok).toBe(true)
+    expect(c.recordings).toEqual([])
+    expect(svc.loadRecordings()).toEqual([])
+  })
+
+  test('filterRecordings matches title/transcript/summary case-insensitively', () => {
+    const { svc } = svcWithRepo()
+    svc.createRecording({ title: 'Weekly sync', transcript: 'alpha notes', summary: 'gamma' })
+    svc.createRecording({ title: 'Other', transcript: 'beta notes', summary: '' })
+    const all = svc.loadRecordings()
+    expect(svc.filterRecordings(all, '').length).toBe(2)
+    expect(svc.filterRecordings(all, 'ALPHA').length).toBe(1)
+    expect(svc.filterRecordings(all, 'gamma')[0]?.title).toBe('Weekly sync')
+    expect(svc.filterRecordings(all, 'zzz').length).toBe(0)
+  })
+
+  test('CRUD without a configured repo fails loudly instead of fabricating success', () => {
+    const svc = new SummaryService(stubNano('x'))
+    expect(() => svc.loadRecordings()).toThrow('Summary recordings are not configured')
+    expect(() => svc.createRecording({ transcript: 'x' })).toThrow('Summary recordings are not configured')
   })
 })

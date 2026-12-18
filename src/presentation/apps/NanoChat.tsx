@@ -159,7 +159,7 @@ interface Props {
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
 
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen, onTogglePin, onStarter,
+  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
 }: {
   messages: ReturnType<typeof useChat>['messages']
   loading: boolean
@@ -172,6 +172,8 @@ const ChatMessagesList = memo(function ChatMessagesList({
   onRegen: () => void
   onTogglePin: (id: string) => void
   onStarter: (prompt: string) => void
+  onEdit: (id: string, role: 'user' | 'assistant', content: string, trigger: HTMLButtonElement) => void
+  onDelete: (id: string) => void
 }) {
   return (
     <>
@@ -216,6 +218,12 @@ const ChatMessagesList = memo(function ChatMessagesList({
     const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     return today ? time : d.toLocaleDateString() + ' ' + time
   })()}
+                {m.role === 'user' && (
+                  <>
+                    <button className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit and resend from here"><Pencil size={12} aria-hidden="true" /></button>
+                    <button className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={12} aria-hidden="true" /></button>
+                  </>
+                )}
                 {m.role === 'assistant' && (
                   <>
                     <button className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
@@ -227,6 +235,8 @@ const ChatMessagesList = memo(function ChatMessagesList({
                     <button className="msg-copy" onClick={() => onTogglePin(m.id)} aria-label={m.pinned ? 'Unpin message' : 'Pin to key points'} aria-pressed={Boolean(m.pinned)} title={m.pinned ? 'Remove from key points' : 'Keep in key points'} style={m.pinned ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}>
                       <Bookmark size={12} aria-hidden="true" fill={m.pinned ? 'currentColor' : 'none'} />
                     </button>
+                    <button className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit this answer"><Pencil size={12} aria-hidden="true" /></button>
+                    <button className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={12} aria-hidden="true" /></button>
                     {m.id === lastId && (
                       <button className="msg-copy" onClick={onRegen} aria-label="Regenerate answer" title="Regenerate answer" disabled={loading}>
                         <RotateCcw size={12} aria-hidden="true" />
@@ -275,9 +285,11 @@ export default function NanoChat({ onBack }: Props) {
   // A11Y-031 — inline replacements for prompt/confirm/alert (keyboard-first,
   // Escape + focus return, AppHelp dialog pattern).
   const [voiceError, setVoiceError] = useState('')
-  const [editingLast, setEditingLast] = useState(false)
-  const [editLastDraft, setEditLastDraft] = useState('')
-  const [confirmState, setConfirmState] = useState<{ kind: 'delete'; id: string; title: string } | { kind: 'clear' } | null>(null)
+  // Any-message edit (CRUD parity): editingMsg targets one bubble — user
+  // turns resend from there, assistant answers save in place.
+  const [editingMsg, setEditingMsg] = useState<{ id: string; role: 'user' | 'assistant' } | null>(null)
+  const [editMsgDraft, setEditMsgDraft] = useState('')
+  const [confirmState, setConfirmState] = useState<{ kind: 'delete'; id: string; title: string } | { kind: 'clear' } | { kind: 'clearAll' } | null>(null)
 
   const toggleDensity = () => {
     setDensity((d) => {
@@ -357,24 +369,24 @@ export default function NanoChat({ onBack }: Props) {
   // trigger on cancel/save. The trigger button unmounts while editing (it's
   // swapped for the textarea), so editTriggerRef.current is null for the
   // whole time Escape/save/cancel could fire — focusing it must happen here,
-  // after editingLast flips back to false and the trigger has remounted,
+  // after editingMsg flips back to null and the trigger has remounted,
   // not inline inside the handler that flips it.
-  const wasEditingLastRef = useRef(false)
+  const wasEditingMsgRef = useRef(false)
   useEffect(() => {
-    if (editingLast) {
-      wasEditingLastRef.current = true
+    if (editingMsg) {
+      wasEditingMsgRef.current = true
       editBoxRef.current?.focus()
       const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') setEditingLast(false)
+        if (e.key === 'Escape') setEditingMsg(null)
       }
       document.addEventListener('keydown', onKey)
       return () => document.removeEventListener('keydown', onKey)
     }
-    if (wasEditingLastRef.current) {
-      wasEditingLastRef.current = false
+    if (wasEditingMsgRef.current) {
+      wasEditingMsgRef.current = false
       editTriggerRef.current?.focus()
     }
-  }, [editingLast])
+  }, [editingMsg])
   // PERF-029 — stable list callbacks so memo(ChatMessagesList) survives
   // composer keystrokes (input lives above and re-renders this parent).
   const copyMessage = useCallback(async (id: string, text: string) => {
@@ -404,6 +416,21 @@ export default function NanoChat({ onBack }: Props) {
       setSaveNoteError(`Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
     }
   }, [])
+  const handleEditMessage = useCallback((id: string, role: 'user' | 'assistant', content: string, trigger: HTMLButtonElement) => {
+    editTriggerRef.current = trigger
+    setEditingMsg({ id, role })
+    setEditMsgDraft(content)
+  }, [])
+  const handleDeleteMessage = useCallback((id: string) => {
+    setEditingMsg((cur) => (cur?.id === id ? null : cur))
+    c.deleteMessage(id)
+  }, [c.deleteMessage])
+  const saveMsgEdit = useCallback(() => {
+    if (!editingMsg || !editMsgDraft.trim()) return
+    if (editingMsg.role === 'user') void c.editUserMessage(editingMsg.id, editMsgDraft)
+    else c.updateMessage(editingMsg.id, editMsgDraft)
+    setEditingMsg(null)
+  }, [editingMsg, editMsgDraft, c.editUserMessage, c.updateMessage])
   const handleRegen = useCallback(() => void c.regenerate(), [c.regenerate])
   const handleTogglePin = useCallback((id: string) => c.togglePinned(id), [c.togglePinned])
   // PROD-029 — starters draft the prompt and land in chat (retires the dead
@@ -480,6 +507,8 @@ export default function NanoChat({ onBack }: Props) {
                 onRegen={handleRegen}
                 onTogglePin={handleTogglePin}
                 onStarter={handleStarter}
+                onEdit={handleEditMessage}
+                onDelete={handleDeleteMessage}
               />
               <div ref={c.bottomRef} />
             </div>
@@ -534,67 +563,68 @@ export default function NanoChat({ onBack }: Props) {
                 <button className="link" onClick={() => c.clearQueued()}>clear</button>
               </div>
             )}
-            {c.messages.filter((m) => m.role === 'user').slice(-1)[0] && (
+            {editingMsg && (
               <div style={{ padding: '0 10px 8px' }}>
-                {editingLast ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <label htmlFor="edit-last-input" className="sr-only">edit last message</label>
-                    <textarea
-                      id="edit-last-input"
-                      ref={editBoxRef}
-                      className="g-input"
-                      value={editLastDraft}
-                      onChange={(e) => setEditLastDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Escape') {
-                          setEditingLast(false)
-                        }
-                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && editLastDraft.trim()) {
-                          void c.editLastUser(editLastDraft)
-                          setEditingLast(false)
-                        }
-                      }}
-                      style={{ minHeight: 44, width: '100%' }}
-                      rows={3}
-                    />
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button
-                        className="g-btn g-btn-small"
-                        style={{ minHeight: 44 }}
-                        onClick={() => {
-                          if (!editLastDraft.trim()) return
-                          void c.editLastUser(editLastDraft)
-                          setEditingLast(false)
-                        }}
-                        disabled={!editLastDraft.trim() || c.loading}
-                      >
-                        save & resend
-                      </button>
-                      <button
-                        className="g-btn g-btn-light g-btn-small"
-                        style={{ minHeight: 44 }}
-                        onClick={() => setEditingLast(false)}
-                      >
-                        cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    ref={editTriggerRef}
-                    className="g-btn g-btn-text g-btn-small"
-                    onClick={() => {
-                      const lastUser = [...c.messages].reverse().find((m) => m.role === 'user')
-                      if (!lastUser) return
-                      setEditLastDraft(lastUser.content)
-                      setEditingLast(true)
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <label htmlFor="edit-msg-input" className="sr-only">edit message</label>
+                  <textarea
+                    id="edit-msg-input"
+                    ref={editBoxRef}
+                    className="g-input"
+                    value={editMsgDraft}
+                    onChange={(e) => setEditMsgDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setEditingMsg(null)
+                      }
+                      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && editMsgDraft.trim()) {
+                        saveMsgEdit()
+                      }
                     }}
-                    disabled={c.loading}
-                    title="Inline edit the latest user message and resend"
-                  >
-                    edit last question & resend
-                  </button>
-                )}
+                    style={{ minHeight: 44, width: '100%' }}
+                    rows={3}
+                  />
+                  {editingMsg.role === 'user' && <p className="tiny muted" role="status">messages after this one are replaced by a fresh answer</p>}
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      className="g-btn g-btn-small"
+                      style={{ minHeight: 44 }}
+                      onClick={saveMsgEdit}
+                      disabled={!editMsgDraft.trim() || c.loading}
+                    >
+                      {editingMsg.role === 'user' ? 'save & resend from here' : 'save changes'}
+                    </button>
+                    <button
+                      className="g-btn g-btn-light g-btn-small"
+                      style={{ minHeight: 44 }}
+                      onClick={() => setEditingMsg(null)}
+                    >
+                      cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {!editingMsg && c.messages.filter((m) => m.role === 'user').slice(-1)[0] && (
+              <div style={{ padding: '0 10px 8px' }}>
+                <button
+                  ref={editTriggerRef}
+                  className="g-btn g-btn-text g-btn-small"
+                  onClick={(e) => {
+                    const lastUser = [...c.messages].reverse().find((m) => m.role === 'user')
+                    if (!lastUser) return
+                    handleEditMessage(lastUser.id, 'user', lastUser.content, e.currentTarget)
+                  }}
+                  disabled={c.loading}
+                  title="Inline edit the latest user message and resend"
+                >
+                  edit last question & resend
+                </button>
+              </div>
+            )}
+            {c.deletedMessageSnapshot && (
+              <div style={{ padding: '0 10px 8px' }}>
+                <button className="link" role="status" aria-live="polite" onClick={() => c.undoDeleteMessage()} style={{ minHeight: 44 }}>deleted message — undo</button>
               </div>
             )}
             {c.messages.find((m) => m.role === 'user') && <div style={{padding:'0 10px 6px'}}><button className="link" onClick={() => { const first = c.messages.find((m) => m.role === 'user'); if (first) void getContainer().clipboard.writeText(first.content) }}>copy first question</button></div>}
@@ -772,9 +802,15 @@ export default function NanoChat({ onBack }: Props) {
               {c.sessions.length > 0 && (
                 <button className="link" aria-haspopup="dialog" onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmState({ kind: 'clear' }) }}>clear active</button>
               )}
+              {c.sessions.length > 0 && (
+                <button className="link" aria-haspopup="dialog" onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmState({ kind: 'clearAll' }) }}>clear all chats</button>
+              )}
             </div>
             {c.deletedSnapshot && (
               <button className="link" role="status" aria-live="polite" onClick={() => c.undoDelete()} style={{ display: 'block', textAlign: 'left', width: '100%', minHeight: 44 }}>deleted “{c.deletedSnapshot.title.slice(0, 40)}” — undo delete</button>
+            )}
+            {c.clearedChatsSnapshot && (
+              <button className="link" role="status" aria-live="polite" onClick={() => c.undoClearAllChats()} style={{ display: 'block', textAlign: 'left', width: '100%', minHeight: 44 }}>cleared {c.clearedChatsSnapshot.length} chats — undo</button>
             )}
           </aside>
         </div>
@@ -812,7 +848,7 @@ export default function NanoChat({ onBack }: Props) {
           transition={{ duration: 0.15 }}
           role="dialog"
           aria-modal="true"
-          aria-label={confirmState.kind === 'delete' ? 'delete this chat?' : 'clear this chat history?'}
+          aria-label={confirmState.kind === 'delete' ? 'delete this chat?' : confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
         >
           <motion.div
             className="modal-card modal-card-simple"
@@ -823,12 +859,14 @@ export default function NanoChat({ onBack }: Props) {
           >
             <div className="modal-body">
               <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>
-                {confirmState.kind === 'delete' ? 'delete this chat?' : 'clear this chat history?'}
+                {confirmState.kind === 'delete' ? 'delete this chat?' : confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
               </h3>
               <p className="muted" style={{ margin: '0 0 16px' }}>
                 {confirmState.kind === 'delete'
                   ? `“${confirmState.title}” and its messages will be gone.`
-                  : 'messages in this chat will be gone.'}
+                  : confirmState.kind === 'clearAll'
+                    ? `all ${c.sessions.length} chats and their messages will be gone.`
+                    : 'messages in this chat will be gone.'}
               </p>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button
@@ -856,6 +894,9 @@ export default function NanoChat({ onBack }: Props) {
                       } else {
                         document.querySelector<HTMLButtonElement>('.gpt-new')?.focus()
                       }
+                    } else if (confirmState.kind === 'clearAll') {
+                      setConfirmState(null)
+                      c.clearAllChats()
                     } else {
                       setConfirmState(null)
                       c.clearActive()
@@ -863,7 +904,7 @@ export default function NanoChat({ onBack }: Props) {
                     }
                   }}
                 >
-                  {confirmState.kind === 'delete' ? 'delete' : 'clear'}
+                  {confirmState.kind === 'delete' ? 'delete' : confirmState.kind === 'clearAll' ? 'clear all' : 'clear'}
                 </button>
               </div>
             </div>

@@ -1,9 +1,21 @@
 import type { IJournalRepository } from '../ports/IJournalRepository'
 import type { INanoService } from '../ports/INanoService'
-import type { CreateJournalEntryInput, JournalEntry, JournalEntry as JE } from '../entities/JournalEntry'
+import { allUrlsInText, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
 
 export type { JE }
 
+
+/**
+ * Links after a detail edit. The unified add box keeps URLs inside the
+ * note text, so edited text is the source of truth when it ever held
+ * URLs — adding/removing one there updates `links`. Notes whose links
+ * arrived separately (import, chat/summary saves: text never held them)
+ * keep their links instead of silently dropping them on a text edit.
+ */
+export function deriveEditedLinks(previous: JournalEntry, newContent: string): string[] {
+  if (allUrlsInText(previous.content).length > 0) return allUrlsInText(newContent)
+  return [...(previous.links ?? [])]
+}
 
 export interface JournalStats {
   total: number
@@ -19,6 +31,10 @@ export class JournalService {
 
   loadEntries(): JournalEntry[] {
     return this.repo.loadEntries()
+  }
+
+  getEntry(id: string): JournalEntry | undefined {
+    return this.repo.loadEntries().find((e) => e.id === id)
   }
 
   filterEntries(entries: JournalEntry[], query: string): JournalEntry[] {
@@ -76,6 +92,18 @@ export class JournalService {
   updateEntry(id: string, patch: Partial<JournalEntry>): { entries: JournalEntry[]; ok: boolean; error?: string } {
     const { entries, result } = this.repo.updateEntry(id, patch)
     return { entries, ok: result.ok, error: result.error }
+  }
+
+  // Bulk delete in a single write — the multi-select counterpart of
+  // deleteEntry, so `notes` CRUD matches its bulk star/hide actions.
+  deleteMany(ids: string[]): { entries: JournalEntry[]; ok: boolean; error?: string } {
+    const all = this.repo.loadEntries()
+    if (ids.length === 0) return { entries: all, ok: true }
+    const idSet = new Set(ids)
+    const next = all.filter((e) => !idSet.has(e.id))
+    if (next.length === all.length) return { entries: all, ok: true }
+    const r = this.repo.saveEntries(next)
+    return { entries: next, ok: r.ok, error: r.error }
   }
 
   // ENG-029 — bulk archive in a single write (presentation never touches

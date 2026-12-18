@@ -246,3 +246,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: scrolled up + send → pill appears, click lands at bottom; at bottom → no pill.
   - Status: Identified.
+
+- [x] FEAT-036: Chat messages are edit-only-at-the-last-turn and undeletable one-by-one; no clear-all-chats in the UI
+  - Problem: only the latest user message could be edited (`editLastUserAndResend`); earlier turns and assistant text were immutable, and the only message-level delete was clearing the whole thread. `IChatRepository.clearAll`/`ChatService.clearAll` existed but no UI reached them.
+  - Solution: `ChatService.updateMessage` (rewrite any bubble in place, quota keeps it visible with retry) and `deleteMessage` (one bubble, session survives); `editUserMessage` generalizes resend-from-here to any user turn with `editLastUserAndResend` delegating to it; per-bubble edit/delete buttons in `NanoChat` (inline editor with focus return, user = save & resend from here, assistant = save changes); message-delete undo restores at the original index; `clear all chats` in the chats footer behind the existing confirm dialog, with snapshot undo (`clearAllChats`/`undoClearAllChats`).
+  - User impact: High. Priority: High.
+  - Validation: browser probe with stubbed `window.LanguageModel` — send → edit assistant text persists → delete user bubble → undo restores in place → clear all chats (confirm) empties → undo restores (`.context/verify/crud-chat.png`); service pins in chat TEST-036.
+  - Status: Verified. Shipped under GLOBAL-034 (AGENTS.md §7 contract); `bun test` 208/208 + typecheck + build green, probe 23/23, no page errors.

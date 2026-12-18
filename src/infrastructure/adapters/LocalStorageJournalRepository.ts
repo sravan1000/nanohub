@@ -64,12 +64,13 @@ export class LocalStorageJournalRepository implements IJournalRepository {
   // Drop entries + the half-written draft — META (the `seeded` flag) must
   // survive so the seeded sample is never resurrected after a clear-all.
   // PROD-033 — the draft must also go, or the next fresh add box rehydrates.
-  clearAll(): void {
+  clearAll(): StorageResult {
     try {
       localStorage.removeItem(STORAGE_KEYS.ENTRIES)
       localStorage.removeItem(STORAGE_KEYS.DRAFT)
-    } catch {
-      // noop
+      return { ok: true }
+    } catch (e: unknown) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
     }
   }
 

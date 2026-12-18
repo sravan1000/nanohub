@@ -17,7 +17,9 @@ export interface IJournalRepository {
   addEntry(input: CreateJournalEntryInput): SaveResult<JournalEntry>
   deleteEntry(id: string): SaveResult<void>
   updateEntry(id: string, patch: Partial<JournalEntry>): SaveResult<void>
-  clearAll(): void
+  // CRUD parity with IChatRepository.clearAll: writes report failure
+  // instead of the old void swallow (callers verify via the result).
+  clearAll(): StorageResult
   seedSampleData(): JournalEntry[]
   loadMeta(): Record<string, unknown>
   saveMeta(meta: Record<string, unknown>): StorageResult

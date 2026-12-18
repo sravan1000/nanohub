@@ -23,19 +23,20 @@ bun run build
 ```
 src/
   domain/
-    entities/       # JournalEntry, NanoTypes, AppConfig (pure TS)
-    ports/          # IJournalRepository, INanoService (interfaces)
-    services/       # JournalService (use cases, no infra)
+    entities/       # JournalEntry, Chat, SummaryRecording, NanoTypes, AppConfig (pure TS)
+    ports/          # IJournalRepository, IChatRepository, ISummaryRecordingRepository, INanoService, …
+    services/       # JournalService, ChatService, SummaryService (use cases, no infra)
   application/
-    hooks/          # useJournal, useNanoStatus (React adapters)
+    hooks/          # useJournal, useChat, useNanoStatus (React adapters)
     container.ts    # DI composition root
+    router.ts       # pure hash → view helpers
   infrastructure/
-    adapters/       # LocalStorageJournalRepository, NanoAdapter
+    adapters/       # LocalStorage*Repository (journal/chat/summary recordings), NanoAdapter, …
     persistence/    # keys, seed
   presentation/
     App.tsx         # Shell + router (hash)
-    components/     # NanoStatus
-    apps/Day1Journal.tsx
+    components/     # AppHelp, AppTabs, AppIcon, StatsPanel
+    apps/           # NoteBook.tsx, NanoChat.tsx, NanoSummary.tsx
 ```
 
 Rules:
@@ -43,6 +44,14 @@ Rules:
 - `domain/` never imports `application/`, `infrastructure/`, or `presentation/`.
 - `presentation/` & `application/` only depend inward via ports.
 - `infrastructure/` implements ports; swap with another adapter for testing or server storage.
+
+## CRUD in every app
+
+Every user-owned collection supports create, read, update, and delete the same way — same verb names at the port, service, and hook layers, every write reporting `{ ok, error }`, and every delete (single, bulk, or clear-all) undoable. The full contract with the per-app verb map lives in [AGENTS.md](./AGENTS.md) §7.
+
+- **Notebook notes** — create in `add` (or import / save from chat or summary), read/search in `notes` + detail, edit title/note/summary in detail (links re-derive from the edited text), delete per row, bulk-selected, or all — each with undo.
+- **Chat sessions & messages** — first send creates the session; rename or delete any session (confirm + undo, plus clear-all); edit any message (user turns resend from there, assistant turns edit in place) and delete any bubble with undo.
+- **Summary recordings** — save a listen from review, find it in the `saved` tab (search), open/edit/rename it, delete it or clear all — each with undo. The in-progress draft stays a single autosaved working copy.
 
 ## Enable Gemini Nano
 

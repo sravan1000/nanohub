@@ -117,7 +117,7 @@
 // ENG-010 — scoped slice
 // UX-010 — scoped slice
 // PROD-010 — scoped slice
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
@@ -126,15 +126,16 @@ import { getContainer } from '../../application/container'
 import { countWords, estimateMinutes, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
+import type { SummaryRecording } from '../../domain/entities/SummaryRecording'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ChartColumn, FileText, House, Mic, Square } from 'lucide-react'
+import { ArrowRight, Bookmark, ChartColumn, FileText, House, Mic, Pencil, Square, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
 }
 
-type Tab = 'home' | 'record' | 'review' | 'stats'
+type Tab = 'home' | 'record' | 'review' | 'saved' | 'stats'
 
 export default function NanoSummary({ onBack }: Props) {
   const reduced = useReducedMotion()
@@ -162,6 +163,24 @@ export default function NanoSummary({ onBack }: Props) {
   const clearError = useCallback(() => { setError(''); setErrorCode(null) }, [])
   const setMicError = useCallback((msg: string, code: MicErrorCode | null) => { setError(msg); setErrorCode(code) }, [])
   const [savedSnap, setSavedSnap] = useState<{ title: string; content: string; summary: string } | null>(null)
+  // Saved recordings library (CRUD parity): the draft slot above is the
+  // working copy; recordings are what the user deliberately saves.
+  const [recordings, setRecordings] = useState<SummaryRecording[]>(() => {
+    try { return getContainer().summaryService.loadRecordings() } catch { return [] }
+  })
+  const [openRecordingId, setOpenRecordingId] = useState<string | null>(null)
+  const [savedQuery, setSavedQuery] = useState('')
+  const [renamingRecordingId, setRenamingRecordingId] = useState<string | null>(null)
+  const [renameRecordingDraft, setRenameRecordingDraft] = useState('')
+  const [deletedRecording, setDeletedRecording] = useState<SummaryRecording | null>(null)
+  const [clearedRecordings, setClearedRecordings] = useState<SummaryRecording[] | null>(null)
+  const [clearAllArmed, setClearAllArmed] = useState(false)
+  const [recordingFlash, setRecordingFlash] = useState<string | null>(null)
+  const clearAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const recordingFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const visibleRecordings = useMemo(() => {
+    try { return getContainer().summaryService.filterRecordings(recordings, savedQuery) } catch { return recordings }
+  }, [recordings, savedQuery])
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
@@ -256,7 +275,7 @@ export default function NanoSummary({ onBack }: Props) {
     setAnnounce('')
     flushPending()
     hookStart(() => {
-      setTranscript(''); setSummary(''); setNotesTitle(''); setSavedSnap(null); setKeyPoints(''); setLiveSummary(''); setDraftRestored(false)
+      setTranscript(''); setSummary(''); setNotesTitle(''); setSavedSnap(null); setKeyPoints(''); setLiveSummary(''); setDraftRestored(false); setOpenRecordingId(null)
     })
   }, [hookStart, flushPending, clearError, transcript, summary, notesTitle, pushUndoSnap])
 
@@ -328,8 +347,130 @@ export default function NanoSummary({ onBack }: Props) {
     if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
     setClearArmed(false)
     pushUndoSnap({ transcript, summary, notesTitle })
-    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints('')
+    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); setOpenRecordingId(null)
     setAnnounce('cleared — undo available')
+  }
+
+  // CRUD for saved recordings, through SummaryService (never the repo
+  // directly, except undo restores which reuse the draft-repo pattern).
+  const flashRecording = (msg: string) => {
+    setRecordingFlash(msg)
+    if (recordingFlashTimer.current) clearTimeout(recordingFlashTimer.current)
+    recordingFlashTimer.current = setTimeout(() => setRecordingFlash(null), 4000)
+  }
+
+  const saveRecording = () => {
+    if (!transcript.trim()) return
+    clearError()
+    try {
+      const svc = getContainer().summaryService
+      const title = notesTitle.trim()
+      if (openRecordingId) {
+        const res = svc.updateRecording(openRecordingId, {
+          transcript: transcript.trim(),
+          summary: summary.trim(),
+          ...(title ? { title } : {}),
+          template,
+          lang,
+        })
+        if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+        setRecordings(res.recordings)
+        flashRecording('recording updated')
+        setAnnounce('recording updated')
+      } else {
+        const res = svc.createRecording({ transcript: transcript.trim(), summary: summary.trim(), title: title || undefined, template, lang })
+        if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+        setRecordings(res.recordings)
+        setOpenRecordingId(res.recording.id)
+        flashRecording('recording saved')
+        setAnnounce('recording saved')
+      }
+    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save recording', null) }
+  }
+
+  const openRecording = (rec: SummaryRecording) => {
+    if (listening) stop()
+    clearError()
+    setTranscript(rec.transcript)
+    setSummary(rec.summary)
+    setNotesTitle(rec.title)
+    setTemplate(rec.template)
+    setLang(rec.lang)
+    setOpenRecordingId(rec.id)
+    setSavedSnap(null)
+    setKeyPoints('')
+    setDraftRestored(false)
+    setTab('review')
+    setAnnounce(`opened “${rec.title.slice(0, 40)}”`)
+  }
+
+  const renameRecording = (id: string) => {
+    const name = renameRecordingDraft.trim()
+    setRenamingRecordingId(null)
+    if (!name) return
+    try {
+      const res = getContainer().summaryService.updateRecording(id, { title: name })
+      if (!res.ok) { setMicError(`Couldn't rename recording: ${res.error}`, null); return }
+      setRecordings(res.recordings)
+      if (id === openRecordingId) setNotesTitle(name)
+    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not rename recording', null) }
+  }
+
+  const deleteRecording = (rec: SummaryRecording) => {
+    try {
+      const res = getContainer().summaryService.deleteRecording(rec.id)
+      if (!res.ok) { setMicError(`Couldn't delete recording: ${res.error}`, null); return }
+      setRecordings(res.recordings)
+      if (openRecordingId === rec.id) setOpenRecordingId(null)
+      setDeletedRecording(rec)
+    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not delete recording', null) }
+  }
+
+  const undoDeleteRecording = () => {
+    const snap = deletedRecording
+    if (!snap) return
+    try {
+      const repo = getContainer().summaryRecordingRepo
+      const current = repo.loadRecordings()
+      if (current.some((r) => r.id === snap.id)) { setDeletedRecording(null); return }
+      const r = repo.saveRecordings([snap, ...current])
+      if (!r.ok) { setMicError(`Couldn't undo delete: ${r.error}`, null); return }
+      setRecordings(repo.loadRecordings())
+      setDeletedRecording(null)
+    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not undo delete', null) }
+  }
+
+  const clearAllRecordings = () => {
+    if (!clearAllArmed) {
+      setClearAllArmed(true)
+      clearAllTimerRef.current = setTimeout(() => setClearAllArmed(false), 3000)
+      return
+    }
+    if (clearAllTimerRef.current) clearTimeout(clearAllTimerRef.current)
+    setClearAllArmed(false)
+    try {
+      const snapshot = recordings
+      const res = getContainer().summaryService.clearAllRecordings()
+      if (!res.ok) { setMicError(`Couldn't clear recordings: ${res.error}`, null); return }
+      setRecordings(res.recordings)
+      setOpenRecordingId(null)
+      setClearedRecordings(snapshot)
+    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not clear recordings', null) }
+  }
+
+  const undoClearAllRecordings = () => {
+    const snap = clearedRecordings
+    if (!snap) return
+    try {
+      const repo = getContainer().summaryRecordingRepo
+      const current = repo.loadRecordings()
+      const snapIds = new Set(snap.map((r) => r.id))
+      const merged = [...snap, ...current.filter((r) => !snapIds.has(r.id))]
+      const r = repo.saveRecordings(merged)
+      if (!r.ok) { setMicError(`Couldn't undo clear all: ${r.error}`, null); return }
+      setRecordings(merged)
+      setClearedRecordings(null)
+    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not undo clear all', null) }
   }
 
   // Hand the saved note to Nano Chat to improve it there.
@@ -442,6 +583,7 @@ export default function NanoSummary({ onBack }: Props) {
           { id: 'home', label: 'home', icon: House },
           { id: 'record', label: 'record', icon: Mic },
           { id: 'review', label: 'review', icon: FileText },
+          { id: 'saved', label: `saved (${recordings.length})`, icon: Bookmark },
           { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
       >
@@ -458,6 +600,11 @@ export default function NanoSummary({ onBack }: Props) {
           {words > 0 && (
             <p className="muted tiny center" style={{ marginTop: 16 }}>
               {words} words captured{draftRestored ? ' (draft restored)' : ''} — <button className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('review')}>review them</button>
+            </p>
+          )}
+          {recordings.length > 0 && (
+            <p className="muted tiny center" style={{ marginTop: 8 }}>
+              {recordings.length} saved recording{recordings.length === 1 ? '' : 's'} — <button className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('saved')}>open saved</button>
             </p>
           )}
         </div>
@@ -628,10 +775,14 @@ export default function NanoSummary({ onBack }: Props) {
 
               <div className="g-actions">
                 <button className="g-btn g-btn-light" onClick={() => void handleShareLink()}>Share link</button>
+                <button className="g-btn g-btn-light" onClick={saveRecording} disabled={!transcript.trim()}>
+                  {openRecordingId ? 'Update recording' : 'Save recording'}
+                </button>
                 <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
                   Save to NoteBook
                 </button>
               </div>
+              {recordingFlash && <p className="tiny muted center" role="status" style={{ marginTop: 8 }}>{recordingFlash} — <button className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('saved')}>see saved</button></p>}
               {savedSnap && (
                 <div className="g-summary" style={{ marginTop: 12 }}>
                   <strong ref={savedHeadingRef} tabIndex={-1} style={{ outline: 'none' }}>Saved to notebook</strong>
@@ -653,6 +804,97 @@ export default function NanoSummary({ onBack }: Props) {
         </div>
       )}
 
+      {tab === 'saved' && (
+        <div className="tab-panel" id="summary-panel-saved" role="tabpanel" aria-labelledby="summary-tab-saved">
+          <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
+            <div className="g-panel-head spread">
+              <h2>Saved recordings ({visibleRecordings.length})</h2>
+              <div className="g-sources-tools">
+                <input
+                  value={savedQuery}
+                  onChange={(e) => setSavedQuery(e.target.value)}
+                  placeholder="Search saved"
+                  aria-label="Search saved recordings"
+                  className="g-input g-input-sm"
+                  style={{ width: 160 }}
+                />
+                {recordings.length > 0 && (
+                  <button className="g-btn g-btn-text g-btn-small" aria-pressed={clearAllArmed} onClick={clearAllRecordings}>
+                    {clearAllArmed ? 'Tap again to clear all' : 'clear all'}
+                  </button>
+                )}
+              </div>
+            </div>
+            {error && (
+              <div className="alert error" role="alert" style={{ marginBottom: 12 }}>
+                <div>{error}</div>
+                <div className="tiny" style={{ marginTop: 6 }}>{micRecoveryHint(errorCode)}</div>
+              </div>
+            )}
+            <div className="g-list">
+              {visibleRecordings.length === 0 && (
+                <div className="empty-state">
+                  <div className="empty-icon"><Bookmark size={22} aria-hidden="true" /></div>
+                  <p className="empty-title">{savedQuery.trim() ? 'no recordings match' : 'no saved recordings yet'}</p>
+                  <p className="empty-sub">{savedQuery.trim() ? 'try a different search.' : 'record something, then save it here to find it again.'}</p>
+                  {!savedQuery.trim() && <button className="g-btn g-btn-dark" onClick={() => setTab('record')}>start recording</button>}
+                </div>
+              )}
+              {visibleRecordings.map((rec) => (
+                <article key={rec.id} className="g-row">
+                  {renamingRecordingId === rec.id ? (
+                    <div>
+                      <input
+                        value={renameRecordingDraft}
+                        onChange={(e) => setRenameRecordingDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') renameRecording(rec.id)
+                          if (e.key === 'Escape') setRenamingRecordingId(null)
+                        }}
+                        className="g-input"
+                        style={{ minHeight: 44 }}
+                        aria-label="Recording title"
+                        autoFocus
+                      />
+                      <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                        <button className="g-btn g-btn-light g-btn-small" onClick={() => renameRecording(rec.id)}>Save</button>
+                        <button className="g-btn g-btn-text g-btn-small" onClick={() => setRenamingRecordingId(null)}>Cancel</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="g-row-top">
+                        <strong>{rec.title}</strong>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button className="g-x" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}><Pencil size={14} aria-hidden="true" /></button>
+                          <button className="g-x" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}><Trash2 size={14} aria-hidden="true" /></button>
+                        </div>
+                      </div>
+                      {rec.summary && <p className="g-row-summary">{rec.summary.slice(0, 200)}</p>}
+                      <p className="g-row-body">{rec.transcript.slice(0, 240)}</p>
+                      <div className="g-row-meta">
+                        {new Date(rec.createdAt).toLocaleDateString()} • {countWords(rec.transcript)} words • {rec.template}{rec.id === openRecordingId ? ' • open now' : ''} • <button className="link" onClick={() => openRecording(rec)} aria-label={`Open ${rec.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
+                      </div>
+                    </>
+                  )}
+                </article>
+              ))}
+            </div>
+            {deletedRecording && (
+              <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
+                deleted “{deletedRecording.title.slice(0, 40)}” — <button className="link" onClick={undoDeleteRecording} style={{ minHeight: 0, padding: 0 }}>undo</button>
+              </div>
+            )}
+            {clearedRecordings && clearedRecordings.length > 0 && (
+              <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
+                cleared {clearedRecordings.length} recordings — <button className="link" onClick={undoClearAllRecordings} style={{ minHeight: 0, padding: 0 }}>undo</button>
+              </div>
+            )}
+            <p className="muted tiny center">Stored locally — private.</p>
+          </div>
+        </div>
+      )}
+
       {tab === 'stats' && (
         <div className="tab-panel" id="summary-panel-stats" role="tabpanel" aria-labelledby="summary-tab-stats">
           <StatsPanel
@@ -661,6 +903,7 @@ export default function NanoSummary({ onBack }: Props) {
               { label: 'est. talk time', value: `${minutes} min` },
               { label: 'status', value: listening ? 'live' : 'idle' },
               { label: 'summary', value: summary ? 'ready' : '—' },
+              { label: 'saved recordings', value: recordings.length },
             ]}
             bars={words ? [
               { label: 'words', pct: Math.min(100, words / 10) },

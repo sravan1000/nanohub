@@ -51,7 +51,7 @@ class MemoryJournalRepo implements IJournalRepository {
     this.entries = this.entries.map((e) => (e.id === id ? { ...e, ...patch } : e))
     return { entries: [...this.entries], result: { ok: true } }
   }
-  clearAll() { this.entries = [] }
+  clearAll() { this.entries = []; return { ok: true } }
   seedSampleData() { return [] }
   loadMeta() { return this.meta }
   saveMeta(meta: Record<string, unknown>): StorageResult {

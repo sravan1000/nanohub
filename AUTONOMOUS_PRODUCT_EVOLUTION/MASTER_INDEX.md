@@ -10,7 +10,7 @@ Permanent, append-only backlog for product/UX/engineering/test/accessibility/per
 |---------|-----------|--------|------|
 | notebook | `notebook/` | `src/presentation/apps/NoteBook.tsx` | home / add / notes / stats |
 | chat | `chat/` | `src/presentation/apps/NanoChat.tsx` | home / chat / chats / stats |
-| summary | `summary/` | `src/presentation/apps/NanoSummary.tsx` | home / record / review / stats |
+| summary | `summary/` | `src/presentation/apps/NanoSummary.tsx` | home / record / review / saved / stats |
 
 ## Files
 
