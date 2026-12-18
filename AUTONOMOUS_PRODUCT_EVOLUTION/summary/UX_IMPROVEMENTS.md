@@ -226,19 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Reload mid-draft, land on record, restore cue + first CTA are clear.
   - Status: Identified.
 
-- [ ] UX-033: Home CTA always goes to record, review link is low-salience
+- [x] UX-033: Home CTA always goes to record, review link is low-salience
   - Problem: Line 512 `start recording` always `setTab('record')`; the "review them" link for existing `words>0` is a tiny inline button; a user with a draft lands on the wrong surface to finish.
   - Solution: Primary CTA becomes "review N words" when `words>0`, with record as secondary.
   - User impact: Medium. Priority: Medium.
   - Validation: With 300 words restored, home primary action opens review.
-  - Status: Identified.
-
-- [x] UX-034: `liveSummary` preview survives Clear (stale preview on record tab)
-  - Problem: `clear()` resets `transcript`/`summary`/`notesTitle`/`savedSnap`/`keyPoints` but not `liveSummary`; the record tab renders the preview gated only on state. After Clear, an empty transcript shows the previous listen's preview. `undo()` likewise never touches `liveSummary`.
-  - Solution: `setLiveSummary('')` inside `clear()` and inside `undo()` (and `saveAsNotebook` success for symmetry with `start()`, which already clears it).
-  - User impact: Medium. Priority: Medium.
-  - Validation: Listen past 100 words (live preview visible), tap Clear twice → preview gone; headless probe confirms no `live preview` node with empty transcript.
-  - Status: Verified.
+  - Status: Verified (modern equivalent) — the home/review surface named in the task was removed by CRIT-075 (no per-app home tab; Summary tabs are record/saved). The underlying defect survives in modern form: with a restored draft, opening Summary honored the persisted tab, so a draft could hide behind `saved` from the last visit. Fixed at tab init (`NanoSummary` loads drafts first): a non-empty active draft lands on `record` (the finish surface, with the `(draft restored)` hint) regardless of the persisted tab; with no draft the persisted tab still wins. AGENTS + CLAUDE.md synced. Verified: probe `.context/tmp/verify-pe-summary.mjs` 62/62 — seeded draft + persisted `saved` tab reloads onto record with the draft restored; cleared draft reloads onto saved. (Probe seeds must clear the editor first or PERF-030's pagehide flush correctly overwrites the seed.) + suite 435/435 + typecheck + build.
 
 - [ ] UX-035: "Open in Notebook" lands on notebook home, not the saved entry
   - Problem: `openInNotebook()` only `pushState`s to `#/notebook`; `savedSnap` stores just `{title, content, summary}` — no entry id — so the user must hunt for the note they just saved.

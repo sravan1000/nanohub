@@ -47,7 +47,18 @@ export default function NanoSummary({ onOpenApp }: Props) {
     },
   })
 
+  // FEAT-030 — draft list: the newest entry is the active draft restored
+  // into the editor; older entries park in the restore list below.
+  const initialDrafts = useRef<SummaryDraftEntry[] | null>(null)
+  if (initialDrafts.current === null) {
+    try { initialDrafts.current = getContainer().summaryDraftRepo.loadDrafts() } catch { initialDrafts.current = [] }
+  }
+
   const [tab, setTab] = useState<Tab>(() => {
+    // UX-033 — a restored draft waits on the record surface; land there so
+    // finishing it is the first thing seen instead of hiding behind the
+    // persisted saved tab from the last visit.
+    if (initialDrafts.current?.[0]?.transcript.trim()) return 'record'
     try {
       const saved = getContainer().uiStatePrefs.loadUiState().summaryTab
       return saved && (SUMMARY_TABS as string[]).includes(saved) ? (saved as Tab) : 'record'
@@ -58,13 +69,6 @@ export default function NanoSummary({ onOpenApp }: Props) {
   useEffect(() => {
     try { getContainer().uiStatePrefs.saveUiState({ summaryTab: tab }) } catch { /* place-keeping is best-effort */ }
   }, [tab])
-
-  // FEAT-030 — draft list: the newest entry is the active draft restored
-  // into the editor; older entries park in the restore list below.
-  const initialDrafts = useRef<SummaryDraftEntry[] | null>(null)
-  if (initialDrafts.current === null) {
-    try { initialDrafts.current = getContainer().summaryDraftRepo.loadDrafts() } catch { initialDrafts.current = [] }
-  }
   const [drafts, setDrafts] = useState<SummaryDraftEntry[]>(() => initialDrafts.current ?? [])
   const [activeDraftId, setActiveDraftId] = useState<string | null>(() => initialDrafts.current?.[0]?.id ?? null)
   const activeDraftIdRef = useRef<string | null>(activeDraftId)
