@@ -757,3 +757,27 @@ describe('JournalService.updateEntry history snapshots — FEAT-032', () => {
     expect(svc.loadEntries().find((x) => x.id === id)?.history).toEqual(custom)
   })
 })
+
+describe('JournalService.formatEntryMarkdown — PERF-032', () => {
+  const svc = new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 'T', content: '', links: [], summary: '', date: '2026-12-19',
+    createdAt: '2026-12-19T10:00:00.000Z', ...over,
+  })
+
+  test('full entry renders title, links, summary, action items, content, separator', () => {
+    const md = svc.formatEntryMarkdown(entry({
+      links: ['https://a.example', 'https://b.example'], summary: 'S sum', actionItems: 'A act', content: 'C body',
+    }))
+    expect(md).toBe('## T\n\n- https://a.example\n- https://b.example\n\nS sum\n\nA act\n\nC body\n\n---\n')
+  })
+
+  test('sparse entry keeps just the title block and separator', () => {
+    expect(svc.formatEntryMarkdown(entry({}))).toBe('## T\n\n---\n')
+  })
+
+  test('links without summary still list every link', () => {
+    expect(svc.formatEntryMarkdown(entry({ links: ['https://a.example'] })))
+      .toBe('## T\n\n- https://a.example\n\n---\n')
+  })
+})

@@ -7,6 +7,9 @@ import { getContainer } from '../container'
 import { useStorageSync } from './useStorageSync'
 // STORAGE_KEYS access via container only (hexagonal)
 
+/** PERF-032 — entries formatted per macrotask during export. */
+export const EXPORT_CHUNK = 200
+
 
 export type EntryInsightStage = 'title' | 'summary' | 'actions' | 'done'
 
@@ -276,38 +279,36 @@ export function useJournal(options?: UseJournalOptions) {
 
   // FEAT-030 — `starredOnly` narrows the export to favourites.
   // FEAT-035 — `matches` carries the caller's already-filtered view.
-  const handleExport = useCallback((format: 'json' | 'markdown' = 'json', opts?: { starredOnly?: boolean; matches?: JournalEntry[]; selectedIds?: string[] }) => {
+  // PERF-032 — body built in yielded chunks (200 entries per macrotask) so
+  // a large notebook never blocks the UI thread on the click; `exporting`
+  // drives the listbar's transient "preparing export…". Per-entry JSON is
+  // re-indented by two spaces, which reproduces whole-array
+  // `JSON.stringify(_, null, 2)` byte-for-byte.
+  const [exporting, setExporting] = useState(false)
+  const exportingRef = useRef(false)
+  const handleExport = useCallback(async (format: 'json' | 'markdown' = 'json', opts?: { starredOnly?: boolean; matches?: JournalEntry[]; selectedIds?: string[] }) => {
+    if (exportingRef.current) return
+    exportingRef.current = true
+    setExporting(true)
     try {
       const { journalService } = getContainer()
       const scoped = journalService.selectExportEntries(entries, opts)
       const stem = opts?.matches ? 'notebook-matches' : opts?.selectedIds ? 'notebook-selected' : opts?.starredOnly ? 'notebook-starred' : 'notebook'
-      if (format === 'markdown') {
-        const datePart = new Date().toISOString().slice(0, 10)
-        const body = scoped.map((e) => {
-          const lines = [`## ${e.title}`, '']
-          if (e.links?.length) { lines.push(...e.links.map((l) => `- ${l}`), '') }
-          if (e.summary) lines.push(e.summary, '')
-          if (e.actionItems) lines.push(e.actionItems, '')
-          if (e.content) lines.push(e.content, '')
-          lines.push('---', '')
-          return lines.join('\n')
-        }).join('\n')
-        const blob = new Blob([body], { type: 'text/markdown' })
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `${stem}-${datePart}.md`
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-        return
+      const parts: string[] = []
+      for (let i = 0; i < scoped.length; i += EXPORT_CHUNK) {
+        for (const e of scoped.slice(i, i + EXPORT_CHUNK)) {
+          parts.push(format === 'markdown'
+            ? journalService.formatEntryMarkdown(e)
+            : `  ${JSON.stringify(e, null, 2).replace(/\n/g, '\n  ')}`)
+        }
+        if (i + EXPORT_CHUNK < scoped.length) await new Promise<void>((resolve) => setTimeout(resolve, 0))
       }
-      const blob = new Blob([JSON.stringify(scoped, null, 2)], { type: 'application/json' })
+      const body = format === 'markdown' ? parts.join('\n') : parts.length ? `[\n${parts.join(',\n')}\n]` : '[]'
+      const blob = new Blob([body], { type: format === 'markdown' ? 'text/markdown' : 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${stem}-${new Date().toISOString().slice(0, 10)}.json`
+      a.download = `${stem}-${new Date().toISOString().slice(0, 10)}.${format === 'markdown' ? 'md' : 'json'}`
       // The anchor must be attached to the document for Firefox to honor a
       // synthetic click — an unattached anchor silently does nothing there.
       document.body.appendChild(a)
@@ -318,6 +319,9 @@ export function useJournal(options?: UseJournalOptions) {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) {
       setSaveError(`Couldn't export: ${userFacingError(e instanceof Error ? e.message : String(e))}`)
+    } finally {
+      exportingRef.current = false
+      setExporting(false)
     }
   }, [entries])
 
@@ -459,7 +463,7 @@ export function useJournal(options?: UseJournalOptions) {
     summary, setSummary, saveError, draftError,
     generatingIds, runEntryInsights, createNote,
     filter, setFilter, filtered, stats,
-    handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, starMany, setArchived, updateNote, copyText, checkLink, handleExport, handleClearAll,
+    handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, starMany, setArchived, updateNote, copyText, checkLink, handleExport, exporting, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, recoveredNote, dismissRecoveredNote, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning,
   }

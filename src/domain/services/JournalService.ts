@@ -125,6 +125,20 @@ export class JournalService {
     return entries
   }
 
+  // PERF-032 — one entry's markdown-digest block (title, links, summary,
+  // action items, content, separator). Pure per entry so the export hook
+  // can build the digest in yielded chunks instead of one synchronous
+  // full-collection pass on the click.
+  formatEntryMarkdown(entry: JournalEntry): string {
+    const lines = [`## ${entry.title}`, '']
+    if (entry.links?.length) lines.push(...entry.links.map((l) => `- ${l}`), '')
+    if (entry.summary) lines.push(entry.summary, '')
+    if (entry.actionItems) lines.push(entry.actionItems, '')
+    if (entry.content) lines.push(entry.content, '')
+    lines.push('---', '')
+    return lines.join('\n')
+  }
+
   computeStats(entries: JournalEntry[]): JournalStats {
     const total = entries.length
     const words = entries.reduce(

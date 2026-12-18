@@ -212,12 +212,24 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Render 5k distinct URLs; cache size capped and no `hostnameOf` recomputation for repeated hosts.
   - Status: Verified — `hostnameOf` moved from NoteBook.tsx into pure `domain/services/hostname.ts` with a bounded LRU (cap 500 via `HOSTNAME_CACHE_LIMIT`, hits refresh recency, oldest evicted); NoteBook imports it (display output unchanged). Verified: 4 new tests (parse/www-strip, invalid fallback, repeat-hit no growth, 5000 distinct URLs stay at cap with correct answers incl. evicted recomputation) + notebook probe 56/56 + suite 443/443 + typecheck + build.
 
-- [ ] PERF-032: Full-collection export string built on the render path
+- [x] PERF-032: Full-collection export string built on the render path
   - Problem: `useJournal.handleExport` markdown path does `entries.map(...join('\n'))` synchronously over all entries with `JSON.stringify(entries)` for JSON — for large notebooks this blocks the UI thread on click with no yield or feedback.
   - Solution: Chunk the digest build (yield per 200 entries) or defer with `requestAnimationFrame`, and show a transient "preparing…" state consistent with `savedFlash`.
   - User impact: Low. Priority: Low.
   - Validation: Export 5k notes; main-thread long-task count drops vs current.
-  - Status: Identified.
+  - Status: Verified — commit follows (`exporting` chunked build), 492 tests + 64/64 notebook probe.
+  `handleExport` in `useJournal` is now async: the body is built 200 entries per macrotask (`EXPORT_CHUNK`,
+  `setTimeout 0` yield between chunks) instead of one synchronous `map().join()` / `JSON.stringify(entries)`
+  pass on the click, so the UI thread stays responsive on large notebooks. Markdown formatting moved to the
+  pure `JournalService.formatEntryMarkdown` (title/links/summary/actionItems/content/separator per entry,
+  byte-identical to the old inline builder — pinned by 3 new tests in `JournalService.test.ts`). JSON keeps
+  byte-identical output: per-entry `JSON.stringify(e, null, 2)` re-indented by two spaces, verified equal to
+  whole-array stringify on a nested/quoted fixture (empty scope still `[]`). A ref guard ignores re-entry,
+  the `exporting` flag disables the listbar export menu and shows the transient `preparing export…` status
+  beside it; failures keep the existing `Couldn't export` alert. Probe: new PERF-032 block seeds 800 notes
+  (picked up via the CRIT-058 storage-sync path — a same-tab reload would re-run the probe seed guard),
+  observes `preparing export…` during the build, and asserts the markdown blob covers all 808 entries
+  (808 separators, 564 KB); full notebook probe 64/64. Screenshot `.context/verify/pe-perf032-export.png`.
 
 - [x] PERF-033: Ask path re-filters and re-strings the corpus on every keystroke
   - Problem: Home ask + notes filter both lower-case and substring-scan every entry per keystroke (`JournalService.filterEntries`, `keywordSearch` re-join per word), while the ask input is un-debounced and `handleAsk` re-scans on each Enter/press.

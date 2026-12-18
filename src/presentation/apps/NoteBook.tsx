@@ -704,7 +704,7 @@ export default function NoteBook({ onOpenApp }: Props) {
                       )}
                       <ExportMenu
                         label="export"
-                        disabled={j.entries.length === 0}
+                        disabled={j.entries.length === 0 || j.exporting}
                         items={[
                           // Ticked notes take over the menu: only the
                           // selected scopes show (no "export" repeated in
@@ -725,6 +725,7 @@ export default function NoteBook({ onOpenApp }: Props) {
                           { label: `starred notes (${starredCount})`, title: 'Download only your starred notes', disabled: starredCount === 0, onClick: () => j.handleExport('json', { starredOnly: true }) },
                         ]}
                       />
+                      {j.exporting && <span className="tiny muted" role="status">preparing export…</span>}
                     </>
                   )}
                   subToolbar={(visible.length > 0 && (isMobile || selectedForBulk.size > 0)) ? (
