@@ -1,0 +1,14 @@
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 6,159,530
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cdd93ed3c85e1fe70945a31aba472ec363e6c5ef",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
