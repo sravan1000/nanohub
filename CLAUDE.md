@@ -25,7 +25,7 @@ src/presentation/    App.tsx, ReportsPage.tsx, SettingsPage.tsx, components/, ap
 ```
 
 1. `domain/` never imports `application/`, `infrastructure/`, `presentation/`, or `react`.
-2. Adapters implement ports. Never put `localStorage` / `window.LanguageModel` outside adapters. UI gets data via `getContainer()` hooks. Chat browser APIs (density/handoff, clipboard, speech, print/download) sit behind `chatPrefs`/`clipboard`/`speechInput`/`chatShare` ports — `NanoChat` never calls them directly. Cross-tab `storage` sync uses `application/hooks/useStorageSync.ts`.
+2. Adapters implement ports. Never put `localStorage` / `window.LanguageModel` outside adapters. UI gets data via `getContainer()` hooks. Chat browser APIs (density/handoff, clipboard, speech, print/download) sit behind `chatPrefs`/`clipboard`/`speechInput`/`chatShare`/`linkHealth` ports — `NanoChat` never calls them directly. Cross-tab `storage` sync uses `application/hooks/useStorageSync.ts`.
 3. `vite.config.ts` owns `@/` aliases (uses `fileURLToPath`, not `__dirname`).
 4. Each app = separate file under `presentation/apps/`. Don't cram.
 5. Design system is MUI (`@mui/material`) in `presentation/` only — never hand-roll button/input/dialog CSS. Theme plug point: `presentation/theme/appTheme.ts` (`THEME_TOKENS` + `createAppTheme`); sx `borderRadius` numbers are ×16 (use px strings); TextField `aria-label` goes via `slotProps.input`, not the wrapper.

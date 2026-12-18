@@ -268,6 +268,10 @@ export function useJournal(options?: UseJournalOptions) {
     }
   }, [])
 
+  // FEAT-031 — per-link reachability from detail only; the port owns
+  // fetch + timeout and never throws (failures read 'unreachable').
+  const checkLink = useCallback((url: string) => getContainer().linkHealth.check(url), [])
+
   // FEAT-030 — `starredOnly` narrows the export to favourites.
   // FEAT-035 — `matches` carries the caller's already-filtered view.
   const handleExport = useCallback((format: 'json' | 'markdown' = 'json', opts?: { starredOnly?: boolean; matches?: JournalEntry[]; selectedIds?: string[] }) => {
@@ -453,7 +457,7 @@ export function useJournal(options?: UseJournalOptions) {
     summary, setSummary, saveError, draftError,
     generatingIds, runEntryInsights, createNote,
     filter, setFilter, filtered, stats,
-    handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, starMany, setArchived, updateNote, copyText, handleExport, handleClearAll,
+    handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, starMany, setArchived, updateNote, copyText, checkLink, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, recoveredNote, dismissRecoveredNote, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning,
   }

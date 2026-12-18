@@ -18,6 +18,7 @@ import { LocalStorageModelPrefs } from '../infrastructure/adapters/LocalStorageM
 import { LocalStorageUsage } from '../infrastructure/adapters/LocalStorageUsage'
 import { ModelService } from '../domain/services/ModelService'
 import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
+import { BrowserLinkHealth } from '../infrastructure/adapters/LinkHealthAdapter'
 import { BrowserSpeech } from '../infrastructure/adapters/BrowserSpeech'
 import { BrowserChatShare } from '../infrastructure/adapters/BrowserChatShare'
 import { SpeechRecognizer } from '../infrastructure/adapters/SpeechRecognizer'
@@ -41,6 +42,7 @@ import type { IUiStatePreferences } from '../domain/ports/IUiStatePreferences'
 import type { INavPreferences } from '../domain/ports/INavPreferences'
 import type { IModelPreferences } from '../domain/ports/IModelPreferences'
 import type { IStorageUsage } from '../domain/ports/IStorageUsage'
+import type { ILinkHealth } from '../domain/ports/ILinkHealth'
 
 export interface AppContainer {
   journalRepo: IJournalRepository
@@ -68,6 +70,7 @@ export interface AppContainer {
   modelPrefs: IModelPreferences
   modelService: ModelService
   storageUsage: IStorageUsage
+  linkHealth: ILinkHealth
 }
 
 let _container: AppContainer | null = null
@@ -98,7 +101,8 @@ export function getContainer(): AppContainer {
   const uiStatePrefs = new LocalStorageUiState()
   const modelService = new ModelService(nanoService, modelPrefs)
   const storageUsage = new LocalStorageUsage()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, videoService, videoRepo, hyperFramesRenderer, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService, storageUsage }
+  const linkHealth = new BrowserLinkHealth()
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, videoService, videoRepo, hyperFramesRenderer, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService, storageUsage, linkHealth }
   return _container
 }
 

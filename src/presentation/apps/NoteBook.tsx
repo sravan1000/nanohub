@@ -567,6 +567,7 @@ export default function NoteBook({ onOpenApp }: Props) {
                   onSaveTitle={saveTitleEdit}
                   onSaveNote={saveContentEdit}
                   onCopy={(txt) => void j.copyText(txt)}
+                  onCheckLink={j.checkLink}
                   actions={(
                     <>
                       <Button variant="text" className="g-btn g-btn-text" onClick={askAboutSelected}>

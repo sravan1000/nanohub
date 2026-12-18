@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Chip } from '@mui/material'
+import { Button, Chip } from '@mui/material'
 import { Mic, Tag } from 'lucide-react'
 import { SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { EntryInsightStage } from '../../application/hooks/useJournal'
+import type { LinkHealth } from '../../domain/ports/ILinkHealth'
 import ActionBar from './ActionBar'
 import DetailHeader from './DetailHeader'
 import { ActionItemsDisplay, EditableSection, EditableTitle } from './EditableContent'
@@ -85,6 +86,9 @@ interface NoteDetailViewProps {
   onSaveTitle: (nextTitle: string) => Promise<boolean | void> | boolean | void
   onSaveNote: (nextContent: string) => Promise<boolean | void> | boolean | void
   onCopy: (text: string) => void
+  // FEAT-031 — optional so surfaces without links (saved recordings)
+  // render no check affordance; only the notebook passes it.
+  onCheckLink?: (url: string) => Promise<LinkHealth>
   actions?: ReactNode
 }
 
@@ -112,9 +116,22 @@ export default function NoteDetailView({
   onSaveTitle,
   onSaveNote,
   onCopy,
+  onCheckLink,
   actions,
 }: NoteDetailViewProps) {
   const [detailTab, setDetailTab] = useState<NoteDetailTab>('note')
+  // FEAT-031 — per-link check state, keyed by entry so pager navigation
+  // never shows another note's result. Checks run only on button press.
+  const [linkStatus, setLinkStatus] = useState<Record<string, 'checking' | LinkHealth>>({})
+  const runLinkCheck = async (url: string) => {
+    if (!onCheckLink) return
+    const key = `${entry.id}\0${url}`
+    setLinkStatus((s) => ({ ...s, [key]: 'checking' }))
+    const result = await onCheckLink(url)
+    setLinkStatus((s) => ({ ...s, [key]: result }))
+  }
+  const linkStatusText = (status: 'checking' | LinkHealth) =>
+    status === 'checking' ? 'checking…' : status === 'ok' ? 'link ok' : status === 'moved' ? 'link moved' : "couldn't reach"
 
   return (
     <SurfaceCard className="bo-panel" key={entry.id}>
@@ -175,9 +192,31 @@ export default function NoteDetailView({
             onSave={onSaveNote}
             extraHeader={entry.links.length > 0 ? (
               <div className="ui-link-list">
-                {entry.links.map((url) => (
-                  <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer">{url}</a>
-                ))}
+                {entry.links.map((url) => {
+                  const status = linkStatus[`${entry.id}\0${url}`]
+                  return (
+                    <div key={url} className="ui-link-row">
+                      <a className="g-link" href={url} target="_blank" rel="noreferrer">{url}</a>
+                      {onCheckLink && (
+                        <>
+                          <Button
+                            variant="text"
+                            size="small"
+                            className="bo-chip"
+                            onClick={() => void runLinkCheck(url)}
+                            disabled={status === 'checking'}
+                            aria-label={`Check link ${url}`}
+                          >
+                            check
+                          </Button>
+                          {status && (
+                            <span className="tiny muted" role="status">{linkStatusText(status)}</span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             ) : undefined}
           />
