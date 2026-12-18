@@ -106,6 +106,23 @@ export function canonicalLinkKey(url: string): string {
   }
 }
 
+/**
+ * PERF-033 — the one lowercase search haystack for an entry, cached per
+ * entry object (WeakMap: edits replace the object, so stale indexes can
+ * never be served, and entries release their strings with the object).
+ * `filterEntries` used to rebuild this string for every entry on every
+ * debounced keystroke.
+ */
+const searchIndexCache = new WeakMap<JournalEntry, string>()
+export function searchIndexOf(entry: JournalEntry): string {
+  let idx = searchIndexCache.get(entry)
+  if (idx === undefined) {
+    idx = `${entry.title} ${entry.content} ${entry.summary} ${entry.actionItems ?? ''} ${(entry.tags ?? []).join(' ')} ${entry.links.join(' ')} ${entry.date}`.toLowerCase()
+    searchIndexCache.set(entry, idx)
+  }
+  return idx
+}
+
 /** TEST-035 — order-insensitive, canonical-deduped key for a link set. */
 export function linksKey(links: string[]): string {
   return [...new Set(links.map(canonicalLinkKey))].sort().join('|')

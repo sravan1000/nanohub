@@ -1,6 +1,6 @@
 import type { IJournalRepository } from '../ports/IJournalRepository'
 import type { INanoService } from '../ports/INanoService'
-import { allUrlsInText, deriveAutoTitle, normalizeTags, safeImportLinks, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
+import { allUrlsInText, deriveAutoTitle, normalizeTags, safeImportLinks, searchIndexOf, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
 import { extractActionItems, headTailWindow, sampleBatches } from './summaryHelpers'
 
 export type { JE }
@@ -104,10 +104,9 @@ export class JournalService {
     const q = query.toLowerCase()
     // TEST-034 — date is searchable; there is deliberately no mood field in
     // the haystack (entries don't carry one — searching 'neutral' must not
-    // match every row).
-    return entries.filter((e) =>
-      `${e.title} ${e.content} ${e.summary} ${e.actionItems ?? ''} ${(e.tags ?? []).join(' ')} ${e.links.join(' ')} ${e.date}`.toLowerCase().includes(q),
-    )
+    // match every row). PERF-033 — the haystack itself is searchIndexOf's
+    // cached per-entry string, not rebuilt per keystroke.
+    return entries.filter((e) => searchIndexOf(e).includes(q))
   }
 
   // FEAT-030 — export scope selection, pure so the starred digest is

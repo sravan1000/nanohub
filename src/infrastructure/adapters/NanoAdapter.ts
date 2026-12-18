@@ -21,6 +21,20 @@ const QWEN_SYSTEM_PROMPT =
 // the UI on "being prepared…" forever.
 const QWEN_DEFAULT_GENERATE_TIMEOUT_MS = 120000
 
+// PERF-033 — keywordSearch's per-entry lowercase haystack, cached per entry
+// object (WeakMap: edited entries are new objects, so no stale hits; the
+// adapter is the only place this narrower title/content/summary/links
+// combination is needed, distinct from the filter haystack in the entity).
+const keywordIndexCache = new WeakMap<object, string>()
+function keywordIndexOf(m: { title: string; content: string; summary: string; links: string[] }): string {
+  let idx = keywordIndexCache.get(m)
+  if (idx === undefined) {
+    idx = `${m.title} ${m.content} ${m.summary} ${m.links.join(' ')}`.toLowerCase()
+    keywordIndexCache.set(m, idx)
+  }
+  return idx
+}
+
 export interface QwenMessage {
   role: string
   content: string
@@ -476,7 +490,7 @@ export class NanoAdapter implements INanoService, IModelProbe {
     const qLower = question.toLowerCase()
     const scored = memories
       .map((m) => {
-        const combined = `${m.title} ${m.content} ${m.summary} ${m.links.join(' ')}`.toLowerCase()
+        const combined = keywordIndexOf(m)
         const score = qLower
           .split(/\s+/)
           .filter((w) => w.length > 2 && combined.includes(w)).length
