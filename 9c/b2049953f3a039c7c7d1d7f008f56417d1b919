@@ -1,0 +1,28 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 105
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1110
+src/application/container.ts
+  h_09f63a8dabfb49 15,40,66,94-95
+src/domain/__tests__/storageUsage.test.ts
+  h_09f63a8dabfb49 1-48
+src/domain/ports/IStorageUsage.ts
+  h_09f63a8dabfb49 1-12
+src/domain/services/storageUsage.ts
+  h_09f63a8dabfb49 1-40
+src/infrastructure/adapters/LocalStorageUsage.ts
+  h_09f63a8dabfb49 1-21
+src/presentation/SettingsPage.tsx
+  h_09f63a8dabfb49 4,11,38-45,63-64,109-110,162-177,325-365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9cb2049953f3a039c7c7d1d7f008f56417d1b919",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
