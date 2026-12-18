@@ -22,7 +22,6 @@ const fade = (reduced: boolean | null) =>
 
 export interface AppViewProps {
   onBack: () => void
-  onOpenSettings: () => void
 }
 
 // Plug-and-play app registry: adding an app = APPS catalog entry (hub card)
@@ -404,7 +403,7 @@ export default function App() {
           {view === 'home' && <Home onExplore={goExplore} onOpenApp={openApp} />}
           {view === 'apps' && <ExploreApps onBack={goHome} onOpenApp={openApp} />}
           {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
-          {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : <ActiveApp onBack={goHome} onOpenSettings={goSettings} />)}
+          {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : <ActiveApp onBack={goHome} />)}
         </motion.div>
       </AnimatePresence>
     </div>
