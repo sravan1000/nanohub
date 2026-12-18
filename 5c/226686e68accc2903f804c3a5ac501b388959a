@@ -1,0 +1,40 @@
+AGENTS.md
+  h_09f63a8dabfb49 18,58
+CLAUDE.md
+  h_09f63a8dabfb49 40,43
+index.html
+  h_09f63a8dabfb49 7-9,12-13
+scripts/verify-e2e.mjs
+  h_09f63a8dabfb49 213-223,225-233,237-262
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 293,297
+src/domain/services/JournalService.ts
+  h_09f63a8dabfb49 88-92,94-97
+src/domain/services/__tests__/JournalService.test.ts
+  h_09f63a8dabfb49 450-461
+src/domain/services/__tests__/theme.test.ts
+  h_09f63a8dabfb49 12-17
+src/domain/services/theme.ts
+  h_09f63a8dabfb49 4-7,10
+src/infrastructure/adapters/LocalStorageTheme.ts
+  h_09f63a8dabfb49 2,12
+src/infrastructure/adapters/__tests__/LocalStorageTheme.test.ts
+  h_09f63a8dabfb49 20-21,33,35,38,44
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 664-681,767
+src/presentation/components/ListTools.tsx
+  h_09f63a8dabfb49 2-3,141-143,146-151,155-183,189
+src/presentation/components/ThemeProvider.tsx
+  h_09f63a8dabfb49 5,15,17-18,38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5c226686e68accc2903f804c3a5ac501b388959a",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
