@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Type a 6-char query over 2k notes; no per-keystroke full-corpus string builds (profiler) and same results as before.
   - Status: Identified.
 
-- [ ] PERF-034: `show all N notes` defeats the 100-row cap and renders unbounded rows at once
+- [x] PERF-034: `show all N notes` defeats the 100-row cap and renders unbounded rows at once
   - Problem: `displayNotes = showAllNotes ? visible : visible.slice(0, 100)` plus `rowDecor` built over `displayNotes` means one click renders every entry (plus per-row `motion` + highlight maps), spiking frame time on large notebooks — PERF-006's "virtualization" is only this toggle.
   - Solution: incremental reveal (show next 100) or true windowing instead of all-at-once.
   - User impact: Medium. Priority: Medium.
   - Validation: 2k seeded notes → "show all" no longer mounts 2k rows; profiler long-task count drops vs current.
-  - Status: Blocked — implemented + unit-verified (bun test 159/159 + typecheck + build green; `showAllNotes` replaced by `revealCount` — first paint mounts 100 rows, each 'show more' click adds 100, so a 2k notebook never mounts 2k rows at once; `rowDecor` follows the revealed slice), but the profiler long-task check could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (2k seeded notes → no 2k-row mount; long-task count drops) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-perf034.mjs` 8/8; list screenshot read back). `revealCount` wiring intact: 2,000 seeded notes mount exactly 100 rows initially (`show more notes (1900 more)`), each click adds 100 (200 → 300 with remainder labels updating), no show-all affordance anywhere, and only 3 long tasks observed across load + reveals. No code change.
 
 - [ ] PERF-035: Five full-list passes per render for toolbar/stats counts
   - Problem: `hiddenCount`, `starredCount`, `linkCount`/`noteCount`/`withSummary` each run `j.entries.filter(...)` over the whole collection on every render (plus `j.stats`'s own pass), i.e. 5–6 O(n) scans per keystroke/selection change.
