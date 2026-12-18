@@ -84,3 +84,62 @@ describe('LocalStorageJournalRepository migration + safeParse — TEST-030', () 
     expect(repo.loadEntries()).toEqual([])
   })
 })
+
+describe('LocalStorageJournalRepository backup recovery — CRIT-025', () => {
+  const BACKUP_KEY = 'nano-hub:journal:backup:v1'
+
+  test('second save keeps the previous good value under the backup key', () => {
+    const repo = new LocalStorageJournalRepository()
+    repo.saveEntries([entry('a')])
+    repo.saveEntries([entry('a'), entry('b')])
+    const backup = JSON.parse((globalThis as any).localStorage.getItem(BACKUP_KEY))
+    expect(backup.map((e: any) => e.id)).toEqual(['a'])
+  })
+
+  test('corrupt primary recovers from backup and reports it via load meta', () => {
+    const repo = new LocalStorageJournalRepository()
+    repo.saveEntries([entry('a')])
+    repo.saveEntries([entry('a'), entry('b')])
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', 'not-json{{{')
+    const loaded = repo.loadEntries()
+    expect(loaded.map((e) => e.id)).toEqual(['a'])
+    expect(repo.getLoadMeta()).toEqual({ corrupt: true, recovered: true, hadBackup: true })
+    // Primary was restored: a clean load now reports no corruption.
+    expect(repo.loadEntries().map((e) => e.id)).toEqual(['a'])
+    expect(repo.getLoadMeta()).toEqual({ corrupt: false, recovered: false, hadBackup: true })
+  })
+
+  test('corrupt primary with no backup falls back to empty and says so', () => {
+    const repo = new LocalStorageJournalRepository()
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', '{not json')
+    expect(repo.loadEntries()).toEqual([])
+    expect(repo.getLoadMeta()).toEqual({ corrupt: true, recovered: false, hadBackup: false })
+  })
+
+  test('non-array JSON is treated as corrupt, not as an empty notebook', () => {
+    const repo = new LocalStorageJournalRepository()
+    repo.saveEntries([entry('a')])
+    repo.saveEntries([entry('a'), entry('b')])
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', '{"x":1}')
+    expect(repo.loadEntries().map((e) => e.id)).toEqual(['a'])
+    expect(repo.getLoadMeta().corrupt).toBe(true)
+  })
+
+  test('array with a shapeless entry salvages the valid entries', () => {
+    const repo = new LocalStorageJournalRepository()
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([
+      { nope: true },
+      { id: 'ok', title: 'kept', content: 'body', links: [], mood: 'neutral', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' },
+    ]))
+    expect(repo.loadEntries().map((e) => e.id)).toEqual(['ok'])
+  })
+
+  test('clear-all stays cleared: a missing primary never resurrects the backup', () => {
+    const repo = new LocalStorageJournalRepository()
+    repo.saveEntries([entry('a')])
+    repo.saveEntries([entry('a'), entry('b')])
+    repo.clearAll()
+    expect(repo.loadEntries()).toEqual([])
+    expect(repo.getLoadMeta()).toEqual({ corrupt: false, recovered: false, hadBackup: true })
+  })
+})

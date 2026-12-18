@@ -118,14 +118,14 @@
 // UX-010 — scoped slice
 // PROD-010 — scoped slice
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { APPS } from '../../domain/entities/AppConfig'
+import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
 import { getContainer } from '../../application/container'
-import { countWords, estimateMinutes, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { countWords, micRecoveryHint, recordingMarkdown, savedRecordingStats, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
@@ -138,15 +138,29 @@ import { Bookmark, ChartColumn, FileText, House, Mic, Square } from 'lucide-reac
 
 interface Props {
   onBack: () => void
+  onOpenApp: (id: AppId) => void
 }
 
 type Tab = 'home' | 'record' | 'review' | 'saved' | 'stats'
 
-export default function NanoSummary({ onBack }: Props) {
+const SUMMARY_TABS: Tab[] = ['home', 'record', 'review', 'saved', 'stats']
+
+export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'summary')!
-  const [tab, setTab] = useState<Tab>('home')
+  // CRIT-039 — reopen on the tab you left (validated against this app's ids).
+  const [tab, setTab] = useState<Tab>(() => {
+    try {
+      const saved = getContainer().uiStatePrefs.loadUiState().summaryTab
+      return saved && (SUMMARY_TABS as string[]).includes(saved) ? (saved as Tab) : 'home'
+    } catch {
+      return 'home'
+    }
+  })
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ summaryTab: tab }) } catch { /* place-keeping is best-effort */ }
+  }, [tab])
   // Restore a saved listen draft through the container port, never directly
   // from localStorage in the component.
   const initialDraft = useRef<SummaryDraft | null>(null)
@@ -221,6 +235,10 @@ export default function NanoSummary({ onBack }: Props) {
     list = list.filter((r) => withinDateRange(r.createdAt, { from: dateFrom, to: dateTo }))
     return sortItems(list, savedSort, (r) => r.createdAt, (r) => r.title, (r) => countWords(r.transcript))
   }, [recordings, savedQuery, savedSort, dateFrom, dateTo])
+  // CRIT-037 — bound mounted recording rows (reveal 100 at a time, notebook parity).
+  const [recReveal, setRecReveal] = useState(100)
+  useEffect(() => { setRecReveal(100) }, [savedQuery, dateFrom, dateTo])
+  const shownRecordings = visibleRecordings.slice(0, recReveal)
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
@@ -383,16 +401,21 @@ export default function NanoSummary({ onBack }: Props) {
 
   // Persist an in-progress listen through the container draft repository so
   // switching tabs or reloading never destroys the captured transcript.
+  // CRIT-027 — a failed save is shown, never silently swallowed: the words
+  // stay on screen while this tab is open, but they are NOT saved.
+  const [draftError, setDraftError] = useState('')
   useEffect(() => {
     const t = setTimeout(() => {
       try {
         const { summaryDraftRepo } = getContainer()
         if (transcript.trim() || summary.trim() || notesTitle.trim()) {
-          summaryDraftRepo.saveDraft({ transcript, summary, notesTitle })
+          const res = summaryDraftRepo.saveDraft({ transcript, summary, notesTitle })
+          setDraftError(res.ok ? '' : 'couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
         } else {
           summaryDraftRepo.clearDraft()
+          setDraftError('')
         }
-      } catch { /* draft autosave is best-effort */ }
+      } catch { /* storage unavailable — draftError stays as-is */ }
     }, 300)
     return () => clearTimeout(t)
   }, [transcript, summary, notesTitle])
@@ -617,6 +640,21 @@ export default function NanoSummary({ onBack }: Props) {
     }
   }
 
+  // CRIT-044 — recordings egress parity (notebook/chat export): one
+  // recording as Markdown, all recordings as JSON.
+  const exportRecording = (rec: SummaryRecording) => {
+    const date = new Date().toISOString().slice(0, 10)
+    const safe = rec.title.replace(/[\\/:*?"<>|]/g, '').slice(0, 50) || 'untitled'
+    getContainer().chatShare.downloadText(`recording-${date}-${safe.slice(0, 24)}.md`, recordingMarkdown(rec), 'text/markdown')
+    notify('info', `recording “${rec.title.slice(0, 40)}” exported`)
+  }
+
+  const exportAllRecordings = () => {
+    const date = new Date().toISOString().slice(0, 10)
+    getContainer().chatShare.downloadText(`summary-recordings-${date}.json`, JSON.stringify(recordings, null, 2), 'application/json')
+    notify('info', `${recordings.length} recording${recordings.length === 1 ? '' : 's'} exported`)
+  }
+
   const regenerateDetail = async () => {
     if (!selectedRecording || regenerating) return
     setRegenerating(true)
@@ -726,7 +764,9 @@ export default function NanoSummary({ onBack }: Props) {
     } catch { /* storage unavailable — chat opens with an empty box */ }
     setHandoffSent(true); window.setTimeout(() => setHandoffSent(false), 4000)
     notify('info', 'note sent to Nano Chat — it is in the message box')
-    window.history.pushState(null, '', '#/chat'); window.dispatchEvent(new HashChangeEvent('hashchange'))
+    // CRIT-021 — navigate through the shell callback (atomic setView + hash),
+    // never pushState + a synthetic hashchange event.
+    onOpenApp('chat')
   }
   const summarizeNow = () => { void makeSummary(transcript) }
 
@@ -758,7 +798,7 @@ export default function NanoSummary({ onBack }: Props) {
   }
 
   const openInNotebook = () => {
-    window.history.pushState(null, '', '#/notebook'); window.dispatchEvent(new HashChangeEvent('hashchange'))
+    onOpenApp('notebook')
   }
 
   // ENG-033 — TextEncoder/base64 share token with one visible error path
@@ -785,7 +825,11 @@ export default function NanoSummary({ onBack }: Props) {
   }
 
   const words = React.useMemo(() => countWords(transcript), [transcript])
-  const minutes = React.useMemo(() => estimateMinutes(words), [words])
+  // CRIT-024 — stats tab derives from saved recordings only, never the draft.
+  const savedStats = React.useMemo(
+    () => savedRecordingStats(recordings.map((r) => r.transcript)),
+    [recordings],
+  )
 
   // PERF-029 — latest transcript via ref so the 8s interval survives
   // continuous interim results instead of restarting on every keystroke.
@@ -942,6 +986,7 @@ export default function NanoSummary({ onBack }: Props) {
                 placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
                
                slotProps={{ input: { 'aria-label': "Transcript" } }} />
+              {draftError && <div className="alert error" role="alert" style={{ marginTop: 10 }}>{draftError}</div>}
               <div className="g-actions">
                 <Button variant="contained" className="g-btn g-btn-dark" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
                   {busy ? 'Summarizing…' : 'Summarize'}
@@ -1070,8 +1115,8 @@ export default function NanoSummary({ onBack }: Props) {
                 className="bo-search"
                 value={savedQuery}
                 onChange={(e) => setSavedQuery(e.target.value)}
-                placeholder="Search saved"
-               slotProps={{ input: { 'aria-label': "Search saved recordings" } }} />
+                placeholder="filter saved recordings…"
+               slotProps={{ input: { 'aria-label': "Filter saved recordings" } }} />
               <DateSeg
                 chip={dateChip}
                 onPreset={applyDatePreset}
@@ -1136,6 +1181,7 @@ export default function NanoSummary({ onBack }: Props) {
                     <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={saveDetailChanges}>save changes</Button>
                   </>)}
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => void saveRecordingToNotes(selectedRecording)}>Save to notes</Button>
+                  <Button variant="text" className="g-btn g-btn-text" onClick={() => exportRecording(selectedRecording)} aria-label={`Export ${selectedRecording.title}`}>Export</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => void regenerateDetail()} disabled={regenerating}>{regenerating ? 'Working…' : 'Regenerate summary & action items'}</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => deleteRecording(selectedRecording)}>delete</Button>
                 </div>
@@ -1158,7 +1204,7 @@ export default function NanoSummary({ onBack }: Props) {
                   <span className="sr-only">actions</span>
                 </div>
               )}
-              {visibleRecordings.map((rec) => (
+              {shownRecordings.map((rec) => (
                 <article key={rec.id} className="g-row bo-row bo-row-recs">
                   {renamingRecordingId === rec.id ? (
                     <div style={{ gridColumn: '1 / -1' }}>
@@ -1194,6 +1240,7 @@ export default function NanoSummary({ onBack }: Props) {
                       <span className="bo-cell-date bo-col-sm">{new Date(rec.createdAt).toLocaleDateString()} · {rec.template}</span>
                       <div className="bo-row-actions">
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => void saveRecordingToNotes(rec)} aria-label={`Save ${rec.title} to notes`}>Save to notes</Button>
+                        <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => exportRecording(rec)} aria-label={`Export ${rec.title}`}>Export</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}>Rename</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}>Delete</Button>
                       </div>
@@ -1201,8 +1248,14 @@ export default function NanoSummary({ onBack }: Props) {
                   )}
                 </article>
               ))}
+              {visibleRecordings.length > shownRecordings.length && (
+                <div style={{ textAlign: 'center', marginTop: 10 }}>
+                  <Button variant="text" size="small" onClick={() => setRecReveal((n) => n + 100)}>show more recordings ({visibleRecordings.length - shownRecordings.length} more)</Button>
+                </div>
+              )}
               {recordings.length > 0 && (
                 <div className="bo-actions" style={{ marginTop: 14 }}>
+                  <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={exportAllRecordings}>Export all</Button>
                   <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-pressed={clearAllArmed} onClick={clearAllRecordings}>
                     {clearAllArmed ? 'Tap again to clear all' : 'clear all'}
                   </Button>
@@ -1228,19 +1281,18 @@ export default function NanoSummary({ onBack }: Props) {
           <div className="bo-pagehead">
             <div>
               <h2>stats</h2>
-              <p>counts from your recordings and current draft.</p>
+              <p>counts from your saved recordings.</p>
             </div>
           </div>
           <StatsPanel
             stats={[
-              { label: 'words captured', value: words },
-              { label: 'est. talk time', value: `${minutes} min` },
-              { label: 'status', value: listening ? 'live' : 'idle' },
-              { label: 'summary', value: summary ? 'ready' : '—' },
-              { label: 'saved recordings', value: recordings.length },
+              { label: 'saved recordings', value: savedStats.count },
+              { label: 'minutes of talk', value: `${savedStats.minutes} min`, sub: 'across saved recordings' },
+              { label: 'saved words', value: savedStats.words, sub: 'across saved recordings' },
             ]}
-            bars={words ? [
-              { label: 'words', pct: Math.min(100, words / 10) },
+            bars={savedStats.count > 0 ? [
+              { label: 'minutes of talk (of 60)', pct: Math.min(100, (savedStats.minutes / 60) * 100) },
+              { label: 'saved words (of 5,000)', pct: Math.min(100, (savedStats.words / 5000) * 100) },
             ] : []}
             note="saved recordings live in the saved tab"
           />

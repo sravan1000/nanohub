@@ -8,6 +8,8 @@ import puppeteer from 'puppeteer-core'
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const BASE = process.env.E2E_BASE || 'http://127.0.0.1:5173'
 const OUT = new URL('../.context/verify/', import.meta.url).pathname
+const { mkdirSync } = await import('node:fs')
+mkdirSync(OUT, { recursive: true })
 
 const results = []
 function check(name, ok, extra = '') {
@@ -23,7 +25,13 @@ const browser = await puppeteer.launch({
 })
 const page = await browser.newPage()
 await page.evaluateOnNewDocument(() => {
-  localStorage.clear()
+  // Clear once per browser session, not per navigation: sections that
+  // reload the page to prove persistence (settings theme/nav, CRIT-009)
+  // would otherwise have their storage wiped by this very stub.
+  if (!sessionStorage.getItem('__e2e_seeded')) {
+    localStorage.clear()
+    sessionStorage.setItem('__e2e_seeded', '1')
+  }
   // Apps are gated on a tested model (settings page). Seed the always-available
   // offline model so CRUD flows can run headless; the real pick→test→select
   // UI flow is proven by .context/tmp/verify-theme.mjs.
@@ -158,12 +166,12 @@ try {
   })
   check('star button found and clicked', starBtn)
   check('starred state visible', await waitText('starred'))
-  await typeInto('input[placeholder="Search saved"]', 'vercel')
+  await typeInto('input[placeholder="filter saved notes…"]', 'vercel')
   const rowsFiltered = await page.evaluate(() => document.querySelectorAll('.g-row').length)
   check('search filter keeps matching note', rowsFiltered >= 1, `${rowsFiltered} rows`)
-  await typeInto('input[placeholder="Search saved"]', 'zzzznomatch')
+  await typeInto('input[placeholder="filter saved notes…"]', 'zzzznomatch')
   check('non-matching filter shows empty state', await waitText('nothing saved yet'))
-  await typeInto('input[placeholder="Search saved"]', '')
+  await typeInto('input[placeholder="filter saved notes…"]', '')
   const opened = await page.evaluate(() => {
     const b = document.querySelector('button[aria-label^="Open "]') || [...document.querySelectorAll('button')].find((e) => e.innerText?.trim() === 'open')
     if (!b) return false
@@ -201,8 +209,8 @@ try {
 
   // ---- 4. Notebook ask (keyword fallback) ----
   await clickId('notebook-tab-home')
-  await typeInto('input[aria-label="Search your saved notes only"]', 'vercel link?')
-  await clickByText('Search')
+  await typeInto('input[aria-label="Ask your saved notes"]', 'vercel link?')
+  await clickByText('Ask')
   check('ask answers from saved note', ((await waitText('FROM YOUR NOTES')) || (await waitText('FROM NANO'))) && (await bodyText()).includes('vercel.com'), 'nano stub or fallback keyword search')
 
   // ---- 5. Notebook stats ----
@@ -343,11 +351,51 @@ try {
   await clickId('summary-tab-stats')
   check('summary stats renders', await waitText('words'))
 
+  // ---- 8b. Settings page (CRIT-009): sections, theme + nav apply and persist ----
+  await goto('/#/settings')
+  check('settings page opens on appearance (model seeded)', await waitText('navigation bar'))
+  check('settings rail shape present (.app-rail in layout)', await page.evaluate(() => !!document.querySelector('.settings-layout .app-rail') && !!document.getElementById('settings-tab-appearance')))
+  await clickId('settings-tab-model')
+  check('model section lists catalog with seeded selection', (await waitText('offline basics')) && (await bodyText()).includes('Selected'))
+  await page.screenshot({ path: OUT + 'e2e-settings-model.png' })
+  await clickId('settings-tab-appearance')
+  check('appearance section returns', await waitText('navigation bar'))
+  const darkRadio = await page.evaluate(() => {
+    const r = [...document.querySelectorAll('[role="radio"]')].find((e) => (e.innerText || '').includes('dark'))
+    if (!r) return false
+    r.click()
+    return true
+  })
+  await sleep(500)
+  check('theme choice applies + persists', darkRadio && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark' && (await page.evaluate(() => localStorage.getItem('nano-hub:theme:v1'))) === 'dark')
+  const navRadio = await page.evaluate(() => {
+    const r = [...document.querySelectorAll('[role="radio"]')].find((e) => (e.innerText || '').includes('right sidebar'))
+    if (!r) return false
+    r.click()
+    return true
+  })
+  await sleep(500)
+  check('nav position applies + persists', navRadio && (await page.evaluate(() => document.querySelector('.app-shell')?.className || '')) .includes('pos-right') && (await page.evaluate(() => localStorage.getItem('nano-hub:nav:v1'))) === 'right')
+  await page.reload({ waitUntil: 'networkidle0', timeout: 30000 })
+  await sleep(700)
+  check('theme + nav survive reload', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark' && (await page.evaluate(() => document.querySelector('.app-shell')?.className || '')).includes('pos-right'))
+  await page.screenshot({ path: OUT + 'e2e-settings-dark-right.png' })
+  // restore light + left so later sections run in the default shape
+  await page.evaluate(() => {
+    const light = [...document.querySelectorAll('[role="radio"]')].find((e) => (e.innerText || '').trim().startsWith('light'))
+    light?.click()
+    const left = [...document.querySelectorAll('[role="radio"]')].find((e) => (e.innerText || '').includes('left sidebar'))
+    left?.click()
+  })
+  await sleep(500)
+
   // ---- 9. Legacy hashes ----
+  // Assert the app landing (rail title), not a panel: tabs now restore the
+  // last-opened tab per app (CRIT-039), so panel text varies legitimately.
   await goto('/#/day1')
-  check('legacy #/day1 lands on notebook', (await waitText("what's on your mind")))
+  check('legacy #/day1 lands on notebook', (await waitText('Nano NoteBook')))
   await goto('/#/day2')
-  check('legacy #/day2 lands on chat', (await waitText('talk to nano')))
+  check('legacy #/day2 lands on chat', (await waitText('Nano Chat')))
   await goto('/#/unknown')
   check('unknown hash fails closed to home', await waitText('nano hub'))
 

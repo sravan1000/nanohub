@@ -1,5 +1,6 @@
 export const STORAGE_KEYS = {
   ENTRIES: 'nano-hub:journal:v1',
+  JOURNAL_BACKUP: 'nano-hub:journal:backup:v1',
   META: 'nano-hub:meta:v1',
   SEEDED: 'nano-hub:seeded',
   CHAT: 'nano-hub:chat:v1',
@@ -16,4 +17,5 @@ export const STORAGE_KEYS = {
   THEME: 'nano-hub:theme:v1',
   MODEL: 'nano-hub:model:v1',
   NAV: 'nano-hub:nav:v1',
+  UI_STATE: 'nano-hub:ui:v1',
 } as const

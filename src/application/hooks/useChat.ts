@@ -12,7 +12,15 @@ export function useChat() {
     try { return getContainer().chatService.loadSessions() } catch { return [] }
   })
   const [sessions, setSessions] = useState<ChatSession[]>(initialSessions)
-  const [activeId, setActiveId] = useState<string | null>(() => initialSessions[0]?.id ?? null)
+  // CRIT-039 — restore the thread you left open (place-keeping); a stored
+  // id that no longer exists falls back to the newest session.
+  const [activeId, setActiveId] = useState<string | null>(() => {
+    try {
+      const saved = getContainer().uiStatePrefs.loadUiState().chatActiveId
+      if (saved && initialSessions.some((s) => s.id === saved)) return saved
+    } catch { /* fall through to newest */ }
+    return initialSessions[0]?.id ?? null
+  })
   // PROD-030 — ephemeral draft: New chat only clears to an unsaved draft
   // (activeId null + isDraft true) without persisting an empty session;
   // the first send creates its chat on demand (see send below).
@@ -24,7 +32,18 @@ export function useChat() {
   const isDraftRef = useRef(false)
   useEffect(() => { activeIdRef.current = activeId }, [activeId])
   useEffect(() => { isDraftRef.current = isDraft }, [isDraft])
-  const [input, setInput] = useState('')
+  // CRIT-039 — the half-typed composer draft persists like the notebook /
+  // summary drafts, so an app switch or reload never eats a message.
+  const [input, setInput] = useState<string>(() => {
+    try { return getContainer().uiStatePrefs.loadUiState().chatDraft ?? '' } catch { return '' }
+  })
+  // CRIT-039 — persist place (thread + draft) as it changes.
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ chatActiveId: activeId ?? '' }) } catch { /* place-keeping is best-effort */ }
+  }, [activeId])
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ chatDraft: input }) } catch { /* place-keeping is best-effort */ }
+  }, [input])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fallbackNote, setFallbackNote] = useState(false)
@@ -281,9 +300,12 @@ export function useChat() {
         if (status.state === 'unavailable' || status.state === 'unsupported') {
           const entry = { id: `q-${Date.now().toString(36)}`, text: trimmed, sessionId: (targetOverride ?? activeId) || undefined, createdAt: new Date().toISOString() }
           const next = [...chatQueue.loadQueue(), entry]
-          chatQueue.saveQueue(next)
+          // CRIT-027 — never announce "queued" for a save that didn't land.
+          const saved = chatQueue.saveQueue(next)
           setQueued(next)
-          setQueueNote('queued — will send when Nano is ready')
+          setQueueNote(saved.ok
+            ? 'queued — will send when Nano is ready'
+            : 'couldn’t save this queued message — this device storage may be full. it is kept in this tab only.')
           if (targetOverride === undefined) setInput('')
           setLoading(false)
           return false
@@ -371,9 +393,12 @@ export function useChat() {
           const { chatQueue } = getContainer()
           const entry = { id: `q-${Date.now().toString(36)}`, text: trimmed, sessionId: (targetOverride ?? activeId) || undefined, createdAt: new Date().toISOString() }
           const next = [...chatQueue.loadQueue(), entry]
-          chatQueue.saveQueue(next)
+          // CRIT-027 — honest queue outcome (see the checkStatus path above).
+          const saved = chatQueue.saveQueue(next)
           setQueued(next)
-          setQueueNote('queued — will send when Nano is ready')
+          setQueueNote(saved.ok
+            ? 'queued — will send when Nano is ready'
+            : 'couldn’t save this queued message — this device storage may be full. it is kept in this tab only.')
           if (targetOverride === undefined) setInput('')
         } catch { /* ignore */ }
         return false
@@ -396,7 +421,8 @@ export function useChat() {
     try {
       const status = await nanoService.checkStatus()
       if (status.state === 'unavailable' || status.state === 'unsupported') {
-        setQueueNote('Nano still not ready — queued items stay saved')
+        // CRIT-027 — items may be memory-only if their save failed; say so plainly.
+        setQueueNote('Nano still not ready — queued items are kept in this tab')
         return
       }
     } catch { /* proceed anyway */ }
@@ -408,8 +434,14 @@ export function useChat() {
       const delivered = await sendText(item.text, item.sessionId)
       if (!delivered) break
       const remaining = chatQueue.loadQueue().filter((q) => q.id !== item.id)
-      chatQueue.saveQueue(remaining)
+      // CRIT-027 — if the removal can't persist, stop and say so; the
+      // in-memory queue is already correct for this tab.
+      const savedRemainder = chatQueue.saveQueue(remaining)
       setQueued(remaining)
+      if (!savedRemainder.ok) {
+        setQueueNote('sent, but couldn’t update the saved queue — this device storage may be full.')
+        break
+      }
       if (remaining.length === 0) setQueueNote('')
     }
   }, [queued, sendText])

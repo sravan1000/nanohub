@@ -11,8 +11,18 @@ export interface SaveResult<T> {
   result: StorageResult
 }
 
+/** Load diagnostic for the journal blob (CRIT-025): corrupt primary bytes
+ *  are recovered from the last-good backup when one exists, and surfaced
+ *  here instead of silently rendering as an empty notebook. */
+export interface JournalLoadMeta {
+  corrupt: boolean
+  recovered: boolean
+  hadBackup: boolean
+}
+
 export interface IJournalRepository {
   loadEntries(): JournalEntry[]
+  getLoadMeta(): JournalLoadMeta
   saveEntries(entries: JournalEntry[]): StorageResult
   addEntry(input: CreateJournalEntryInput): SaveResult<JournalEntry>
   deleteEntry(id: string): SaveResult<void>

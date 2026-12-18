@@ -47,7 +47,9 @@ describe('LocalStorageSummaryDraftRepository — round-trip', () => {
     expect(repo.loadDraft()).toBeNull()
   })
 
-  test('quota-throw on save is swallowed (best-effort)', () => {
+  // CRIT-027 — quota throws are REPORTED (ok:false), not swallowed; the
+  // previous best-effort-swallow expectation is superseded by §7.
+  test('quota-throw on save is reported as ok:false (CRIT-027)', () => {
     const repo = new LocalStorageSummaryDraftRepository()
     const orig = storage.setItem
     storage.setItem = ((k: string, v: string) => {
@@ -58,10 +60,17 @@ describe('LocalStorageSummaryDraftRepository — round-trip', () => {
       }
       return orig(k, v)
     }) as any
-    expect(() => repo.saveDraft({ transcript: 'x', summary: 'y', notesTitle: 'z' })).not.toThrow()
-    // load still null because save failed but swallowed
+    const res = repo.saveDraft({ transcript: 'x', summary: 'y', notesTitle: 'z' })
+    expect(res.ok).toBe(false)
+    expect(res.error).toBeTruthy()
+    // load still null because save failed
     expect(repo.loadDraft()).toBeNull()
     storage.setItem = orig
+  })
+
+  test('saveDraft reports ok on success (CRIT-027)', () => {
+    const repo = new LocalStorageSummaryDraftRepository()
+    expect(repo.saveDraft({ transcript: 'x', summary: '', notesTitle: '' }).ok).toBe(true)
   })
 
   test('clearDraft removes key', () => {

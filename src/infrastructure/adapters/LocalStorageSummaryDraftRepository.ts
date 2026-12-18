@@ -18,11 +18,14 @@ export class LocalStorageSummaryDraftRepository implements ISummaryDraftReposito
     }
   }
 
-  saveDraft(draft: SummaryDraft): void {
+  // CRIT-027 — report quota failures; capture state remains in memory and
+  // the UI must say the draft is not saved.
+  saveDraft(draft: SummaryDraft): { ok: boolean; error?: string } {
     try {
       localStorage.setItem(STORAGE_KEYS.SUMMARY_DRAFT, JSON.stringify(draft))
-    } catch {
-      // Draft autosave is best-effort; capture state remains in memory.
+      return { ok: true }
+    } catch (e: unknown) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
     }
   }
 

@@ -9,6 +9,8 @@ export interface QueuedSend {
 
 export interface IChatQueue {
   loadQueue(): QueuedSend[]
-  saveQueue(queue: QueuedSend[]): void
+  /** CRIT-027 — writes report failure (§7); callers must not announce
+   *  "queued" for a save that didn't land. */
+  saveQueue(queue: QueuedSend[]): { ok: boolean; error?: string }
   clearQueue(): void
 }

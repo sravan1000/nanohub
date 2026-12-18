@@ -1,5 +1,5 @@
 import { toJournalEntry, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
-import type { IJournalRepository, SaveResult, StorageResult } from '../../domain/ports/IJournalRepository'
+import type { IJournalRepository, JournalLoadMeta, SaveResult, StorageResult } from '../../domain/ports/IJournalRepository'
 import { STORAGE_KEYS } from '../persistence/keys'
 import { sampleEntries } from '../persistence/seed'
 
@@ -12,6 +12,12 @@ function safeParse<T>(raw: string | null, fallback: T): T {
   }
 }
 
+function isQuotaError(e: unknown): boolean {
+  if (e instanceof DOMException && e.name === 'QuotaExceededError') return true
+  if (e instanceof Error && (e.name === 'QuotaExceededError' || /quota/i.test(e.message))) return true
+  return false
+}
+
 /** Older saves used a single `link?: string` field — fold it into `links` on read. */
 function migrateLinks(entries: (JournalEntry & { link?: string })[]): JournalEntry[] {
   return entries.map(({ link, ...e }) => ({
@@ -20,19 +26,101 @@ function migrateLinks(entries: (JournalEntry & { link?: string })[]): JournalEnt
   }))
 }
 
+/** A stored entry must at least carry a string id + string content to
+ *  survive a load; anything else is salvaged away (CRIT-025). */
+function isEntryShape(value: unknown): value is JournalEntry & { link?: string } {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    typeof (value as JournalEntry).id === 'string' &&
+    (value as JournalEntry).id !== '' &&
+    typeof (value as JournalEntry).content === 'string'
+  )
+}
+
 export class LocalStorageJournalRepository implements IJournalRepository {
-  loadEntries(): JournalEntry[] {
+  private _lastMeta: JournalLoadMeta = { corrupt: false, recovered: false, hadBackup: false }
+  private _hadBackup = false
+
+  /** Parse a raw blob: corrupt = unparseable or not an array. A parseable
+   *  array salvages shape-valid entries (legacy `link` folded in). */
+  private tryParseEntries(raw: string | null): { data: JournalEntry[]; corrupt: boolean } {
+    if (raw === null) return { data: [], corrupt: false }
     try {
-      const raw = localStorage.getItem(STORAGE_KEYS.ENTRIES)
-      return migrateLinks(safeParse<(JournalEntry & { link?: string })[]>(raw, []))
+      const parsed = JSON.parse(raw) as unknown
+      if (!Array.isArray(parsed)) return { data: [], corrupt: true }
+      return { data: migrateLinks(parsed.filter(isEntryShape)), corrupt: false }
     } catch {
-      return []
+      return { data: [], corrupt: true }
     }
   }
 
-  saveEntries(entries: JournalEntry[]): StorageResult {
+  // CRIT-025 — corrupt primaries recover from the last-good backup instead
+  // of silently rendering as an empty notebook (chat parity). A missing
+  // primary is a legitimately empty notebook (e.g. after clear-all) and
+  // never resurrects the backup.
+  loadEntries(): JournalEntry[] {
+    let raw: string | null
     try {
-      localStorage.setItem(STORAGE_KEYS.ENTRIES, JSON.stringify(entries))
+      raw = localStorage.getItem(STORAGE_KEYS.ENTRIES)
+    } catch {
+      return []
+    }
+    if (raw === null) {
+      this._lastMeta = { corrupt: false, recovered: false, hadBackup: this._hadBackup }
+      return []
+    }
+    const primary = this.tryParseEntries(raw)
+    if (!primary.corrupt) {
+      this._lastMeta = { corrupt: false, recovered: false, hadBackup: this._hadBackup }
+      return primary.data
+    }
+    let backupRaw: string | null = null
+    try {
+      backupRaw = localStorage.getItem(STORAGE_KEYS.JOURNAL_BACKUP)
+    } catch {
+      backupRaw = null
+    }
+    this._hadBackup = backupRaw !== null && backupRaw !== ''
+    if (backupRaw) {
+      const backup = this.tryParseEntries(backupRaw)
+      if (!backup.corrupt && backup.data.length > 0) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.ENTRIES, backupRaw)
+        } catch {
+          // Quota while restoring — still return the backup data in memory.
+        }
+        this._lastMeta = { corrupt: true, recovered: true, hadBackup: true }
+        return backup.data
+      }
+    }
+    this._lastMeta = { corrupt: true, recovered: false, hadBackup: this._hadBackup }
+    return []
+  }
+
+  getLoadMeta(): JournalLoadMeta {
+    return { ...this._lastMeta }
+  }
+
+  saveEntries(entries: JournalEntry[]): StorageResult {
+    const serialized = JSON.stringify(entries)
+    try {
+      // Keep the last good primary as the backup before overwriting —
+      // only a shape-valid previous value qualifies.
+      const prevRaw = localStorage.getItem(STORAGE_KEYS.ENTRIES)
+      if (prevRaw !== null && prevRaw !== serialized && !this.tryParseEntries(prevRaw).corrupt) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.JOURNAL_BACKUP, prevRaw)
+          this._hadBackup = true
+        } catch (backupErr) {
+          if (isQuotaError(backupErr)) {
+            return { ok: false, error: backupErr instanceof Error ? backupErr.message : 'Storage quota exceeded' }
+          }
+          // Non-quota backup failure shouldn't block the primary write.
+        }
+      }
+      localStorage.setItem(STORAGE_KEYS.ENTRIES, serialized)
+      this._lastMeta = { corrupt: false, recovered: false, hadBackup: this._hadBackup }
       return { ok: true }
     } catch (e: unknown) {
       return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
@@ -68,6 +156,9 @@ export class LocalStorageJournalRepository implements IJournalRepository {
     try {
       localStorage.removeItem(STORAGE_KEYS.ENTRIES)
       localStorage.removeItem(STORAGE_KEYS.DRAFT)
+      // Backup deliberately survives an intentional clear (chat parity):
+      // it only ever resurfaces if a later primary is present-but-corrupt.
+      this._lastMeta = { corrupt: false, recovered: false, hadBackup: this._hadBackup }
       return { ok: true }
     } catch (e: unknown) {
       return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }

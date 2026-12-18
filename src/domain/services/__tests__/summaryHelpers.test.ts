@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, micRecoveryHint } from '../summaryHelpers'
+import { countWords, estimateMinutes, extractActionItems, micRecoveryHint, savedRecordingStats, recordingMarkdown } from '../summaryHelpers'
 
 describe('countWords', () => {
   test('empty and whitespace-only are zero', () => {
@@ -82,5 +82,45 @@ describe('extractActionItems — offline fallback extraction', () => {
   test('line-based transcript without sentence punctuation still extracts', () => {
     const out = extractActionItems('standup notes\nwe decided to delay launch\nrandom chatter here')
     expect(out).toContain('decided to delay launch')
+  })
+})
+
+describe('savedRecordingStats — CRIT-024 (saved-only stats)', () => {
+  test('no recordings → all zeros', () => {
+    expect(savedRecordingStats([])).toEqual({ count: 0, words: 0, minutes: 0 })
+  })
+
+  test('words and minutes derive from the given (saved) transcripts only', () => {
+    const long = Array.from({ length: 260 }, (_, i) => `w${i}`).join(' ')
+    expect(savedRecordingStats(['one two three', long])).toEqual({ count: 2, words: 263, minutes: 2 })
+  })
+
+  test('empty transcripts count as recordings with zero words', () => {
+    expect(savedRecordingStats(['', '  '])).toEqual({ count: 2, words: 0, minutes: 0 })
+  })
+})
+
+describe('recordingMarkdown — CRIT-044 (recordings export)', () => {
+  test('includes title, date, summary, action items, and transcript', () => {
+    const md = recordingMarkdown({
+      title: 'Team standup', transcript: 'hello world transcript', summary: 'short summary',
+      actionItems: '- ship it', createdAt: '2026-12-18T10:00:00.000Z',
+    })
+    expect(md).toContain('# Team standup')
+    expect(md).toContain('2026-12-18')
+    expect(md).toContain('## Summary')
+    expect(md).toContain('short summary')
+    expect(md).toContain('## Action items')
+    expect(md).toContain('- ship it')
+    expect(md).toContain('## Transcript')
+    expect(md).toContain('hello world transcript')
+  })
+
+  test('omits empty summary/action sections and falls back on title', () => {
+    const md = recordingMarkdown({ title: '', transcript: 'only this', summary: '', actionItems: '', createdAt: '2026-12-18T00:00:00.000Z' })
+    expect(md).toContain('# Untitled recording')
+    expect(md).not.toContain('## Summary')
+    expect(md).not.toContain('## Action items')
+    expect(md).toContain('only this')
   })
 })

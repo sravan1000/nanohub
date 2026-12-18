@@ -42,4 +42,23 @@ describe('LocalStorageChatQueue — FEAT-032', () => {
     q.clearQueue()
     expect(storage.getItem('nano-hub:chat:queue:v1')).toBeNull()
   })
+
+  // CRIT-027 — quota failures are reported, never swallowed behind "queued".
+  test('saveQueue reports ok on success', () => {
+    const q = new LocalStorageChatQueue()
+    expect(q.saveQueue([{ id: 'q1', text: 'hi', createdAt: 'now' }]).ok).toBe(true)
+  })
+
+  test('saveQueue reports quota failure as ok:false with an error', () => {
+    const q = new LocalStorageChatQueue()
+    const orig = storage.setItem
+    storage.setItem = ((k: string, v: string) => {
+      if (k === 'nano-hub:chat:queue:v1') throw new DOMException('quota exceeded', 'QuotaExceededError')
+      return orig(k, v)
+    }) as any
+    const res = q.saveQueue([{ id: 'q1', text: 'hi', createdAt: 'now' }])
+    expect(res.ok).toBe(false)
+    expect(res.error).toBeTruthy()
+    storage.setItem = orig
+  })
 })

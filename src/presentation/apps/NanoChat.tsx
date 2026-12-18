@@ -124,6 +124,7 @@ import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
+import { CONTEXT_MESSAGE_WINDOW } from '../../domain/services/ChatService'
 import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { useChat } from '../../application/hooks/useChat'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
@@ -163,10 +164,13 @@ interface Props {
 
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
 
+const CHAT_TABS: Tab[] = ['home', 'chat', 'chats', 'stats']
+
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
+  messages, loading, reduced, copiedId, savedNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
 }: {
   messages: ReturnType<typeof useChat>['messages']
+  notebookEmpty: boolean
   loading: boolean
   reduced: boolean
   copiedId: string | null
@@ -180,27 +184,57 @@ const ChatMessagesList = memo(function ChatMessagesList({
   onEdit: (id: string, role: 'user' | 'assistant', content: string, trigger: HTMLButtonElement) => void
   onDelete: (id: string) => void
 }) {
+  // CRIT-037 — bound mounted bubbles like notebook lists: show the latest
+  // 60, reveal older ones upward. Parent keys this list by session id.
+  const [visibleCount, setVisibleCount] = useState(60)
+  const hiddenCount = Math.max(0, messages.length - visibleCount)
+  const shownMessages = hiddenCount > 0 ? messages.slice(-visibleCount) : messages
   return (
     <>
       {messages.length === 0 ? (
         <div className="chat-empty">
           <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>
           <h1>how can I help?</h1>
-          <p>Ask anything — answers draw on your notebook (links + notes), right here on this device.</p>
-          <div className="gpt-starters">
-            <button className="gpt-starter" onClick={() => onStarter('What links did I save about Nano?')}>
-              <strong>Notebook</strong><span>what links did I save?</span>
-            </button>
-            <button className="gpt-starter" onClick={() => onStarter('Summarize what I saved today')}>
-              <strong>Summarize</strong><span>what I saved today</span>
-            </button>
-            <button className="gpt-starter" onClick={() => onStarter('Help me plan tomorrow')}>
-              <strong>Plan</strong><span>help me plan tomorrow</span>
-            </button>
-          </div>
+          {notebookEmpty ? (
+            <>
+              <p>your notebook is empty for now — save a link or a thought in NoteBook, then ask here and it will remember.</p>
+              <div className="gpt-starters">
+                <button className="gpt-starter" onClick={() => onStarter('Remember this: ')}>
+                  <strong>Save your first note</strong><span>paste a link or a thought</span>
+                </button>
+                <button className="gpt-starter" onClick={() => onStarter('What can you do?')}>
+                  <strong>Ask anything</strong><span>answers grow as you save</span>
+                </button>
+                <button className="gpt-starter" onClick={() => onStarter('Help me plan tomorrow')}>
+                  <strong>Plan</strong><span>help me plan tomorrow</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Ask anything — answers draw on your notebook (links + notes), right here on this device.</p>
+              <div className="gpt-starters">
+                <button className="gpt-starter" onClick={() => onStarter('What links did I save about Nano?')}>
+                  <strong>Notebook</strong><span>what links did I save?</span>
+                </button>
+                <button className="gpt-starter" onClick={() => onStarter('Summarize what I saved today')}>
+                  <strong>Summarize</strong><span>what I saved today</span>
+                </button>
+                <button className="gpt-starter" onClick={() => onStarter('Help me plan tomorrow')}>
+                  <strong>Plan</strong><span>help me plan tomorrow</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       ) : (
-        messages.map((m) => (
+        <>
+        {hiddenCount > 0 && (
+          <div style={{ textAlign: 'center', marginBottom: 8 }}>
+            <Button variant="text" size="small" onClick={() => setVisibleCount((n) => n + 100)}>show {hiddenCount} earlier messages</Button>
+          </div>
+        )}
+        {shownMessages.map((m) => (
           <motion.div
             key={m.id}
             className={`chat-row ${m.role}`}
@@ -252,7 +286,8 @@ const ChatMessagesList = memo(function ChatMessagesList({
               </div>
             </div>
           </motion.div>
-        ))
+        ))}
+        </>
       )}
       {loading && (
         <div className="chat-row assistant">
@@ -274,7 +309,18 @@ export default function NanoChat({ onBack }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'chat')!
-  const [tab, setTab] = useState<Tab>('home')
+  // CRIT-039 — reopen on the tab you left (validated against this app's ids).
+  const [tab, setTab] = useState<Tab>(() => {
+    try {
+      const saved = getContainer().uiStatePrefs.loadUiState().chatTab
+      return saved && (CHAT_TABS as string[]).includes(saved) ? (saved as Tab) : 'home'
+    } catch {
+      return 'home'
+    }
+  })
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ chatTab: tab }) } catch { /* place-keeping is best-effort */ }
+  }, [tab])
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -358,6 +404,10 @@ export default function NanoChat({ onBack }: Props) {
     }
     return sortItems(list, chatSort, (s) => s.updatedAt, (s) => s.title, (s) => s.messages.length)
   }, [sortedSessions, chatQuery, chatSort, chatDateFrom, chatDateTo])
+  // CRIT-037 — bound mounted chat rows (reveal 100 at a time, notebook parity).
+  const [chatReveal, setChatReveal] = useState(100)
+  useEffect(() => { setChatReveal(100) }, [chatQuery, chatDateFrom, chatDateTo])
+  const shownChats = visibleChats.slice(0, chatReveal)
   const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages])
   // PERF-029 — totals rescan every session; memoize so typing (input state)
   // doesn't rescan on each keystroke.
@@ -512,6 +562,7 @@ export default function NanoChat({ onBack }: Props) {
         return
       }
       setSaveNoteError('')
+      try { setNotebookCount(getContainer().journalRepo.loadEntries().length) } catch { /* count stays stale-safe */ }
       setSavedNoteId(id)
       notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)))
       if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -551,6 +602,11 @@ export default function NanoChat({ onBack }: Props) {
   // PROD-029 — starters draft the prompt and land in chat (retires the dead
   // window starter hook that never had a definition).
   const handleStarter = useCallback((prompt: string) => { c.setInput(prompt); setTab('chat') }, [c, setTab])
+  // CRIT-014 — starters must not promise notebook answers on an empty
+  // notebook; count once at mount, recount after a successful save-as-note.
+  const [notebookCount, setNotebookCount] = useState<number>(() => {
+    try { return getContainer().journalRepo.loadEntries().length } catch { return 0 }
+  })
 
   const lastSession = c.sessions[0] ?? null
 
@@ -626,11 +682,13 @@ export default function NanoChat({ onBack }: Props) {
             {pinned.length > 0 && <div className="g-summary" role="region" aria-label="Key points" style={{margin:"0 10px 8px"}}><strong>Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</Button>}</li> })}</ul></div>}
             <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
               <ChatMessagesList
+                key={c.activeId ?? 'draft'}
                 messages={c.messages}
                 loading={c.loading}
                 reduced={reduced ?? false}
                 copiedId={copiedId}
                 savedNoteId={savedNoteId}
+                notebookEmpty={notebookCount === 0}
                 lastId={c.messages[c.messages.length - 1]?.id}
                 onCopy={copyMessage}
                 onSave={saveAsNote}
@@ -658,7 +716,7 @@ export default function NanoChat({ onBack }: Props) {
               </Button>
             )}
 
-            {c.messages.length > 8 && <p className="tiny muted" role="status">⚠ long history — only last {6} messages are sent to keep answers sharp</p>}
+            {c.messages.length > CONTEXT_MESSAGE_WINDOW && <p className="tiny muted" role="status">long chat — nano only sees the last {CONTEXT_MESSAGE_WINDOW} messages. earlier ones stay here but aren’t sent. start a new chat to keep answers focused.</p>}
             <span id="send-hint" className="sr-only">{!canSend && !c.loading ? 'Type a message to send' : 'Ready to send'}</span>
             {voiceError && <div className="alert error" style={{ margin: '0 16px 8px' }} role="status"><span>{voiceError}</span> <Button variant="text" className="link" onClick={() => setVoiceError('')}>got it</Button></div>}
             <div className="chat-tools-row">
@@ -760,8 +818,8 @@ export default function NanoChat({ onBack }: Props) {
                 className="bo-search"
                 value={chatQuery}
                 onChange={(e) => setChatQuery(e.target.value)}
-                placeholder="Search chats…"
-               slotProps={{ input: { 'aria-label': "Search across all chats" } }} />
+                placeholder="filter chats…"
+               slotProps={{ input: { 'aria-label': "Filter chats" } }} />
               <DateSeg
                 chip={chatDateChip}
                 onPreset={applyChatDatePreset}
@@ -800,9 +858,7 @@ export default function NanoChat({ onBack }: Props) {
                   <span className="sr-only">actions</span>
                 </div>
               )}
-              {visibleChats
-                
-                .map((s) => {
+              {shownChats.map((s) => {
                 const active = s.id === c.activeId
                 const preview = s.messages[s.messages.length - 1]?.content?.slice(0, 64) || s.title
                 return (
@@ -897,6 +953,11 @@ export default function NanoChat({ onBack }: Props) {
                   </div>
                 )
               })}
+              {visibleChats.length > shownChats.length && (
+                <div style={{ textAlign: 'center', marginTop: 10 }}>
+                  <Button variant="text" size="small" onClick={() => setChatReveal((n) => n + 100)}>show more chats ({visibleChats.length - shownChats.length} more)</Button>
+                </div>
+              )}
             </div>
             <div className="bo-actions" style={{ marginTop: 14 }}>
               {c.sessions.length > 0 && (

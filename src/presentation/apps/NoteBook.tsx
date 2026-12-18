@@ -143,6 +143,7 @@ import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { useJournal } from '../../application/hooks/useJournal'
+import { getContainer } from '../../application/container'
 import { allUrlsInText, countWordsWithoutLinks } from '../../domain/entities/JournalEntry'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { NanoStatus } from '../../domain/entities/NanoTypes'
@@ -156,6 +157,8 @@ interface Props {
 }
 
 type Tab = 'home' | 'add' | 'notes' | 'stats'
+
+const NOTEBOOK_TABS: Tab[] = ['home', 'add', 'notes', 'stats']
 
 const hostnameCache = new Map<string,string>()
 function hostnameOf(url: string): string {
@@ -255,7 +258,18 @@ export default function NoteBook({ onBack }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'notebook')!
-  const [tab, setTab] = useState<Tab>('home')
+  // CRIT-039 — reopen on the tab you left (validated against this app's ids).
+  const [tab, setTab] = useState<Tab>(() => {
+    try {
+      const saved = getContainer().uiStatePrefs.loadUiState().notebookTab
+      return saved && (NOTEBOOK_TABS as string[]).includes(saved) ? (saved as Tab) : 'home'
+    } catch {
+      return 'home'
+    }
+  })
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ notebookTab: tab }) } catch { /* place-keeping is best-effort */ }
+  }, [tab])
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
   const [withLinks, setWithLinks] = useState(false)
@@ -628,7 +642,7 @@ export default function NoteBook({ onBack }: Props) {
             <div className="bo-pagehead">
               <div>
                 <h2>what's on your mind?</h2>
-                <p>search your saved notes only — nothing else.</p>
+                <p>ask a question — answers come only from what you saved, not from the web.</p>
               </div>
             </div>
             <div className="g-askbar">
@@ -638,17 +652,16 @@ export default function NoteBook({ onBack }: Props) {
                 value={j.question}
                 onChange={(e) => j.setQuestion(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
-                placeholder="search your saved notes — e.g. what links did I save?"
+                placeholder="ask your notes — e.g. what links did I save?"
                
                 className="g-ask-input"
                 inputRef={askInputRef}
                 sx={{ flex: 1, '& .MuiInput-underline:before, & .MuiInput-underline:after': { borderBottom: 'none' }, '& .MuiInputBase-input': { fontSize: 16, px: 1.5 } }}
-               slotProps={{ input: { 'aria-label': "Search your saved notes only" } }} />
+               slotProps={{ input: { 'aria-label': "Ask your saved notes" } }} />
               <Button variant="contained" className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
-                {j.asking ? 'Searching…' : 'Search'}
+                {j.asking ? 'Asking…' : 'Ask'}
               </Button>
             </div>
-            <p className="muted tiny" style={{ marginTop: 10 }}>answers come only from what you saved — not from the web.</p>
             <div className="g-chips">
               <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('what links did I save?'); setTimeout(() => void j.handleAsk(), 0) }}>what links did I save?</Button>
               <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('summarize my notebook'); setTimeout(() => void j.handleAsk(), 0) }}>summarize my notebook</Button>
@@ -687,6 +700,7 @@ export default function NoteBook({ onBack }: Props) {
             </div>
 
             {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
+            {j.draftError && <div className="alert error" role="alert" style={{ marginBottom: 12 }}>{j.draftError}</div>}
             {j.dupWarning && (
               <div className="alert" role="alert" style={{ marginBottom: 12 }}>
                 already saved as “{j.dupWarning.title.slice(0, 60)}” — <Button variant="text" className="link" onClick={() => { openNote(j.dupWarning!.id); setTab('notes') }} style={{ minHeight: 0, padding: 0 }}>jump to it</Button>{' '} · <Button variant="text" className="link" onClick={() => j.setDupWarning(null)} style={{ minHeight: 0, padding: 0 }}>keep editing</Button>
@@ -835,14 +849,15 @@ export default function NoteBook({ onBack }: Props) {
             <div className="bo-pagehead">
               <h2>saved notes ({visible.length})</h2>
             </div>
+            {j.recoveredNote && <div className="alert" role="status" style={{ marginBottom: 12 }}><span>{j.recoveredNote}</span> <Button variant="text" className="link" onClick={() => j.dismissRecoveredNote()}>got it</Button></div>}
             <div className="bo-listbar">
                 <TextField
                   size="small"
                   className="bo-search"
                   value={j.filter}
                   onChange={(e) => j.setFilter(e.target.value)}
-                  placeholder="Search saved"
-                 slotProps={{ input: { 'aria-label': "Search saved notes" } }} />
+                  placeholder="filter saved notes…"
+                 slotProps={{ input: { 'aria-label': "Filter saved notes" } }} />
                 <DateSeg
                   chip={dateChip}
                   onPreset={applyDatePreset}

@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Box, Button, Paper, Typography } from '@mui/material'
 import { ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, Home as HomeIcon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Settings as SettingsIcon } from 'lucide-react'
-import NoteBook from './apps/NoteBook'
-import NanoChat from './apps/NanoChat'
-import NanoSummary from './apps/NanoSummary'
+// CRIT-002 — app views load on demand so the shell chunk stays small and
+// each app ships as its own chunk (the obfuscator handles every dist asset).
+const NoteBook = lazy(() => import('./apps/NoteBook'))
+const NanoChat = lazy(() => import('./apps/NanoChat'))
+const NanoSummary = lazy(() => import('./apps/NanoSummary'))
 import AppIcon from './components/AppIcon'
 import { ToastProvider } from './components/Toast'
 import { ThemeProvider } from './components/ThemeProvider'
 import SettingsButton from './components/SettingsButton'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import SettingsPage from './SettingsPage'
 import { getContainer } from '../application/container'
 import { APPS, type AppId, type AppInfo } from '../domain/entities/AppConfig'
@@ -22,6 +25,9 @@ const fade = (reduced: boolean | null) =>
 
 export interface AppViewProps {
   onBack: () => void
+  /** CRIT-021 — cross-app navigation goes through the shell that owns
+   *  routing (atomic setView + hash), never pushState/synthetic events. */
+  onOpenApp: (id: AppId) => void
 }
 
 // Plug-and-play app registry: adding an app = APPS catalog entry (hub card)
@@ -130,6 +136,19 @@ function ExploreApps({
         </p>
       </section>
     </motion.div>
+  )
+}
+
+/** CRIT-002 — calm placeholder while an app's chunk loads on demand. */
+function AppLoadingFallback({ title }: { title: string }) {
+  return (
+    <div className="home model-gate" style={{ paddingTop: 36 }}>
+      <Paper variant="outlined" elevation={0} className="model-gate-panel g-panel" sx={{ borderRadius: '20px' }} role="status" aria-label={`opening ${title}`}>
+        <Typography color="text.secondary" sx={{ fontSize: 16, lineHeight: 1.65 }}>
+          opening {title.toLowerCase()}…
+        </Typography>
+      </Paper>
+    </div>
   )
 }
 
@@ -400,10 +419,16 @@ export default function App() {
           transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
           style={{ display: 'contents' }}
         >
+          <ErrorBoundary resetKey={viewKey} onBackToHub={goHome}>
           {view === 'home' && <Home onExplore={goExplore} onOpenApp={openApp} />}
           {view === 'apps' && <ExploreApps onBack={goHome} onOpenApp={openApp} />}
           {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
-          {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : <ActiveApp onBack={goHome} />)}
+          {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : (
+            <Suspense fallback={<AppLoadingFallback title={APPS.find((a) => a.id === activeAppId)?.title ?? 'your app'} />}>
+              <ActiveApp onBack={goHome} onOpenApp={openApp} />
+            </Suspense>
+          ))}
+          </ErrorBoundary>
         </motion.div>
       </AnimatePresence>
     </div>
