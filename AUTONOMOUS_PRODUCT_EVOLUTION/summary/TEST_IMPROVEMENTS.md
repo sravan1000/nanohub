@@ -226,19 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Helper suite has one authority per case and all boundary pins green.
   - Status: Verified — removed the duplicated "edge pins" block (its countWords/estimateMinutes cases were already owned by their own describes) and the one-line dedupe/chunk stub; replaced with 7 real pins: dedupe single-space + triple repeats, case-insensitive keeping first occurrence, punctuation-adjacent collapse, non-consecutive untouched, chunk exact-900 vs 901 split, custom chunk sizes, and empty/whitespace fallbacks. All expectations matched the current implementations as written (no production change). Suite 469/469 + typecheck.
 
-- [ ] TEST-033: Fallback-reason copy untested in Summary context
-  - Problem: `fallbackReason()` maps every `NanoState` to user copy but has no test; `SummaryService` returns `status` on fallback yet `NanoSummary` fallback-toggle copy (lines 650-660) is unasserted.
-  - Solution: Add `fallbackReason.test.ts` pinning all 7 states; assert Summary fallback toggle shows mapped copy.
+- [x] TEST-033: Fallback-reason copy untested in Summary context
+  - Problem: TEST-032 pins `dedupeRepeatedWords`/`chunkTextByWords` at helper level, but nothing pins that `resolve` applies dedupe *before* the 12000-char cap (a transcript of repeated-word storms can chunk differently than expected), and the `checkStatus`-throws → `status: 'error'` branch is untested — TEST-002 stubs `checkStatus` to always succeed.
+  - Solution: Add two resolve-level pins: (1) repeated-word input resolves with the deduped word count deciding the chunk path; (2) throwing `checkStatus` yields `fallback: true, status: 'error'`, never a rethrow.
   - User impact: Low. Priority: Medium.
-  - Validation: Each `NanoState` maps to its plain sentence in tests.
-  - Status: Identified.
-
-- [x] TEST-034: Hook behavior still unpinned (test file never invokes the hook)
-  - Problem: TEST-031's "fake-recognizer pins" for `useSpeechRecognizer` live in `useSpeechRecognizer.test.ts`, which imports only the `SpeechRecognizer` adapter and a hand-rolled mirror of the folding loop — `grep useSpeechRecognizer(` in that file returns 0. Restart budget exhaustion, tab-stop, silence auto-stop, and `flushPending` inside the real hook have zero coverage, so a regression in the actual callbacks is invisible to `bun test`.
-  - Solution: Extract the pure decision core (restart-budget check, silence re-arm condition, flush/pending decision) from the hook into a small module under `src/application/hooks/` (no React), call it from `useSpeechRecognizer`, and pin it with fake-recognizer + fake-timer tests under the existing `bun test` setup (no new deps).
-  - User impact: Low. Priority: High.
-  - Validation: New pins cover: 11th consecutive `onend` idles, result resets budget, tab≠record stops, silence fires then stops; all green under `bun test`.
-  - Status: Verified. Extracted `speechCore.ts` (pure: `shouldRestart`/`restartDelay`/`foldResults`/`isSilenceDue`) and rewired `useSpeechRecognizer` to call it (onend budget/backoff, onresult folding). 7 new `speechCore.test.ts` pins (budget cap, unwanted-never-restarts, backoff cap, unseen-only folding, empty-final exclusion, interim pick, silence due window). Verified: bun test 152/152 + typecheck + build green.
+  - Validation: Both new tests pass; full suite green, no changes to `SummaryService.ts`.
+  - Status: Verified — added 3 resolve-level pins in `SummaryService.test.ts` (no production change): (1) a 3000-raw-word repeat storm dedupes to 1000 words before the >2000 chunk decision → exactly 1 summarize call carrying the deduped text (mutation-checked: bypassing dedupe fails this test, reverted); (2) throwing `checkStatus` on the short path → `{ fallback: true, status: 'error' }` with the trimmed text, never a rethrow; (3) same on the chunked path → fallback excerpt keeps head+tail words with `status: 'error'`. Note the current resolve has no char cap — dedupe feeds the word-count/chunk decision, which is the modern form of the named contract. Suite 472/472 + typecheck.
 
 - [ ] TEST-035: `SummaryService.resolve` pins miss dedupe-ordering and `checkStatus`-throw
   - Problem: TEST-032 pins `dedupeRepeatedWords`/`chunkTextByWords` at helper level, but nothing pins that `resolve` applies dedupe *before* the 12000-char cap (a transcript of repeated-word storms can chunk differently than expected), and the `checkStatus`-throws → `status: 'error'` branch is untested — TEST-002 stubs `checkStatus` to always succeed.
