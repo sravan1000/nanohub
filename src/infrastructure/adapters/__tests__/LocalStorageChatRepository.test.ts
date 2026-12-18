@@ -95,6 +95,36 @@ describe('LocalStorageChatRepository — ENG-032 corrupt backup', () => {
     storage.setItem = origSet
   })
 
+  test('CRIT-028 — quota failure on the backup write never blocks the primary save', () => {
+    const repo = new LocalStorageChatRepository()
+    repo.saveSessions([session('a')])
+    const origSet = storage.setItem
+    storage.setItem = ((k: string, v: string) => {
+      if (k === STORAGE_KEYS.CHAT_BACKUP) {
+        const e: any = new Error('QuotaExceededError: quota exceeded')
+        e.name = 'QuotaExceededError'
+        throw e
+      }
+      return origSet(k, v)
+    }) as any
+    const r = repo.saveSessions([session('b')])
+    storage.setItem = origSet
+    expect(r.ok).toBe(true)
+    expect(repo.loadSessions().map((s) => s.id)).toEqual(['b'])
+  })
+
+  test('CRIT-028 — oversized primary skips the backup copy entirely', () => {
+    const repo = new LocalStorageChatRepository()
+    const big: ChatSession = { ...session('big'), messages: [{ id: 'm1', role: 'user', content: 'x'.repeat(600_000), createdAt: '2026-12-10T00:00:00Z' } as any] }
+    expect(repo.saveSessions([big]).ok).toBe(true)
+    storage.removeItem(STORAGE_KEYS.CHAT_BACKUP)
+    const r = repo.saveSessions([session('small')])
+    expect(r.ok).toBe(true)
+    // No backup was written for the oversized previous primary.
+    expect(storage.getItem(STORAGE_KEYS.CHAT_BACKUP)).toBeNull()
+    expect(repo.loadSessions().map((s) => s.id)).toEqual(['small'])
+  })
+
   test('empty save is distinguished as kind empty', () => {
     const repo = new LocalStorageChatRepository()
     repo.saveSessions([session('a')])
