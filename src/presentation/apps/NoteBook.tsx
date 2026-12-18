@@ -160,7 +160,20 @@ export default function NoteBook({ onOpenApp }: Props) {
   }
   const dateActive = Boolean(dateFrom || dateTo)
   const [showHidden, setShowHidden] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    // UX-035 — Summary's "Open in NoteBook" deep-links the saved entry here:
+    // open it directly, then consume the slot so a later plain visit to the
+    // notebook doesn't reopen it. Unknown ids (deleted meanwhile) fall back
+    // to the list.
+    try {
+      const id = getContainer().uiStatePrefs.loadUiState().notebookOpenId
+      if (id) {
+        try { getContainer().uiStatePrefs.saveUiState({ notebookOpenId: '' }) } catch { /* best-effort */ }
+        if (j.entries.some((e) => e.id === id)) return id
+      }
+    } catch { /* place-keeping is best-effort */ }
+    return null
+  })
   const [updating, setUpdating] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
   const [updateFlash, setUpdateFlash] = useState<string | null>(null)

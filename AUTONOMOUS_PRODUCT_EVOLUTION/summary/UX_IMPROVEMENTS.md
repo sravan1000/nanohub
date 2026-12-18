@@ -233,9 +233,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: With 300 words restored, home primary action opens review.
   - Status: Verified (modern equivalent) — the home/review surface named in the task was removed by CRIT-075 (no per-app home tab; Summary tabs are record/saved). The underlying defect survives in modern form: with a restored draft, opening Summary honored the persisted tab, so a draft could hide behind `saved` from the last visit. Fixed at tab init (`NanoSummary` loads drafts first): a non-empty active draft lands on `record` (the finish surface, with the `(draft restored)` hint) regardless of the persisted tab; with no draft the persisted tab still wins. AGENTS + CLAUDE.md synced. Verified: probe `.context/tmp/verify-pe-summary.mjs` 62/62 — seeded draft + persisted `saved` tab reloads onto record with the draft restored; cleared draft reloads onto saved. (Probe seeds must clear the editor first or PERF-030's pagehide flush correctly overwrites the seed.) + suite 435/435 + typecheck + build.
 
-- [ ] UX-035: "Open in Notebook" lands on notebook home, not the saved entry
+- [x] UX-035: "Open in Notebook" lands on notebook home, not the saved entry
   - Problem: `openInNotebook()` only `pushState`s to `#/notebook`; `savedSnap` stores just `{title, content, summary}` — no entry id — so the user must hunt for the note they just saved.
   - Solution: Store the created entry's id in `savedSnap` and pass it through the existing handoff/navigation path so notebook opens scrolled to (or selects) that entry; worst case, show the saved title as a visible confirmation on the target.
   - User impact: Medium. Priority: Medium.
   - Validation: Save, tap Open in Notebook → the saved entry is rendered/visible in notebook without searching.
-  - Status: Identified.
+  - Status: Verified — Summary detail "Open in NoteBook" now also writes the entry id into the uiState `notebookOpenId` place-keeping slot (the `chatActiveId` pattern); NoteBook consumes it once on open (validated against loaded entries, cleared even when stale) and opens that entry's detail directly instead of the list. AGENTS §4 + CLAUDE.md synced. Verified: probe `.context/tmp/verify-pe-summary.mjs` 65/65 — from a saved recording's detail, Open in NoteBook lands on `#/notebook` with the entry's detail rendered and the slot consumed; a plain revisit lands on the list (screenshot read back); notebook probe 56/56 + suite 435/435 + typecheck + build.
+

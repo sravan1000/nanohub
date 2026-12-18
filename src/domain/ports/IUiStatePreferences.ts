@@ -12,6 +12,8 @@ export interface UiState {
   videoTab?: string
   videoDownloadFormat?: string
   chatActiveId?: string
+  /** UX-035 — entry id Summary's "Open in NoteBook" deep-links to; consumed once by NoteBook on open. */
+  notebookOpenId?: string
   chatDraft?: string
   /** CRIT-083 — last reports filter ('all' | app id), same place-keeping slot. */
   reportsFilter?: string

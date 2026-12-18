@@ -711,7 +711,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   onCopy={(txt) => void j.copyText(txt)}
                   actions={(
                     <>
-                      <Button variant="text" className="g-btn g-btn-text" onClick={() => { try { getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes' }) } catch {} onOpenApp('notebook') }}>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => { try { getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes', notebookOpenId: selectedNote.id }) } catch {} onOpenApp('notebook') }}>
                         Open in NoteBook
                       </Button>
                       <Button variant="text" className="g-btn g-btn-text" onClick={() => downloadTranscript(selectedNote)} disabled={!selectedNote.content.trim()} aria-label={`Download transcript (.txt) for ${selectedNote.title}`}>
