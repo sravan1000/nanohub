@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: keystroke render counter shows list idle; `bun test` typecheck still green.
   - Status: Verified. Stabilized onCopy/onSave/onRegen/onTogglePin with useCallback and memoized totalMessages/longest on [c.sessions]; bun test 101/101 + typecheck + build green; grep confirms stable callbacks + memoized totals.
 
-- [ ] PERF-030: No virtualization — long chats mount every row with motion
+- [x] PERF-030: No virtualization — long chats mount every row with motion
   - Problem: `messages.map:171-207` renders all rows with per-row `motion.div` (`y:4` mount anims on session switch); timestamps allocate `new Date` per row per render; `Key points` filter scans all messages per render (after hook fix).
   - Solution: windowing/virtual list for long histories (render last N + "show earlier"), `windowing` already exists for prompts (`CONTEXT_MESSAGE_WINDOW`) but not for DOM — mirror it for paint.
   - User impact: Medium. Priority: Medium.
   - Validation: 500-message chat mounts ≤ ~50 rows; session switch has no full-list animation.
-  - Status: Identified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 39/39; perf-thread screenshot read back). Bounded painting shipped via CRIT-037: thread mounts the latest 60 bubbles (`visibleCount`) with a `show N earlier messages` +100 reveal, so DOM/motion work stays bounded regardless of history length (60 is the deliberate CRIT-037 bound vs the task's ~50 sketch). Probe: 500-message seeded thread mounts exactly 60 rows, reveal offers 440, one click mounts 160 — never 500 at once. No code change.
 
 - [ ] PERF-031: Redundant parses and whole-store writes on every turn
   - Problem: Init parses twice (`useChat:7-15`), `createSession→save→load` thrice, `send` reloads notebook + sessions; `saveSessions` re-stringifies all sessions per message (`LocalStorageChatRepository:42-43`) — O(sessions × messages) per turn.
