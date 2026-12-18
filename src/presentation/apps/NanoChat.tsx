@@ -681,8 +681,18 @@ export default function NanoChat({ onOpenApp }: Props) {
                       id="chat-composer-input"
                       variant="standard"
                       fullWidth
+                      multiline
+                      rows={1}
+                      maxRows={6}
                       value={c.input}
                       onChange={(e) => c.setInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        // UX-035 — Enter sends, Shift+Enter newline (IME-safe).
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                          e.preventDefault()
+                          e.currentTarget.closest('form')?.requestSubmit()
+                        }
+                      }}
                       placeholder={c.messages.length ? 'Message Nano Chat…' : 'Message Nano Chat — pick a starter or type…'}
                       className="g-ask-input gpt-input"
                       disabled={c.loading}

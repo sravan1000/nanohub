@@ -675,9 +675,9 @@ button:disabled { cursor: not-allowed; }
   display: flex; gap: 8px; align-items: flex-end; padding: 6px 8px;
   border: 1px solid var(--border-strong); border-radius: 24px; background: var(--surface-2);
 }
-@media (min-width: 560px) { .gpt-composer { border-radius: 999px; } }
 .gpt-composer:focus-within { border-color: var(--accent); }
 .gpt-input { flex: 1; }
+.gpt-input textarea { resize: none; }
 .gpt-send { width: 44px; min-width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 999px !important; flex-shrink: 0; }
 .gpt-stop { flex-shrink: 0; }
 .gpt-main-msgs { min-height: 0; }

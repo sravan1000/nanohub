@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: click → check appears 1.5s; mocked denied clipboard → inline error, no false success.
   - Status: Identified.
 
-- [ ] UX-035: Composer single-line `<input>` blocks multiline paste
+- [x] UX-035: Composer single-line `<input>` blocks multiline paste
   - Problem: `<input id="chat-composer-input">` is one visual line; pasting 5 lines / 3 URLs collapses. Notebook unified box accepts multiline; chat does not.
   - Solution: `textarea` (rows=1, auto-grow), `Enter` send / `Shift+Enter` newline, keep sr-only label `message nano chat` + placeholder hint and `disabled`/`send-hint` semantics.
   - User impact: Medium. Priority: Medium.
   - Validation: paste multiline wraps; `Enter` sends, `Shift+Enter` newline; SR name unchanged.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 91/91; composer screenshot read back). Composer is now a multiline TextField (rows=1, auto-grow to 6, textarea resize none; container drops the 999px pill at ≥560px so growth reads as one rounded box): Enter submits the form (IME-composition guarded), Shift+Enter inserts a newline, sr-only label + send-hint + placeholder unchanged. Probe: TEXTAREA tag, Shift+Enter newline typed, 3-line paste intact via the real input path, Enter sends and clears, label text unchanged.
