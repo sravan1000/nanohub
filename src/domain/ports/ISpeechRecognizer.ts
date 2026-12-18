@@ -12,9 +12,6 @@ export interface SpeechResultList {
 export interface SpeechResultEvent {
   readonly results: SpeechResultList
 }
-export interface SpeechErrorEvent extends Event {
-  readonly error: string
-}
 
 export interface SpeechRecognizerLike {
   lang: string

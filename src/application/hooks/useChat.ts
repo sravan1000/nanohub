@@ -245,8 +245,6 @@ export function useChat() {
     }
   }, [deletedSnapshot, sessions])
 
-  const dismissUndoDelete = useCallback(() => setDeletedSnapshot(null), [])
-
   const exportAllChats = useCallback(() => {
     try {
       const date = new Date().toISOString().slice(0, 10)
@@ -560,8 +558,6 @@ export function useChat() {
     }
   }, [deletedMessageSnapshot])
 
-  const dismissDeletedMessage = useCallback(() => setDeletedMessageSnapshot(null), [])
-
   // Edit any user turn and re-ask from there (editLastUser above keeps
   // its last-turn shortcut; both funnel through the service).
   const editUserMessage = useCallback(async (messageId: string, newText: string) => {
@@ -651,8 +647,6 @@ export function useChat() {
       return false
     }
   }, [clearedChatsSnapshot])
-
-  const dismissClearedChats = useCallback(() => setClearedChatsSnapshot(null), [])
 
   const regenerate = useCallback(async () => {
     if (!activeId || loading) return
@@ -770,5 +764,5 @@ export function useChat() {
     try { setSessions(getContainer().chatService.loadSessions()) } catch { /* keep current list */ }
   }, !loading)
 
-  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, contextScope, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, dismissUndoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, editUserMessage, updateMessage, deleteMessage, deletedMessageSnapshot, undoDeleteMessage, dismissDeletedMessage, clearAllChats, clearedChatsSnapshot, undoClearAllChats, dismissClearedChats, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, contextScope, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, editUserMessage, updateMessage, deleteMessage, undoDeleteMessage, clearAllChats, clearedChatsSnapshot, undoClearAllChats, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }
