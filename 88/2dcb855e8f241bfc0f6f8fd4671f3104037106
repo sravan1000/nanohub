@@ -1,0 +1,26 @@
+AGENTS.md
+  h_09f63a8dabfb49 99
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_DISCOVERY.md
+  h_09f63a8dabfb49 255,260-269
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1190
+CLAUDE.md
+  h_09f63a8dabfb49 61
+src/presentation/apps/NanoExport.tsx
+  h_09f63a8dabfb49 78,112-114,416,431
+src/presentation/components/__tests__/downloadAnchor.test.tsx
+  h_09f63a8dabfb49 1-49
+src/presentation/components/downloadAnchor.ts
+  h_09f63a8dabfb49 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "882dcb855e8f241bfc0f6f8fd4671f3104037106",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
