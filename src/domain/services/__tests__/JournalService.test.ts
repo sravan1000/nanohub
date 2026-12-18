@@ -350,7 +350,7 @@ describe('JournalService.selectImportCandidates — CRIT-046 import boundary', (
     expect(entry.starred).toBeUndefined()
     expect((entry as unknown as Record<string, unknown>).evil).toBeUndefined()
     expect((entry as unknown as Record<string, unknown>).link).toBeUndefined()
-    expect(entry.history).toBeUndefined()
+    expect('history' in entry).toBe(false)
     expect(entry.links).toEqual(['https://a.com'])
   })
 })

@@ -405,15 +405,12 @@ export function useJournal() {
       const current = entries.find((e) => e.id === id)
       if (!current || !content.trim()) return false
       const { journalService } = getContainer()
-      // ENG-032 — every edit pushes the prior content+summary to history so
-      // a re-summarized summary is traceable against what it replaced.
+      // CRIT-026 — edits no longer append a full copy of the prior note to
+      // a `history` field no surface ever read; the repository strips any
+      // legacy history on load so stored blobs stop carrying the copies.
       let patch: Partial<JournalEntry> = {
         content: content.trim(),
         links: deriveEditedLinks(current, content.trim()),
-        history: [
-          ...(current.history ?? []),
-          { at: new Date().toISOString(), content: current.content, summary: current.summary },
-        ],
       }
       if (title !== undefined) {
         const trimmed = title.trim()

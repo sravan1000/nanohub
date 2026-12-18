@@ -331,14 +331,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: Probe corrupts the journal blob → recovery note shows, prior notes restored from backup (or explicitly reported unrecoverable); a subsequent save never silently destroys the corrupt bytes first.
   - Status: Verified. `LocalStorageJournalRepository` now keeps the last shape-valid primary under `nano-hub:journal:backup:v1` on every save, shape-checks/salvages on load, restores a corrupt primary from backup (meta via new `IJournalRepository.getLoadMeta` → `JournalService`), and `useJournal` surfaces `recoveredNote` in the notes list (chat parity); clear-all stays cleared (missing primary never resurrects backup). Verified: adapter tests 13/13 (backup write, corrupt→recover+meta, corrupt-no-backup, non-array, salvage, clear-all) + full suite 276/276 + typecheck + build; probe `.context/tmp/verify-crit025.mjs` PASS (two UI-created notes → corrupt primary → first note restored + recovery note; screenshot `.context/critique-run2/37-journal-recovery.png` read back).
 
-- [ ] CRIT-026: Every notebook edit stores a full copy of the prior note in `history` — storage that no surface ever reads.
+- [x] CRIT-026: Every notebook edit stores a full copy of the prior note in `history` — storage that no surface ever reads.
   - Evidence: Fact — `JournalEntry.history?: Array<{at, content, summary}>` (`JournalEntry.ts:13`); `useJournal.updateNote` appends the entire previous content+summary on every edit (`useJournal.ts:390-393`); `grep history src/presentation` returns nothing — no UI reads it. Each edit permanently grows the single journal blob by one full note copy, compounding CRIT-006/CRIT-028.
   - Question: History for whom? A traceable-summary feature nobody can see costs real quota on every edit. Is this a planned surface or write-only archaeology?
   - Direction: Decide: surface history in note detail (version list + restore) or stop appending it (and strip on load).
   - User impact: Medium. Priority: Medium.
   - Bucket: Owner decision.
   - Validation: Either a probe shows history viewable/restorable in detail, or `grep history` write path is gone and stored blobs stop growing per edit; existing histories handled deliberately.
-  - Status: Identified.
+  - Status: Verified.
 
 - [x] CRIT-027: Draft and offline-queue writes swallow quota failures (`void` returns, empty catches) — users are told data is kept when it may not be.
   - Evidence: Fact — `LocalStorageChatQueue.saveQueue` catches and ignores (`// quota — ignore`); `LocalStorageSummaryDraftRepository.saveDraft` and journal `saveDraft` likewise return `void` with best-effort catches; `useChat` then announces "queued — will send when Nano is ready" (`useChat.ts:286`) regardless of whether the persist landed. §7 requires every write to report `{ok, error}` and never be swallowed.

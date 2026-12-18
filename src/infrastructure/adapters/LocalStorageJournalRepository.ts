@@ -18,9 +18,11 @@ function isQuotaError(e: unknown): boolean {
   return false
 }
 
-/** Older saves used a single `link?: string` field — fold it into `links` on read. */
-function migrateLinks(entries: (JournalEntry & { link?: string })[]): JournalEntry[] {
-  return entries.map(({ link, ...e }) => ({
+/** Older saves used a single `link?: string` field — fold it into `links` on read.
+ *  CRIT-026 — also strip the legacy write-only `history` copies so stored
+ *  blobs shrink on the next save instead of growing a full note per edit. */
+function migrateLinks(entries: (JournalEntry & { link?: string; history?: unknown })[]): JournalEntry[] {
+  return entries.map(({ link, history: _stripped, ...e }) => ({
     ...e,
     links: e.links ?? (link ? [link] : []),
   }))

@@ -10,7 +10,6 @@ export interface JournalEntry {
   archived?: boolean
   mood: Mood
   summary: string
-  history?: Array<{ at: string; content: string; summary: string }>
   date: string // YYYY-MM-DD
   createdAt: string // ISO
   updatedAt?: string
