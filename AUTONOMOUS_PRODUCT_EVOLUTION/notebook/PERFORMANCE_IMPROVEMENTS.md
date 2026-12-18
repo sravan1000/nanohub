@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Export 5k notes; main-thread long-task count drops vs current.
   - Status: Identified.
 
-- [ ] PERF-033: Ask path re-filters and re-strings the corpus on every keystroke
+- [x] PERF-033: Ask path re-filters and re-strings the corpus on every keystroke
   - Problem: Home ask + notes filter both lower-case and substring-scan every entry per keystroke (`JournalService.filterEntries`, `keywordSearch` re-join per word), while the ask input is un-debounced and `handleAsk` re-scans on each Enter/press.
   - Solution: Precompute a single lowercase index string per entry in `JournalService` and debounce the ask input (matching the 150ms `debouncedFilter` pattern).
   - User impact: Medium. Priority: Low.
   - Validation: Type a 6-char query over 2k notes; no per-keystroke full-corpus string builds (profiler) and same results as before.
-  - Status: Identified.
+  - Status: Verified — commit `d2f1821` (`searchIndexOf` cached haystack), 481 tests + 61/61 notebook probe. The home-ask half of the problem was retired with the ask tab (CRIT-089 — Chat is the single ask surface) and the notes filter already debounces at 150ms; the surviving half was the per-keystroke string rebuild, now fixed: `searchIndexOf` in `domain/entities/JournalEntry.ts` caches the filter haystack (title+content+summary+actionItems+tags+links+date, TEST-034 semantics intact) per entry object in a WeakMap — edits replace the object so no stale index can be served, and `JournalService.filterEntries` delegates to it. `NanoAdapter.keywordSearch` keeps its own narrower title+content+summary+links haystack under an adapter-local WeakMap (`keywordIndexOf`); the two are deliberately not unified since unifying would change keyword ranking. Tests: 3 new in `JournalHelpers.test.ts` (every haystack field matches + lowercase, repeat calls return the identical string object, an edited copy recomputes from its own fields while the old object still answers its own fields). Probe: full notebook probe re-run 61/61 (search assertions included) against the rebuilt preview; `bun test` 481 pass, typecheck clean.
 
 - [x] PERF-034: `show all N notes` defeats the 100-row cap and renders unbounded rows at once
   - Problem: `displayNotes = showAllNotes ? visible : visible.slice(0, 100)` plus `rowDecor` built over `displayNotes` means one click renders every entry (plus per-row `motion` + highlight maps), spiking frame time on large notebooks — PERF-006's "virtualization" is only this toggle.
