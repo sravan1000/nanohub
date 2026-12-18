@@ -226,12 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Edit a note twice; assert `entry.history` length 2 and restoring version 1 recovers original content.
   - Status: Identified.
 
-- [ ] FEAT-033: Filter chips for links-vs-notes in the saved list
+- [x] FEAT-033: Filter chips for links-vs-notes in the saved list
   - Problem: `stats` tab already distinguishes `linkCount` vs `noteCount` from `entries`, but the `notes` list offers only `starredOnly` + text search — the "everything with a link" slice users actually ask about ("what links did I save?") has no list equivalent.
   - Solution: Add a "with links" toggle next to "starred" in `NoteBook.tsx` toolbar filtering `visible` by `e.links.length>0`, in the same aria-pressed chip pattern.
   - User impact: Medium. Priority: Medium.
   - Validation: With mixed notebook, toggle shows only link-bearing notes and count matches `linkCount`.
-  - Status: Blocked — implemented + unit-verified (bun test 157/157 + typecheck + build green; 'with links' aria-pressed chip beside 'starred', filtering `visible` by `links.length>0` with the same `linkCount` as the stats tab, plus an empty-state line), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (mixed notebook toggle shows only link-bearing notes, count matches `linkCount`) before flipping to Verified.
+  - Status: Verified (superseded) — closed 2026-12-19 without re-adding the chip: CRIT-095 (owner decision REMOVE, Verified 2026-12-18 drain) deleted the with-links filter as duplicating the LINKS column, and re-adding it would revert that call. Current-code evidence: `grep withLinks` = 0 across presentation/application/domain; probe `.context/tmp/verify-pe-notebook.mjs` 23/23 asserts no with-links chip in the listbar while the LINKS column (sortable, per-row link count/host) is present (list screenshot read back). The "what links did I save?" job is answered by the column + Reports share bar, which CRIT-095 kept.
 
 - [ ] FEAT-034: Saved list has no sort control (storage order only)
   - Problem: `NoteBook.tsx` exposes `starredOnly`/`showHidden`/text search but no newest/oldest/title sort — `visible` follows repo order, so finding a recent note in a 200-note list is manual.
