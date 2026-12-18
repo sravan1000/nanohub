@@ -1,0 +1,30 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1195
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/ENGINEERING_IMPROVEMENTS.md
+  h_09f63a8dabfb49 250,255-267
+src/domain/ports/ISummarySettingsRepository.ts
+  h_09f63a8dabfb49 6-8
+src/domain/ports/IUiStatePreferences.ts
+  h_09f63a8dabfb49 24-27
+src/infrastructure/adapters/LocalStorageSummarySettings.ts
+  h_09f63a8dabfb49 15,18,20-22
+src/infrastructure/adapters/LocalStorageUiState.ts
+  h_09f63a8dabfb49 22,26,28-30
+src/infrastructure/adapters/__tests__/LocalStorageSummarySettings.test.ts
+  h_09f63a8dabfb49 1-35
+src/infrastructure/adapters/__tests__/LocalStorageUiState.test.ts
+  h_09f63a8dabfb49 50-60
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 85-92,805
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d237a3040ee469c1016709eb40e4fad0da0c5cd7",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
