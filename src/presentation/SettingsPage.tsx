@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Button, ButtonBase, CircularProgress, Paper } from '@mui/material'
-import { ArrowRight, Check, Cpu, Feather, PanelBottom, PanelLeft, PanelRight, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
+import { Button, ButtonBase, CircularProgress } from '@mui/material'
+import { ArrowLeft, ArrowRight, Check, Cpu, Feather, PanelBottom, PanelLeft, PanelRight, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
 import { getContainer } from '../application/container'
 import { useTheme } from './components/ThemeProvider'
 import { useToast } from './components/Toast'
@@ -92,6 +92,18 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
 
   const selectedTitle = modelTitle(selectedModelId)
 
+  // Same rail keyboard pattern as the apps: arrows move focus only.
+  const tabBtnRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const onTabKeyDown = (e: React.KeyboardEvent, i: number) => {
+    let j = -1
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % 2
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = (i - 1 + 2) % 2
+    if (j >= 0) {
+      e.preventDefault()
+      tabBtnRefs.current[j]?.focus()
+    }
+  }
+
   return (
     <motion.div
       className="home clean-home settings-page"
@@ -100,48 +112,69 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
     >
       <section className="apps-section">
-        <div className="section-head section-head-row">
-          <h2>settings</h2>
-          <Button variant="outlined" onClick={onBack}>← back</Button>
-        </div>
-        <p className="muted small settings-intro">just for this device.</p>
-
         <div className="settings-layout">
-          <Paper variant="outlined" elevation={0} className="app-tabs settings-nav" role="tablist" aria-label="Settings sections" sx={{ borderRadius: '20px', bgcolor: 'background.paper' }}>
-            <ButtonBase
-              type="button"
-              role="tab"
-              id="settings-tab-appearance"
-              aria-selected={section === 'appearance'}
-              aria-controls="settings-panel-appearance"
-              className={section === 'appearance' ? 'app-tab is-active' : 'app-tab'}
-              onClick={() => setSection('appearance')}
-              sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
-            >
-              <Sun size={18} aria-hidden="true" />
-              <span className="app-tab-label">appearance</span>
-            </ButtonBase>
-            <ButtonBase
-              type="button"
-              role="tab"
-              id="settings-tab-model"
-              aria-selected={section === 'model'}
-              aria-controls="settings-panel-model"
-              className={section === 'model' ? 'app-tab is-active' : 'app-tab'}
-              onClick={() => setSection('model')}
-              sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
-            >
-              <Cpu size={18} aria-hidden="true" />
-              <span className="app-tab-label">model</span>
-              {selectedModelId && <Check size={15} style={{ marginLeft: 'auto' }} aria-hidden="true" />}
-            </ButtonBase>
-          </Paper>
+          <aside className="app-rail" aria-label="Settings sections">
+            <div className="app-rail-title">settings</div>
+            <nav className="app-rail-nav" role="tablist" aria-label="Settings sections">
+              <ButtonBase
+                ref={(el) => { tabBtnRefs.current[0] = el }}
+                type="button"
+                role="tab"
+                id="settings-tab-appearance"
+                aria-selected={section === 'appearance'}
+                aria-controls="settings-panel-appearance"
+                tabIndex={section === 'appearance' ? 0 : -1}
+                className={section === 'appearance' ? 'app-tab is-active' : 'app-tab'}
+                onClick={() => setSection('appearance')}
+                onKeyDown={(e) => onTabKeyDown(e, 0)}
+                sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
+              >
+                <Sun size={18} aria-hidden="true" />
+                <span className="app-tab-label">appearance</span>
+              </ButtonBase>
+              <ButtonBase
+                ref={(el) => { tabBtnRefs.current[1] = el }}
+                type="button"
+                role="tab"
+                id="settings-tab-model"
+                aria-selected={section === 'model'}
+                aria-controls="settings-panel-model"
+                tabIndex={section === 'model' ? 0 : -1}
+                className={section === 'model' ? 'app-tab is-active' : 'app-tab'}
+                onClick={() => setSection('model')}
+                onKeyDown={(e) => onTabKeyDown(e, 1)}
+                sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
+              >
+                <Cpu size={18} aria-hidden="true" />
+                <span className="app-tab-label">model</span>
+                {selectedModelId && <Check size={15} style={{ marginLeft: 'auto' }} aria-hidden="true" />}
+              </ButtonBase>
+            </nav>
+            <div className="app-rail-foot">
+              <ButtonBase
+                type="button"
+                className="app-rail-back"
+                onClick={onBack}
+                aria-label="Back to nano hub"
+                title="Back to nano hub"
+                sx={{ borderRadius: '12px' }}
+              >
+                <ArrowLeft size={17} aria-hidden="true" />
+                <span className="app-tab-label">back</span>
+              </ButtonBase>
+            </div>
+          </aside>
           <div className="settings-content">
             {section === 'appearance' && (
               <div className="tab-panel" id="settings-panel-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance">
-        <Paper variant="outlined" elevation={0} className="settings-panel" sx={{ borderRadius: '20px', p: { xs: 2, sm: 2.75 }, bgcolor: 'background.paper' }}>
-          <p className="settings-label" id="settings-appearance-label">appearance</p>
-          <div className="theme-options" role="radiogroup" aria-labelledby="settings-appearance-label">
+        <div className="g-panel settings-panel">
+          <div className="bo-pagehead">
+            <div>
+              <h2>appearance</h2>
+              <p>just for this device — applies to the hub and every app.</p>
+            </div>
+          </div>
+          <div className="theme-options" role="radiogroup" aria-label="Theme">
             {THEME_OPTIONS.map((opt) => {
               const selected = preference === opt.id
               return (
@@ -166,7 +199,7 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
               )
             })}
           </div>
-          <p className="settings-label" id="settings-nav-label" style={{ marginTop: 24 }}>navigation bar</p>
+          <p className="g-label" id="settings-nav-label" style={{ marginTop: 24 }}>navigation bar</p>
           <div className="theme-options" role="radiogroup" aria-labelledby="settings-nav-label">
             {NAV_OPTIONS.map((opt) => {
               const selected = navPosition === opt.id
@@ -195,20 +228,21 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
           </div>
           <p className="muted tiny settings-note">
             {preference === 'system'
-              ? `following your device — now showing ${resolved}.`
-              : 'applies to the hub and every app.'}{' '}
-            saved on this device.
+              ? `following your device — now showing ${resolved}. saved on this device.`
+              : 'saved on this device.'}
           </p>
-        </Paper>
+        </div>
               </div>
             )}
             {section === 'model' && (
               <div className="tab-panel" id="settings-panel-model" role="tabpanel" aria-labelledby="settings-tab-model">
-        <Paper variant="outlined" elevation={0} className="settings-panel" sx={{ borderRadius: '20px', p: { xs: 2, sm: 2.75 }, bgcolor: 'background.paper' }}>
-          <p className="settings-label" id="settings-model-label">model</p>
-          <p className="muted small settings-model-note">
-            your apps think with the model you pick. test one once — only a passing test selects it.
-          </p>
+        <div className="g-panel settings-panel">
+          <div className="bo-pagehead">
+            <div>
+              <h2>model</h2>
+              <p>your apps think with the model you pick. test one once — only a passing test selects it.</p>
+            </div>
+          </div>
           <div className="model-list">
             {models.map((m) => {
               const Icon = MODEL_ICONS[m.id] ?? Cpu
@@ -262,7 +296,7 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
               </Button>
             </div>
           )}
-        </Paper>
+        </div>
               </div>
             )}
           </div>

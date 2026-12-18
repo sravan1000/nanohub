@@ -136,7 +136,6 @@
 // PROD-010 — scoped slice
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
-import SettingsButton from '../components/SettingsButton'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
@@ -154,7 +153,6 @@ import { ChartColumn, House, Link2, NotebookPen, Plus, Star, StickyNote, Trash2 
 
 interface Props {
   onBack: () => void
-  onOpenSettings: () => void
 }
 
 type Tab = 'home' | 'add' | 'notes' | 'stats'
@@ -252,7 +250,7 @@ function highlightHostname(url: string, query: string): React.ReactNode {
   return highlight(host, query)
 }
 
-export default function NoteBook({ onBack, onOpenSettings }: Props) {
+export default function NoteBook({ onBack }: Props) {
   const j = useJournal()
   const { notify } = useToast()
   const reduced = useReducedMotion()
@@ -607,18 +605,12 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
     >
-      <div className="g-appbar g-appbar-centered">
-        <CreateButton label="New note" shortLabel="New" onClick={goCreateNote} ariaLabel="Create a new note" />
-        <div className="g-title-center">{appInfo.title}</div>
-        <div className="g-right">
-          <SettingsButton onClick={onOpenSettings} />
-          <AppHelp app={appInfo} />
-        </div>
-      </div>
-
       <AppTabs
         ariaLabel="notebook sections"
         storageId="notebook"
+        title={appInfo.title}
+        createButton={<CreateButton label="New note" shortLabel="New" onClick={goCreateNote} ariaLabel="Create a new note" />}
+        helpButton={<AppHelp app={appInfo} />}
         onBack={onBack}
         value={tab}
         onChange={(id) => setTab(id as Tab)}
@@ -632,10 +624,13 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
 
       {tab === 'home' && (
         <div className="tab-panel" id="notebook-panel-home" role="tabpanel" aria-labelledby="notebook-tab-home">
-          <div className="g-hero">
-            <p className="hub-kicker" style={{ marginBottom: 12 }}>notebook · ask your notes</p>
-            <h1>what's on your mind?</h1>
-            <p>search your saved notes only — nothing else.</p>
+          <div className="g-panel bo-panel">
+            <div className="bo-pagehead">
+              <div>
+                <h2>what's on your mind?</h2>
+                <p>search your saved notes only — nothing else.</p>
+              </div>
+            </div>
             <div className="g-askbar">
               <TextField
                 variant="standard"
@@ -677,14 +672,6 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 {j.answer.contextScope && <p className="muted tiny" style={{ marginTop: 6 }} data-context-scope>{j.answer.contextScope}</p>}
               </div>
             )}
-            <div style={{ marginTop: 18, display: 'flex' }}>
-              <CreateButton label="Create note" shortLabel="New" onClick={goCreateNote} />
-            </div>
-            <div className="bo-stat-chips" aria-label="Notebook counts">
-              <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => setTab('notes')}><strong>{j.entries.length}</strong> notes saved</Button>
-              <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => { setWithLinks(true); setTab('notes') }}><strong>{linkCount}</strong> with links</Button>
-              <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => { setStarredOnly(true); setTab('notes') }}><strong>{starredCount}</strong> starred</Button>
-            </div>
           </div>
         </div>
       )}
@@ -740,8 +727,6 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 })()}
               </div>
             )}
-            {!detected && <p className="muted tiny" style={{ marginTop: 8 }}>paste a link with your note — both are kept, and the title is made for you on save.</p>}
-
             {j.summary && (
               <div className="g-summary">
                 <strong>Summary</strong>
@@ -827,7 +812,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
               <p className="muted tiny">links update from the note text when you save.</p>
               {updateFlash && <div className="saved-flash" style={{ marginTop: 10 }} role="status" aria-live="polite">✓ {updateFlash}</div>}
               <div className="g-actions">
-                <Button variant="outlined" className="g-btn g-btn-light" onClick={askAboutSelected}>
+                <Button variant="text" className="g-btn g-btn-text" onClick={askAboutSelected}>
                   ask about this
                 </Button>
                 {detailDirty && (<>
@@ -835,7 +820,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                   <Button variant="contained" className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
                     {updating ? 'Saving…' : 'save changes'}
                   </Button>
-                  <Button variant="outlined" className="g-btn g-btn-light" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
+                  <Button variant="text" className="g-btn g-btn-text" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
                     save + new summary
                   </Button>
                 </>)}
@@ -919,8 +904,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                   <div className="empty-icon"><Star size={22} aria-hidden="true" /></div>
                   <p className="empty-title">{starredOnly ? 'no starred notes yet' : withLinks ? 'no notes with links yet' : dateActive ? 'no notes in this date range' : 'nothing saved yet'}</p>
                   <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : dateActive ? 'try last week, or pick all dates.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
-                  {dateActive && <Button variant="outlined" className="g-btn g-btn-light" onClick={() => applyDatePreset('all')} style={{ marginRight: 8 }}>clear dates</Button>}
-                  <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={goCreateNote}>Create note</Button>
+                  {dateActive && <Button variant="outlined" className="g-btn g-btn-light" onClick={() => applyDatePreset('all')}>clear dates</Button>}
                 </div>
               )}
               {displayNotes.length > 0 && (
@@ -957,16 +941,16 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                       </span>
                       <span className="bo-cell-date bo-col-sm">{e.date}</span>
                       <div className="bo-row-actions">
-                        <Button variant="outlined"
+                        <Button variant="text" size="small"
                           className="g-x"
                           onClick={() => starWithToast(e.id)}
                           aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
                           aria-pressed={Boolean(e.starred)}
-                          style={e.starred ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
+                          style={{ color: e.starred ? 'var(--accent)' : undefined }}
                         >
-                          <Star size={14} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
+                          <Star size={16} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
                         </Button>
-                        <Button variant="outlined" className="g-x" onClick={() => deleteWithUndo(e)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></Button>
+                        <Button variant="text" size="small" className="g-x" onClick={() => deleteWithUndo(e)} aria-label={`Delete ${e.title}`}><Trash2 size={16} aria-hidden="true" /></Button>
                       </div>
                       {filter.trim() && (() => {
                         const s = rowDecor.snippetById.get(e.id)
@@ -1038,7 +1022,6 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 deleted “{undoEntry.title.slice(0, 40)}” — <Button variant="text" className="link" onClick={applyUndo} style={{ minHeight: 0, padding: 0 }}>undo</Button>
               </div>
             )}
-            <p className="muted tiny">stored locally · private</p>
           </div>
           )}
         </div>
@@ -1046,6 +1029,12 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
 
       {tab === 'stats' && (
         <div className="tab-panel" id="notebook-panel-stats" role="tabpanel" aria-labelledby="notebook-tab-stats">
+          <div className="bo-pagehead">
+            <div>
+              <h2>stats</h2>
+              <p>counts from your saved notes.</p>
+            </div>
+          </div>
           <StatsPanel
             stats={[
               { label: 'notes saved', value: j.entries.length },
@@ -1059,7 +1048,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
               { label: 'notes', pct: j.entries.length ? (noteCount / j.entries.length) * 100 : 0 },
               { label: 'summarized', pct: j.entries.length ? (withSummary / j.entries.length) * 100 : 0 },
             ]}
-            note={`${j.stats.distinctDays} day${j.stats.distinctDays === 1 ? '' : 's'} of saving · stored locally, private`}
+            note={`${j.stats.distinctDays} day${j.stats.distinctDays === 1 ? '' : 's'} of saving`}
           />
         </div>
       )}

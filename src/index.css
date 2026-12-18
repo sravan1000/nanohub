@@ -258,78 +258,84 @@ button:disabled { cursor: not-allowed; }
   .home-single, .clean-home { padding-bottom: 88px; }
 }
 
-/* — App bar: quiet ruled bar. CREATE pinned left on every tab — */
-.g-appbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.g-appbar-centered {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  position: sticky; top: var(--hub-offset, 65px); z-index: 35;
-  margin: 0 -20px 18px; padding: 12px 20px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  transition: top 180ms var(--ease);
-}
-@media (min-width: 880px) { .g-appbar-centered { margin: 0 -32px 20px; padding: 12px 32px; } }
-@media (max-width: 559px) {
-  .g-appbar-centered { gap: 6px; padding: 10px 12px; margin: 0 -20px 14px; }
-  .g-title-center { font-size: 16px; padding: 0 2px; }
-  .g-appbar-centered .g-right { gap: 4px; }
-  .g-appbar-centered .MuiIconButton { width: 38px; height: 38px; padding: 7px; }
-  .g-appbar-centered .bo-create-btn { padding: 10px 12px; }
-}
-.g-title-center {
-  text-align: center; font-family: var(--serif); font-weight: 560; letter-spacing: 0;
-  font-size: clamp(20px, 4vw, 24px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px;
-}
-.g-right { display: flex; gap: 8px; align-items: center; justify-content: end; }
-.g-right-tight { gap: 6px; }
+/* — App rail: the app's own navbar, flat beside the global hub sidebar
+   (same language as .hub-side-btn — no card, no second top bar).
+   Title + the one Create button on top, tabs below, back + help in
+   the foot. Phones: one sticky horizontal row. — */
 .icon-btn.is-active { background: var(--accent) !important; color: var(--on-accent) !important; }
-
-/* — Tab rail (sidebar): generous rows, ink pill for the active tab — */
-.app-layout { display: grid; grid-template-columns: 238px minmax(0, 1fr); gap: 20px; align-items: start; }
-.app-layout.is-collapsed { grid-template-columns: 68px minmax(0, 1fr); }
+.app-layout { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 28px; align-items: start; }
 .app-panels { min-width: 0; }
-.app-tabs {
-  display: flex; flex-direction: column; gap: 3px; padding: 10px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  position: sticky; top: calc(var(--hub-offset, 65px) + 81px);
+.app-rail {
+  display: flex; flex-direction: column; gap: 3px;
+  position: sticky; top: calc(var(--hub-offset, 0px) + 16px);
   transition: top 180ms var(--ease);
 }
+.app-rail-title {
+  font-family: var(--serif); font-size: 21px; font-weight: 560; letter-spacing: -0.01em;
+  padding: 2px 12px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.app-rail-create { margin: 0 0 14px; }
+.app-rail-create .bo-create-btn { width: 100%; justify-content: center; }
+.app-rail-nav { display: flex; flex-direction: column; gap: 3px; }
 .app-tab {
   display: flex; align-items: center; gap: 12px; width: 100%;
   border: 1px solid transparent; background: transparent; border-radius: 12px;
   padding: 12px 14px; font-size: 14.5px; font-weight: 550; color: var(--text-2);
-  min-height: 48px; text-align: left; transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  min-height: 46px; text-align: left; transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-.app-tab:hover { background: var(--surface-2); color: var(--text); }
+.app-tab:hover { background: var(--surface-3); color: var(--text); }
 .app-tab.is-active { background: var(--accent); color: var(--on-accent); font-weight: 650; }
 .app-tab.is-active:hover { background: var(--accent); }
 .app-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.app-layout.is-collapsed .app-tab-label { display: none; }
-.app-layout.is-collapsed .app-tab { justify-content: center; padding: 12px 6px; }
-.app-tab-toggle { margin-top: 6px; border-top: 1px solid var(--border); border-radius: 12px; color: var(--text-3); padding-top: 16px; }
 /* MUI ButtonBase resets padding to 0 and its injected styles win
    ties — outrank it so rail icons never hug the pill edge. */
-.app-tabs .app-tab { padding: 11px 12px; }
-.app-back { background: var(--surface-2); margin-bottom: 8px; color: var(--text); font-weight: 600; }
-.tab-panel { min-width: 0; animation: panel-in 200ms var(--ease); scroll-margin-top: calc(var(--hub-offset, 65px) + 100px); }
+.app-rail .app-tab { padding: 11px 12px; }
+.app-rail-foot {
+  margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px;
+  display: flex; align-items: center; gap: 4px;
+}
+.app-rail-back {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 9px 12px; min-height: 40px; border-radius: 12px;
+  background: transparent; color: var(--text-2);
+  font-size: 14px; font-weight: 600;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.app-rail-back:hover { background: var(--surface-3); color: var(--text); }
+.tab-panel { min-width: 0; animation: panel-in 200ms var(--ease); scroll-margin-top: calc(var(--hub-offset, 0px) + 20px); }
 @keyframes panel-in { from { transform: translateY(6px); } to { transform: translateY(0); } }
-/* Phones: the rail becomes a slim horizontal tab bar under the app bar so
-   content gets the full width (same buttons, just laid across the top). */
+/* Narrow desktops: icon rail (title and labels step aside). */
+@media (max-width: 1020px) {
+  .app-layout { grid-template-columns: 68px minmax(0, 1fr); gap: 16px; }
+  .app-rail-title { display: none; }
+  .app-tab { justify-content: center; padding: 12px 6px; }
+  .app-tab-label { display: none; }
+  .app-rail-create .bo-create-full, .app-rail-create .bo-create-short { display: none; }
+  .app-rail-foot { justify-content: center; }
+  .app-rail-back { padding: 10px; }
+}
+/* Phones: one sticky row — Create, scrollable tabs, back + help — so
+   content keeps the full width (same buttons, laid across the top). */
 @media (max-width: 760px) {
-  .app-layout, .app-layout.is-collapsed { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .app-tabs {
-    flex-direction: row; align-items: center; gap: 6px; padding: 8px;
-    overflow-x: auto; scrollbar-width: none;
-    position: sticky; top: calc(var(--hub-offset, 65px) + 73px); z-index: 30;
+  .app-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .app-rail {
+    flex-direction: row; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: var(--shadow-sm); padding: 8px;
+    position: sticky; top: calc(var(--hub-offset, 0px) + 8px); z-index: 30;
   }
-  .app-tabs::-webkit-scrollbar { display: none; }
-  .app-layout.is-collapsed .app-tab-label { display: inline; }
-  .app-layout.is-collapsed .app-tab { justify-content: flex-start; padding: 9px 12px; }
+  .app-rail-title { display: none; }
+  .app-rail-create { margin: 0; flex: 0 0 auto; }
+  .app-rail-create .bo-create-btn { width: auto; padding: 10px 14px; }
+  .app-rail-create .bo-create-short { display: inline; }
+  .app-rail-nav { flex-direction: row; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .app-rail-nav::-webkit-scrollbar { display: none; }
   .app-tab { flex: 0 0 auto; width: auto; padding: 9px 12px; font-size: 13.5px; min-height: 42px; }
-  .app-back { margin-bottom: 0; flex: 0 0 auto; }
-  .app-tab-toggle { display: none; }
-  .tab-panel { scroll-margin-top: calc(var(--hub-offset, 65px) + 150px); }
+  .app-tab-label { display: inline; }
+  .app-rail-foot { margin: 0; border-top: none; padding: 0; flex: 0 0 auto; }
+  .app-rail-back { padding: 10px; }
+  .app-rail-back .app-tab-label { display: none; }
+  .tab-panel { scroll-margin-top: calc(var(--hub-offset, 0px) + 84px); }
 }
 
 /* — Shared panel + back-office pieces — */
@@ -355,13 +361,9 @@ button:disabled { cursor: not-allowed; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 2px 0 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
 }
+.gpt-main .bo-panel-head { padding: 16px 20px 12px; }
 .bo-panel-head strong { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bo-panel-head .muted { flex-shrink: 0; }
-.bo-stat-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
-button.bo-stat-chip:hover { border-color: var(--border-strong); background: var(--surface); }
-button.bo-stat-chip:active { transform: scale(.98); }
-.bo-stat-chip { gap: 6px; }
-.bo-stat-chip strong { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
 .bo-list-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 /* Back-office list tools — the same three rows in every app:
    search + sort, filters + dates, quiet actions. */
@@ -490,13 +492,7 @@ button.bo-stat-chip:active { transform: scale(.98); }
 .link { color: var(--accent); font-weight: 600; }
 .fallback-toggle { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: inherit; }
 
-/* — Notebook: editor hero, ask bar, note rows — */
-.g-hero { text-align: left; padding: 14px 2px 10px; max-width: 760px; }
-.g-hero h1 {
-  font-family: var(--serif); font-size: clamp(34px, 6vw, 46px); font-weight: 500;
-  letter-spacing: -0.015em; margin: 0 0 10px; line-height: 1.12; text-wrap: balance;
-}
-.g-hero p { color: var(--text-2); font-size: 15.5px; line-height: 1.6; margin: 0 0 20px; max-width: 540px; text-wrap: balance; }
+/* — Notebook: ask bar, note rows — */
 .g-askbar {
   display: flex; gap: 8px; align-items: center;
   background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px;
@@ -583,14 +579,6 @@ button.bo-stat-chip:active { transform: scale(.98); }
 }
 @media (min-width: 861px) { .gpt-sidebar { height: 640px; max-height: none; position: sticky; top: calc(var(--topbar-h) + 22px); } }
 .gpt-sessions { display: flex; flex-direction: column; gap: 6px; }
-.gpt-del {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2);
-  border-radius: 999px; padding: 7px 13px; min-height: 36px;
-  font-size: 12.5px; font-weight: 600;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.gpt-del:hover { background: var(--surface-2); color: var(--text); }
 .gpt-session {
   border: 1px solid transparent; border-radius: var(--radius-md); padding: 13px 14px; cursor: pointer;
   background: transparent; transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
@@ -666,13 +654,13 @@ button.bo-stat-chip:active { transform: scale(.98); }
 .gpt-composer:focus-within { border-color: var(--accent); }
 .gpt-input { flex: 1; }
 .gpt-send { width: 48px; min-width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 999px !important; flex-shrink: 0; }
-.gpt-new, .gpt-del, .gpt-stop { flex-shrink: 0; }
+.gpt-stop { flex-shrink: 0; }
 .gpt-main-msgs { min-height: 0; }
 
 /* — Summary: record surface, saved library, detail — */
 .summary-controls { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 18px 0 14px; flex-wrap: wrap; }
 .summary-grid { grid-template-columns: 1fr; }
-@media (min-width: 960px) { .summary-grid { grid-template-columns: 1.1fr 0.9fr; } }
+@media (min-width: 1400px) { .summary-grid { grid-template-columns: 1.1fr 0.9fr; } }
 .recording-detail { animation: panel-in 200ms var(--ease); }
 .empty-state { text-align: left; padding: 30px 18px 22px; }
 .empty-icon {
@@ -698,7 +686,6 @@ button.bo-stat-chip:active { transform: scale(.98); }
 .nano-msg { font-size: 14px; line-height: 1.6; margin: 11px 0 0; }
 .nano-actions { margin-top: 13px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .btn-secondary { background: var(--surface); border: 1px solid var(--border-strong); color: var(--text); padding: 12px 18px; min-height: 44px; border-radius: 999px; font-weight: 600; }
-.btn-xl { min-height: 52px; font-size: 15.5px; padding: 13px 26px; }
 .help-details { margin-top: 10px; font-size: 13.5px; }
 .help-body { padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); margin-top: 8px; line-height: 1.6; }
 .g-info { font-family: var(--serif) !important; font-style: italic; }
@@ -733,17 +720,14 @@ button.bo-stat-chip:active { transform: scale(.98); }
 }
 .toast { border-radius: var(--radius-md) !important; }
 
-/* — Settings page: left nav + content pane (same rail pattern as the
-   apps; on phones the nav becomes the horizontal bar under the hub bar) — */
-.settings-layout { display: grid; grid-template-columns: 228px minmax(0, 680px); gap: 16px; align-items: start; }
+/* — Settings page: the same .app-rail as the apps (title + tabs +
+   back foot) beside one content panel; the rail's own breakpoints
+   (icon-only ≤1020px, horizontal row ≤760px) apply unchanged. — */
+.settings-layout { display: grid; grid-template-columns: 224px minmax(0, 760px); gap: 28px; align-items: start; }
 .settings-content { min-width: 0; }
-/* Settings has no app bar, so its nav sticks right under the hub bar. */
-.settings-nav { top: calc(var(--hub-offset, 65px) + 22px); }
-@media (max-width: 760px) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .settings-nav { top: calc(var(--hub-offset, 65px) + 1px); }
-}
-.settings-page { padding-top: 10px; }
+@media (max-width: 1020px) { .settings-layout { grid-template-columns: 68px minmax(0, 1fr); gap: 16px; } }
+@media (max-width: 760px) { .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+.settings-page { padding-top: 0; }
 /* Back-office, not centered marketing: the section nav hugs the left
    content edge and the panel follows it, whatever the global nav
    position is. */
@@ -812,14 +796,7 @@ button.bo-stat-chip:active { transform: scale(.98); }
 .hub-bottom-btn.is-active { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 480px) { .hub-bottom-btn { min-width: 54px; padding: 6px 6px; } }
 .hub-bottom-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.settings-intro { margin: 0 0 18px; font-size: 15px; }
-.settings-panel { margin-bottom: 16px; }
-.settings-label {
-  font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: .12em;
-  text-transform: uppercase; color: var(--text-3); margin: 0 0 14px;
-}
 .settings-note { margin: 12px 0 0; }
-.settings-model-note { margin: 0 0 16px; line-height: 1.6; }
 .theme-options { display: flex; flex-direction: column; gap: 9px; }
 .theme-option {
   display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;

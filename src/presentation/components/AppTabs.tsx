@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ButtonBase, Paper } from '@mui/material'
-import { ArrowLeft, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
-import { getContainer } from '../../application/container'
+import { useRef, type ReactNode } from 'react'
+import { ButtonBase } from '@mui/material'
+import { ArrowLeft, type LucideIcon } from 'lucide-react'
 
 export interface TabDef {
   id: string
@@ -15,30 +14,26 @@ interface Props {
   onChange: (id: string) => void
   ariaLabel: string
   storageId: string
+  /** App name shown at the top of the rail. */
+  title: string
+  /** The one Create action for the app, pinned under the title. */
+  createButton: ReactNode
+  /** Quiet about/help affordance in the rail foot. */
+  helpButton?: ReactNode
   onBack: () => void
   children: ReactNode
 }
 
-export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, onBack, children }: Props) {
-  // Back-office rail: expanded with labels by default on wider screens
-  // (icons-only on phones); the user's toggle persists per app via port.
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      const saved = getContainer().tabRailPrefs.loadCollapsed(storageId)
-      if (saved !== null) return saved
-    } catch { /* fall through to the width-based default */ }
-    return typeof window !== 'undefined' && window.innerWidth < 880
-  })
-
-  useEffect(() => {
-    try {
-      getContainer().tabRailPrefs.saveCollapsed(storageId, collapsed)
-    } catch { /* private mode — collapse just won't persist */ }
-  }, [collapsed, storageId])
-
+/**
+ * The app's own navigation rail: it sits immediately after the global
+ * hub sidebar, in the same flat language (no card, no second top bar).
+ * Title + one Create button on top, tabs in the middle, back + help
+ * in the foot. On phones it becomes one sticky horizontal row.
+ */
+export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, title, createButton, helpButton, onBack, children }: Props) {
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([])
 
-  // Vertical-rail keyboard nav: ↑/↓ (and ←/→) move focus only (manual
+  // Rail keyboard nav: ↑/↓ (and ←/→) move focus only (manual
   // activation: Enter/Space commits). Auto-switching on arrow strands SR
   // users without a chance to stop on each panel.
   const onKeyDown = (e: React.KeyboardEvent, i: number) => {
@@ -52,58 +47,52 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, o
   }
 
   return (
-    <div className={collapsed ? 'app-layout is-collapsed' : 'app-layout'}>
-      <Paper variant="outlined" elevation={0} className="app-tabs" sx={{ borderRadius: '20px', bgcolor: 'background.paper' }}>
-        <ButtonBase
-          type="button"
-          className="app-tab app-back"
-          onClick={onBack}
-          aria-label="Back to nano hub"
-          title="Back to nano hub"
-          sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
-        >
-          <ArrowLeft size={18} aria-hidden="true" />
-          <span className="app-tab-label">back</span>
-        </ButtonBase>
-        <div role="tablist" aria-label={ariaLabel} style={{ display: 'contents' }}>
-        {tabs.map((t, i) => {
-          const active = t.id === value
-          const Icon = t.icon
-          return (
-            <ButtonBase
-              key={t.id}
-              ref={(el) => { btnRefs.current[i] = el }}
-              id={`${storageId}-tab-${t.id}`}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`${storageId}-panel-${t.id}`}
-              aria-label={t.label}
-              title={t.label}
-              tabIndex={active ? 0 : -1}
-              className={active ? 'app-tab is-active' : 'app-tab'}
-              onClick={() => onChange(t.id)}
-              onKeyDown={(e) => onKeyDown(e, i)}
-              sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
-            >
-              <Icon size={18} aria-hidden="true" />
-              <span className="app-tab-label">{t.label}</span>
-            </ButtonBase>
-          )
-        })}
+    <div className="app-layout">
+      <aside className="app-rail" aria-label={ariaLabel}>
+        <div className="app-rail-title">{title}</div>
+        <div className="app-rail-create">{createButton}</div>
+        <nav className="app-rail-nav" role="tablist" aria-label={ariaLabel}>
+          {tabs.map((t, i) => {
+            const active = t.id === value
+            const Icon = t.icon
+            return (
+              <ButtonBase
+                key={t.id}
+                ref={(el) => { btnRefs.current[i] = el }}
+                id={`${storageId}-tab-${t.id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`${storageId}-panel-${t.id}`}
+                aria-label={t.label}
+                title={t.label}
+                tabIndex={active ? 0 : -1}
+                className={active ? 'app-tab is-active' : 'app-tab'}
+                onClick={() => onChange(t.id)}
+                onKeyDown={(e) => onKeyDown(e, i)}
+                sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
+              >
+                <Icon size={18} aria-hidden="true" />
+                <span className="app-tab-label">{t.label}</span>
+              </ButtonBase>
+            )
+          })}
+        </nav>
+        <div className="app-rail-foot">
+          <ButtonBase
+            type="button"
+            className="app-rail-back"
+            onClick={onBack}
+            aria-label="Back to nano hub"
+            title="Back to nano hub"
+            sx={{ borderRadius: '12px' }}
+          >
+            <ArrowLeft size={17} aria-hidden="true" />
+            <span className="app-tab-label">back</span>
+          </ButtonBase>
+          {helpButton}
         </div>
-        <ButtonBase
-          type="button"
-          className="app-tab app-tab-toggle"
-          onClick={() => setCollapsed((v) => !v)}
-          aria-label={collapsed ? 'Expand tabs' : 'Collapse tabs'}
-          title={collapsed ? 'Expand tabs' : 'Collapse tabs'}
-          sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
-        >
-          {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
-          <span className="app-tab-label">{collapsed ? 'expand' : 'collapse'}</span>
-        </ButtonBase>
-      </Paper>
+      </aside>
       <div className="app-panels">{children}</div>
     </div>
   )
