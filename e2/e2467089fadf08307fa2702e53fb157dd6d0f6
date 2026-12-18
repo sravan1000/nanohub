@@ -1,0 +1,14 @@
+src/index.css
+  h_09f63a8dabfb49 132-139,274,278,328,350,734,737
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e2e2467089fadf08307fa2702e53fb157dd6d0f6",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
