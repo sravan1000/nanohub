@@ -354,10 +354,12 @@ export default function NoteBook({ onOpenApp }: Props) {
   const closeDetail = (id: string | null) => {
     setSelectedId(null)
     if (id) {
-      const opener = openersRef.current.get(id)
-      if (opener && opener.isConnected) {
-        window.setTimeout(() => opener.focus(), 0)
-      }
+      // Re-read the map inside the timeout: returning to the list remounts
+      // rows with fresh buttons, so the pre-close node is detached by then.
+      window.setTimeout(() => {
+        const opener = openersRef.current.get(id)
+        if (opener && opener.isConnected) opener.focus()
+      }, 0)
     }
   }
   useEffect(() => {

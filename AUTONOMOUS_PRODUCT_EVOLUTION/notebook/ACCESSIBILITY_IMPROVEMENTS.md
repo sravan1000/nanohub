@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Keyboard + screen-reader walkthrough of detail pager announces position and destination.
   - Status: Verified. DOM probe in a real headless Chrome confirms `aria-label="previous note"` and `aria-label="next note"` on the detail pager buttons, and row "Open <title>" buttons carry distinct `aria-label`s on the list view. `bun test` 183/183 + typecheck + build green.
 
-- [ ] A11Y-032: `Escape` closes detail but does not return focus
+- [x] A11Y-032: `Escape` closes detail but does not return focus
   - Problem: `NoteBook.tsx` registers `Escape → setSelectedId(null)` but, unlike the open path (`detailHeadingRef.current?.focus()`), it never moves focus back to the originating row/"open" button, stranding keyboard users at the top.
   - Solution: Track the opener ref and `focus()` it on close (both `← all saved` and `Escape`).
   - User impact: Medium. Priority: Medium.
   - Validation: Open note via keyboard, press `Escape`, assert `document.activeElement` is the "open" button for that title.
-  - Status: Blocked — implemented + unit-verified (bun test 152/152 + typecheck + build green; Escape + back-button close via `closeDetail`, focus returns to the originating row's Open button through an `openersRef` map, guarded by `isConnected`), but the DOM probe asserting focus return in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard open focuses detail; Escape returns focus to the list row's Open button) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 11/11 incl. suite 403/403 + typecheck + build; detail screenshot read back). The re-verify caught a live regression: `closeDetail` captured the pre-close opener node, which list remount replaces, so focus landed on BODY. Fixed by re-reading `openersRef` inside the timeout; Escape and `← all saved` now both return focus to the originating row's Open button.
 
 - [ ] A11Y-033: Ask chips and add-tab links announce no pending state
   - Problem: Home ask chips (`what links did I save?` etc.) fire `handleAsk` with only the Search button showing `asking` state, and add-tab "link kept" chips are `saved-flash` spans with no `aria-live` — screen-reader users get no acknowledgement that a search/summary started.
