@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Translate a transcript, then restore original in one click.
   - Status: Verified. Fixed by FEAT-033's single-level undo (translate snapshots before overwrite). The browser re-verify this needed is the same probe FEAT-033 ran: `.context/verify-summary.mjs feat033-undo` — "translate changes the transcript" + "Undo restores the exact pre-translate transcript" both passed. `bun test` 178/178 + typecheck + build green.
 
-- [ ] PROD-032: Share link is write-only (no load path)
+- [x] PROD-032: Share link is write-only (no load path)
   - Problem: Line 683 writes `btoa(unescape(encodeURIComponent(transcript.slice(0,2000))))` to `nano-hub:summary:share` + clipboard; nothing reads that key on load, so reload/deep-link restores nothing and truncates to 2000 chars silently.
   - Solution: Add a hash/deep-link reader that restores the shared slice or remove the button.
   - User impact: Medium. Priority: Medium.
   - Validation: Share, reload via the link, transcript restores.
-  - Status: Identified.
+  - Status: Verified-superseded (remove-branch taken) — the Share button and its `btoa` writer were deleted in e8f9d0a; today zero references to `summary:share`/`btoa` exist in `src/` (grep-verified), so there is no write-only affordance left to mislead. The underlying need (get the listen out of the browser) is met properly by FEAT-031's full-file downloads instead of a 2000-char truncated link. Verified: probe `.context/tmp/verify-pe-summary.mjs` 51/51 asserts zero Share buttons in review. No code change.
 
 - [ ] PROD-033: Template chips couple title + template, no free reset
   - Problem: Chips lines 552-556 set `notesTitle` + `template` (standup/idea/1:1) but no chip returns to `free`; `makeSummary` lines 268 only prefixes those three; user cannot clear format without clearing title.
