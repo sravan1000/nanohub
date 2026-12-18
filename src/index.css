@@ -205,6 +205,10 @@ button:disabled { cursor: not-allowed; }
 .ui-inline-rename { grid-column: 1 / -1; width: 100%; }
 .ui-inline-rename-actions { display: flex; gap: 6px; margin-top: 8px; }
 .ui-show-more { text-align: center; margin-top: 12px; }
+.ui-jump-latest { position: sticky; bottom: 10px; display: flex; justify-content: center; pointer-events: none; margin-top: 8px; z-index: 3; }
+.ui-jump-btn { pointer-events: auto; background: var(--surface) !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14); animation: ui-jump-pulse 1.8s ease-in-out 3; }
+@keyframes ui-jump-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .ui-jump-btn { animation: none; } }
 .ui-dirty-pill {
   padding: 4px 10px;
   border-radius: 999px;

@@ -578,6 +578,14 @@ export default function NanoChat({ onOpenApp }: Props) {
                     onDelete={handleDeleteMessage}
                   />
                   <div ref={c.bottomRef} />
+                  {/* FEAT-035 — sticky pill when replies landed below the fold */}
+                  {c.unseenBelow > 0 && (
+                    <div className="ui-jump-latest" role="status" aria-live="polite">
+                      <Button variant="outlined" size="small" className="bo-chip ui-jump-btn" onClick={c.jumpToLatest} aria-label="Jump to latest">
+                        {c.unseenBelow === 1 ? '1 new message below' : `${c.unseenBelow} new messages below`}
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 {c.error && (

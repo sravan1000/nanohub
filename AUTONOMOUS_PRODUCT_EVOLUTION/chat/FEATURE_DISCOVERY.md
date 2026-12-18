@@ -240,12 +240,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: assistant copy-as-markdown clipboard starts `**Nano:**`.
   - Status: Identified.
 
-- [ ] FEAT-035: "Jump to latest" pulse when scrolled up
+- [x] FEAT-035: "Jump to latest" pulse when scrolled up
   - Problem: PERF-002 fix (near-bottom guard) correctly holds viewport, but `bottomRef` alone gives no signal that a reply landed below the fold — history readers miss new answers until manual scroll.
   - Solution: sticky `role="status"` pill "new reply ↓" (count) when `!nearBottom` and messages grew; click scrolls to `bottomRef`.
   - User impact: Medium. Priority: Medium.
   - Validation: scrolled up + send → pill appears, click lands at bottom; at bottom → no pill.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 36/36; pill screenshot read back). `useChat` now finds the thread scroller (extracted `findThreadScroller`/`isNearBottom`), counts message arrivals while scrolled up (`unseenBelow`, reset on session switch / manual scroll-to-bottom / jump), and the near-bottom auto-scroll only yanks when already near. Thread renders a sticky `role="status"` pill (`N new message(s) below`, gentle pulse, reduced-motion off) whose click smooth-scrolls to latest; AGENTS §7 synced. Probe on a seeded 60-message thread: at bottom no pill → scroll top + send → `2 new messages below` → click lands near-bottom and pill clears. Suite 409/409 + typecheck + build.
 
 - [x] FEAT-036: Chat messages are edit-only-at-the-last-turn and undeletable one-by-one; no clear-all-chats in the UI
   - Problem: only the latest user message could be edited (`editLastUserAndResend`); earlier turns and assistant text were immutable, and the only message-level delete was clearing the whole thread. `IChatRepository.clearAll`/`ChatService.clearAll` existed but no UI reached them.

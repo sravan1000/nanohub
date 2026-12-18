@@ -7,6 +7,18 @@ import { UNDO_WINDOW_MS } from '../../domain/entities/undoWindow'
 import { getContainer } from '../container'
 import { useStorageSync } from './useStorageSync'
 
+// FEAT-035 — the thread's scroll container: first ancestor of the bottom
+// marker that actually scrolls (never the window/body).
+function findThreadScroller(el: HTMLElement): HTMLElement | null {
+  let scroller: HTMLElement | null = el.parentElement
+  while (scroller && scroller !== document.body && scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement
+  return scroller && scroller !== document.body ? scroller : null
+}
+
+function isNearBottom(scroller: HTMLElement): boolean {
+  return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 400
+}
+
 export function useChat() {
   // ENG-032 — single parse on mount: load once and derive activeId from the
   // same array instead of two independent loadSessions() initializers.
@@ -122,17 +134,54 @@ export function useChat() {
   // every incoming message. Scroll the messages container itself, never
   // the window: scrollIntoView also scrolls the page, which slid the
   // whole thread panel up under the sticky app bar on mount.
+  // FEAT-035 — count arrivals below the fold while the reader is scrolled
+  // up, so the thread can offer a "jump to latest" pill instead of silence.
+  const [unseenBelow, setUnseenBelow] = useState(0)
+  const prevMsgCountRef = useRef(messages.length)
+  const prevActiveForUnseenRef = useRef<string | null>(activeId)
+
   useEffect(() => {
     const el = bottomRef.current
     if (!el) return
-    let scroller: HTMLElement | null = el.parentElement
-    while (scroller && scroller !== document.body && scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement
-    if (!scroller || scroller === document.body) return
-    const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 400
-    if (!nearBottom) return
+    const scroller = findThreadScroller(el)
+    if (!scroller) return
+    if (prevActiveForUnseenRef.current !== activeId) {
+      prevActiveForUnseenRef.current = activeId
+      prevMsgCountRef.current = messages.length
+      setUnseenBelow(0)
+      return
+    }
+    const delta = messages.length - prevMsgCountRef.current
+    prevMsgCountRef.current = messages.length
+    if (isNearBottom(scroller)) {
+      if (delta !== 0) setUnseenBelow(0)
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior })
+      return
+    }
+    if (delta > 0) setUnseenBelow((n) => n + delta)
+  }, [messages, loading, activeId])
+
+  // Manual scroll back to the bottom clears the unseen count.
+  useEffect(() => {
+    const el = bottomRef.current
+    if (!el) return
+    const scroller = findThreadScroller(el)
+    if (!scroller) return
+    const onScroll = () => { if (isNearBottom(scroller)) setUnseenBelow(0) }
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => scroller.removeEventListener('scroll', onScroll)
+  }, [activeId, messages])
+
+  const jumpToLatest = useCallback(() => {
+    const el = bottomRef.current
+    if (!el) return
+    const scroller = findThreadScroller(el)
+    if (!scroller) return
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     scroller.scrollTo({ top: scroller.scrollHeight, behavior })
-  }, [messages, loading])
+    setUnseenBelow(0)
+  }, [])
 
   const refresh = useCallback(() => {
     const { chatService } = getContainer()
@@ -764,5 +813,5 @@ export function useChat() {
     try { setSessions(getContainer().chatService.loadSessions()) } catch { /* keep current list */ }
   }, !loading)
 
-  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, contextScope, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, editUserMessage, updateMessage, deleteMessage, undoDeleteMessage, clearAllChats, clearedChatsSnapshot, undoClearAllChats, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, contextScope, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, exportAllChats, clearActive, bottomRef, unseenBelow, jumpToLatest, refresh, editLastUser, editUserMessage, updateMessage, deleteMessage, undoDeleteMessage, clearAllChats, clearedChatsSnapshot, undoClearAllChats, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }
