@@ -9,7 +9,7 @@ import {
   type ToastKind,
 } from './toastStore'
 
-export { crudToastText } from './toastStore'
+export { crudToastText, truncateSubject } from './toastStore'
 export type { ToastKind } from './toastStore'
 
 export interface NotifyOptions {

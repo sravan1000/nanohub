@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { allUrlsInText, deriveAutoTitle, type JournalEntry } from '../../domain/entities/JournalEntry'
+import { allUrlsInText, deriveAutoTitle, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { StorageResult } from '../../domain/ports/IJournalRepository'
 import { deriveEditedLinks } from '../../domain/services/JournalService'
 import { userFacingError } from '../../domain/entities/fallbackReason'
@@ -8,9 +8,22 @@ import { useStorageSync } from './useStorageSync'
 // STORAGE_KEYS access via container only (hexagonal)
 
 
+export type EntryInsightStage = 'title' | 'summary' | 'actions' | 'done'
+
+export interface UseJournalOptions {
+  onInsightProgress?: (event: {
+    stage: EntryInsightStage
+    entry?: JournalEntry
+  }) => void
+}
+
 // CRIT-089 — ask machinery removed: Chat is the single ask surface
 // (notebook context via its toggle); notebook detail hands off there.
-export function useJournal() {
+export function useJournal(options?: UseJournalOptions) {
+  const onInsightProgressRef = useRef(options?.onInsightProgress)
+  useEffect(() => {
+    onInsightProgressRef.current = options?.onInsightProgress
+  })
   const [entries, setEntries] = useState<JournalEntry[]>(() => {
     try { return getContainer().journalService.loadEntries() } catch { return [] }
   })
@@ -38,6 +51,7 @@ export function useJournal() {
   const [summarizing, setSummarizing] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [filter, setFilter] = useState('')
+  const [generatingIds, setGeneratingIds] = useState<ReadonlySet<string>>(new Set())
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   // CRIT-027 — draft autosave outcome: a failed save must be visible, not
@@ -105,6 +119,54 @@ export function useJournal() {
   // entry instead of filtering by a 12-char title prefix.
   const [dupWarning, setDupWarning] = useState<{ id: string; title: string } | null>(null)
 
+  const runEntryInsights = useCallback(async (id: string, opts?: { force?: boolean; forceInsights?: boolean; generateTitle?: boolean }): Promise<{ entry?: JournalEntry; generated: boolean }> => {
+    setGeneratingIds((prev) => new Set(prev).add(id))
+    try {
+      const { journalService } = getContainer()
+      const res = await journalService.generateEntryInsights(id, {
+        ...opts,
+        onProgress: (ev) => {
+          setEntries(ev.entries)
+          onInsightProgressRef.current?.({ stage: ev.stage, entry: ev.entry })
+        },
+      })
+      if (res.ok) setEntries(res.entries)
+      return { entry: res.entry, generated: res.generated }
+    } catch {
+      return { generated: false }
+    } finally {
+      setGeneratingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+    }
+  }, [])
+
+  const createNote = useCallback(async (
+    input: CreateJournalEntryInput & { generateTitle?: boolean },
+  ): Promise<{ entry?: JournalEntry; ok: boolean; error?: string }> => {
+    const { journalService } = getContainer()
+    const autoTitle = input.title?.trim() || deriveAutoTitle(input.content, input.links?.[0])
+    const { entry: created, entries: updated, ok, error } = await journalService.createEntry({
+      ...input,
+      title: autoTitle,
+      content: input.content.trim() || (input.links ?? []).join(' '),
+      links: input.links ?? [],
+      summary: input.summary ?? '',
+    })
+    if (!ok) {
+      setSaveError(`Couldn't save${error ? `: ${userFacingError(error)}` : ''}`)
+      return { ok: false, error }
+    }
+    setEntries(updated)
+    setSaveError('')
+    if (created?.id) {
+      void runEntryInsights(created.id, { generateTitle: input.generateTitle ?? true, forceInsights: true })
+    }
+    return { entry: created, ok: true }
+  }, [runEntryInsights])
+
   const handleSave = useCallback(async () => {
     setDupWarning(null)
     const text = [content.trim(), ...links].filter(Boolean).join(' ')
@@ -126,9 +188,9 @@ export function useJournal() {
       return
     }
     const { journalService } = getContainer()
-    // Title is always generated on save — a short 5–8 word first line.
+    // Instant readable title at save time; background AI job refines title + summary + action items.
     const autoTitle = deriveAutoTitle(content, links[0])
-    const { entries: updated, ok, error } = await journalService.createEntry({
+    const { entry: created, entries: updated, ok, error } = await journalService.createEntry({
       title: autoTitle,
       content: content.trim() || links.join(' '),
       links,
@@ -145,7 +207,10 @@ export function useJournal() {
     setSaveError('')
     try { getContainer().journalRepo.clearDraft() } catch { /* draft already cleared by the autosave effect */ }
     textareaRef.current?.focus()
-  }, [content, links, summary, entries])
+    if (created?.id) {
+      void runEntryInsights(created.id, { generateTitle: true })
+    }
+  }, [content, links, summary, entries, runEntryInsights])
 
   const toggleStar = useCallback((id: string): boolean => {
     const current = entries.find((e) => e.id === id)
@@ -236,6 +301,7 @@ export function useJournal() {
           const lines = [`## ${e.title}`, '']
           if (e.links?.length) { lines.push(...e.links.map((l) => `- ${l}`), '') }
           if (e.summary) lines.push(e.summary, '')
+          if (e.actionItems) lines.push(e.actionItems, '')
           if (e.content) lines.push(e.content, '')
           lines.push('---', '')
           return lines.join('\n')
@@ -374,13 +440,10 @@ export function useJournal() {
   // Links re-derive from the edited text (see deriveEditedLinks) and a
   // hand-edited summary saves as-is unless resummarize asks for a fresh one.
   const updateNote = useCallback(
-    async (id: string, content: string, resummarize: boolean, title?: string, summary?: string) => {
+    async (id: string, content: string, resummarize: boolean, title?: string, summary?: string, actionItems?: string) => {
       const current = entries.find((e) => e.id === id)
       if (!current || !content.trim()) return false
       const { journalService } = getContainer()
-      // CRIT-026 — edits no longer append a full copy of the prior note to
-      // a `history` field no surface ever read; the repository strips any
-      // legacy history on load so stored blobs stop carrying the copies.
       let patch: Partial<JournalEntry> = {
         content: content.trim(),
         links: deriveEditedLinks(current, content.trim()),
@@ -394,6 +457,9 @@ export function useJournal() {
         patch.summary = await journalService.summarizeContent(context)
       } else if (summary !== undefined) {
         patch.summary = summary.trim()
+      }
+      if (actionItems !== undefined) {
+        patch.actionItems = actionItems.trim()
       }
       const { entries: updated, ok, error } = journalService.updateEntry(id, patch)
       if (!ok) {
@@ -409,6 +475,7 @@ export function useJournal() {
   return {
     entries, setEntries, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError, draftError,
+    generatingIds, runEntryInsights, createNote,
     filter, setFilter, filtered, stats,
     handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, starMany, setArchived, updateNote, copyText, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, recoveredNote, dismissRecoveredNote, textareaRef,

@@ -1,11 +1,15 @@
+export const SUMMARY_SOURCE_TAG = 'from Nano Summary'
+
 export interface JournalEntry {
   id: string
   title: string
   content: string
   links: string[] // every URL the user saved with the note (possibly empty)
+  tags?: string[] // source or topic tags, e.g. SUMMARY_SOURCE_TAG
   starred?: boolean // user favourite — filterable in saved notes
   archived?: boolean
   summary: string
+  actionItems?: string
   date: string // YYYY-MM-DD
   createdAt: string // ISO
   updatedAt?: string
@@ -15,9 +19,20 @@ export interface CreateJournalEntryInput {
   title?: string
   content: string
   links?: string[]
+  tags?: string[]
   starred?: boolean
   summary?: string
+  actionItems?: string
   date?: string
+}
+
+export function normalizeTags(tags?: readonly string[]): string[] {
+  if (!tags?.length) return []
+  return Array.from(new Set(tags.map((t) => t.trim()).filter(Boolean)))
+}
+
+export function isSummaryNote(entry: Pick<JournalEntry, 'tags'>): boolean {
+  return Boolean(entry.tags?.some((t) => t === SUMMARY_SOURCE_TAG || /summary/i.test(t)))
 }
 
 export function createJournalEntryId(): string {
@@ -130,6 +145,7 @@ export function deriveAutoTitle(content: string, link?: string, dateStr?: string
 export function toJournalEntry(input: CreateJournalEntryInput): JournalEntry {
   const id = createJournalEntryId()
   const now = new Date().toISOString()
+  const tags = normalizeTags(input.tags)
   return {
     id,
     // ENG-030 — single title invariant via deriveAutoTitle (its internal
@@ -137,7 +153,9 @@ export function toJournalEntry(input: CreateJournalEntryInput): JournalEntry {
     title: input.title?.trim() || deriveAutoTitle(input.content, input.links?.[0]),
     content: input.content.trim(),
     links: (input.links ?? []).map((l) => l.trim()).filter(Boolean),
+    ...(tags.length > 0 ? { tags } : {}),
     summary: input.summary || '',
+    actionItems: input.actionItems || '',
     date: input.date || now.slice(0, 10),
     createdAt: now,
   }

@@ -1,10 +1,10 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { deriveEditedLinks, JournalService } from '../JournalService'
+import { AI_BATCH_MAX_CHARS, deriveEditedLinks, JournalService, splitIntoBatches } from '../JournalService'
 import type { IJournalRepository, SaveResult } from '../../ports/IJournalRepository'
 import type { INanoService } from '../../ports/INanoService'
 import type { CreateJournalEntryInput, JournalEntry } from '../../entities/JournalEntry'
-import { toJournalEntry } from '../../entities/JournalEntry'
+import { isSummaryNote, SUMMARY_SOURCE_TAG, toJournalEntry } from '../../entities/JournalEntry'
 import type { AskResult, NanoSessionLike } from '../../entities/NanoTypes'
 
 class MemoryJournalRepo implements IJournalRepository {
@@ -146,8 +146,8 @@ describe('JournalService.createEntry — storage failure path', () => {
   })
 })
 
-describe('JournalService.createEntry — link + note summarized together', () => {
-  test('auto-summary includes the link AND the note text', async () => {
+describe('JournalService.createEntry — simple save without auto-summarize', () => {
+  test('createEntry keeps links and content without calling summarize', async () => {
     const nano = new EchoNano()
     const svc = new JournalService(new MemoryJournalRepo(), nano)
     const { entry, ok } = await svc.createEntry({
@@ -156,20 +156,13 @@ describe('JournalService.createEntry — link + note summarized together', () =>
       links: ['https://example.com/article'],
     })
     expect(ok).toBe(true)
-    expect(nano.lastSummarizeInput).toContain('https://example.com/article')
-    expect(nano.lastSummarizeInput).toContain('my note about')
-    expect(entry.summary).toBe(`SUMMARY(${nano.lastSummarizeInput.length})`)
+    expect(nano.calls).toBe(0)
+    expect(entry.links).toEqual(['https://example.com/article'])
+    expect(entry.content).toBe(LONG.trim())
+    expect(entry.summary).toBe('')
   })
 
-  test('content-only entries still summarize from the note', async () => {
-    const nano = new EchoNano()
-    const svc = new JournalService(new MemoryJournalRepo(), nano)
-    const { entry } = await svc.createEntry({ title: 't', content: LONG })
-    expect(nano.lastSummarizeInput).toContain('my note about')
-    expect(entry.summary.length).toBeGreaterThan(0)
-  })
-
-  test('a provided summary is kept as-is (no re-summarize)', async () => {
+  test('a provided summary is kept as-is', async () => {
     const nano = new EchoNano()
     const svc = new JournalService(new MemoryJournalRepo(), nano)
     const { entry } = await svc.createEntry({
@@ -182,15 +175,7 @@ describe('JournalService.createEntry — link + note summarized together', () =>
     expect(entry.summary).toBe('already done')
   })
 
-  test('short notes without a link stay without a summary', async () => {
-    const nano = new EchoNano()
-    const svc = new JournalService(new MemoryJournalRepo(), nano)
-    const { entry } = await svc.createEntry({ title: 't', content: 'tiny' })
-    expect(nano.calls).toBe(0)
-    expect(entry.summary).toBe('')
-  })
-
-  test('every link is kept and summarized, not just the first', async () => {
+  test('every link is kept in order', async () => {
     const nano = new EchoNano()
     const svc = new JournalService(new MemoryJournalRepo(), nano)
     const { entry } = await svc.createEntry({
@@ -198,10 +183,63 @@ describe('JournalService.createEntry — link + note summarized together', () =>
       content: LONG,
       links: ['https://example.com/one', 'https://example.com/two', 'https://example.com/three'],
     })
+    expect(nano.calls).toBe(0)
     expect(entry.links).toEqual(['https://example.com/one', 'https://example.com/two', 'https://example.com/three'])
-    expect(nano.lastSummarizeInput).toContain('https://example.com/one')
-    expect(nano.lastSummarizeInput).toContain('https://example.com/two')
-    expect(nano.lastSummarizeInput).toContain('https://example.com/three')
+  })
+
+  test('generateEntryInsights generates AI title, summary, and action items in background', async () => {
+    class InsightsNano extends EchoNano {
+      override async prompt(_p?: string) {
+        this.calls++
+        return 'AI Generated Sprint Plan'
+      }
+    }
+    const nano = new InsightsNano()
+    const svc = new JournalService(new MemoryJournalRepo(), nano)
+    const { entry } = await svc.createEntry({
+      title: 'initial',
+      content: 'We need to ship the new onboarding checklist tomorrow.',
+      links: ['https://example.com/spec'],
+    })
+    expect(entry.summary).toBe('')
+    expect(entry.actionItems).toBe('')
+    const stages: string[] = []
+    const res = await svc.generateEntryInsights(entry.id, {
+      onProgress: (ev) => stages.push(ev.stage),
+    })
+    expect(res.ok).toBe(true)
+    expect(res.generated).toBe(true)
+    expect(stages).toEqual(['title', 'summary', 'actions', 'done'])
+    expect(res.entry?.title).toBe('AI Generated Sprint Plan')
+    expect(res.entry?.summary).toContain('SUMMARY(')
+    expect(res.entry?.actionItems).toContain('SUMMARY(')
+  })
+
+  test('generateEntryInsights with forceInsights refreshes summary & action items without overwriting title', async () => {
+    class RefreshNano extends EchoNano {
+      override async summarize(text: string) {
+        return `REFRESHED(${text.length})`
+      }
+    }
+    const svc = new JournalService(new MemoryJournalRepo(), new RefreshNano())
+    const { entry } = await svc.createEntry({
+      title: 'My Custom Title',
+      content: 'Updated note text with https://example.com',
+      links: ['https://example.com'],
+      summary: 'old summary',
+      actionItems: 'old action',
+    })
+    const stages: string[] = []
+    const res = await svc.generateEntryInsights(entry.id, {
+      forceInsights: true,
+      generateTitle: false,
+      onProgress: (ev) => stages.push(ev.stage),
+    })
+    expect(res.ok).toBe(true)
+    expect(stages).toEqual(['summary', 'actions', 'done'])
+    expect(res.entry?.title).toBe('My Custom Title')
+    expect(res.entry?.summary).toContain('REFRESHED(')
+    expect(res.entry?.actionItems).toContain('REFRESHED(')
   })
 })
 
@@ -465,5 +503,71 @@ describe('deriveEditedLinks — detail-edit link invariant', () => {
     expect(deriveEditedLinks(prev, 'edited plain text')).toEqual(['https://example.com/kept'])
     const noLinks = { ...base, content: 'plain text', links: [] }
     expect(deriveEditedLinks(noLinks, 'still plain')).toEqual([])
+  })
+})
+
+describe('tags and summary source notes', () => {
+  test('toJournalEntry deduplicates tags and isSummaryNote recognizes SUMMARY_SOURCE_TAG', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    const { entry } = await svc.createEntry({
+      content: 'Discussed roadmap milestones.',
+      links: [],
+      tags: [SUMMARY_SOURCE_TAG, ` ${SUMMARY_SOURCE_TAG} `, ''],
+    })
+    expect(entry.tags).toEqual([SUMMARY_SOURCE_TAG])
+    expect(isSummaryNote(entry)).toBe(true)
+    expect(svc.filterEntries([entry], 'nano summary')).toHaveLength(1)
+
+    const { toAdd } = svc.selectImportCandidates([{ ...entry, id: 'imported-tagged' }], [])
+    expect(toAdd[0]?.tags).toEqual([SUMMARY_SOURCE_TAG])
+  })
+})
+
+describe('unlimited save & batched AI processing', () => {
+  test('splitIntoBatches splits long text cleanly without losing characters', () => {
+    const long = Array.from({ length: 120 }, (_, i) => `Sentence number ${i} discussing launch tasks.`).join('\n')
+    const batches = splitIntoBatches(long, 1000)
+    expect(batches.length).toBeGreaterThan(3)
+    expect(batches.every((b) => b.length <= 1000)).toBe(true)
+    expect(batches.join('\n')).toContain('Sentence number 0')
+    expect(batches.join('\n')).toContain('Sentence number 119')
+  })
+
+  test('generateEntryInsights processes >20k chars in batches for both summary and action items', async () => {
+    const repo = new MemoryJournalRepo()
+    const summaryBatches: string[] = []
+    const actionBatches: string[] = []
+    const batchNano: INanoService = {
+      async checkStatus() { return { state: 'available', message: 'ok', api: 'LanguageModel' } },
+      async createSession(): Promise<NanoSessionLike> { throw new Error('unused') },
+      async prompt() { return 'Long Strategy Sync' },
+      async summarize(text, opts) {
+        if (opts?.type === 'key-points') {
+          actionBatches.push(text)
+          return `• Task batch ${actionBatches.length}`
+        }
+        summaryBatches.push(text)
+        return `Summary part ${summaryBatches.length}`
+      },
+      async askMemory(): Promise<AskResult> { throw new Error('unused') },
+    }
+    const svc = new JournalService(repo, batchNano)
+    const section = 'We agreed to review deployment metrics. '.repeat(220) // ~8,800 chars each
+    const hugeNote = `${section}\n\n${section}\n\n${section}` // > 25,000 chars
+    expect(hugeNote.length).toBeGreaterThan(25000)
+    expect(splitIntoBatches(hugeNote, AI_BATCH_MAX_CHARS).length).toBeGreaterThan(5)
+
+    const { entry } = await svc.createEntry({ content: hugeNote, links: [] })
+    expect(entry.content.length).toBe(hugeNote.trim().length)
+
+    const res = await svc.generateEntryInsights(entry.id)
+    expect(res.ok).toBe(true)
+    expect(res.entry?.title).toBe('Long Strategy Sync')
+    // Multiple chunks summarized + combined
+    expect(summaryBatches.length).toBeGreaterThan(5)
+    expect(actionBatches.length).toBeGreaterThan(5)
+    expect(res.entry?.actionItems).toContain('Task batch 1')
+    expect(res.entry?.actionItems).toContain(`Task batch ${actionBatches.length}`)
   })
 })
