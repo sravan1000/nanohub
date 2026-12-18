@@ -20,18 +20,16 @@ beforeEach(() => {
 })
 
 const entry = (id: string): JournalEntry => ({
-  id, title: `t-${id}`, content: `c-${id}`, links: [], mood: 'neutral',
+  id, title: `t-${id}`, content: `c-${id}`, links: [],
   summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z',
 })
 
 describe('LocalStorageJournalRepository.clearAll — PROD-029', () => {
-  test('drops entries but preserves the META seeded flag', () => {
+  test('drops entries (no seeded META flag any more — CRIT-103)', () => {
     const repo = new LocalStorageJournalRepository()
     repo.saveEntries([entry('a')])
-    repo.saveMeta({ seeded: '1' })
     repo.clearAll()
     expect(repo.loadEntries()).toEqual([])
-    expect(repo.loadMeta()).toEqual({ seeded: '1' })
   })
 
   test('also drops the autosaved draft so the add box starts empty (PROD-033)', () => {
@@ -48,20 +46,18 @@ describe('LocalStorageJournalRepository.clearAll — PROD-029', () => {
     const repo = new LocalStorageJournalRepository()
     const snapshot = [entry('a'), entry('b'), entry('c')]
     repo.saveEntries(snapshot)
-    repo.saveMeta({ seeded: '1' })
     // Mirror of useJournal.handleClearAll + undoClearAll data path.
     repo.clearAll()
     expect(repo.loadEntries()).toEqual([])
     expect(repo.saveEntries(snapshot)).toEqual({ ok: true })
     expect(repo.loadEntries()).toEqual(snapshot)
-    expect(repo.loadMeta()).toEqual({ seeded: '1' })
   })
 })
 
 describe('LocalStorageJournalRepository migration + safeParse — TEST-030', () => {
   test('legacy payload [{link, content}] loads as links array', () => {
     const repo = new LocalStorageJournalRepository()
-    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([{ id: 'x', title: '', content: 'x', link: 'https://a.com', mood: 'neutral', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]))
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([{ id: 'x', title: '', content: 'x', link: 'https://a.com', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]))
     const loaded = repo.loadEntries() as any[]
     expect(loaded[0].links).toEqual(['https://a.com'])
     expect(loaded[0].link).toBeUndefined()
@@ -69,7 +65,7 @@ describe('LocalStorageJournalRepository migration + safeParse — TEST-030', () 
 
   test('entries that already have links keep them', () => {
     const repo = new LocalStorageJournalRepository()
-    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([{ id: 'y', title: 't', content: 'c', links: ['https://b.com'], mood: 'neutral', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]))
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([{ id: 'y', title: 't', content: 'c', links: ['https://b.com'], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]))
     expect((repo.loadEntries() as any[])[0].links).toEqual(['https://b.com'])
   })
 
@@ -129,7 +125,7 @@ describe('LocalStorageJournalRepository backup recovery — CRIT-025', () => {
     const repo = new LocalStorageJournalRepository()
     ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([
       { nope: true },
-      { id: 'ok', title: 'kept', content: 'body', links: [], mood: 'neutral', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' },
+      { id: 'ok', title: 'kept', content: 'body', links: [], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' },
     ]))
     expect(repo.loadEntries().map((e) => e.id)).toEqual(['ok'])
   })

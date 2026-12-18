@@ -3,11 +3,13 @@ import type { INanoService } from '../ports/INanoService'
 import type { ChatMessage, ChatSession } from '../entities/Chat'
 import type { JournalEntry } from '../entities/JournalEntry'
 import { createAssistantMessage, createId, createUserMessage, makeSessionTitle } from '../entities/Chat'
+import { rankNotesByRelevance } from './contextRank'
 
-// Windowing for the model prompt: only the most recent context is sent, so
-// long chats/old notes silently fall out of context. Truncation is reported
-// in the prompt (see buildContext) rather than hidden.
-export const CONTEXT_NOTE_WINDOW = 8
+// Windowing for the model prompt. CRIT-034 — notes are relevance-ranked
+// (shared policy with askMemory, contextRank.ts), not recency-sliced, and
+// truncation is reported in the prompt AND surfaced to the user via the
+// returned contextScope, rather than hidden.
+export const CONTEXT_NOTE_WINDOW = 10
 export const CONTEXT_MESSAGE_WINDOW = 6
 
 export class ChatService {
@@ -166,7 +168,7 @@ export class ChatService {
     newText: string,
     notebook: JournalEntry[],
     opts?: { ignoreNotebook?: boolean },
-  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; storage: ChatStorageResult; quotaError?: string }> {
+  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; contextScope?: string; storage: ChatStorageResult; quotaError?: string }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)
     if (idx === -1) throw new Error('Session not found')
@@ -176,7 +178,7 @@ export class ChatService {
     const truncated = session.messages.slice(0, userIdx)
     const editedUser = { ...session.messages[userIdx]!, content: newText.trim() || session.messages[userIdx]!.content, updatedAt: new Date().toISOString() }
     const history = [...truncated, editedUser]
-    const promptContext = this.buildContext(history, notebook, opts)
+    const { prompt: promptContext, scope: contextScope } = this.buildContext(history, notebook, opts)
     let assistantText = ''
     let fallback = false
     let usedNotebook = false
@@ -197,11 +199,11 @@ export class ChatService {
     const r = this.repo.saveSessions(nextAll)
     if (!r.ok) {
       if (r.kind === 'quota') {
-        return { session: updated, fallback, usedNotebook, storage: r, quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free' }
+        return { session: updated, fallback, usedNotebook, contextScope: contextScope || undefined, storage: r, quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free' }
       }
       throw new Error(r.error || 'Save failed')
     }
-    return { session: updated, fallback, usedNotebook, storage: r }
+    return { session: updated, fallback, usedNotebook, contextScope: contextScope || undefined, storage: r }
   }
 
   async sendInSession(sessionId: string, userText: string, notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): Promise<{
@@ -210,6 +212,7 @@ export class ChatService {
     assistantMsg: ChatMessage
     fallback: boolean
     usedNotebook: boolean
+    contextScope?: string
     storage: ChatStorageResult
     quotaError?: string
   }> {
@@ -220,7 +223,7 @@ export class ChatService {
     const userMsg = createUserMessage(userText)
     const history = [...session.messages, userMsg]
 
-    const promptContext = this.buildContext(history, notebook, opts)
+    const { prompt: promptContext, scope: contextScope } = this.buildContext(history, notebook, opts)
     let assistantText = ''
     let fallback = false
     let usedNotebook = false
@@ -256,13 +259,14 @@ export class ChatService {
           assistantMsg,
           fallback,
           usedNotebook,
+          contextScope: contextScope || undefined,
           storage: r,
           quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
         }
       }
       throw new Error(r.error || 'Save failed')
     }
-    return { session: updated, userMsg, assistantMsg, fallback, usedNotebook, storage: r }
+    return { session: updated, userMsg, assistantMsg, fallback, usedNotebook, contextScope: contextScope || undefined, storage: r }
   }
 
   async editLastUserAndResend(
@@ -270,7 +274,7 @@ export class ChatService {
     newText: string,
     notebook: JournalEntry[],
     opts?: { ignoreNotebook?: boolean },
-  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; storage: ChatStorageResult; quotaError?: string }> {
+  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; contextScope?: string; storage: ChatStorageResult; quotaError?: string }> {
     // Delegates to editUserMessage with the last user turn — one truncate
     // + resend path for every user-message edit, last or not.
     const session = this.loadSessions().find((s) => s.id === sessionId)
@@ -288,7 +292,7 @@ export class ChatService {
     sessionId: string,
     notebook: JournalEntry[],
     opts?: { ignoreNotebook?: boolean },
-  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; storage: ChatStorageResult; quotaError?: string }> {
+  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; contextScope?: string; storage: ChatStorageResult; quotaError?: string }> {
     const sessions = this.loadSessions()
     const idx = sessions.findIndex((s) => s.id === sessionId)
     if (idx === -1) throw new Error('Session not found')
@@ -304,7 +308,7 @@ export class ChatService {
       throw new Error('Nothing to regenerate')
     }
     const history = session.messages.slice(0, userIdx + 1)
-    const promptContext = this.buildContext(history, notebook, opts)
+    const { prompt: promptContext, scope: contextScope } = this.buildContext(history, notebook, opts)
     let assistantText = ''
     let fallback = false
     let usedNotebook = false
@@ -331,13 +335,14 @@ export class ChatService {
           session: updated,
           fallback,
           usedNotebook,
+          contextScope: contextScope || undefined,
           storage: r,
           quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
         }
       }
       throw new Error(r.error || 'Save failed')
     }
-    return { session: updated, fallback, usedNotebook, storage: r }
+    return { session: updated, fallback, usedNotebook, contextScope: contextScope || undefined, storage: r }
   }
 
   /** Expose load diagnostic for UI (corrupt backup recovery). */
@@ -351,29 +356,34 @@ export class ChatService {
     return this.repo.saveSessions(sessions)
   }
 
-  private buildContext(history: ChatMessage[], notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): string {
+  // CRIT-034 — returns the prompt plus a user-facing scope line: notes
+  // are relevance-ranked against the latest user turn (shared policy
+  // with askMemory), and any omission is named here for BOTH the model
+  // prompt and the thread UI.
+  private buildContext(history: ChatMessage[], notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): { prompt: string; scope: string } {
     const last6 = history.slice(-CONTEXT_MESSAGE_WINDOW).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n')
-    const droppedNotes = Math.max(0, notebook.length - CONTEXT_NOTE_WINDOW)
     const droppedTurns = Math.max(0, history.length - CONTEXT_MESSAGE_WINDOW)
     // PERF-033 — total-context budget so oversize notebooks stay bounded.
     const BUDGET = 4000
-    let nb = opts?.ignoreNotebook
-      ? ''
-      : notebook.slice(-CONTEXT_NOTE_WINDOW).map((n) => `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content.slice(0, 240)}`).join('\n')
+    const question = [...history].reverse().find((m) => m.role === 'user')?.content ?? ''
+    const ranked = opts?.ignoreNotebook ? [] : rankNotesByRelevance(question, notebook, CONTEXT_NOTE_WINDOW)
+    const droppedNotes = Math.max(0, notebook.length - ranked.length)
+    let nb = ranked.map((n) => `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content.slice(0, 240)}`).join('\n')
     let budgetNote = ''
     if (!opts?.ignoreNotebook && nb.length > BUDGET) {
       const perNote = Math.floor(BUDGET / CONTEXT_NOTE_WINDOW)
-      nb = notebook.slice(-CONTEXT_NOTE_WINDOW).map((n) => {
+      nb = ranked.map((n) => {
         const line = `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content.slice(0, 240)}`
         return line.slice(0, perNote)
       }).join('\n')
       budgetNote = `context budget ${BUDGET} chars enforced — notes truncated`
     }
     const scope = [
-      droppedNotes > 0 && !opts?.ignoreNotebook ? `${droppedNotes} older note${droppedNotes === 1 ? '' : 's'} omitted from context` : '',
+      droppedNotes > 0 && !opts?.ignoreNotebook ? `${ranked.length} of ${notebook.length} notes in context (most relevant; ${droppedNotes} not shown)` : '',
       droppedTurns > 0 ? `${droppedTurns} earlier turn${droppedTurns === 1 ? '' : 's'} omitted from context` : '',
       budgetNote,
     ].filter(Boolean).join('; ')
-    return `You are Nano Chat — friendly, concise, direct, like a helpful companion. Answer in plain language, keep under 120 words unless asked longer. Use notebook context below if relevant, but don't hallucinate beyond it.${scope ? `\n\nCONTEXT SCOPE: ${scope}.` : ''}\n\nNOTEBOOK:\n${nb || (opts?.ignoreNotebook ? 'Skipped by user for this turn.' : 'No notes saved yet.')}\n\nCHAT:\n${last6}\n\nAssistant:`
+    const prompt = `You are Nano Chat — friendly, concise, direct, like a helpful companion. Answer in plain language, keep under 120 words unless asked longer. Use notebook context below if relevant, but don't hallucinate beyond it.${scope ? `\n\nCONTEXT SCOPE: ${scope}.` : ''}\n\nNOTEBOOK:\n${nb || (opts?.ignoreNotebook ? 'Skipped by user for this turn.' : 'No notes saved yet.')}\n\nCHAT:\n${last6}\n\nAssistant:`
+    return { prompt, scope }
   }
 }

@@ -4,6 +4,8 @@
 // (previously the recognizer was fire-and-forget and unstartable twice).
 export interface ISpeechInput {
   isSupported(): boolean
-  startListening(onResult: (transcript: string) => void, onEnd?: () => void): void
+  // CRIT-051 — callers pass their chosen speech language; the adapter
+  // no longer hard-codes en-US.
+  startListening(onResult: (transcript: string) => void, onEnd?: () => void, lang?: string): void
   stopListening(): void
 }

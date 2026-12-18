@@ -1,6 +1,6 @@
 import type { IJournalRepository } from '../ports/IJournalRepository'
 import type { INanoService } from '../ports/INanoService'
-import { allUrlsInText, MOODS, safeImportLinks, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE, type Mood } from '../entities/JournalEntry'
+import { allUrlsInText, safeImportLinks, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
 
 export type { JE }
 
@@ -46,7 +46,7 @@ export class JournalService {
     if (!query.trim()) return entries
     const q = query.toLowerCase()
     return entries.filter((e) =>
-      `${e.title} ${e.content} ${e.summary} ${e.links.join(' ')} ${e.mood}`.toLowerCase().includes(q),
+      `${e.title} ${e.content} ${e.summary} ${e.links.join(' ')}`.toLowerCase().includes(q),
     )
   }
 
@@ -132,6 +132,44 @@ export class JournalService {
     return this.nano.askMemory(question, memories)
   }
 
+  // CRIT-107 — bulk star in a single write (mirrors setArchivedMany):
+  // one read-modify-write for the whole selection, never a per-id loop
+  // whose storage failures land silently half-applied.
+  starMany(ids: string[], starred: boolean): { entries: JournalEntry[]; ok: boolean; error?: string } {
+    const all = this.repo.loadEntries()
+    if (ids.length === 0) return { entries: all, ok: true }
+    const idSet = new Set(ids)
+    let changed = false
+    const next = all.map((e) => {
+      if (!idSet.has(e.id) || e.starred === starred) return e
+      changed = true
+      return { ...e, starred }
+    })
+    if (!changed) return { entries: all, ok: true }
+    const r = this.repo.saveEntries(next)
+    return { entries: next, ok: r.ok, error: r.error }
+  }
+
+  /** Clear-all wipe behind the service so hooks never call the repo
+   *  for it (CRIT-036). Presentation owns the confirm dialog (CRIT-032). */
+  clearAllEntries(): { ok: boolean; error?: string } {
+    const r = this.repo.clearAll()
+    return { ok: r.ok, error: r.error }
+  }
+
+  // CRIT-036 — undo restores go through the service (never the repo
+  // from presentation/hooks): re-insert snapshot rows by id, merging
+  // so anything saved in the meantime survives.
+  restoreEntries(snapshot: JournalEntry[]): { entries: JournalEntry[]; ok: boolean; error?: string } {
+    const current = this.repo.loadEntries()
+    const currentIds = new Set(current.map((e) => e.id))
+    const missing = snapshot.filter((e) => !currentIds.has(e.id))
+    if (missing.length === 0) return { entries: current, ok: true }
+    const merged = [...missing, ...current]
+    const r = this.repo.saveEntries(merged)
+    return { entries: merged, ok: r.ok, error: r.error }
+  }
+
   // TEST-030 — import candidate selection, pure so the hook's dedupe /
   // malformed-row rules are unit-testable without a DOM renderer. Returns
   // normalized rows to add plus skipped count (id collision, content dup,
@@ -165,20 +203,17 @@ export class JournalService {
       // CRIT-046 — construct field-by-field, never spread raw input:
       // forged history, unknown fields, and non-boolean flags from an
       // imported file must not persist into storage.
-      const moodRaw = (raw as any).mood
       const entry: JournalEntry = {
         id: id || `imported-${toAdd.length}-${Date.now()}`,
         title,
         content,
         links,
-        mood: (MOODS as string[]).includes(moodRaw) ? (moodRaw as Mood) : 'neutral',
         summary: typeof (raw as any).summary === 'string' ? ((raw as any).summary as string) : '',
         date: typeof (raw as any).date === 'string' && (raw as any).date ? ((raw as any).date as string) : now.slice(0, 10),
         createdAt: typeof (raw as any).createdAt === 'string' && (raw as any).createdAt ? ((raw as any).createdAt as string) : now,
       }
       if (typeof (raw as any).starred === 'boolean') entry.starred = (raw as any).starred
       if (typeof (raw as any).archived === 'boolean') entry.archived = (raw as any).archived
-      if (typeof (raw as any).collection === 'string' && (raw as any).collection) entry.collection = (raw as any).collection
       if (typeof (raw as any).updatedAt === 'string' && (raw as any).updatedAt) entry.updatedAt = (raw as any).updatedAt
       toAdd.push(entry)
       existingKeys.add(dupKey)

@@ -20,6 +20,22 @@ export class LocalStorageChatPrefs implements IChatPrefs {
     }
   }
 
+  loadWithNotebook(): boolean {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.CHAT_WITH_NOTEBOOK) !== '0'
+    } catch {
+      return true
+    }
+  }
+
+  saveWithNotebook(on: boolean): void {
+    try {
+      localStorage.setItem(STORAGE_KEYS.CHAT_WITH_NOTEBOOK, on ? '1' : '0')
+    } catch {
+      /* noop */
+    }
+  }
+
   consumeHandoff(): string | null {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.HANDOFF)

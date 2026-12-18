@@ -117,16 +117,15 @@
 // ENG-010 — scoped slice
 // UX-010 — scoped slice
 // PROD-010 — scoped slice
-import { APPS } from '../../domain/entities/AppConfig'
+import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
-import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { CONTEXT_MESSAGE_WINDOW } from '../../domain/services/ChatService'
-import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
+import { DateSeg, ExportMenu, SearchField, SortSelect, SortTh, type DateChip } from '../components/ListTools'
 import { useChat } from '../../application/hooks/useChat'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
 import { getContainer } from '../../application/container'
@@ -157,15 +156,15 @@ function AssistantLinks({ content }: { content: string }) {
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
-import { ArrowUp, Bookmark, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Mic, Pencil, RotateCcw, Square, Trash2 } from 'lucide-react'
+import { ArrowUp, BookmarkCheck, Check, Copy, MessageSquare, MessagesSquare, Mic, Pencil, Pin, RotateCcw, Square, Trash2 } from 'lucide-react'
 
-interface Props {
-  onBack: () => void
-}
+// CRIT-075/076/077 — home + stats tabs retired (counts live on the common
+// reports page; the thread restores itself on open, so a continue chip
+// duplicated it). Tab ids kept ('chat' = thread) so persisted uiState
+// and test hooks stay stable; only labels changed.
+type Tab = 'chat' | 'chats'
 
-type Tab = 'home' | 'chat' | 'chats' | 'stats'
-
-const CHAT_TABS: Tab[] = ['home', 'chat', 'chats', 'stats']
+const CHAT_TABS: Tab[] = ['chat', 'chats']
 
 const ChatMessagesList = memo(function ChatMessagesList({
   messages, loading, reduced, copiedId, savedNoteId, savingNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
@@ -196,7 +195,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
       {messages.length === 0 ? (
         <div className="chat-empty">
           <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>
-          <h1>how can I help?</h1>
+          <h2>how can I help?</h2>
           {notebookEmpty ? (
             <>
               <p>your notebook is empty for now — save a link or a thought in NoteBook, then ask here and it will remember.</p>
@@ -270,11 +269,11 @@ const ChatMessagesList = memo(function ChatMessagesList({
                     <Button variant="text" size="small" className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
                       {copiedId === m.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                     </Button>
-                    <Button variant="text" size="small" className="msg-copy" onClick={() => onSave(m.id, m.content)} disabled={savingNoteId === m.id} aria-label="Save as note" title="Save as note">
+                    <Button variant="text" size="small" className="msg-copy" onClick={() => onSave(m.id, m.content)} disabled={savingNoteId === m.id} aria-label="Save to notes" title="Save to notes">
                       {savedNoteId === m.id ? <Check size={13} aria-hidden="true" /> : <BookmarkCheck size={13} aria-hidden="true" />}
                     </Button>
                     <Button variant="text" size="small" className="msg-copy" onClick={() => onTogglePin(m.id)} aria-label={m.pinned ? 'Unpin message' : 'Pin to key points'} aria-pressed={Boolean(m.pinned)} title={m.pinned ? 'Remove from key points' : 'Keep in key points'} style={{ color: m.pinned ? 'var(--accent)' : undefined }}>
-                      <Bookmark size={13} aria-hidden="true" fill={m.pinned ? 'currentColor' : 'none'} />
+                      <Pin size={13} aria-hidden="true" fill={m.pinned ? 'currentColor' : 'none'} />
                     </Button>
                     <Button variant="text" size="small" className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit this answer"><Pencil size={13} aria-hidden="true" /></Button>
                     <Button variant="text" size="small" className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={13} aria-hidden="true" /></Button>
@@ -306,7 +305,11 @@ const ChatMessagesList = memo(function ChatMessagesList({
   )
 })
 
-export default function NanoChat({ onBack }: Props) {
+interface Props {
+  onOpenApp: (id: AppId) => void
+}
+
+export default function NanoChat({ onOpenApp }: Props) {
   const c = useChat()
   const { notify } = useToast()
   const reduced = useReducedMotion()
@@ -315,9 +318,9 @@ export default function NanoChat({ onBack }: Props) {
   const [tab, setTab] = useState<Tab>(() => {
     try {
       const saved = getContainer().uiStatePrefs.loadUiState().chatTab
-      return saved && (CHAT_TABS as string[]).includes(saved) ? (saved as Tab) : 'home'
+      return saved && (CHAT_TABS as string[]).includes(saved) ? (saved as Tab) : 'chat'
     } catch {
-      return 'home'
+      return 'chat'
     }
   })
   useEffect(() => {
@@ -372,16 +375,18 @@ export default function NanoChat({ onBack }: Props) {
     const base = c.input
     let appended = ''
     setVoiceOn(true)
+    let voiceLang = 'en-US'
+    try { voiceLang = getContainer().summarySettingsRepo.loadLang() } catch { /* en-US default */ }
     speech.startListening((t) => {
       appended = appended ? `${appended} ${t}` : t
       c.setInput(base ? `${base} ${appended}` : appended)
-    }, () => setVoiceOn(false))
+    }, () => setVoiceOn(false), voiceLang)
   }
   // Any-message edit (CRUD parity): editingMsg targets one bubble — user
   // turns resend from there, assistant answers save in place.
   const [editingMsg, setEditingMsg] = useState<{ id: string; role: 'user' | 'assistant' } | null>(null)
   const [editMsgDraft, setEditMsgDraft] = useState('')
-  const [confirmState, setConfirmState] = useState<{ kind: 'delete'; id: string; title: string } | { kind: 'clear' } | { kind: 'clearAll' } | null>(null)
+  const [confirmState, setConfirmState] = useState<{ kind: 'clear' } | { kind: 'clearAll' } | null>(null)
 
   const toggleDensity = () => {
     setDensity((d) => {
@@ -437,11 +442,6 @@ export default function NanoChat({ onBack }: Props) {
   useEffect(() => { setChatReveal(100) }, [chatQuery, chatDateFrom, chatDateTo])
   const shownChats = visibleChats.slice(0, chatReveal)
   const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages])
-  // PERF-029 — totals rescan every session; memoize so typing (input state)
-  // doesn't rescan on each keystroke.
-  const totalMessages = useMemo(() => c.sessions.reduce((n, s) => n + s.messages.length, 0), [c.sessions])
-  const longest = useMemo(() => c.sessions.reduce((m, s) => Math.max(m, s.messages.length), 0), [c.sessions])
-
   const handleNewChat = () => {
     c.newChat()
     setTab('chat')
@@ -595,7 +595,7 @@ export default function NanoChat({ onBack }: Props) {
       setSaveNoteError('')
       try { setNotebookCount(getContainer().journalRepo.loadEntries().length) } catch { /* count stays stale-safe */ }
       setSavedNoteId(id)
-      notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
+      notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)), { actionLabel: 'open notebook', onAction: () => onOpenApp('notebook') })
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => setSavedNoteId(null), 2500)
     } catch (e) {
@@ -643,8 +643,6 @@ export default function NanoChat({ onBack }: Props) {
     try { return getContainer().journalRepo.loadEntries().length } catch { return 0 }
   })
 
-  const lastSession = c.sessions[0] ?? null
-
   return (
     <motion.div
       className="gpt"
@@ -658,43 +656,20 @@ export default function NanoChat({ onBack }: Props) {
         title={appInfo.title}
         createButton={<CreateButton label="New chat" shortLabel="New" onClick={handleNewChat} ariaLabel="Create a new chat" />}
         helpButton={<AppHelp app={appInfo} />}
-        onBack={onBack}
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[
-          { id: 'home', label: 'home', icon: House },
-          { id: 'chat', label: 'chat', icon: MessageSquare },
+          { id: 'chat', label: 'thread', icon: MessageSquare },
           { id: 'chats', label: `chats (${c.sessions.length})`, icon: MessagesSquare },
-          { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
       >
-
-      {tab === 'home' && (
-        <div className="tab-panel" id="chat-panel-home" role="tabpanel" aria-labelledby="chat-tab-home">
-          <div className="g-panel bo-panel">
-            <div className="bo-pagehead">
-              <div>
-                <h2>talk to nano, on your device.</h2>
-                <p>it reads your notebook, so answers feel personal.</p>
-              </div>
-            </div>
-            {lastSession && lastSession.messages.length > 0 ? (
-              <Button variant="outlined" className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => { c.selectSession(lastSession.id); setTab('chat') }}>
-                <span><strong>continue:</strong> {lastSession.title}</span>
-                <span className="muted tiny">{lastSession.messages.length} messages</span>
-              </Button>
-            ) : (
-              <p className="muted small">start a chat from the rail — your first message saves it.</p>
-            )}
-          </div>
-        </div>
-      )}
 
       {tab === 'chat' && (
         <div className="tab-panel" id="chat-panel-chat" role="tabpanel" aria-labelledby="chat-tab-chat">
           <main className="gpt-main">
             <div className="bo-panel-head">
-              <strong>{c.active?.title ?? 'new chat'}</strong>
+              <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => setTab('chats')}>← all chats</Button>
+              <h2>{c.active?.title ?? 'new chat'}</h2>
               <span className="muted tiny">{c.messages.length} message{c.messages.length === 1 ? '' : 's'}{savedFlash ? ` · ${savedFlash}` : ''}</span>
               <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small"
                 onClick={async () => {
@@ -706,17 +681,18 @@ export default function NanoChat({ onBack }: Props) {
                   const { ok, error } = await journalService.createEntry({ content: `## ${c.active.title}\n\n${transcript}`, summary: '' })
                   if (!ok) { setSaveNoteError(error ? `Couldn't save chat: ${userFacingError(error)}` : "Couldn't save chat"); notify('error', error ? `Couldn't save chat: ${userFacingError(error)}` : "Couldn't save chat"); return }
                   setSaveNoteError('')
-                  notify('created', crudToastText('created', 'note', c.active.title), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
-                  setSavedFlash('saved whole chat as note')
+                  notify('created', crudToastText('created', 'note', c.active.title), { actionLabel: 'open notebook', onAction: () => onOpenApp('notebook') })
+                  setSavedFlash('saved whole chat to notes')
                   window.setTimeout(() => setSavedFlash(null), 3500)
                   } finally { setSavingChat(false) }
                 }}
                 disabled={!c.active || c.messages.length === 0 || savingChat}
                 title="Save the whole thread as one notebook note"
               >
-                Save chat as note
+                Save to notes
               </Button>
             </div>
+            {c.contextScope && <p className="tiny muted" role="status" style={{ margin: '0 10px 6px' }}>{c.contextScope}</p>}
             {pinned.length > 0 && <div className="g-summary" role="region" aria-label="Key points" style={{margin:"0 10px 8px"}}><strong>Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</Button>}</li> })}</ul></div>}
             <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
               <ChatMessagesList
@@ -834,11 +810,6 @@ export default function NanoChat({ onBack }: Props) {
                 </div>
               </div>
             )}
-            {c.deletedMessageSnapshot && (
-              <div style={{ padding: '0 10px 8px' }}>
-                <Button variant="text" className="link" role="status" aria-live="polite" onClick={() => undoDeleteMessageWithToast()} style={{ minHeight: 44 }}>deleted message — undo</Button>
-              </div>
-            )}
           </main>
         </div>
       )}
@@ -852,13 +823,8 @@ export default function NanoChat({ onBack }: Props) {
               <h2>your chats ({visibleChats.length})</h2>
             </div>
             <div className="bo-listbar">
-              <TextField
-                size="small"
-                className="bo-search"
-                value={chatQuery}
-                onChange={(e) => setChatQuery(e.target.value)}
-                placeholder="filter chats…"
-               slotProps={{ input: { 'aria-label': "Filter chats" } }} />
+              <SearchField value={chatQuery} onChange={setChatQuery} placeholder="filter chats…" ariaLabel="Filter chats" />
+              <SortSelect spec={chatSort} onSortKey={(k) => setChatSort(nextSort(chatSort, k))} ariaLabel="Sort chats" options={[{ key: 'title', label: 'title' }, { key: 'count', label: 'messages' }, { key: 'date', label: 'updated' }]} />
               <DateSeg
                 chip={chatDateChip}
                 onPreset={applyChatDatePreset}
@@ -872,6 +838,11 @@ export default function NanoChat({ onBack }: Props) {
                 toLabel="Chats to date"
                 groupLabel="Filter chats by date"
               />
+              {c.sessions.length > 0 && (
+                <ExportMenu items={[
+                  { label: 'export all chats', onClick: () => { c.exportAllChats(); notify('info', 'all chats exported') } },
+                ]} />
+              )}
             </div>
             <div className="gpt-sessions">
               {c.sessions.length === 0 && (
@@ -981,8 +952,7 @@ export default function NanoChat({ onBack }: Props) {
                           </Button>
                           <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small"
                             aria-label={`Delete ${s.title}`}
-                            aria-haspopup="dialog"
-                            onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmState({ kind: 'delete', id: s.id, title: s.title }) }}
+                            onClick={() => { c.deleteSession(s.id); notify('deleted', crudToastText('deleted', 'chat', s.title), { actionLabel: 'Undo', onAction: () => undoActionsRef.current.deleteChat() }) }}
                           >
                             Delete
                           </Button>
@@ -1005,45 +975,13 @@ export default function NanoChat({ onBack }: Props) {
                 </Button>
               )}
               {c.sessions.length > 0 && (
-                <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => { c.exportAllChats(); notify('info', 'all chats exported') }}>export all chats</Button>
-              )}
-              {c.sessions.length > 0 && (
                 <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-haspopup="dialog" onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmState({ kind: 'clear' }) }}>clear active</Button>
               )}
               {c.sessions.length > 0 && (
                 <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-haspopup="dialog" onClick={(e) => { confirmTriggerRef.current = e.currentTarget; setConfirmState({ kind: 'clearAll' }) }}>clear all chats</Button>
               )}
             </div>
-            {c.deletedSnapshot && (
-              <button className="bo-undo-line" role="status" aria-live="polite" onClick={() => undoDeleteWithToast()} style={{ marginTop: 10 }}>deleted “{c.deletedSnapshot.title.slice(0, 40)}” — undo delete</button>
-            )}
-            {c.clearedChatsSnapshot && (
-              <button className="bo-undo-line" role="status" aria-live="polite" onClick={() => undoClearAllWithToast()} style={{ marginTop: 10 }}>cleared {c.clearedChatsSnapshot.length} chats — undo</button>
-            )}
           </div>
-        </div>
-      )}
-
-      {tab === 'stats' && (
-        <div className="tab-panel" id="chat-panel-stats" role="tabpanel" aria-labelledby="chat-tab-stats">
-          <div className="bo-pagehead">
-            <div>
-              <h2>stats</h2>
-              <p>counts from your saved chats.</p>
-            </div>
-          </div>
-          <StatsPanel
-            stats={[
-              { label: 'chats', value: c.sessions.length },
-              { label: 'messages', value: totalMessages },
-              { label: 'longest chat', value: longest },
-              { label: 'per chat', value: c.sessions.length ? (totalMessages / c.sessions.length).toFixed(1) : 0 },
-            ]}
-            bars={c.sessions.length ? [
-              { label: 'active chat', pct: Math.min(100, (longest / Math.max(1, totalMessages)) * 100) },
-            ] : []}
-            note="switch anytime from the chats tab"
-          />
         </div>
       )}
       </AppTabs>
@@ -1055,20 +993,18 @@ export default function NanoChat({ onBack }: Props) {
             setConfirmState(null)
             confirmTriggerRef.current?.focus()
           }}
-          aria-label={confirmState.kind === 'delete' ? 'delete this chat?' : confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
+          aria-label={confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
           fullWidth
           maxWidth="xs"
         >
           <DialogTitle>
-            {confirmState.kind === 'delete' ? 'delete this chat?' : confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
+            {confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
           </DialogTitle>
           <DialogContent>
             <p className="muted" style={{ margin: '0 0 8px' }}>
-              {confirmState.kind === 'delete'
-                ? `“${confirmState.title}” and its messages will be gone.`
-                : confirmState.kind === 'clearAll'
-                  ? `all ${c.sessions.length} chats and their messages will be gone.`
-                  : 'messages in this chat will be gone.'}
+              {confirmState.kind === 'clearAll'
+                ? `all ${c.sessions.length} chats and their messages will be gone.`
+                : 'messages in this chat will be gone.'}
             </p>
           </DialogContent>
           <DialogActions>
@@ -1086,22 +1022,7 @@ export default function NanoChat({ onBack }: Props) {
                   variant="contained"
                   color="error"
                   onClick={() => {
-                    if (confirmState.kind === 'delete') {
-                      const targetId = confirmState.id
-                      const targetTitle = confirmState.title
-                      setConfirmState(null)
-                      c.deleteSession(targetId)
-                      notify('deleted', crudToastText('deleted', 'chat', targetTitle), {
-                        actionLabel: 'Undo',
-                        onAction: () => undoActionsRef.current.deleteChat(),
-                      })
-                      const trigger = confirmTriggerRef.current
-                      if (trigger && trigger.isConnected) {
-                        trigger.focus()
-                      } else {
-                        document.querySelector<HTMLButtonElement>('.gpt-new')?.focus()
-                      }
-                    } else if (confirmState.kind === 'clearAll') {
+                    if (confirmState.kind === 'clearAll') {
                       const n = c.sessions.length
                       setConfirmState(null)
                       if (c.clearAllChats()) {
@@ -1118,7 +1039,7 @@ export default function NanoChat({ onBack }: Props) {
                     }
                   }}
                 >
-                  {confirmState.kind === 'delete' ? 'delete' : confirmState.kind === 'clearAll' ? 'clear all' : 'clear'}
+                  {confirmState.kind === 'clearAll' ? 'clear all' : 'clear'}
                 </Button>
           </DialogActions>
         </Dialog>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogTitle, IconButton, List, ListItem, ListItemText, Typography } from '@mui/material'
-import { X } from 'lucide-react'
+import { Info, X } from 'lucide-react'
 import type { AppInfo } from '../../domain/entities/AppConfig'
 import AppIcon from './AppIcon'
 
@@ -14,14 +14,13 @@ export default function AppHelp({ app }: Props) {
   return (
     <>
       <IconButton
-        className="g-info"
         onClick={() => setOpen(true)}
         title={`About ${app.title}`}
         aria-label={`About ${app.title}`}
         aria-haspopup="dialog"
-        sx={{ width: 40, height: 40, bgcolor: 'transparent', borderRadius: '12px', fontStyle: 'italic', fontWeight: 800, fontSize: 17, color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}
+        sx={{ width: 40, height: 40, bgcolor: 'transparent', borderRadius: '12px', color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}
       >
-        i
+        <Info size={19} aria-hidden="true" />
       </IconButton>
       <Dialog
         open={open}
@@ -59,7 +58,7 @@ export default function AppHelp({ app }: Props) {
             </ListItem>
           </List>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-            No account, no tracking. Tap ← to exit.
+            No account, no tracking. Use home in the main navigation to exit.
           </Typography>
         </DialogContent>
       </Dialog>

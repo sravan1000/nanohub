@@ -4,13 +4,48 @@ import type { IModelProbe } from '../../domain/ports/IModelProbe'
 import type { JournalEntry } from '../../domain/entities/JournalEntry'
 import type { AskResult, NanoSessionLike, NanoStatus, SummarizeOptions } from '../../domain/entities/NanoTypes'
 import type { ModelAvailability, ModelProbeResult } from '../../domain/entities/Models'
+import { rankNotesByRelevance } from '../../domain/services/contextRank'
 
 function isBrowser(): boolean {
   return typeof window !== 'undefined'
 }
 
 export class NanoAdapter implements INanoService, IModelProbe {
+  // CRIT-052 — one cached session + summarizer per adapter, keyed by
+  // the selected model / summarizer options. Per-call create+destroy
+  // paid full session setup on every message; cache is invalidated on
+  // model switch or any call failure.
+  private cachedSession: NanoSessionLike | null = null
+  private cachedSessionModel: string | null = null
+  private cachedSummarizer: { key: string; summarizer: { summarize(text: string): Promise<string>; destroy?: () => void } } | null = null
+
   constructor(private readonly modelPrefs?: IModelPreferences) {}
+
+  private selectedModelKey(): string {
+    try {
+      return this.modelPrefs?.loadSelected() ?? ''
+    } catch {
+      return ''
+    }
+  }
+
+  private async getSession(): Promise<NanoSessionLike> {
+    const key = this.selectedModelKey()
+    if (this.cachedSession && this.cachedSessionModel === key) return this.cachedSession
+    this.destroyCachedSession()
+    const session = await this.createSession()
+    this.cachedSession = session
+    this.cachedSessionModel = key
+    return session
+  }
+
+  private destroyCachedSession(): void {
+    if (this.cachedSession?.destroy) {
+      try { this.cachedSession.destroy() } catch { /* noop */ }
+    }
+    this.cachedSession = null
+    this.cachedSessionModel = null
+  }
 
   // When the user picked offline basics in settings, the model paths step
   // aside and callers land on their existing keyword/excerpt fallbacks.
@@ -87,7 +122,7 @@ export class NanoAdapter implements INanoService, IModelProbe {
   async prompt(prompt: string, _opts?: { systemPrompt?: string; timeoutMs?: number }): Promise<string> {
     if (this.forceOffline()) throw new Error('offline basics selected — answers come from simple matching over your notes')
     const timeoutMs = _opts?.timeoutMs ?? 15000
-    const session = await this.createSession()
+    const session = await this.getSession()
     try {
       let result = ''
       const doPrompt = async () => {
@@ -110,13 +145,17 @@ export class NanoAdapter implements INanoService, IModelProbe {
       })
       try {
         return await Promise.race([doPrompt(), timeout])
+      } catch (e) {
+        // A failed/timed-out call poisons the cached session — drop it
+        // so the next call recreates from a clean slate (CRIT-052).
+        this.destroyCachedSession()
+        throw e
       } finally {
         if (timer) clearTimeout(timer)
       }
-    } finally {
-      if (session.destroy) {
-        try { session.destroy() } catch { /* noop */ }
-      }
+    } catch (e) {
+      this.destroyCachedSession()
+      throw e
     }
   }
 
@@ -124,34 +163,35 @@ export class NanoAdapter implements INanoService, IModelProbe {
     if (this.forceOffline()) throw new Error('offline basics selected — summaries come from the built-in excerpt')
     if (window.Summarizer?.create) {
       try {
-        const summarizer = await window.Summarizer.create({
-          type: opts.type || 'key-points',
-          format: opts.format || 'plain-text',
-          length: opts.length || 'short',
-        })
-        const summary = await summarizer.summarize(text)
-        if (summarizer.destroy) summarizer.destroy()
-        return summary
+        const key = `${opts.type || 'key-points'}|${opts.format || 'plain-text'}|${opts.length || 'short'}`
+        if (this.cachedSummarizer?.key !== key) {
+          if (this.cachedSummarizer?.summarizer.destroy) {
+            try { this.cachedSummarizer.summarizer.destroy() } catch { /* noop */ }
+          }
+          const created = await window.Summarizer.create({
+            type: opts.type || 'key-points',
+            format: opts.format || 'plain-text',
+            length: opts.length || 'short',
+          })
+          this.cachedSummarizer = { key, summarizer: created }
+        }
+        return await this.cachedSummarizer.summarizer.summarize(text)
       } catch (e) {
+        // Poisoned cache entry must not be retried — drop it (CRIT-052).
+        if (this.cachedSummarizer?.summarizer.destroy) {
+          try { this.cachedSummarizer.summarizer.destroy() } catch { /* noop */ }
+        }
+        this.cachedSummarizer = null
         console.warn('Summarizer failed, fallback to LanguageModel', e)
       }
     }
     return this.prompt(`Summarize this note in 2-3 short bullet points, keeping key facts:\n\n${text}`)
   }
 
-  // PROD-032 — relevance-ranked context so older notes stay answerable
+  // PROD-032 — relevance-ranked context so older notes stay answerable.
+  // CRIT-034 — delegates to the shared domain policy chat also uses.
   seedContextRank(question: string, memories: JournalEntry[], limit = 10): JournalEntry[] {
-    if (memories.length <= limit) return [...memories]
-    const qLower = question.toLowerCase()
-    const terms = qLower.split(/\s+/).filter((w) => w.length > 2)
-    if (terms.length === 0) return memories.slice(-limit)
-    const scored = memories.map((m, idx) => {
-      const combined = `${m.title} ${m.content} ${m.summary} ${m.links.join(' ')}`.toLowerCase()
-      const score = terms.filter((w) => combined.includes(w)).length
-      return { m, score, idx }
-    })
-    scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.idx - a.idx))
-    return scored.slice(0, limit).sort((a, b) => a.idx - b.idx).map((x) => x.m)
+    return rankNotesByRelevance(question, memories, limit)
   }
 
   async askMemory(question: string, memories: JournalEntry[]): Promise<AskResult> {
@@ -166,19 +206,18 @@ export class NanoAdapter implements INanoService, IModelProbe {
       return { ...fallback, status: { state: 'unsupported', message: 'offline basics selected', api: 'none' }, contextScope: memories.length > ranked.length ? contextScope : undefined }
     }
 
-    const status = await this.checkStatus()
-    if (status.state === 'unsupported' || status.state === 'unavailable') {
-      const fallback = this.keywordSearch(question, memories)
-      return { ...fallback, status, contextScope: memories.length > ranked.length ? contextScope : undefined }
-    }
-
+    // CRIT-052 — no availability pre-check round-trip: prompt() itself
+    // surfaces unsupported/unavailable as a throw, and only the failure
+    // path pays for checkStatus() to name the state honestly.
     try {
       const prompt = `User asks: "${question}"\n\nAnswer ONLY using these notes/links below (do not invent). If not found, say "Not in your notebook" and give closest.\n\nNOTEBOOK:\n${context}\n\n${contextScope}\n\nAnswer concisely, friendly, and cite the note title or link when relevant. If the context scope was truncated, answer only from the shown notes and note that older notes exist beyond this context.`
       const answer = await this.prompt(prompt)
       // Grounded in the notebook whenever context was supplied.
+      const status: NanoStatus = { state: 'available', message: 'answered on this device', api: isBrowser() && (window as any).LanguageModel ? 'LanguageModel' : 'window.ai' }
       return { answer, fallback: false, usedNotebook: ranked.length > 0, status, contextScope: memories.length > ranked.length ? contextScope : undefined }
     } catch (e: unknown) {
       const fallback = this.keywordSearch(question, memories)
+      const status = await this.checkStatus()
       return { ...fallback, status, error: e instanceof Error ? e.message : String(e) }
     }
   }
@@ -226,13 +265,13 @@ export class NanoAdapter implements INanoService, IModelProbe {
   async probeModel(id: string): Promise<ModelProbeResult> {
     if (id === 'offline-basics') {
       const sample: JournalEntry[] = [
-        { id: 'probe-1', title: 'banana bread', content: 'flour sugar banana oven', links: [], mood: 'neutral', summary: '', date: '2026-01-01', createdAt: '2026-01-01T00:00:00.000Z' },
-        { id: 'probe-2', title: 'standup notes', content: 'shipped the settings page', links: [], mood: 'neutral', summary: '', date: '2026-01-02', createdAt: '2026-01-02T00:00:00.000Z' },
+        { id: 'probe-1', title: 'banana bread', content: 'flour sugar banana oven', links: [], summary: '', date: '2026-01-01', createdAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'probe-2', title: 'standup notes', content: 'shipped the settings page', links: [], summary: '', date: '2026-01-02', createdAt: '2026-01-02T00:00:00.000Z' },
       ]
       const result = this.keywordSearch('banana bread flour', sample)
       const ok = result.usedNotebook && result.answer.includes('banana bread')
       return ok
-        ? { ok: true, detail: 'works — simple matching over your notes.' }
+        ? { ok: true, detail: 'works — simple matching over your notes (built-in self-check, no model call).' }
         : { ok: false, detail: 'built-in matching did not answer as expected. try again.' }
     }
     if (id !== 'gemini-nano') return { ok: false, detail: 'that model is not here.' }
@@ -247,9 +286,18 @@ export class NanoAdapter implements INanoService, IModelProbe {
       if (availability !== 'available') {
         return { ok: false, detail: 'gemini nano is not available on this device yet. try chrome, or pick offline basics.' }
       }
-      const session = await window.LanguageModel.create({})
+      // CRIT-049 — probe through the real session path (createSession:
+      // systemPrompt + expected inputs/outputs, streaming prompt), the
+      // same shape chat/ask actually use. A bare create({}) passing
+      // proved nothing about the real calls.
+      const session = await this.createSession()
       try {
-        const reply = String((await session.prompt?.('Reply with the word: ok')) ?? '')
+        let reply = ''
+        if (session.promptStreaming) {
+          for await (const chunk of session.promptStreaming('Reply with the word: ok')) reply += chunk
+        } else {
+          reply = String((await session.prompt?.('Reply with the word: ok')) ?? '')
+        }
         const ok = reply.trim().length > 0
         return ok
           ? { ok: true, detail: 'works — gemini nano answered on this device.' }

@@ -1,7 +1,8 @@
 import type { ISummarySettingsRepository } from '../../domain/ports/ISummarySettingsRepository'
 import { STORAGE_KEYS } from '../persistence/keys'
 
-// ENG-029 — adapter owns summary lang/share/handoff localStorage keys.
+// ENG-029 — adapter owns summary lang/template/handoff localStorage keys.
+const SUMMARY_TEMPLATES = ['free', 'standup', 'idea', '1:1'] as const
 export class LocalStorageSummarySettings implements ISummarySettingsRepository {
   loadLang(): string {
     try {
@@ -27,11 +28,20 @@ export class LocalStorageSummarySettings implements ISummarySettingsRepository {
     }
   }
 
-  saveShare(token: string): void {
+  loadTemplate(): string {
     try {
-      localStorage.setItem(STORAGE_KEYS.SUMMARY_SHARE, token)
+      const saved = localStorage.getItem(STORAGE_KEYS.SUMMARY_TEMPLATE)
+      return saved && (SUMMARY_TEMPLATES as readonly string[]).includes(saved) ? saved : 'free'
     } catch {
-      // noop
+      return 'free'
+    }
+  }
+
+  saveTemplate(template: string): void {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SUMMARY_TEMPLATE, template)
+    } catch {
+      // noop — private mode
     }
   }
 }

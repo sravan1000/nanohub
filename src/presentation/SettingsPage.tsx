@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, ButtonBase, CircularProgress } from '@mui/material'
-import { ArrowLeft, ArrowRight, Check, Cpu, Database, Feather, PanelBottom, PanelLeft, PanelRight, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Check, Cpu, Database, Feather, PanelBottom, PanelLeft, PanelLeftClose, PanelLeftOpen, PanelRight, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
+import { useRailCollapsed } from './components/AppTabs'
 import { getContainer } from '../application/container'
 import { useTheme } from './components/ThemeProvider'
 import { useToast } from './components/Toast'
@@ -11,7 +12,6 @@ import type { NavPosition } from '../domain/ports/INavPreferences'
 import { formatStorageBytes, summarizeStorageUsage } from '../domain/services/storageUsage'
 
 interface Props {
-  onBack: () => void
   onOpenApps: () => void
   onModelSelected: (id: string) => void
   navPosition: NavPosition
@@ -51,7 +51,7 @@ function loadSelectedModel(): string | null {
   }
 }
 
-export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navPosition, onNavPositionChange }: Props) {
+export default function SettingsPage({ onOpenApps, onModelSelected, navPosition, onNavPositionChange }: Props) {
   const reduced = useReducedMotion()
   const { preference, resolved, setPreference } = useTheme()
   const { notify } = useToast()
@@ -102,6 +102,19 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
 
   const selectedTitle = modelTitle(selectedModelId)
 
+  // CRIT-102 — settings shares the app rails' landing behaviours via
+  // the same hook/effect grammar: session collapse (AppTabs module
+  // state) + panel-top/active-tab-reveal on section change. (Full
+  // AppTabs adoption rejected: TabDef can't express the model tab's
+  // selected-model check badge; behaviors shared instead.)
+  const [railCollapsed, toggleRailCollapsed] = useRailCollapsed()
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const behavior: ScrollBehavior = reduce ? 'auto' : 'smooth'
+    document.getElementById(`settings-tab-${section}`)?.scrollIntoView?.({ behavior, inline: 'nearest', block: 'nearest' })
+    document.getElementById(`settings-panel-${section}`)?.scrollIntoView?.({ behavior, block: 'start' })
+  }, [section])
+
   // Same rail keyboard pattern as the apps: arrows move focus only.
   const tabBtnRefs = useRef<Array<HTMLButtonElement | null>>([])
   const onTabKeyDown = (e: React.KeyboardEvent, i: number) => {
@@ -123,7 +136,7 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
     >
       <section className="apps-section">
         <div className="settings-layout">
-          <aside className="app-rail" aria-label="Settings sections">
+          <aside className={railCollapsed ? 'app-rail is-collapsed' : 'app-rail'} aria-label="Settings sections">
             <div className="app-rail-title">settings</div>
             <nav className="app-rail-nav" role="tablist" aria-label="Settings sections">
               <ButtonBase
@@ -179,14 +192,15 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
             <div className="app-rail-foot">
               <ButtonBase
                 type="button"
-                className="app-rail-back"
-                onClick={onBack}
-                aria-label="Back to nano hub"
-                title="Back to nano hub"
-                sx={{ borderRadius: '12px' }}
+                className="app-tab app-rail-collapse"
+                onClick={toggleRailCollapsed}
+                aria-expanded={!railCollapsed}
+                aria-label={railCollapsed ? 'Expand settings navigation' : 'Collapse settings navigation'}
+                title={railCollapsed ? 'Expand settings navigation' : 'Collapse settings navigation'}
+                sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
               >
-                <ArrowLeft size={17} aria-hidden="true" />
-                <span className="app-tab-label">back</span>
+                {railCollapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+                <span className="app-tab-label">collapse</span>
               </ButtonBase>
             </div>
           </aside>

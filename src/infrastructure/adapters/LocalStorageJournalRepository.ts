@@ -1,16 +1,6 @@
 import { toJournalEntry, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { IJournalRepository, JournalLoadMeta, SaveResult, StorageResult } from '../../domain/ports/IJournalRepository'
 import { STORAGE_KEYS } from '../persistence/keys'
-import { sampleEntries } from '../persistence/seed'
-
-function safeParse<T>(raw: string | null, fallback: T): T {
-  if (!raw) return fallback
-  try {
-    return JSON.parse(raw) as T
-  } catch {
-    return fallback
-  }
-}
 
 function isQuotaError(e: unknown): boolean {
   if (e instanceof DOMException && e.name === 'QuotaExceededError') return true
@@ -20,9 +10,11 @@ function isQuotaError(e: unknown): boolean {
 
 /** Older saves used a single `link?: string` field — fold it into `links` on read.
  *  CRIT-026 — also strip the legacy write-only `history` copies so stored
- *  blobs shrink on the next save instead of growing a full note per edit. */
-function migrateLinks(entries: (JournalEntry & { link?: string; history?: unknown })[]): JournalEntry[] {
-  return entries.map(({ link, history: _stripped, ...e }) => ({
+ *  blobs shrink on the next save instead of growing a full note per edit.
+ *  CRIT-033 — `mood`/`collection` were carried in every blob but set by
+ *  no UI; strip them on read so old saves migrate cleanly. */
+function migrateLinks(entries: (JournalEntry & { link?: string; history?: unknown; mood?: unknown; collection?: unknown })[]): JournalEntry[] {
+  return entries.map(({ link, history: _stripped, mood: _mood, collection: _collection, ...e }) => ({
     ...e,
     links: e.links ?? (link ? [link] : []),
   }))
@@ -151,9 +143,8 @@ export class LocalStorageJournalRepository implements IJournalRepository {
     return { entries, result }
   }
 
-  // Drop entries + the half-written draft — META (the `seeded` flag) must
-  // survive so the seeded sample is never resurrected after a clear-all.
-  // PROD-033 — the draft must also go, or the next fresh add box rehydrates.
+  // Drop entries + the half-written draft, or the next fresh add box
+  // rehydrates the pre-clear draft (PROD-033).
   clearAll(): StorageResult {
     try {
       localStorage.removeItem(STORAGE_KEYS.ENTRIES)
@@ -161,31 +152,6 @@ export class LocalStorageJournalRepository implements IJournalRepository {
       // Backup deliberately survives an intentional clear (chat parity):
       // it only ever resurfaces if a later primary is present-but-corrupt.
       this._lastMeta = { corrupt: false, recovered: false, hadBackup: this._hadBackup }
-      return { ok: true }
-    } catch (e: unknown) {
-      return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
-    }
-  }
-
-  seedSampleData(): JournalEntry[] {
-    if (this.loadEntries().length > 0) return this.loadEntries()
-    const samples = sampleEntries()
-    this.saveEntries(samples)
-    return this.loadEntries()
-  }
-
-  loadMeta(): Record<string, unknown> {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS.META)
-      return safeParse<Record<string, unknown>>(raw, {})
-    } catch {
-      return {}
-    }
-  }
-
-  saveMeta(meta: Record<string, unknown>): StorageResult {
-    try {
-      localStorage.setItem(STORAGE_KEYS.META, JSON.stringify(meta))
       return { ok: true }
     } catch (e: unknown) {
       return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }

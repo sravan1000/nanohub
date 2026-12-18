@@ -25,7 +25,7 @@ export default function CreateButton({ label, shortLabel, onClick, ariaLabel, cl
       onClick={onClick}
       aria-label={ariaLabel ?? label}
       startIcon={<Plus size={17} aria-hidden="true" />}
-      sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+      sx={{ whiteSpace: 'nowrap', flexShrink: 0, borderRadius: '12px' }}
     >
       <span className="bo-create-full">{label}</span>
       <span className="bo-create-short">{shortLabel ?? label}</span>

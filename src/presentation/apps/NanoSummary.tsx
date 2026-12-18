@@ -119,34 +119,36 @@
 // PROD-010 — scoped slice
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
+import { UNDO_WINDOW_MS } from '../../domain/entities/undoWindow'
+import { TRANSCRIPT_MAX_CHARS } from '../../domain/services/SummaryService'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
-import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
 import { getContainer } from '../../application/container'
-import { countWords, micRecoveryHint, recordingMarkdown, savedRecordingStats, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { countWords, micRecoveryHint, recordingMarkdown, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
-import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
+import { DateSeg, ExportMenu, SearchField, SortSelect, SortTh, type DateChip } from '../components/ListTools'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import type { SummaryRecording } from '../../domain/entities/SummaryRecording'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Button, MenuItem, TextField } from '@mui/material'
-import { Bookmark, ChartColumn, FileText, House, Mic, Square } from 'lucide-react'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from '@mui/material'
+import { Bookmark, FileText, Mic, Square } from 'lucide-react'
 
 interface Props {
-  onBack: () => void
   onOpenApp: (id: AppId) => void
 }
 
-type Tab = 'home' | 'record' | 'review' | 'saved' | 'stats'
+// CRIT-075/076 — home + stats tabs retired (status/duplication live on
+// record/saved; counts live on the common reports page).
+type Tab = 'record' | 'review' | 'saved'
 
-const SUMMARY_TABS: Tab[] = ['home', 'record', 'review', 'saved', 'stats']
+const SUMMARY_TABS: Tab[] = ['record', 'review', 'saved']
 
-export default function NanoSummary({ onBack, onOpenApp }: Props) {
+export default function NanoSummary({ onOpenApp }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'summary')!
@@ -154,9 +156,9 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const [tab, setTab] = useState<Tab>(() => {
     try {
       const saved = getContainer().uiStatePrefs.loadUiState().summaryTab
-      return saved && (SUMMARY_TABS as string[]).includes(saved) ? (saved as Tab) : 'home'
+      return saved && (SUMMARY_TABS as string[]).includes(saved) ? (saved as Tab) : 'record'
     } catch {
-      return 'home'
+      return 'record'
     }
   })
   useEffect(() => {
@@ -171,8 +173,26 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const [lang, setLang] = useState(() => { try { return getContainer().summarySettingsRepo.loadLang() } catch { return 'en-US' } })
   useEffect(() => { try { getContainer().summarySettingsRepo.saveLang(lang) } catch {} }, [lang])
   const [transcript, setTranscript] = useState(() => initialDraft.current?.transcript ?? '')
+  // CRIT-035 — every transcript entry surface goes through this one
+  // named cap; over-cap input is announced, never silently cut.
+  const [trimNotice, setTrimNotice] = useState(false)
+  const applyTranscript = (next: string) => {
+    if (next.length > TRANSCRIPT_MAX_CHARS) {
+      setTranscript(next.slice(0, TRANSCRIPT_MAX_CHARS))
+      setTrimNotice(true)
+    } else {
+      setTranscript(next)
+      setTrimNotice(false)
+    }
+  }
   const [summary, setSummary] = useState(() => initialDraft.current?.summary ?? '')
-  const [template, setTemplate] = useState<'free' | 'standup' | 'idea' | '1:1'>('free')
+  const [template, setTemplate] = useState<'free' | 'standup' | 'idea' | '1:1'>(() => {
+    try {
+      const saved = getContainer().summarySettingsRepo.loadTemplate()
+      return (['free', 'standup', 'idea', '1:1'] as const).includes(saved as never) ? (saved as 'free' | 'standup' | 'idea' | '1:1') : 'free'
+    } catch { return 'free' }
+  })
+  useEffect(() => { try { getContainer().summarySettingsRepo.saveTemplate(template) } catch {} }, [template])
   const [notesTitle, setNotesTitle] = useState(() => initialDraft.current?.notesTitle ?? '')
   const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDraft.current?.transcript.trim()))
   const [busy, setBusy] = useState(false)
@@ -195,9 +215,10 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const [renameRecordingDraft, setRenameRecordingDraft] = useState('')
   const [deletedRecording, setDeletedRecording] = useState<SummaryRecording | null>(null)
   const [clearedRecordings, setClearedRecordings] = useState<SummaryRecording[] | null>(null)
-  const [clearAllArmed, setClearAllArmed] = useState(false)
+  // CRIT-067 — clear-all confirms via Dialog like every other app
+  // (the two-tap arm was summary's private friction pattern).
+  const [confirmClearAll, setConfirmClearAll] = useState(false)
   const [recordingFlash, setRecordingFlash] = useState<string | null>(null)
-  const clearAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const recordingFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Back-office list controls: sort + inclusive date range over createdAt.
   const [savedSort, setSavedSort] = useState<SortSpec>({ key: 'date', dir: 'desc' })
@@ -213,7 +234,6 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   // Recording detail (opened from the saved list): transcript / summary /
   // action items in separate tabs, each editable, saved via the service.
   const [selectedRecordingId, setSelectedRecordingId] = useState<string | null>(null)
-  const [detailTab, setDetailTab] = useState<'transcript' | 'summary' | 'actions'>('transcript')
   const [detailTitle, setDetailTitle] = useState('')
   const [detailTranscript, setDetailTranscript] = useState('')
   const [detailSummary, setDetailSummary] = useState('')
@@ -221,6 +241,9 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const [regenerating, setRegenerating] = useState(false)
   // Dirty tracking: baseline = last saved/opened values. Save changes only
   // appears when a field actually differs — clean details ask for nothing.
+  // CRIT-018 — this baseline reconciles background worker fills against
+  // typing (generation-time), unlike the notebook detail's saved-baseline
+  // dirty tracking (save-time): different jobs, deliberately separate.
   const [detailBaseline, setDetailBaseline] = useState({ title: '', transcript: '', summary: '', actions: '' })
   const isDetailDirty =
     detailTitle.trim() !== detailBaseline.title.trim() ||
@@ -239,6 +262,15 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   // CRIT-037 — bound mounted recording rows (reveal 100 at a time, notebook parity).
   const [recReveal, setRecReveal] = useState(100)
   useEffect(() => { setRecReveal(100) }, [savedQuery, dateFrom, dateTo])
+  // CRIT-047 — another tab's writes refresh this list without reload;
+  // detail/draft state derives from the list and heals by id.
+  useEffect(() => {
+    const onStorage = () => {
+      try { setRecordings(getContainer().summaryService.loadRecordings()) } catch { /* keep current list */ }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
   const shownRecordings = visibleRecordings.slice(0, recReveal)
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
@@ -252,7 +284,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const { listening, restarting, supported, start: hookStart, stop: hookStop, flushPending } = useSpeechRecognizer({
     recognizer: getContainer().speechRecognizer,
     lang,
-    onTranscript: setTranscript,
+    onTranscript: applyTranscript,
     onError: setMicError,
     tab,
     // Silence auto-stop ends the listen like a meeting ending: save it in
@@ -283,7 +315,6 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     setDetailSummary(rec.summary)
     setDetailActions(rec.actionItems ?? '')
     setDetailBaseline({ title: rec.title, transcript: rec.transcript, summary: rec.summary, actions: rec.actionItems ?? '' })
-    setDetailTab('transcript')
     setTab('saved')
     setAnnounce(`opened “${rec.title.slice(0, 40)}”`)
   }
@@ -649,7 +680,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
         return
       }
       setSavedNotePrints((prev) => new Set(prev).add(notePrint(rec)))
-      notify('created', crudToastText('created', 'note', rec.title), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
+      notify('created', crudToastText('created', 'note', rec.title), { actionLabel: 'open notebook', onAction: () => onOpenApp('notebook') })
     } catch (e: unknown) {
       notify('error', `Couldn't save to notes: ${userFacingError(e instanceof Error ? e.message : String(e))}`)
     } finally {
@@ -715,25 +746,15 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     const snap = deletedRecording
     if (!snap) return
     try {
-      const repo = getContainer().summaryRecordingRepo
-      const current = repo.loadRecordings()
-      if (current.some((r) => r.id === snap.id)) { setDeletedRecording(null); return }
-      const r = repo.saveRecordings([snap, ...current])
-      if (!r.ok) { setMicError(`Couldn't undo delete${r.error ? `: ${userFacingError(r.error)}` : ''}`, null); return }
-      setRecordings(repo.loadRecordings())
+      const res = getContainer().summaryService.restoreRecordings([snap])
+      if (!res.ok) { setMicError(`Couldn't undo delete${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
+      setRecordings(res.recordings)
       setDeletedRecording(null)
       notify('restored', crudToastText('restored', 'recording', snap.title))
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not undo delete', null) }
   }
 
   const clearAllRecordings = () => {
-    if (!clearAllArmed) {
-      setClearAllArmed(true)
-      clearAllTimerRef.current = setTimeout(() => setClearAllArmed(false), 3000)
-      return
-    }
-    if (clearAllTimerRef.current) clearTimeout(clearAllTimerRef.current)
-    setClearAllArmed(false)
     try {
       const snapshot = recordings
       const res = getContainer().summaryService.clearAllRecordings()
@@ -752,13 +773,9 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     const snap = clearedRecordings
     if (!snap) return
     try {
-      const repo = getContainer().summaryRecordingRepo
-      const current = repo.loadRecordings()
-      const snapIds = new Set(snap.map((r) => r.id))
-      const merged = [...snap, ...current.filter((r) => !snapIds.has(r.id))]
-      const r = repo.saveRecordings(merged)
-      if (!r.ok) { setMicError(`Couldn't undo clear all${r.error ? `: ${userFacingError(r.error)}` : ''}`, null); return }
-      setRecordings(merged)
+      const res = getContainer().summaryService.restoreRecordings(snap)
+      if (!res.ok) { setMicError(`Couldn't undo clear all${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
+      setRecordings(res.recordings)
       setClearedRecordings(null)
       notify('restored', crudToastText('restored', `${snap.length} recording${snap.length === 1 ? '' : 's'}`))
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not undo clear all', null) }
@@ -772,6 +789,18 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     undoRecordingRef.current = undoDeleteRecording
     undoClearAllRef.current = undoClearAllRecordings
   })
+
+  // CRIT-042 — snapshots expire on UNDO_WINDOW_MS, the toast's clock.
+  useEffect(() => {
+    if (!deletedRecording) return
+    const t = setTimeout(() => setDeletedRecording(null), UNDO_WINDOW_MS)
+    return () => clearTimeout(t)
+  }, [deletedRecording])
+  useEffect(() => {
+    if (!clearedRecordings) return
+    const t = setTimeout(() => setClearedRecordings(null), UNDO_WINDOW_MS)
+    return () => clearTimeout(t)
+  }, [clearedRecordings])
 
   // Hand the saved note to Nano Chat to improve it there.
   const [handoffSent, setHandoffSent] = useState(false)
@@ -808,10 +837,10 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     // with Chat); null means blocked/unavailable.
     const text = await getContainer().clipboard.readText()
     if (text === null) {
-      setMicError('Clipboard read blocked — paste manually in the review tab.', null)
+      setMicError('Clipboard read blocked — paste manually into the transcript below.', null)
       return
     }
-    if (text) setTranscript((t) => (t ? `${t} ${text}` : text))
+    if (text) applyTranscript(transcript ? `${transcript} ${text}` : text)
     clearError()
   }
 
@@ -819,47 +848,24 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     onOpenApp('notebook')
   }
 
-  // ENG-033 — TextEncoder/base64 share token with one visible error path
-  // (.alert.error via setMicError, matching saveAsNotebook). Clipboard
-  // failures used to be silent (`void` write + swallowed saveShare).
-  const handleShareLink = async () => {
-    clearError()
-    try {
-      const bytes = new TextEncoder().encode(transcript.slice(0, 2000))
-      let bin = ''
-      for (const b of bytes) bin += String.fromCharCode(b)
-      const token = btoa(bin)
-      getContainer().summarySettingsRepo.saveShare(token)
-      const ok = await getContainer().clipboard.writeText(token)
-      if (!ok) {
-        setMicError('Could not copy the share link — copy it manually and try again.', null)
-        return
-      }
-      setAnnounce('share link copied')
-      notify('info', 'share link copied to clipboard')
-    } catch (e: unknown) {
-      setMicError(e instanceof Error ? e.message : 'Could not create share link', null)
-    }
-  }
-
   const words = React.useMemo(() => countWords(transcript), [transcript])
-  // CRIT-024 — stats tab derives from saved recordings only, never the draft.
-  const savedStats = React.useMemo(
-    () => savedRecordingStats(recordings.map((r) => r.transcript)),
-    [recordings],
-  )
 
   // PERF-029 — latest transcript via ref so the 8s interval survives
   // continuous interim results instead of restarting on every keystroke.
   const transcriptRef = useRef(transcript)
   useEffect(() => { transcriptRef.current = transcript })
+  // CRIT-017 — never re-resolve the same preview text twice.
+  const lastPreviewRef = useRef('')
   const enoughWords = words >= 100
   useEffect(() => {
     if (!listening || !enoughWords) return
     const t = setInterval(async () => {
+      const previewText = transcriptRef.current.slice(0, 3000)
+      if (previewText === lastPreviewRef.current) return
+      lastPreviewRef.current = previewText
       try {
         const { summaryService } = getContainer()
-        const { summary } = await summaryService.resolve(transcriptRef.current.slice(0, 3000))
+        const { summary } = await summaryService.resolve(previewText)
         setLiveSummary(summary.slice(0, 600))
       } catch { /* best-effort */ }
     }, 8000)
@@ -883,42 +889,14 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
         title={appInfo.title}
         createButton={<CreateButton label="New recording" shortLabel="New" onClick={startNewRecording} ariaLabel="Create a new recording" />}
         helpButton={<AppHelp app={appInfo} />}
-        onBack={onBack}
         value={tab}
         onChange={(id) => setTab(id as Tab)}
         tabs={[
-          { id: 'home', label: 'home', icon: House },
           { id: 'record', label: 'record', icon: Mic },
           { id: 'review', label: 'review', icon: FileText },
           { id: 'saved', label: `saved (${recordings.length})`, icon: Bookmark },
-          { id: 'stats', label: 'stats', icon: ChartColumn },
         ]}
       >
-
-      {tab === 'home' && (
-        <div className="tab-panel" id="summary-panel-home" role="tabpanel" aria-labelledby="summary-tab-home">
-          <div className="g-panel bo-panel">
-            <div className="bo-pagehead">
-              <div>
-                <h2>talk. it becomes notes.</h2>
-                <p>press start, speak, then save once to notebook.</p>
-              </div>
-            </div>
-            {words > 0 ? (
-              <p className="muted small">
-                {words} words captured{draftRestored ? ' (draft restored)' : ''} — <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('review')}>review them</Button>
-              </p>
-            ) : (
-              <p className="muted small">start from the rail, then press Start listening.</p>
-            )}
-            {recordings.length > 0 && (
-              <p className="muted small" style={{ marginTop: 8 }}>
-                {recordings.length} saved recording{recordings.length === 1 ? '' : 's'} — <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('saved')}>open saved</Button>
-              </p>
-            )}
-          </div>
-        </div>
-      )}
 
       {tab === 'record' && (
         <div className="tab-panel" id="summary-panel-record" role="tabpanel" aria-labelledby="summary-tab-record">
@@ -938,7 +916,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
               <span className="pill pill-soft"><span className={listening && !restarting ? 'waveform waveform-live' : 'waveform'} aria-hidden="true"><span /><span /><span /><span /><span /></span> {restarting ? 'restarting…' : listening ? 'live' : 'idle'} {listening ? <span aria-hidden="true">{words>0 ? `${words}w` : '0w'}</span> : ''}</span>
               {!supported && <span className="muted tiny">no mic support in this browser — paste a transcript below instead.</span>}
               {!listening && transcript.trim() && (
-                <Button variant="contained" className="g-btn bo-save-btn" onClick={() => saveCurrentListen()}>Save meeting</Button>
+                <Button variant="outlined" className="g-btn bo-save-btn" onClick={() => saveCurrentListen()}>Save meeting</Button>
               )}
             </div>
 
@@ -954,9 +932,9 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
             </div>
             <div className="g-chips" style={{ alignItems: 'center' }}>
               <span className="tiny muted">template</span>
-              <Button variant="outlined" className="g-chip" onClick={() => { setNotesTitle('Team standup'); setTemplate('standup') }} aria-pressed={template === 'standup'}>standup</Button>
-              <Button variant="outlined" className="g-chip" onClick={() => { setNotesTitle('Idea capture'); setTemplate('idea') }} aria-pressed={template === 'idea'}>idea capture</Button>
-              <Button variant="outlined" className="g-chip" onClick={() => { setNotesTitle('Quick 1:1'); setTemplate('1:1') }} aria-pressed={template === '1:1'}>1:1</Button>
+              <Button variant="outlined" className="g-chip" onClick={() => { if (!notesTitle.trim()) setNotesTitle('Team standup'); setTemplate('standup') }} aria-pressed={template === 'standup'}>standup</Button>
+              <Button variant="outlined" className="g-chip" onClick={() => { if (!notesTitle.trim()) setNotesTitle('Idea capture'); setTemplate('idea') }} aria-pressed={template === 'idea'}>idea capture</Button>
+              <Button variant="outlined" className="g-chip" onClick={() => { if (!notesTitle.trim()) setNotesTitle('Quick 1:1'); setTemplate('1:1') }} aria-pressed={template === '1:1'}>1:1</Button>
             </div>
             {error && (
               <div className="alert error" role="alert" style={{ marginTop: 12 }}>
@@ -974,46 +952,14 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
               id="live-transcript"
               inputRef={liveRef}
               value={transcript}
-              onChange={(e) => setTranscript(e.target.value)}
+              onChange={(e) => applyTranscript(e.target.value)}
               rows={5}
               placeholder={listening ? 'listening…' : 'what you say shows up here as you speak'}
               aria-live={listening ? 'off' : 'polite'}
             />
-            {words > 0 && <p className="muted tiny" style={{ marginTop: 10 }}><span aria-hidden="true">{words} words captured{listening ? ' …hearing' : ''}</span>{!listening && <span className="sr-only"> — {words} words captured</span>}</p>}
-            {liveSummary && <div className="g-summary" style={{marginTop:10}} role="region" aria-label="live summary preview"><strong>live preview</strong><p className="tiny">{liveSummary}</p></div>}
-          </div>
-        </div>
-      )}
-
-      {tab === 'review' && (
-        <div className="tab-panel" id="summary-panel-review" role="tabpanel" aria-labelledby="summary-tab-review">
-          <div className="g-grid summary-grid" style={{ marginTop: 0 }}>
-            <div className="g-panel">
-              <div className="g-panel-head">
-                <h2>transcript</h2>
-                <span>{transcript ? `${words} words` : 'paste or speak'}</span>
-              </div>
-              <label className="g-label" htmlFor="review-transcript">transcript</label>
-              <TextField
-                multiline
-                fullWidth
-                id="review-transcript"
-                value={transcript}
-                onChange={(e) => setTranscript(e.target.value.slice(0,20000))}
-                rows={9}
-                placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
-               
-               slotProps={{ input: { 'aria-label': "Transcript" } }} />
-              {draftError && <div className="alert error" role="alert" style={{ marginTop: 10 }}>{draftError}</div>}
-              <div className="g-actions">
-                <Button variant="contained" className="g-btn g-btn-dark" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
-                  {busy ? 'Summarizing…' : 'Summarize'}
-                </Button>
-                <Button variant="text" className="g-btn g-btn-text" onClick={() => void translate()} disabled={!transcript}>{busy ? '…' : 'Translate'}</Button>
-                {undoSnap && <Button variant="text" className="g-btn g-btn-text" onClick={undo} title="Undo start, clear, or translate — ⌘Z">Undo</Button>}
-                <Button variant="text" className="g-btn g-btn-text" onClick={() => void extractKeyPoints()} disabled={extractingKP || !transcript.trim()}>
-                  {extractingKP ? 'Extracting…' : 'Extract key points'}
-                </Button>
+            {trimNotice && transcript.length >= TRANSCRIPT_MAX_CHARS && <p className="tiny muted" role="status" style={{ marginTop: 8 }}>trimmed to {TRANSCRIPT_MAX_CHARS.toLocaleString()} characters — the rest didn&apos;t fit.</p>}
+            {words > 0 && <p className="muted tiny" style={{ marginTop: 10 }}><span aria-hidden="true">{words} words captured{draftRestored ? ' (draft restored)' : ''}{listening ? ' …hearing' : ''}</span>{!listening && <span className="sr-only"> — {words} words captured</span>}</p>}
+            <div className="g-actions">
                 <Button variant="text" className="g-btn g-btn-text" onClick={() => void pasteFromClipboard()}>Paste from clipboard</Button>
                 <Button
                   variant="text"
@@ -1032,7 +978,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                       if (!f) return
                       try {
                         const t = await f.text()
-                        if (t.trim()) setTranscript((prev) => (prev ? `${prev} ${t}` : t))
+                        if (t.trim()) applyTranscript(transcript ? `${transcript} ${t}` : t)
                         clearError()
                       } catch {
                         setMicError('Could not read that file', null)
@@ -1041,11 +987,46 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                     }}
                   />
                 </Button>
+            </div>
+            {liveSummary && <div className="g-summary" style={{marginTop:10}} role="region" aria-label="live summary preview"><strong>live preview</strong><p className="tiny">{liveSummary}</p></div>}
+          </div>
+        </div>
+      )}
+
+      {tab === 'review' && (
+        <div className="tab-panel" id="summary-panel-review" role="tabpanel" aria-labelledby="summary-tab-review">
+          <div className="g-grid summary-grid" style={{ marginTop: 0 }}>
+            <div className="g-panel bo-panel-wide">
+              <div className="g-panel-head">
+                <h2>transcript</h2>
+                <span>{transcript ? `${words} words` : 'paste or speak'}</span>
+              </div>
+              <TextField
+                multiline
+                fullWidth
+                id="review-transcript"
+                value={transcript}
+                onChange={(e) => applyTranscript(e.target.value)}
+                rows={9}
+                placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
+               
+               slotProps={{ input: { 'aria-label': "Transcript" } }} />
+              {trimNotice && transcript.length >= TRANSCRIPT_MAX_CHARS && <p className="tiny muted" role="status" style={{ marginTop: 8 }}>trimmed to {TRANSCRIPT_MAX_CHARS.toLocaleString()} characters — the rest didn&apos;t fit.</p>}
+              {draftError && <div className="alert error" role="alert" style={{ marginTop: 10 }}>{draftError}</div>}
+              <div className="g-actions">
+                <Button variant="contained" className="g-btn g-btn-dark" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
+                  {busy ? 'Summarizing…' : 'Summarize'}
+                </Button>
+                <Button variant="text" className="g-btn g-btn-text" onClick={() => void translate()} disabled={!transcript}>{busy ? '…' : 'Translate'}</Button>
+                {undoSnap && <Button variant="text" className="g-btn g-btn-text" onClick={undo} title="Undo start, clear, or translate — ⌘Z">Undo</Button>}
+                <Button variant="text" className="g-btn g-btn-text" onClick={() => void extractKeyPoints()} disabled={extractingKP || !transcript.trim()}>
+                  {extractingKP ? 'Extracting…' : 'Extract key points'}
+                </Button>
                 <Button variant="text" className="g-btn g-btn-text" onClick={clear} disabled={!transcript}>Clear</Button>
               </div>
             </div>
 
-            <div className="g-panel">
+            <div className="g-panel bo-panel-wide">
               <div className="g-panel-head">
                 <h2>notes + summary</h2>
                 <span>on this device</span>
@@ -1097,14 +1078,13 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                   {openRecordingId ? 'Update recording' : 'Save recording'}
                 </Button>
                 <Button variant="outlined" className="g-btn g-btn-light" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
-                  Save to NoteBook
+                  Save to notes
                 </Button>
-                <Button variant="text" className="g-btn g-btn-text" onClick={() => void handleShareLink()}>Share link</Button>
               </div>
               {recordingFlash && <p className="tiny muted center" role="status" style={{ marginTop: 8 }}>{recordingFlash} — <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('saved')}>see saved</Button></p>}
               {savedSnap && (
                 <div className="g-summary" style={{ marginTop: 12 }}>
-                  <strong ref={savedHeadingRef} tabIndex={-1} style={{ outline: 'none' }}>Saved to notebook</strong>
+                  <strong ref={savedHeadingRef} tabIndex={-1}>Saved to notebook</strong>
                   <p><strong>{savedSnap.title}</strong></p>
                   <p className="g-row-body" style={{ maxHeight: 140, overflow: 'auto', marginTop: 6 }}>{savedSnap.content}</p>
                   {savedSnap.summary && <p style={{ marginTop: 6 }}>{savedSnap.summary}</p>}
@@ -1128,13 +1108,8 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
               <h2>saved recordings ({visibleRecordings.length})</h2>
             </div>
             <div className="bo-listbar">
-              <TextField
-                size="small"
-                className="bo-search"
-                value={savedQuery}
-                onChange={(e) => setSavedQuery(e.target.value)}
-                placeholder="filter saved recordings…"
-               slotProps={{ input: { 'aria-label': "Filter saved recordings" } }} />
+              <SearchField value={savedQuery} onChange={setSavedQuery} placeholder="filter saved recordings…" ariaLabel="Filter saved recordings" />
+              <SortSelect spec={savedSort} onSortKey={(k) => setSavedSort(nextSort(savedSort, k))} ariaLabel="Sort recordings" options={[{ key: 'title', label: 'title' }, { key: 'count', label: 'words' }, { key: 'date', label: 'recorded' }]} />
               <DateSeg
                 chip={dateChip}
                 onPreset={applyDatePreset}
@@ -1148,6 +1123,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                 toLabel="Recordings to date"
                 groupLabel="Filter recordings by date"
               />
+              {recordings.length > 0 && <ExportMenu items={[{ label: 'Export all', onClick: exportAllRecordings }]} />}
             </div>
             </>)}
             {error && (
@@ -1158,7 +1134,13 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
             )}
             {selectedRecording && (
               <div className="recording-detail">
-                <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => setSelectedRecordingId(null)}>← all recordings</Button>
+                {/* Same detail pager as notebook's note detail (← all / ← prev / n of m / next →). */}
+                <div style={{display:'flex',gap:6,marginBottom:8,alignItems:'center'}}>
+                  <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => setSelectedRecordingId(null)}>← all recordings</Button>
+                  <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-label="previous recording" disabled={(() => { const i = visibleRecordings.findIndex((x) => x.id === selectedRecording.id); return i <= 0 })()} onClick={() => { const i = visibleRecordings.findIndex((x) => x.id === selectedRecording.id); const prev = visibleRecordings[i - 1]; if (prev) openRecordingById(prev.id) }}>← prev</Button>
+                  <span className="tiny muted" role="status" aria-label={`recording ${visibleRecordings.findIndex((x) => x.id === selectedRecording.id) + 1} of ${visibleRecordings.length}`}>{visibleRecordings.findIndex((x) => x.id === selectedRecording.id) + 1} of {visibleRecordings.length}</span>
+                  <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-label="next recording" disabled={(() => { const i = visibleRecordings.findIndex((x) => x.id === selectedRecording.id); return i < 0 || i >= visibleRecordings.length - 1 })()} onClick={() => { const i = visibleRecordings.findIndex((x) => x.id === selectedRecording.id); const next = visibleRecordings[i + 1]; if (next) openRecordingById(next.id) }}>next →</Button>
+                </div>
                 <label className="g-label" htmlFor="rec-detail-title">title</label>
                 <TextField id="rec-detail-title" fullWidth value={detailTitle} onChange={(e) => setDetailTitle(e.target.value)} placeholder="recording title" />
                 <p className="muted tiny" style={{ marginTop: 6 }}>
@@ -1169,29 +1151,18 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                     <span className="typing-dots" aria-hidden="true"><span /><span /><span /></span> getting ready — summary &amp; action items are being prepared…
                   </p>
                 )}
-                <div className="bo-subtabs" role="tablist" aria-label="Recording sections">
-                  <Button type="button" role="tab" aria-selected={detailTab === 'transcript'} variant={detailTab === 'transcript' ? 'contained' : 'outlined'} className={detailTab === 'transcript' ? 'bo-subtab is-active' : 'bo-subtab'} onClick={() => setDetailTab('transcript')}>transcript</Button>
-                  <Button type="button" role="tab" aria-selected={detailTab === 'summary'} variant={detailTab === 'summary' ? 'contained' : 'outlined'} className={detailTab === 'summary' ? 'bo-subtab is-active' : 'bo-subtab'} onClick={() => setDetailTab('summary')}>summary</Button>
-                  <Button type="button" role="tab" aria-selected={detailTab === 'actions'} variant={detailTab === 'actions' ? 'contained' : 'outlined'} className={detailTab === 'actions' ? 'bo-subtab is-active' : 'bo-subtab'} onClick={() => setDetailTab('actions')}>action items</Button>
-                </div>
-                {detailTab === 'transcript' && (
-                  <>
+                <>
                     <label className="g-label" htmlFor="rec-detail-transcript">transcript (editable)</label>
                     <TextField multiline fullWidth id="rec-detail-transcript" value={detailTranscript} onChange={(e) => setDetailTranscript(e.target.value)} rows={10} placeholder="nothing captured yet" />
-                  </>
-                )}
-                {detailTab === 'summary' && (
-                  <>
+                </>
+                <>
                     <label className="g-label" htmlFor="rec-detail-summary">summary (editable)</label>
                     <TextField multiline fullWidth id="rec-detail-summary" value={detailSummary} onChange={(e) => setDetailSummary(e.target.value)} rows={8} placeholder={generatingIds.has(selectedRecording.id) ? 'getting ready — summary is being prepared…' : 'no summary yet — press Regenerate, or write one here'} />
-                  </>
-                )}
-                {detailTab === 'actions' && (
-                  <>
+                </>
+                <>
                     <label className="g-label" htmlFor="rec-detail-actions">action items (editable, one per line)</label>
                     <TextField multiline fullWidth id="rec-detail-actions" value={detailActions} onChange={(e) => setDetailActions(e.target.value)} rows={8} placeholder={generatingIds.has(selectedRecording.id) ? 'getting ready — action items are being prepared…' : 'no action items yet — press Regenerate, or write them here'} />
-                  </>
-                )}
+                </>
                 <p className="muted tiny">summary &amp; action items are made from this transcript when a recording saves — regenerate after big transcript edits.</p>
                 <div className="g-actions">
                   {isDetailDirty && (<>
@@ -1273,49 +1244,27 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
               )}
               {recordings.length > 0 && (
                 <div className="bo-actions" style={{ marginTop: 14 }}>
-                  <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={exportAllRecordings}>Export all</Button>
-                  <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-pressed={clearAllArmed} onClick={clearAllRecordings}>
-                    {clearAllArmed ? 'Tap again to clear all' : 'clear all'}
+                  <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-haspopup="dialog" onClick={() => setConfirmClearAll(true)}>
+                    clear all
                   </Button>
                 </div>
               )}
             </>)}
-            {deletedRecording && (
-              <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
-                deleted “{deletedRecording.title.slice(0, 40)}” — <Button variant="text" className="link" onClick={undoDeleteRecording} style={{ minHeight: 0, padding: 0 }}>undo</Button>
-              </div>
-            )}
-            {clearedRecordings && clearedRecordings.length > 0 && (
-              <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
-                cleared {clearedRecordings.length} recordings — <Button variant="text" className="link" onClick={undoClearAllRecordings} style={{ minHeight: 0, padding: 0 }}>undo</Button>
-              </div>
-            )}
           </div>
         </div>
       )}
 
-      {tab === 'stats' && (
-        <div className="tab-panel" id="summary-panel-stats" role="tabpanel" aria-labelledby="summary-tab-stats">
-          <div className="bo-pagehead">
-            <div>
-              <h2>stats</h2>
-              <p>counts from your saved recordings.</p>
-            </div>
-          </div>
-          <StatsPanel
-            stats={[
-              { label: 'saved recordings', value: savedStats.count },
-              { label: 'minutes of talk', value: `${savedStats.minutes} min`, sub: 'across saved recordings' },
-              { label: 'saved words', value: savedStats.words, sub: 'across saved recordings' },
-            ]}
-            bars={savedStats.count > 0 ? [
-              { label: 'minutes of talk (of 60)', pct: Math.min(100, (savedStats.minutes / 60) * 100) },
-              { label: 'saved words (of 5,000)', pct: Math.min(100, (savedStats.words / 5000) * 100) },
-            ] : []}
-            note="saved recordings live in the saved tab"
-          />
-        </div>
-      )}
+
+      <Dialog open={confirmClearAll} onClose={() => setConfirmClearAll(false)} aria-labelledby="summary-clearall-title">
+        <DialogTitle id="summary-clearall-title">clear all recordings?</DialogTitle>
+        <DialogContent>
+          all {recordings.length} saved recordings will be removed from this device. you can undo right after.
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setConfirmClearAll(false)} autoFocus>cancel</Button>
+          <Button variant="contained" color="error" onClick={() => { setConfirmClearAll(false); clearAllRecordings() }}>clear all recordings</Button>
+        </DialogActions>
+      </Dialog>
       </AppTabs>
     </motion.div>
   )

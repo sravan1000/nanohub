@@ -7,6 +7,18 @@ import { extractActionItems } from './summaryHelpers'
 /** Characters of head excerpt a failed Nano summarize degrades to. */
 export const SUMMARY_FALLBACK_CHARS = 360
 
+/** CRIT-035 — the one transcript cap at the service boundary: every
+ *  entry surface (record, review, paste, upload, dictation) applies
+ *  this, and over-cap input is announced instead of silently cut.
+ *  Drill-down reads inside the model paths use smaller named windows
+ *  (translate/extract/preview) — those never truncate the stored
+ *  transcript, they only bound one model call. */
+export const TRANSCRIPT_MAX_CHARS = 20000
+
+/** What one model resolve may see: head+tail with an explicit
+ *  `[middle omitted]` marker rather than a silent slice. */
+export const MODEL_INPUT_CAP = 12000
+
 export interface SummaryResolution {
   summary: string
   fallback: boolean
@@ -64,6 +76,20 @@ export class SummaryService {
   deleteRecording(id: string): { recordings: SummaryRecording[]; ok: boolean; error?: string } {
     const { recordings, result } = this.requireRecordingsRepo().deleteRecording(id)
     return { recordings, ok: result.ok, error: result.error }
+  }
+
+  // CRIT-036 — undo restores through the service, never the repo from
+  // presentation: re-insert snapshot rows by id, merging so anything
+  // saved in the meantime survives.
+  restoreRecordings(snapshot: SummaryRecording[]): { recordings: SummaryRecording[]; ok: boolean; error?: string } {
+    const repo = this.requireRecordingsRepo()
+    const current = repo.loadRecordings()
+    const currentIds = new Set(current.map((r) => r.id))
+    const missing = snapshot.filter((r) => !currentIds.has(r.id))
+    if (missing.length === 0) return { recordings: current, ok: true }
+    const merged = [...missing, ...current]
+    const r = repo.saveRecordings(merged)
+    return { recordings: merged, ok: r.ok, error: r.error }
   }
 
   clearAllRecordings(): { recordings: SummaryRecording[]; ok: boolean; error?: string } {
@@ -128,7 +154,8 @@ export class SummaryService {
   async resolve(text: string, opts?: SummarizeOptions): Promise<SummaryResolution> {
     const trimmed = dedupeRepeatedWords(text.trim())
     if (!trimmed) return { summary: '', fallback: false }
-    const capped = trimmed.length > 12000 ? `${trimmed.slice(0, 6000)}\n\n…[middle omitted for length]…\n\n${trimmed.slice(-6000)}` : trimmed
+    const half = MODEL_INPUT_CAP / 2
+    const capped = trimmed.length > MODEL_INPUT_CAP ? `${trimmed.slice(0, half)}\n\n…[middle omitted for length]…\n\n${trimmed.slice(-half)}` : trimmed
     const wordCount = capped.split(/\s+/).filter(Boolean).length
     try {
       if (wordCount > 2000) {

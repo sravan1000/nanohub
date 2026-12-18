@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Box, Button, Paper, Typography } from '@mui/material'
-import { ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, Home as HomeIcon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Settings as SettingsIcon } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChartColumn, ChevronDown, ChevronUp, Home as HomeIcon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Settings as SettingsIcon } from 'lucide-react'
 // CRIT-002 — app views load on demand so the shell chunk stays small and
 // each app ships as its own chunk (the obfuscator handles every dist asset).
 const NoteBook = lazy(() => import('./apps/NoteBook'))
@@ -13,6 +13,7 @@ import { ThemeProvider } from './components/ThemeProvider'
 import SettingsButton from './components/SettingsButton'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import SettingsPage from './SettingsPage'
+import ReportsPage from './ReportsPage'
 import { getContainer } from '../application/container'
 import { APPS, type AppId, type AppInfo } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
@@ -24,9 +25,10 @@ const fade = (reduced: boolean | null) =>
     : { initial: { opacity: 1, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 1, y: -6 } }
 
 export interface AppViewProps {
-  onBack: () => void
   /** CRIT-021 — cross-app navigation goes through the shell that owns
-   *  routing (atomic setView + hash), never pushState/synthetic events. */
+   *  routing (atomic setView + hash), never pushState/synthetic events.
+   *  CRIT-074 removed the old onBack: hub access lives in the global
+   *  nav only (the rail ← back duplicated its home button). */
   onOpenApp: (id: AppId) => void
 }
 
@@ -219,6 +221,10 @@ export default function App() {
     setView('settings')
     if (location.hash !== viewToHash('settings')) location.hash = viewToHash('settings')
   }, [])
+  const goReports = useCallback(() => {
+    setView('reports')
+    if (location.hash !== viewToHash('reports')) location.hash = viewToHash('reports')
+  }, [])
   const openApp = useCallback((id: AppId) => {
     setView(id)
     if (location.hash !== viewToHash(id)) location.hash = viewToHash(id)
@@ -253,7 +259,7 @@ export default function App() {
   }, [])
   useEffect(() => { setNavHidden(false) }, [view])
 
-  const isHubView = view === 'home' || view === 'apps' || view === 'settings'
+  const isHubView = view === 'home' || view === 'apps' || view === 'settings' || view === 'reports'
   // Gate: no tested model selected yet → apps ask for one instead of opening.
   const activeAppId = VIEW_TO_APP[view]
   const needsModel = !!activeAppId && !selectedModelId
@@ -299,6 +305,16 @@ export default function App() {
                     {!navCollapsed && <span>{app.id}</span>}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className={view === 'reports' ? 'hub-side-btn is-active' : 'hub-side-btn'}
+                  onClick={goReports}
+                  aria-label="Go to reports"
+                  aria-current={view === 'reports' ? 'page' : undefined}
+                >
+                  <ChartColumn size={19} aria-hidden="true" />
+                  {!navCollapsed && <span>reports</span>}
+                </button>
               </nav>
               <div className="hub-side-foot">
                 <button
@@ -355,6 +371,16 @@ export default function App() {
                     {!navCollapsed && <span>{app.id}</span>}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className={view === 'reports' ? 'hub-side-btn is-active' : 'hub-side-btn'}
+                  onClick={goReports}
+                  aria-label="Go to reports"
+                  aria-current={view === 'reports' ? 'page' : undefined}
+                >
+                  <ChartColumn size={19} aria-hidden="true" />
+                  {!navCollapsed && <span>reports</span>}
+                </button>
               </nav>
               <div className="hub-side-foot">
                 <button
@@ -410,6 +436,16 @@ export default function App() {
                     <span>{app.id}</span>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className={view === 'reports' ? 'hub-bottom-btn is-active' : 'hub-bottom-btn'}
+                  onClick={goReports}
+                  aria-label="Go to reports"
+                  aria-current={view === 'reports' ? 'page' : undefined}
+                >
+                  <ChartColumn size={20} aria-hidden="true" />
+                  <span>reports</span>
+                </button>
               </div>
               <div className="hub-bottom-actions">
                 {!navCollapsed && <SettingsButton onClick={goSettings} active={view === 'settings'} />}
@@ -437,10 +473,11 @@ export default function App() {
           <ErrorBoundary resetKey={viewKey} onBackToHub={goHome}>
           {view === 'home' && <Home onExplore={goExplore} onOpenApp={openApp} />}
           {view === 'apps' && <ExploreApps onBack={goHome} onOpenApp={openApp} />}
-          {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
+          {view === 'reports' && <ReportsPage />}
+          {view === 'settings' && <SettingsPage onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
           {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : (
             <Suspense fallback={<AppLoadingFallback title={APPS.find((a) => a.id === activeAppId)?.title ?? 'your app'} />}>
-              <ActiveApp onBack={goHome} onOpenApp={openApp} />
+              <ActiveApp onOpenApp={openApp} />
             </Suspense>
           ))}
           </ErrorBoundary>

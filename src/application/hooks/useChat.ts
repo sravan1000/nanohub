@@ -3,6 +3,7 @@ import type { ChatSession } from '../../domain/entities/Chat'
 import type { ChatLoadMeta } from '../../domain/ports/IChatRepository'
 import { fallbackNoMatchReason, fallbackReason, userFacingError } from '../../domain/entities/fallbackReason'
 import { GenerationGuard } from './generationGuard'
+import { UNDO_WINDOW_MS } from '../../domain/entities/undoWindow'
 import { getContainer } from '../container'
 
 export function useChat() {
@@ -51,7 +52,15 @@ export function useChat() {
   // "from your notebook" banner must only appear when this is true.
   const [fallbackUsedNotebook, setFallbackUsedNotebook] = useState(false)
   const [fallbackReasonText, setFallbackReasonText] = useState('')
-  const [withNotebook, setWithNotebook] = useState(true)
+  // CRIT-034 — latest reply's context scope line ("10 of 24 notes in
+  // context…"), rendered in the thread; cleared on thread switch.
+  const [contextScope, setContextScope] = useState('')
+  // CRIT-040 — persists via chatPrefs like density (privacy-relevant).
+  const [withNotebook, setWithNotebookState] = useState(() => { try { return getContainer().chatPrefs.loadWithNotebook() } catch { return true } })
+  const setWithNotebook = useCallback((on: boolean) => {
+    setWithNotebookState(on)
+    try { getContainer().chatPrefs.saveWithNotebook(on) } catch { /* best-effort */ }
+  }, [])
   // ENG-032 — distinguish quota/corrupt/empty: quota surfaces as inline
   // .alert.error with retry and never fabricates a saved check; corrupt
   // recovery from versioned backup is surfaced as a visible note.
@@ -141,6 +150,7 @@ export function useChat() {
     setFallbackNote(false)
     setFallbackUsedNotebook(false)
     setFallbackReasonText('')
+    setContextScope('')
     setIsDraft(true)
     isDraftRef.current = true
     setActiveId(null)
@@ -159,6 +169,7 @@ export function useChat() {
     setFallbackNote(false)
     setFallbackUsedNotebook(false)
     setFallbackReasonText('')
+    setContextScope('')
     setInput('')
   }, [])
 
@@ -367,6 +378,7 @@ export function useChat() {
           if (clearComposer) setInput('')
         }
         setFallbackNote(result.fallback)
+      setContextScope(result.contextScope ?? '')
         setFallbackUsedNotebook(result.usedNotebook)
         if (result.fallback) {
           if (result.usedNotebook) {
@@ -467,6 +479,7 @@ export function useChat() {
       setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
       if (result.quotaError) setStorageError(result.quotaError)
       setFallbackNote(result.fallback)
+      setContextScope(result.contextScope ?? '')
       setFallbackUsedNotebook(result.usedNotebook ?? false)
       if (result.fallback) {
         setFallbackReasonText(result.usedNotebook ? fallbackReason('error') : fallbackNoMatchReason())
@@ -562,6 +575,7 @@ export function useChat() {
       setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
       if (result.quotaError) setStorageError(result.quotaError)
       setFallbackNote(result.fallback)
+      setContextScope(result.contextScope ?? '')
       setFallbackUsedNotebook(result.usedNotebook ?? false)
       if (result.fallback) {
         setFallbackReasonText(result.usedNotebook ? fallbackReason('error') : fallbackNoMatchReason())
@@ -653,6 +667,7 @@ export function useChat() {
       setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
       if (result.quotaError) setStorageError(result.quotaError)
       setFallbackNote(result.fallback)
+      setContextScope(result.contextScope ?? '')
       setFallbackUsedNotebook(result.usedNotebook)
       if (result.fallback) {
         if (result.usedNotebook) {
@@ -730,5 +745,34 @@ export function useChat() {
     setError('')
   }, [])
 
-  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, dismissUndoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, editUserMessage, updateMessage, deleteMessage, deletedMessageSnapshot, undoDeleteMessage, dismissDeletedMessage, clearAllChats, clearedChatsSnapshot, undoClearAllChats, dismissClearedChats, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  // CRIT-042 — undo snapshots expire on the one UNDO_WINDOW_MS clock,
+  // the same window the `deleted` toast's Undo button lives for.
+  useEffect(() => {
+    if (!deletedSnapshot) return
+    const t = setTimeout(() => setDeletedSnapshot(null), UNDO_WINDOW_MS)
+    return () => clearTimeout(t)
+  }, [deletedSnapshot])
+  useEffect(() => {
+    if (!clearedChatsSnapshot) return
+    const t = setTimeout(() => setClearedChatsSnapshot(null), UNDO_WINDOW_MS)
+    return () => clearTimeout(t)
+  }, [clearedChatsSnapshot])
+  useEffect(() => {
+    if (!deletedMessageSnapshot) return
+    const t = setTimeout(() => setDeletedMessageSnapshot(null), UNDO_WINDOW_MS)
+    return () => clearTimeout(t)
+  }, [deletedMessageSnapshot])
+
+  // CRIT-047 — another tab's writes refresh this tab's list (reads only;
+  // the composer draft, active thread, and in-flight send are preserved).
+  useEffect(() => {
+    if (loading) return
+    const onStorage = () => {
+      try { setSessions(getContainer().chatService.loadSessions()) } catch { /* keep current list */ }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [loading])
+
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, contextScope, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, dismissUndoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, editUserMessage, updateMessage, deleteMessage, deletedMessageSnapshot, undoDeleteMessage, dismissDeletedMessage, clearAllChats, clearedChatsSnapshot, undoClearAllChats, dismissClearedChats, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }

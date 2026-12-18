@@ -1,8 +1,10 @@
 import type { IChatQueue, QueuedSend } from '../../domain/ports/IChatQueue'
+import { STORAGE_KEYS } from '../persistence/keys'
 
-// FEAT-032 — persisted offline queue (nano-hub:chat:queue:v1).
+// FEAT-032 — persisted offline queue. CRIT-104 — key lives in the
+// central registry like every other storage key.
 export class LocalStorageChatQueue implements IChatQueue {
-  private key = 'nano-hub:chat:queue:v1'
+  private key = STORAGE_KEYS.CHAT_QUEUE
 
   loadQueue(): QueuedSend[] {
     try {

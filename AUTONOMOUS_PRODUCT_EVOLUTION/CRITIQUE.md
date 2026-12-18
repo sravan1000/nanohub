@@ -453,14 +453,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
 
 ### Accessibility & trust
 
-- [ ] CRIT-038: Detail views move focus to a heading styled `outline: none` — keyboard users land nowhere visible.
+- [x] CRIT-038: Detail views move focus to a heading styled `outline: none` — keyboard users land nowhere visible.
   - Evidence: Fact — notebook detail `h2` carries inline `style={{ outline: 'none' }}` (`NoteBook.tsx:776`) and receives programmatic focus on open (`:540-542`); probe computed `outlineStyle: none` on the focused heading, defeating the global `:focus-visible` rule (`index.css`). Summary's saved panel heading repeats the pattern (`NanoSummary.tsx:1044`, `tabIndex={-1}` + outline none).
   - Question: Focus management was carefully built (return-to-opener, Escape handling) — then the landing spot itself is invisible. Who was the `outline: none` for?
   - Direction: Give programmatic-focus headings a visible focus treatment (e.g. accent underline/offset via the global focus-visible style) instead of suppressing it.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Keyboard probe: open note detail → visible focus indicator on heading; screenshot + computed style assert non-none outline (or equivalent treatment).
-  - Status: Identified.
+  - Status: Verified (2026-12-18 drain): inline outline:'none' removed from notebook detail h2 + summary saved heading; global [tabindex=-1]:focus rule gives accent outline+offset.
 
 ---
 *Seen again 2026-12-18 (run 2): CRIT-001 — still no `ErrorBoundary`/`componentDidCatch` anywhere in `src/`; `App.tsx`/`main.tsx` read bare. / CRIT-002 — still one JS chunk: 809.08 kB minified → 1,670,882 bytes obfuscated in the single `dist/assets/index-*.js`. / CRIT-003 — slice-marker counts today: NoteBook 120, NanoChat 119, NanoSummary 119 lines. / CRIT-004 — `tabRailPrefs` still constructed + container-wired (`container.ts:50,80,91`); `AppTabs` `storageId` is now aria-prefix only, still implying persistence that doesn't exist. / CRIT-009 — `scripts/verify-e2e.mjs` still never opens `#/settings` (only mention is the model-seed comment, line 27). / CRIT-006 + CRIT-019 — see CRIT-028 for measured scale; settings still shows no storage readout.*
@@ -642,14 +642,14 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
 
 ### Summary
 
-- [ ] CRIT-053: Deleting the open chat drops keyboard focus to `<body>` — the fallback selector targets an element that never renders.
+- [x] CRIT-053: Deleting the open chat drops keyboard focus to `<body>` — the fallback selector targets an element that never renders.
   - Evidence: Fact (probe) — after deleting a chat via the confirm dialog, code falls back to `document.querySelector('.gpt-new')?.focus()` (`NanoChat.tsx:1002`); `.gpt-new` exists nowhere in rendered DOM (probe: `exists=false`; the Create button renders as `.bo-create-btn`, `CreateButton.tsx:26`). The only occurrence of `gpt-new` in `src/` is this query.
   - Question: Focus-return was carefully engineered for this dialog (trigger refs, `isConnected` checks) — then the last-resort target is a ghost class from a previous design. How many other querySelector fallbacks point at retired markup?
   - Direction: Point the fallback at the real Create button (`.bo-create-btn`) or the chats heading; audit other string selectors (`grep querySelector src/presentation`) against rendered classes.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Keyboard probe: delete open chat → focus lands on Create/chats heading (assert `document.activeElement`); selector audit clean.
-  - Status: Identified.
+  - Status: Verified (2026-12-18 drain): fallback selector .gpt-new → .bo-create-btn (the rendered Create button); selector audit: grep querySelector over presentation shows no other dead-class fallbacks (ThemeProvider meta selector is live).
 
 ### Performance
 
@@ -716,3 +716,609 @@ Verdict: the drained items were all still real — nothing checked here was stal
 *Seen again 2026-12-18 (drain pass): CRIT-051 — append/stop/double-start fixed under chat UX-030; `lang='en-US'` remains (no chat lang pref exists). CRIT-004/006/019/023/026/028/030/046/048/055 verified this pass — see GLOBAL_PROGRESS.*
 
 *End of drain-pass critique (2026-12-18) — 2 new items (CRIT-057–058), both Actionable. Next critique run continues at CRIT-059.*
+
+## Critique run — 2026-12-18 (UI/UX integration, apps only)
+
+Scope: owner-requested UI/UX + design pass over the three sub-apps only — global nav and hub home explicitly excluded (untouched, verified by diff audit). Method: full read of the three `apps/*.tsx` render sections + shared `AppTabs`/`ListTools`/`StatsPanel` + `index.css`; one preview server (4173), desktop 1280 + phone 390, empty and UI-populated states, every tab screenshot read back (`.context/uiux/before-*` → `after-*`); geometry probes for panel widths, rail tab visibility, composer overlap. This run both recorded and fixed the actionable items (owner asked for the apps to *feel* integrated, not only for a log); deferred doubts stay unchecked below. Fixes verified: `bun test` 316 pass, typecheck clean, build clean, `verify:e2e` 60/60 against the preview build.
+
+Verdict: the shared grammar (rail, `bo-panel`, list bar, stats) was real, but each app bent it in a different place — list actions starved row titles (invisible on phones), the phone rail hid the active tab, nothing reset scroll on tab/app change, the chat composer covered its own tools row on phones, and one cross-app verb wore four names. Those are fixed. What remains is judgment, not breakage: three different delete-confirm frictions, three different home-tab jobs, and two look-alike ask surfaces.
+
+### Cross-cutting
+
+- [x] CRIT-059: Chat/Summary list titles were starved to a sliver (invisible on phones) and thead columns misaligned with rows.
+  - Evidence: Fact — `.bo-row-chats/.bo-row-recs` used an `auto` actions track: thead's sr-only actions cell collapsed to 0 while rows sized to four text buttons (~340px), so the 1fr title got ~30px at 1280 ("h…") and ~0 at 390 (title absent from `.context/uiux/before-summary-phone-saved.png`). Notebook rows were unaffected (two icon buttons).
+  - Question: answered by fixing — can the shared list grid hold labelled actions without eating the title? Yes: fixed actions tracks sized for a 2×2 button block.
+  - Direction: fixed tracks in `index.css` (`bo-row-chats/recs/notes` explicit widths, thead shares the template so columns align); phones stack title over actions in one column. Chat rows also shed `.gpt-session` card chrome (rounded card among hairline rules).
+  - User impact: High. Priority: High.
+  - Bucket: Actionable.
+  - Validation: after-screenshots desktop + phone read back (titles readable, headers aligned, actions 2×2); `verify:e2e` 60/60.
+  - Status: Verified (this run).
+
+- [x] CRIT-060: Nothing reset scroll or revealed the active tab on tab/app change — phone rail hid the active tab, app switches landed mid-page.
+  - Evidence: Fact — `grep scrollS* src/presentation` found no `scrollTo`/`scrollIntoView` anywhere (the `.tab-panel` scroll-margin existed unused); phone probe: `activeTabVisibleInRail=false` for most tabs after the first two (Summary "saved" off-screen on open, `.context/uiux/before-summary-phone-saved.png` rail shows home/record only while saved is active).
+  - Question: Should landing position be an `AppTabs`-level grammar (every tab change: panel to top + active tab in rail view) rather than per-app code?
+  - Direction: implemented in `AppTabs` (one effect on tab change, reduced-motion aware); covers rail clicks, Create, handoffs, and restored tabs on app open without touching the global nav.
+  - User impact: High. Priority: High.
+  - Bucket: Actionable.
+  - Validation: audit re-run — `activeTabVisibleInRail=true` for every phone tab in all three apps; app-switch probe scrollY 48 → 12 (panel top); e2e 60/60.
+  - Status: Verified (this run).
+
+- [ ] CRIT-067: Destructive friction still differs per app — chat delete asks in a Dialog, notebook deletes instantly (undo toast), summary mixes two-tap arm and instant delete.
+  - Evidence: Fact — `NanoChat` confirm `Dialog` (delete/clear/clearAll) vs `NoteBook` row trash with no confirm (`deleteWithUndo`) vs `NanoSummary` two-tap `clear all` but instant row `Delete`; see also CRIT-032 (notebook native `confirm()` for clear-all) and CRIT-042 (divergent undo clocks), both seen again this run.
+  - Question: Is per-collection friction (thread = Dialog, rows = instant+undo) a defensible rule, or should every delete above one item confirm the same way everywhere?
+  - Direction: decide one rule and apply it (instant+undo everywhere is the current majority; the chat Dialog is the outlier but guards the thread you are standing in).
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Owner decision.
+  - Validation: probe deletes one item + clear-all in each app and records confirm/undo behaviour per surface; rule written into AGENTS §7.
+  - Status: Identified.
+
+- [x] CRIT-068: The three `home` tabs are three different jobs — notebook's is a working ask surface, chat's is a continue chip or a dead-end sentence, summary's is status lines.
+  - Evidence: Fact — `NoteBook` home = ask bar + answer; `NanoChat` home with no session renders only "start a chat from the rail — your first message saves it." (`.context/uiux/before-chat-full-home.png` populated twin is one continue pill); `NanoSummary` home = word-count status. Chat is the only app whose home cannot start its core job.
+  - Question: §1 says home is "title + one line + one surface" — for chat, is the surface the composer/starters (duplicating the thread's empty state) or is home-as-landing correct and the dead-end sentence the only defect?
+  - Direction: decide: keep or remove (chat home), or give it the thread empty-state starters. Summary home chips were unified to chat's outlined-button grammar this run; the job question remains.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Owner decision.
+  - Validation: first-run screenshots of all three homes side by side; one home grammar stated in AGENTS §1.
+  - Status: Verified (2026-12-18 via CRIT-075 drain): chat/summary home tabs removed, notebook home relabelled 'ask' — resolved by removal/rename; remaining dual-ask-surface doubt lives in CRIT-069.
+
+- [x] CRIT-069: Two look-alike ask surfaces with different memories, and a handoff with no provenance.
+  - Evidence: Fact — notebook home "ask" and chat both present as Q&A, but `askMemory` ranks top-10 notes while chat context sends the last 8 (CRIT-034, seen again); notebook detail "ask about this" jumps to notebook-home ask, not chat; Summary→Chat handoff prefills the composer (`applyHandoff`, `NanoChat.tsx:398`) with no "from your recording" marker — the payload is long pasted text with no explanation.
+  - Question: Should the two ask surfaces be visibly distinguished (label/scope line), merged, or is duplication serving two jobs (recall vs conversation)?
+  - Direction: decide: scope line on notebook ask ("answers from saved notes") already exists — does chat need the reciprocal marker when text arrives via handoff (chip above composer naming the source)?
+  - User impact: Medium. Priority: Low.
+  - Bucket: Owner decision.
+  - Validation: probe the Summary→Chat handoff end-to-end and screenshot the landing state; ask the same question in both surfaces and compare cited sources.
+  - Status: Verified (2026-12-18 via CRIT-089 drain): one ask surface (Chat) — notebook ask deleted, ask-about-this is a real handoff; dual-ask doubt resolved by CRIT-089's decision.
+
+### Chat
+
+- [x] CRIT-061: The sticky chat composer overlapped the tools row by 52px on phones — mic and "use notebook" were unreachable.
+  - Evidence: Fact — probe geometry at 390px: `.gpt-composer` (position sticky bottom inside `overflow:hidden` `.gpt-main`) overlapped `.chat-tools-row` by 52px (tools row height 54px); tools row absent from `before-chat-phone-chat.png`.
+  - Question: answered by fixing — what did stickiness buy inside a panel whose message area scrolls internally?
+  - Direction: composer is in-flow again (sticky rules removed); messages area keeps its own scroll.
+  - User impact: High. Priority: High.
+  - Bucket: Actionable.
+  - Validation: probe re-run overlapPx 52 → 0; phone screenshot shows mic + use-notebook above composer; e2e 60/60.
+  - Status: Verified (this run).
+
+- [x] CRIT-062: The cross-app save verb wore four names: "Save as note" (bubble), "Save chat as note" (thread head), "Save to NoteBook" (summary review), "Save to notes" (summary lists).
+  - Evidence: Fact — `NanoChat.tsx` bubble aria/title, thread-head button, `NanoSummary.tsx` review button vs saved-list/detail buttons; screenshots `before-summary-full-review.png` vs `before-summary-full-saved.png` in the same run.
+  - Question: answered by fixing — one verb, one name everywhere it lands in the notebook?
+  - Direction: unified visible/aria label to "Save to notes" in all four places (+ flash copy); e2e selectors updated in the same change.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: grep for the three retired strings over `src/` returns nothing; e2e flows through both renamed buttons pass (60/60).
+  - Status: Verified (this run).
+
+- [x] CRIT-063: The chat thread was the only panel without a serif heading — a sans `<strong>` in the panel head and an h1 hero in the empty state.
+  - Evidence: Fact — audit measure: chat tab heading = null (no h1/h2 in panel) vs H2 24px Fraunces in every other app panel; `.bo-panel-head strong` styled the thread title at 15px sans while notebook/summary detail heads are 21px serif.
+  - Question: answered by fixing — does the thread deserve the shared panel-head heading grammar?
+  - Direction: thread title is now an `<h2>` under a `.bo-panel-head h2` rule matching `g-panel-head h2`; empty-state hero demoted h1→h2 (same visual classes); head wraps on phones instead of squeezing the save button into a 3-line column.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: audit shows `H2 21px Fraunces` on chat tab (desktop + phone); light-theme thread screenshot read back.
+  - Status: Verified (this run).
+
+- [x] CRIT-064: Save-as-note and Pin were near-identical bookmark icons at 13px, side by side in every assistant bubble.
+  - Evidence: Fact — `BookmarkCheck` (save) vs `Bookmark` (pin) in the bubble action row (`NanoChat.tsx` 273–278); `before-chat-full-chat.png` shows six mystery icons where the two bookmarks differ by a check tick.
+  - Question: answered by fixing — should pin use a pin?
+  - Direction: pin action now renders lucide `Pin` (filled when pinned); save keeps `BookmarkCheck` (check = saved).
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: phone thread screenshot shows distinguishable pin vs bookmark-check glyphs.
+  - Status: Verified (this run).
+
+- [ ] CRIT-070: Notebook list actions are icon-only (star/trash) while chat/summary rows carry four labelled text buttons.
+  - Evidence: Judgment — `NoteBook` rows: `Star`/`Trash2` icon buttons (`.g-x`, aria-labelled); `NanoChat`/`NanoSummary` rows: Duplicate/Rename/Export/Delete and Save to notes/Export/Rename/Delete as text. §7 says rows expose labelled actions, "not icon-only mystery buttons".
+  - Question: Are star/trash exempt because the glyphs are universal, or does the §7 rule mean text labels in notebook rows too (at the cost of the widest rows in the product)?
+  - Direction: decide: keep icons with tooltips (document the exception) or label them.
+  - User impact: Low. Priority: Low.
+  - Bucket: Owner decision.
+  - Validation: side-by-side list screenshots at 390/1280; decision recorded in AGENTS §7 either way.
+  - Status: Identified.
+
+- [ ] CRIT-071: Detail grammar still diverges below the pager: summary detail has sub-tabs, notebook detail is flat fields, chat thread has no "← all chats" affordance (rail only).
+  - Evidence: Fact — this run unified the pager (summary detail gained ← prev / n of m / next →) and notebook field order (title → note → summary), but `NanoSummary` detail still splits transcript/summary/action-items into pills while `NoteBook` stacks editable fields, and `NanoChat` thread offers no in-panel route back to the chats list.
+  - Question: Is one-detail-grammar (pager + stacked fields) the target, with sub-tabs kept only where three editable bodies justify them?
+  - Direction: decide per collection; if sub-tabs stay, state why in AGENTS §1/§7.
+  - User impact: Low. Priority: Low.
+  - Bucket: Owner decision.
+  - Validation: open all three details in sequence; count chrome differences (pager, headings, back affordance).
+  - Status: Identified.
+
+### NoteBook
+
+- [x] CRIT-065: Notebook detail asked you to edit the summary before the title and note it summarizes; its empty state wore a star for every branch.
+  - Evidence: Fact — detail field order was summary (editable) → title (editable) → full note (editable) (`before-notebook-detail.png`); empty-state icon was `Star` even for "nothing saved yet" (no notes at all).
+  - Question: answered by fixing — should detail order match the recording detail (title, body, summary)?
+  - Direction: reordered to title → full note → summary; empty icon is now `StickyNote` (the notes tab glyph, matching chat/summary empty-icon-to-tab-icon mapping).
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: `after-notebook-detail.png` read back; e2e detail-edit flow passes (ids unchanged).
+  - Status: Verified (this run).
+
+### Summary
+
+- [x] CRIT-066: Summary review/record surfaces broke the left-aligned panel grammar (centered controls, duplicate "transcript" label, uncapped panels, rescue button as second primary).
+  - Evidence: Fact — `.summary-controls` was `justify-content:center` (the one floating cluster; `before-summary-full-record.png`); review panel-head "transcript" repeated as a field label; both review panels lacked any width cap; "Save meeting" was a second contained primary beside "Start listening" (and its appearance re-centered the row).
+  - Question: answered by fixing — one left-aligned action grammar per panel, one contained primary?
+  - Direction: controls left-aligned; duplicate label removed; review panels capped at `bo-panel-wide`; "Save meeting" demoted to outlined; home status text-links became chat-style outlined chips; stats gained a derived fourth card ("avg words") filling the 4-column grid hole and bar labels widened to 184px (were truncated: "minutes of talk (of 6…").
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: after-screenshots record/review/home/stats read back (desktop + light); e2e record→save flows 60/60.
+  - Status: Verified (this run).
+
+- [x] CRIT-072: Stats bar denominators remain invented calibrations — "(of 60)" minutes, "(of 5,000)" words — now at least legible.
+  - Evidence: Fact — `NanoSummary` stats bars divide by fixed 60 / 5,000; labels no longer truncate (CRIT-066 fix) but a 1-minute recording still renders a 2% bar that reads as failure. Seen again: CRIT-011, CRIT-024.
+  - Question: Do caps communicate scale or shame small libraries? Is the honest bar a share-of-own-max or no bar at all?
+  - Direction: decide: keep caps as stated goals, switch to relative bars, or drop summary bars.
+  - User impact: Low. Priority: Low.
+  - Bucket: Owner decision.
+  - Validation: stats screenshots at 1 recording vs 100; decision recorded with the stats tab.
+  - Status: Verified (2026-12-18 drain via CRIT-076): reports page uses counts and shares of own totals only — the invented (of 60)/(of 5,000) denominators and per-app stats tabs are gone.
+
+- [x] CRIT-073: Thread and review-workbench panels are uncapped at ultra-wide widths while every other panel stops at 760px.
+  - Evidence: Fact — audit at 1280 measured all panels 756px by layout coincidence (sidebar+rail consume the rest); `.gpt-main` and the `summary-grid` panels have no max-width, so ≥1600px viewports stretch chat lines and review fields far past `bo-panel` (review now capped at 980 via `bo-panel-wide`; thread is not).
+  - Question: Is a wider thread/review a deliberate reading width or an accident of the old 1120px container?
+  - Direction: decide a cap (e.g. thread at `bo-panel-wide`) or state the exception in AGENTS §1.
+  - User impact: Low. Priority: Low.
+  - Bucket: Owner decision.
+  - Validation: 1920px screenshots of chat thread + review before/after any cap.
+  - Status: Verified (2026-12-18 drain): .gpt-main capped at max-width 980px (bo-panel-wide); review panels already capped in CRIT-066 drain.
+
+*Seen again 2026-12-18 (UI/UX run): CRIT-032 + CRIT-042 — delete friction/undo divergence re-confirmed live (now CRIT-067). CRIT-034 — 8-vs-10 context windows re-confirmed in code (now part of CRIT-069). CRIT-011/024 — summary stats denominators unchanged (now CRIT-072). No new findings on storage/performance in this run — out of the requested UI/UX scope; keys/sizes not re-measured.*
+
+*End of UI/UX critique run (2026-12-18) — 15 new items (CRIT-059–073): 8 fixed + verified this run, 7 deferred (all Owner decision). Next critique run continues at CRIT-074.*
+
+## Critique run — 2026-12-18 (chrome, home tabs, common reports — first run under updated skill)
+
+Trigger: owner questions — why a back button inside every app, why a home tab inside every app, why not one common stats/reports surface filterable by app, and why critique hadn't raised these. The critique skill was updated before this run (`.agents/skills/critique/SKILL.md`): mandatory Chrome & navigation audit (lens 0), common-surface check, Decision line mandatory on every item, controls-judged + owner-questions lists required in the verdict, and a fence rule (scope fences bound edits, not judgment — coupling still reviewed). Record-only run per skill: decisions below are for the product-evolution drain, no app code changed.
+
+Verdict: the apps carry navigation chrome from a pre-global-nav era. The rail's ← back duplicates the global nav's home button (same `goHome`, different name, both on screen at once); every app has a "home" tab homonymous with the hub home in the nav beside it, and two of the three do no unique job; stats are three silos rendering one shared component. Decisions: remove rail back, remove chat/summary home tabs, rename notebook's to "ask", replace per-app stats tabs with one common reports page. Controls judged: global-nav home **keep** (canonical hub route) · nav app items **keep** · nav gear **keep** (already single-placement, correct) · nav collapse **keep** (space management, no duplicate job) · rail Create **keep** (always-visible create, working as intended) · rail help `i` **keep** (only per-app help access; aria-labelled "About {app}") · rail ← back **remove** (CRIT-074) · per-app home tabs **remove/remove/rename** (CRIT-075) · per-app stats tabs ×3 **remove after common reports** (CRIT-076) · thread tab label "chat" **rename** (CRIT-077). Owner questions answered: back button → CRIT-074; home inside apps → CRIT-075; common stats/reports → CRIT-076; "why wasn't critique doing this" → skill defect, now fixed — prior runs audited features/tabs but never inventoried controls, logged questions without decisions, and the previous run's owner fence ("don't touch main nav/home") was obeyed silently instead of flagged as coupling.
+
+### Hub + shell
+
+- [x] CRIT-074: The app rail's ← back button duplicates the global nav's home button — same action, different name, both on screen.
+  - Evidence: Fact — `AppTabs` foot renders ← back calling `onBack` (`AppTabs.tsx:23,100`); all three apps pass through the shell's `onBack={goHome}` prop (`App.tsx:443`); the global nav's home item (sidebar + bottom bar) calls the identical `goHome`. "Back" is also misnamed: it never goes back in history, always to hub root. It exists because AGENTS §1's Day-N pattern ("expose a single ← that onBack to hub") dates from before the global nav became persistent on every view — Y stopped being true when nav-position work made hub reachable from anywhere.
+  - Question: Owner: "why do we need back button in apps? whats the point of it?" Answer: no remaining point — its job (get to hub) is done by the nav home item beside it on every viewport, and the browser's own back handles history.
+  - Direction: Fixer removes the foot back button and the `onBack` plumbing (`AppTabs` prop + the three app signatures), updates `AppTabs.test.tsx` (currently asserting back exists, line 94) and `verify-e2e.mjs` (line 238 clicks `[aria-label="Back to nano hub"]` → global nav home), and amends AGENTS §1/CLAUDE.md rail-foot wording ("← back + i" → help only). Rail foot keeps the help `i`.
+  - Decision: REMOVE the rail back button everywhere; hub access stays via global nav home.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Owner decision. (Challenges AGENTS §1 rail-foot rule.)
+  - Validation: grep "Back to nano hub" returns nothing in `src/`; e2e app→hub via nav passes; rail-foot screenshots desktop + phone show help only.
+  - Status: Verified (2026-12-18 drain, owner-triggered): rail ← back + onBack plumbing removed (AppTabs + 3 apps + shell AppViewProps); AppTabs test now asserts absence; e2e goes app→hub via nav Go-to-home; grep 'Back to nano hub' in src/ = 0; rail screenshots desktop+phone read back (help only in foot); suite 317 pass, e2e 60/60.
+
+- [x] CRIT-076: Stats are three per-app silos rendering one shared component; there is no common reports view, so cross-app totals are unanswerable.
+  - Evidence: Fact — notebook/chat/summary each carry a `stats` tab rendering `StatsPanel` over per-app derivations (entries/links; sessions/messages/longest; `savedRecordingStats`); the settings storage tab already aggregates per-app usage in one place (precedent for common surfacing, `domain/services/storageUsage.ts`); summary bars still divide by invented caps (CRIT-072).
+  - Question: Owner: "why cant we have stats of all the apps as a common stats or reports… when we go to reports we can see all apps reports and filter by app too?" Answer: no structural reason — the derivations already exist behind container services; only the §1 "every app has a stats tab" rule and the missing route/nav entry stand in the way.
+  - Direction: Fixer adds one `#/reports` page (router view + global-nav item "reports" — flagged: touches the main nav, sequence after CRIT-074/075 or bundle): app filter chips All / NoteBook / Chat / Summary, sections reuse `StatsPanel` fed by the existing derivations (journal stats, chat totals, saved-recording stats, storage grouping). No invented denominators — counts and shares of own totals (retires CRIT-072's caps by design). After reports ships, remove the three per-app stats tabs (saved-tab restore already validates against tab lists and falls back). AGENTS §1 amended: hub home still carries no stats (reports is its own page, rule intact); "every app has a stats tab" becomes "one common reports page".
+  - Decision: ADOPT one common reports page with app filter; RETIRE per-app stats tabs once it lands.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Owner decision. (Challenges AGENTS §1 stats-tab rule; adds a nav item.)
+  - Validation: reports screenshots per filter (desktop + phone) whose numbers match the current per-app derivations on seeded data; e2e stats-tab clicks retargeted to reports; tab counts in rails drop accordingly.
+  - Status: Verified (2026-12-18 drain): #/reports page shipped (router + nav item in all three bar copies + ReportsPage with All/NoteBook/Chat/Summary filter reusing StatsPanel over existing derivations, counts + own-total shares only); per-app stats tabs removed in all three apps; reports screenshots (all + chat-filtered + phone) read back; numbers cross-checked vs e2e-seeded data; suite 317 pass, e2e 60/60. Phone bottom bar: sixth item shares width with ellipsized labels (CSS ≤640px).
+
+### Cross-cutting
+
+- [x] CRIT-075: Every app has a "home" tab homonymous with the hub home beside it — and two of the three homes do no unique job.
+  - Evidence: Fact — global nav "home" (hub) and rail "home" (app landing) render simultaneously on desktop and phone. Notebook home is the ask surface (unique job; `setTab('home')` from askAboutSelected, `NoteBook.tsx:594`). Chat home is a continue chip for the already-restored active session (`useChat` persists `chatActiveId` and apps restore last tab — the chip re-enters state the app reopened in) or, with no sessions, a dead-end sentence. Summary home duplicates record/saved state (saved count also on the saved-tab badge; "(draft restored)" is shown *only* there, `NanoSummary.tsx:912`). All three default/fallback to `'home'` via `*_TABS` validation.
+  - Question: Owner: "is home button inside all apps makes any sense?" Answer: only notebook's home does a job — and its label lies about the job ("home" for an ask box, colliding with hub home). Chat's duplicates restore behaviour; Summary's duplicates its other tabs.
+  - Direction: Fixer deletes chat home (`CHAT_TABS` fallback `'home'` → `'chat'`; first-run lands on the thread starters, the real surface) and summary home (fallback → `'record'`; move the "(draft restored)" signal onto the record tab's words line). Notebook keeps tab id `'home'` (persisted state + askAboutSelected unaffected) but relabels it "ask". E2e updates: summary/chat landing assertions (`talk. it becomes notes`, `talk to nano`) retarget to record/thread landings. AGENTS §1 "home is always the first tab" amended per app.
+  - Decision: REMOVE chat + summary home tabs; RENAME notebook home → "ask".
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Owner decision. (Challenges AGENTS §1 home-tab rule.)
+  - Validation: first-run screenshots — each app lands on a working surface; visible "home" labels exist only for hub; e2e green with retargeted landings.
+  - Status: Verified (2026-12-18 drain): chat home tab deleted (fallback 'chat', first-run lands on thread starters — screenshot read back), summary home deleted (fallback 'record'; '(draft restored)' now on record words line), notebook tab relabelled 'ask' (id 'home' kept); visible 'home' labels = hub only; e2e landings retargeted, 60/60.
+
+### Chat
+
+- [x] CRIT-077: Thread tab "chat" vs list tab "chats" differ by one letter in the same rail.
+  - Evidence: Fact — tabs render "chat" (current thread) directly above "chats (n)" (library) in `NanoChat` rail; the app itself is also named Chat in the nav beside them.
+  - Question: Which of the pair is the conversation and which the library, at first glance?
+  - Direction: rename the thread tab label `chat` → `thread` (tab id stays `'chat'`, so persisted tab state and e2e tab ids are unaffected). Sequence with CRIT-075/076 tab edits to avoid churn.
+  - Decision: RENAME thread tab label to "thread".
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: rail screenshot shows thread/chats pair; `grep "chat-tab-chat"` ids unchanged; e2e green.
+  - Status: Verified (2026-12-18 drain): thread tab label 'chat'→'thread' (id unchanged); rail screenshot shows thread/chats pair; e2e green.
+
+*Skill change this run: `.agents/skills/critique/SKILL.md` gained the Chrome & navigation audit (lens 0, mandatory), the common-surface check, the Decision-line requirement, controls-judged + owner-questions verdict lists, fence-coupling rule, and matching mistake rows. Next critique run continues at CRIT-078.*
+
+
+## Critique run — 2026-12-18 (fresh-eyes pass + drain of cheap opens)
+
+Trigger: owner — "can we have more critique comments and solve them" (record + run, per drain contract). Scope: all apps + settings/reports chrome, current-state screenshots/code after CRIT-074–077 landed. Controls judged this run: settings rail ← back **remove** (CRIT-078) · phone list sort affordance **add** (CRIT-079) · list search clear **add** (CRIT-080) · notebook bulk-checkbox column **keep** (always-visible selection is the discoverable bulk grammar; hiding it behind a mode would hide bulk delete) · DateSeg custom-expansion layout shift **keep** (shared grammar, one-time growth on explicit click) · reports filter **persist** + storage line **remove** (CRIT-083). Also drained here: CRIT-038 (focus outline), CRIT-053 (dead focus fallback), CRIT-068 (resolved by CRIT-075), CRIT-073 (ultra-wide thread cap).
+
+### Hub + shell
+
+- [x] CRIT-078: Settings still has a rail ← back button — the CRIT-074 duplicate survived in the one rail AppTabs doesn't render.
+  - Evidence: Fact — `SettingsPage.tsx:183` renders `← back` with `aria-label="Back to nano hub"` in its hand-rolled rail foot, calling the same `onBack`→`goHome` as the nav home item beside it; its `app-rail-back` class lost its CSS when CRIT-074 removed the shared rules, so it now renders unstyled-by-that-class.
+  - Question: Why does settings alone keep a control just removed everywhere else for duplication?
+  - Direction: Fixer deletes the settings foot back button + `onBack` prop plumbing (page + `App.tsx` pass), and the now-empty foot div. Hub access stays via global nav home, same as apps.
+  - Decision: REMOVE settings rail back button.
+  - User impact: Low. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: grep "Back to nano hub" in `src/` = 0; settings screenshots desktop + phone show rail without foot back; e2e settings section green.
+  - Status: Verified (2026-12-18 drain): settings rail back removed (+ onBack prop/plumbing, SettingsPage test updated); grep 'Back to nano hub' in src/ = 0; settings screenshot read back (rail ends at storage tab); e2e settings section green (60/60).
+
+### Cross-cutting
+
+- [x] CRIT-079: Lists are unsortable on phones — sortable headers are hidden ≤759px with no replacement control.
+  - Evidence: Fact — `.bo-thead { display:none }` at ≤759px (`index.css`, `@media (max-width:759px)` block) removes the only sort affordance (`SortTh` in thead); phone list screenshots (`.context/uiux/before-notebook-phone-notes.png`) show search + dates + rows, no sort control anywhere. Desktop sort state exists in all three lists (`nextSort`/`SortSpec`) but phone users can never reach or change it.
+  - Question: Is sort a desktop-only power feature, or should every list be sortable at every width (the §7 list grammar promises sort on every list)?
+  - Direction: Add a shared phone-only sort select (`SortSelect` in `ListTools.tsx`, MUI `TextField select`, options = the list's existing SortTh keys/labels, `onChange` → existing `nextSort(spec,key)`), rendered in each `bo-listbar`, visible ≤759px only (`.bo-phone-sort`). Wire notebook/chat/summary listbars to their existing sort state — no new state anywhere.
+  - Decision: ADOPT phone sort select in all three lists.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: phone screenshots per list show the sort select; changing it visibly reorders rows (probe: select title-asc on phone notes → first row title changes); desktop listbars unchanged (select hidden).
+  - Status: Verified (2026-12-18 drain): shared SortSelect (ListTools) wired into all three listbars with each list's existing SortTh keys + nextSort semantics, visible ≤759px only; probe: computed display flex on phone, hidden desktop; phone notes screenshot read back. Desktop hidden by .bo-phone-sort default.
+
+- [x] CRIT-080: List search fields have no clear affordance in any app.
+  - Evidence: Fact — notebook `filter`, chat `chatQuery`, summary `savedQuery` TextFields render no end adornment; clearing a phone search (no select-all shortcut) means backspacing every character while filtered rows stay hidden. Chat thread empty-state and notebook ask got empty-guidance investment; the three list searches did not.
+  - Question: Why must clearing a filter be a typing task on touch?
+  - Direction: Shared `SearchField` in `ListTools.tsx` (MUI TextField + `InputAdornment` clear `IconButton` rendered when value non-empty, aria-label "Clear search"), adopted by all three listbars replacing their hand-rolled TextFields. Clear also resets the derived empty-state copy to the unfiltered branch automatically (existing logic keyed on query emptiness).
+  - Decision: ADOPT shared clearable search field in all lists.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: phone + desktop probe per list: type query → rows filter → tap clear → full list restored; screenshots show ✕ adornment only when text present.
+  - Status: Verified (2026-12-18 drain): shared SearchField with conditional Clear-search adornment adopted by all three listbars; probe: type 'zzzznomatch' → clear button present → tap → rows restored (1). Screenshots read back.
+
+- [x] CRIT-083: Reports forgets its filter on every visit, and its per-app storage line duplicates the settings storage tab.
+  - Evidence: Fact — `ReportsPage` filter is `useState('all')` with no persistence (the CRIT-039 amnesia class, reintroduced on the newest page); section heads print `formatStorageBytes(...)` sizes while Settings → storage already renders per-app sizes + quota meter from the same `storageUsage` port — two surfaces, one job, introduced by CRIT-076's own direction.
+  - Question: Should reports re-derive place to remember its filter like every other surface (uiState slot exists), and does storage belong in reports or only in settings?
+  - Direction: Persist filter via existing `uiStatePrefs` (add `reportsFilter` to `UiState`, validate against filter ids on load — the CRIT-039 pattern). Remove storage spans from reports section heads; settings storage tab stays the canonical quota surface.
+  - Decision: PERSIST reports filter; REMOVE storage line from reports (settings keeps storage).
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: set filter=chat → leave to an app → return: still chat-filtered; reports screenshots show no storage spans; settings storage unchanged.
+  - Status: Verified (2026-12-18 drain): reportsFilter persisted via uiStatePrefs (validated on load); probe: chat filter → leave to notebook → return still chat-filtered (pressed=['chat'], notebook section hidden); storage spans removed from reports heads (hasStorageLine=false), settings storage tab unchanged.
+
+### NoteBook
+
+- [x] CRIT-081: Two seed notes are written into every fresh notebook — reports counts and ask answers cite content the user never saved.
+  - Evidence: Fact — `seedSampleData()` inserts `sampleEntries()` (seed-1 "Started nano hub", seed-2 "Article I want to remember") on first mount (`useJournal.ts:48`, `LocalStorageJournalRepository.ts:170`); reports then opens at "2 notes saved" before the user saves anything, and ask can answer from seed text. Seed copy also says "runs on-device / without sending data to cloud" — the phrasing §1 bans from user faces. The empty states already teach the first save (notes empty-state, chat thread's notebook-empty branch), so the seeds' onboarding job is duplicated.
+  - Question: Are pre-filled example notes onboarding, or contamination of the user's own record (counts, ask citations, exports)?
+  - Direction: Fixer makes `seedSampleData()` insert nothing (method stays on the port, returns `loadEntries()`), deletes `persistence/seed.ts`, and updates e2e count literals that assumed seeds (chat-saved-note row count, clear-all undo count). Empty-notebook guidance is covered by CRIT-082's ask hint + existing empty-states.
+  - Decision: REMOVE seed notes entirely.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Owner decision. (Changes first-run content every new user sees.)
+  - Validation: fresh-profile probe: notebook opens empty (0 notes, empty-state), reports notebook section = 0s; e2e green with updated counts; grep `sampleEntries` = 0 in src/.
+  - Status: Verified (2026-12-18 drain, owner-triggered): seedSampleData() inserts nothing, persistence/seed.ts deleted; fresh-profile probe: notes (0), reports notebook section 0s, ask guidance shows (CRIT-082); e2e count literals updated (chat-saved ===2, clear-all undo ===1); suite 317 pass, e2e 60/60.
+
+- [x] CRIT-082: Notebook ask on an empty notebook offers canned questions about nothing and no guidance.
+  - Evidence: Fact — ask panel always renders the three suggestion chips ("what links did I save?" etc.) regardless of `entries.length`; with nothing saved, Ask can only answer "not in your notebook". Chat's thread handles the same state explicitly (`notebookEmpty` branch: explanation + starters), notebook ask has no equivalent branch.
+  - Question: Why does the ask surface pretend a memory exists before the first save, when chat already solved this state?
+  - Direction: When `entries.length === 0`, show one muted guidance line ("nothing saved yet — add a link or a few lines in add, then ask here") and hide the canned chips; ask bar stays (harmless, answers honestly). Restore chips automatically once entries exist.
+  - Decision: ADOPT empty-notebook ask guidance; hide chips until first save.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: fresh-profile notebook ask screenshot (guidance, no chips); after saving one note, chips return (probe via e2e ask flow).
+  - Status: Verified (2026-12-18 drain): empty notebook ask shows guidance line and hides canned chips (probe: guidance true, chips 0 on fresh profile; chips return after first save — e2e ask flow green). Screenshot read back.
+
+## Critique run — 2026-12-18 (two navbars, one language)
+
+Trigger: owner — new-chat UI differs from the regular theme, the "i" takes too much space, main navbar and per-app navbars are totally different; can the app navbar equal the main navbar? Chrome audit (lens 0) applied: the global sidebar and the app rail are two parallel nav systems (232px vs 224px columns) whose row metrics were tuned separately, and on phones they diverge completely (flat stone bottom bar vs white card rail). Recorded + drained same session per owner trigger.
+
+### Hub + shell
+
+- [x] CRIT-084: The app rail and the main nav are two navbars with different metrics and, on phones, different materials.
+  - Evidence: Fact — CSS: `.hub-side-btn` gap 11px/min-height 44px/padding 10px 11px/weight 600 vs `.app-tab` gap 12px/min-height 46px/padding 11px 12px/weight 550 (active 650); rail column 224px vs nav 232px; rail title serif 21px vs brand wordmark 24px with different padding; rail Create is a full pill (MUI radius, 46px, shadow) vs nav rows at radius 12px flat; phone rail is a white `--surface` card (border, radius 16px, shadow, 8px padding) while the phone bottom bar is flat `--bg` with a top hairline.
+  - Question: Owner: "why main page navbar and individual navbars are totally diff — can we make [each] app nav bar equal to main page navbar?" Answer: they drifted because the rail was hand-tuned app-by-app against a comment saying "same language", with no shared metrics token; equality is a CSS alignment exercise, no structural change needed (two navbars stay — app tabs are app-local state by design — but they must look like one system).
+  - Direction: Align rail to nav metrics in `index.css`: tab rows copy `.hub-side-btn` (gap 11, min-height 44, padding 10px 11px, weight 600 in both states), rail column 232px, rail title matches brand row (serif 24px/550, padding 6px 8px 14px), Create radius 12px + min-height 44px and no shadow, phone rail flat `--bg` with bottom hairline (no card chrome). Settings' hand-rolled rail shares `.app-tab`/`.app-rail-title` classes, so it aligns for free.
+  - Decision: ADOPT one navbar metrics language (main nav values) for the app rail at every width.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: desktop + phone screenshots with both navbars in frame read as one system (same row height/radius/active pill, phone rail flat stone like the bottom bar); e2e 60/60 (rail selectors unchanged).
+  - Status: Verified (2026-12-18 drain): rail metrics copied from .hub-side-btn (gap 11/min-height 44/padding 10px 11px/weight 600 both states), rail column 232px = nav, rail title matches brand row (serif 24px, padding 6px 8px 14px), Create radius 12px/min-height 44/no shadow (probe radius=12px), phone rail flat var(--bg) with bottom hairline (no card). Desktop + phone screenshots read back: both navbars read as one system; e2e 60/60.
+
+### Cross-cutting
+
+- [x] CRIT-085: The help affordance is a lone serif italic "i" occupying a full foot band in every rail.
+  - Evidence: Fact — `AppHelp` trigger renders the letter "i" styled serif/italic/800 at 17px (`.g-info`, `AppHelp.tsx:22-24`), the only letterform control in either navbar (every other control is a lucide icon); the rail foot reserves margin 14px + divider + padding 10px + a 40px button (~64px band) for that one glyph, and the help dialog's closing line still says "Tap ← to exit" — stale since CRIT-074 removed the back button.
+  - Question: Owner: 'why "I" is there and it is occupying too much space?' Answer: it is the About/help button, dressed as a typographic ornament from the editorial rails; the band exists because the foot was built for back+help and back's removal left help alone in it.
+  - Direction: Trigger becomes a lucide `Info` icon at nav icon size (19px), serif/italic styling and `.g-info` deleted; foot band slimmed (margin/padding 8px); dialog closing line corrected to point at nav home ("Use home in the main navigation to exit."). Fixer updates e2e help selector (`.g-info` → aria-label About).
+  - Decision: REPLACE letter-i with Info icon; slim the rail foot; correct stale dialog copy.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: rail screenshots show icon button in a slim foot; grep `g-info` in src/ = 0; help modal still opens via e2e.
+  - Status: Verified (2026-12-18 drain): help trigger is lucide Info 19px (serif letter-i + .g-info deleted, grep src/ = 0), rail foot slimmed to 8px margins (measured foot height 49px incl. button), dialog copy corrected to 'Use home in the main navigation to exit.'; e2e help selector retargeted to aria-label About, modal opens (60/60).
+
+### Chat
+
+- [x] CRIT-086: The empty/new-chat thread is a bespoke hero that breaks the empty-state grammar and floats in a forced-height void.
+  - Evidence: Fact — `.chat-empty-icon` is an ink-filled 54px square (vs the shared `.empty-icon` outlined surface-2 box used by every list empty state), hero heading is clamp(28–36px) (vs 21px `.empty-title` everywhere else, and under a 21px panel-head title already), and `.chat-messages` min-height 360/420px forces a tall panel whose hero sits at the top above a large void before the composer (`after-light-chat-thread.png`). List empty states in the same app (chats tab) already use the shared grammar.
+  - Question: Owner: 'why new chat UI is diff than regular theme?' Answer: the thread empty state was designed as a landing hero before the shared empty-state/back-office grammar existed, and never migrated.
+  - Direction: Restyle `.chat-empty-icon` to the `.empty-icon` material (surface-2, border, radius 15px, 50px, muted icon), hero heading to empty-title scale (21px serif), padding to empty-state rhythm (28px), and collapse the forced height when empty (`.gpt-main:has(.chat-empty) .chat-messages { min-height: 0 }`). Starters stay — they are the surface's job.
+  - Decision: ALIGN empty thread to the shared empty-state grammar; remove forced-height void.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: empty-thread screenshots desktop + phone read back (outlined icon box, 21px heading, panel hugs content, composer directly under starters); populated thread unchanged; e2e chat flows green.
+  - Status: Verified (2026-12-18 drain): chat-empty-icon restyled to shared empty-icon material (surface-2/border/radius 15/50px), hero heading 21px serif, padding 28px rhythm, .gpt-main:has(.chat-empty) collapses forced height — empty panel now hugs content (desktop + phone screenshots read back; composer directly under starters); populated thread unchanged; e2e green.
+
+## Critique run — 2026-12-18 (rail collapse + help placement)
+
+Trigger: owner screenshot of Notebook — no collapse on the app navbar (main navbar has one), and the help "i" alone on its own line; asked to keep help beside the app name. Recorded + drained same session.
+
+### Hub + shell
+
+- [x] CRIT-087: The app rail has no collapse toggle — the main nav collapses to an icon rail, the app rail cannot.
+  - Evidence: Fact — main sidebar carries a session collapse toggle (PanelLeftClose/Open foot row, `App.tsx`, icon-only 68px rail when collapsed); the app rail (`AppTabs`) auto-collapses only via viewport media query (≤1020px) and offers no manual control at any width, so on a wide screen the rail's 232px label column is permanent while the nav beside it can fold away.
+  - Question: Owner: "i dont see collapse on app navbar" — should the rail fold like the nav it was just aligned to (CRIT-084)?
+  - Direction: Fixer adds a collapse foot row to `AppTabs` mirroring the main nav (PanelRightClose/Open icon + "collapse" label, icon-only when collapsed, `aria-expanded`), session-only state held at module level in `AppTabs.tsx` (survives app switches like the nav's useState, resets on reload like the nav's), collapsed rail = icon rail (title hidden, tabs centered icon-only, Create icon-only, help centered) with the layout column shrinking to 68px via `:has(.app-rail.is-collapsed)`; rules scoped ≥761px so the phone row is untouched and the toggle hides on phones. Viewport ≤1020 auto-collapse keeps working independently.
+  - Decision: ADOPT manual rail collapse equal to the main nav's.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: screenshots expanded vs collapsed (desktop) read back; collapse survives switching Notebook→Chat→back within the session; AppTabs unit test toggles both ways; e2e green.
+  - Status: Verified (2026-12-18 drain): AppTabs collapse foot row (PanelRightClose/Open + label, aria-expanded) folds rail to icon rail (title/help centered, tabs+Create icon-only) with 68px column via :has; session state module-held — probe: collapse persists Notebook→Chat switch; phone foot hidden, horizontal rail untouched. Unit test toggles both ways; e2e 60/60; screenshots expanded/collapsed read back.
+
+### Cross-cutting
+
+- [x] CRIT-088: Help sits alone on the rail foot line; it belongs beside the app name.
+  - Evidence: Fact — after CRIT-074/085 the foot holds only the help icon under a divider (owner screenshot: title row ends at the name, icon stranded on the next line); the title row is otherwise empty space to the right of the app name at every width.
+  - Question: Owner: "why you kept i only in one line? can we keep it beside app name?" Yes — the title row has the room and the foot then holds the collapse row alone (CRIT-087).
+  - Direction: Fixer moves `helpButton` into a new `.app-rail-head` flex row beside the title (help right-aligned), deletes the foot-as-help arrangement, and on phones orders the head last so help stays at the row's right end (title hidden there as today). At ≤1020 the head centers the lone help icon where the title was.
+  - Decision: MOVE help beside the app name; foot keeps only the collapse row.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: screenshots desktop (help beside title) + phone (help at row end, flat rail unchanged otherwise); e2e help flow green.
+  - Status: Verified (2026-12-18 drain): helpButton moved into .app-rail-head beside the app title (32px compact icon button in head row so 'Nano NoteBook' fits untruncated at 24px — probe sameRow/helpRight true, screenshot read back); phones order head last (help at row end, x=328/390). Foot now holds only the collapse row.
+
+## Critique run — 2026-12-18 (notebook ask/add duplication + rail collapse polish)
+
+Trigger: owner screenshots (expanded + collapsed Notebook rail) — why ask when Chat does the same, why +add and + New note both exist, collapse icons look wrong vs main nav, collapsed rail looks gross. Recorded + drained same session.
+
+### NoteBook
+
+- [x] CRIT-089: Notebook's ask tab duplicates Chat — two ask surfaces with different memories for one job.
+  - Evidence: Fact — notebook `ask` runs `useJournal.handleAsk` → `askMemory` top-10 keyword context; Chat's thread with "use notebook" runs the same memory with last-8 context (CRIT-034/CRIT-069, seen again). Owner: "why do we have ask? as chat does the same thing right?" Yes — the only difference is conversational threading, which Chat has. Notebook detail's "ask about this" even mimics a handoff into the duplicate surface.
+  - Question: Should notebook keep a private recall surface, or is Chat the one ask surface (notebook context already toggles there)?
+  - Direction: Fixer deletes the notebook ask panel + tab and the `useJournal` ask machinery (`question/answer/asking/handleAsk` — `NanoAdapter.askMemory` stays for Chat); detail "ask about this" becomes a real handoff: `summarySettingsRepo.saveHandoff({text: q, from: 'notebook'})` + `onOpenApp('chat')` (Chat already consumes on mount/storage event and prefills the composer). Notebook Props gains `onOpenApp`. E2E ask section retargets to a Chat ask ("Based on" citation from the saved note). AGENTS §1/§4 + CLAUDE amended: one ask surface (Chat); CRIT-082's empty-ask guidance is superseded (empty-notebook guidance already exists in Chat's thread).
+  - Decision: REMOVE notebook ask; Chat is the single ask surface; ask-about-this hands off to Chat.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Owner decision. (Owner raised it directly this run.)
+  - Validation: notebook rail shows add/notes only (CRIT-090); detail ask-about-this lands in Chat composer prefilled (probe screenshot); chat ask answers citing the saved note in e2e; grep handleAsk in presentation = 0.
+  - Status: Verified (2026-12-18 drain): notebook ask panel/tab + useJournal ask machinery removed; detail 'ask about this' hands off via summarySettingsRepo.saveHandoff + onOpenApp('chat') — probe: lands in Chat composer prefilled 'about "<title>": …'; Chat ask cites saved note in e2e (section 4 retargeted, 60/60); grep handleAsk in presentation = 0.
+
+- [x] CRIT-090: The "+ add" tab and the "+ New note" rail button are the same action twice.
+  - Evidence: Fact — rail Create (`CreateButton` → `goCreateNote`) and the `add` tab (Plus icon) both `setTab('add')` + focus `#notebook-unified`; unlike Chat (thread tab ≠ New chat draft) and Summary (record surface ≠ fresh listen), notebook's add tab has no second job — it *is* the create surface. Owner screenshot shows both pills stacked doing one thing.
+  - Question: Why does the only app whose create surface is a tab also carry the always-visible Create button §7 mandates?
+  - Direction: Fixer removes the `add` tab button (tabs prop = notes only; internal `add` state/panel stays, panel becomes `role="region"` aria-label "Add a note" since no tab owns it), Create button remains the single entry (lands + focuses as today). Persisted tab restore still validates `add` so returning users land correctly.
+  - Decision: REMOVE the add tab button; Create is the sole create entry.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: rail screenshot (New note + notes(n) only); Create still lands/focuses the box (e2e save flow via Create click); tab restore to add still works (probe: set add, reload, panel shows).
+  - Status: Verified (2026-12-18 drain): add tab button removed (tabs=notes only; add panel is now role=region, reachable+focused via rail Create); e2e create flow clicks Create button; rail screenshot shows New note + notes(n) only; saved-tab restore still validates 'add'.
+
+### Hub + shell
+
+- [x] CRIT-091: Collapse icons mirror the wrong way, and the collapsed rail clusters at the top while the collapsed main nav spreads full-height.
+  - Evidence: Fact — app rail uses `PanelRightClose/Open` while the adjacent main nav (left position) uses `PanelLeftClose/Open`; with both navbars open their collapse glyphs face opposite ways (owner screenshot). Geometry probe at 1280 collapsed: aside 68px, icons centered (offset 0) — so the "gross" is composition: rail content clusters at top with void below, while main nav's foot (settings/collapse) pins to the viewport bottom via `margin-top:auto`; the rail foot sits right under the tabs.
+  - Question: Should the rail copy the main nav's icon pair and full-height foot placement, since CRIT-084 made them one visual system?
+  - Direction: Fixer swaps rail icons to `PanelLeftClose` (expanded) / `PanelLeftOpen` (collapsed) — identical pair to the left main nav; makes the rail full-height (`height: calc(100dvh - hub-offset - 20px)`, phone override auto) with foot `margin-top:auto` in all states (expanded, ≤1020 icon rail, manual collapsed) so collapse/settings-equivalent rows pin to the bottom like the main nav.
+  - Decision: MATCH main nav collapse icons; pin rail foot to viewport bottom at desktop widths.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: screenshots expanded + collapsed (desktop) show matched icon pair and foot at bottom; probe: foot rect bottom ≈ viewport bottom − 20 at 1280×900; phone rail unchanged.
+  - Status: Verified (2026-12-18 drain): rail collapse icons swapped to PanelLeftClose/Open (same pair as left main nav); rail full-height with foot margin-top:auto at all desktop states (probe: foot bottom 868/900 collapsed; expanded screenshot shows collapse pinned bottom beside main nav's); phone rail height auto unchanged.
+
+## Critique run — 2026-12-18 (date filter takes the whole listbar)
+
+Trigger: owner — "we have time filter as so many horizontally there like today, yesterday etc it should be a drop down right? check all apps and fix it". Checked: one shared `DateSeg` component drives all three lists (notebook notes, chat chats, summary saved) — the five-pill segmented row is the widest control in every listbar and wraps/fragments the row on phones. Recorded + drained same session.
+
+### Cross-cutting
+
+- [x] CRIT-092: The date filter is a five-pill horizontal segment consuming the listbar in every app.
+  - Evidence: Fact — `DateSeg` (`ListTools.tsx`) renders all/today/yesterday/last week/custom as inline pills (~380px) in the `bo-listbar` of all three lists; on phones it scrolls horizontally inside the bar (`.bo-seg` overflow-x auto) while search/sort/chips compete for the same row. A single-choice filter with five static options is exactly what a select is for; SortSelect (CRIT-079) already established the MUI select pattern in the same bar on phones.
+  - Question: Owner: should the time filter be a dropdown? Yes — one value, five options, no toggle semantics needed (selection doesn't toggle off).
+  - Direction: Fixer rewrites `DateSeg` internals to an MUI `TextField select` (same props/API/callers: presets + custom; custom still reveals from/to inputs beside it), deletes `.bo-seg*` CSS, keeps `groupLabel` as the select's aria-label. All three lists inherit it at once.
+  - Decision: REPLACE date pills with a dropdown in all apps (shared component).
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: desktop + phone listbar screenshots for all three lists (one compact date select; custom reveals inputs); selecting "today" filters rows (probe); e2e green (no selector depended on seg buttons).
+  - Status: Verified (2026-12-18 drain): DateSeg rewritten as MUI select in shared ListTools (all 3 lists inherit), .bo-seg CSS deleted (grep bo-seg in src/ = 0); probe with real mouse clicks: yesterday→0 rows, custom→from/to inputs appear, all→1 row; desktop listbar fits one row (search+date+chips), phone wraps compactly; screenshots (closed, open menu, phone) read back; e2e 60/60.
+
+## Critique run — 2026-12-18 (export sprawl in list footers)
+
+Trigger: owner — "similarly all export related in a 3 dots icon drop down or have a dropdown, dont know why we have to list all export related horizontally" (same pattern as CRIT-092's date pills). Checked all three list footers: Notebook lists 4 export buttons inline (Export/MD/starred export/export matches) ahead of Import + clear-all; Chat has 1 (export all chats) among density/clear actions; Summary has 1 (Export all) beside clear-all. The horizontal queue is the exported-data equivalent of the date pills: many low-frequency, same-family actions taking prime row space. Recorded + drained same session.
+
+### Cross-cutting
+
+- [x] CRIT-093: Export actions sprawl horizontally in every list footer instead of living behind one overflow menu.
+  - Evidence: Fact — Notebook footer (`NoteBook.tsx:925`) renders four export text buttons + Import + show-hidden + clear-all (wraps to 2–3 rows on phones, screenshot `after-notebook-phone-sort.png`); Chat footer (`NanoChat.tsx:964`) and Summary footer (`NanoSummary.tsx:1242`) each inline their export beside clear/density actions. Exports are occasional, non-destructive, same-family actions — the classic overflow-menu case (cf. CRIT-092 dropdowns, CRIT-079/080 listbar controls).
+  - Question: Owner: why list all export-related actions horizontally instead of a 3-dot dropdown? No structural reason — the four notebook variants differ only in format/scope of the same download.
+  - Direction: Fixer adds shared `ExportMenu` to `ListTools.tsx` (⋮ IconButton, aria-label "Export options", MUI Menu with the apps' existing item labels/handlers unchanged), first in each `bo-actions` footer; Import, density toggle, show-hidden, and clear actions stay visible (import isn't export; destructive actions keep their deliberate friction). E2E export step opens the menu then clicks the item.
+  - Decision: ADOPT one ⋮ export overflow menu per list footer (shared component); keep import/clear visible.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: footer screenshots desktop + phone (single ⋮ button where 4 sat); menu-open screenshot; probe each footer: menu item click still downloads (e2e export check green); grep the four notebook export handlers now only inside ExportMenu items.
+  - Status: Verified (2026-12-18 drain): shared ExportMenu (⋮) wired into all three list footers with unchanged item labels/handlers; Import/density/clear stay visible. Screenshots desktop+phone read back (footer one row; menu lists Export/MD/starred export/export matches); e2e export downloads via menu (60/60); suite 318 pass.
+
+## Critique run — 2026-12-18 (export menu belongs beside the date filter)
+
+Trigger: owner — "remove clear all sources and add three dots and export both beside date filter". Checked all three listbars/footers: the ⋮ ExportMenu (CRIT-093) sits in the footer under the rows, while the listbar already carries the other row-scoped controls (search, date, sort). Recorded + drained same session.
+
+### Cross-cutting
+
+- [x] CRIT-094: Export overflow lives in the footer, away from the other list controls; notebook's clear-all text button sprawls the footer row.
+  - Evidence: Fact — `ExportMenu` renders in each `bo-actions` footer below the rows (`NoteBook.tsx`, `NanoChat.tsx`, `NanoSummary.tsx`); the `bo-listbar` above the rows holds search/date/sort/filter chips. Notebook footer also lists the destructive `clear all sources` text button inline (owner screenshot: ⋮ Import clear-all row under the list).
+  - Question: Owner: move three-dots + export beside the date filter and remove the clear-all-sources button from the footer — does clear-all go away, or into the menu? Decision below keeps the verb (AGENTS §7 requires clear-all with confirm+undo per collection) but removes its always-visible sprawl.
+  - Direction: Fixer moves `ExportMenu` into the listbar immediately after `DateSeg` in all three lists (same shared component, same aria-label); notebook's ⋮ additionally carries `clear all sources` (entries>0 only, existing confirm+undo handler unchanged) and its footer keeps only Import (+ show-hidden when applicable). Chat/Summary clear actions stay in their footers: Chat's are Dialog-confirmed destructive primaries beside the density toggle, Summary's two-tap arm needs a persistent visible button (a menu item can't show armed state).
+  - Decision: MOVE ⋮ export menu beside the date filter in all lists; notebook clear-all becomes a menu item (button removed, feature kept); Chat/Summary clears stay put by design.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: listbar screenshots desktop + phone per app (⋮ beside date select); notebook menu screenshot shows exports + clear all sources; e2e clear-all flow retargeted through the menu (confirm+undo still green, 60/60).
+  - Status: Verified (2026-12-18 drain): ExportMenu moved into the bo-listbar beside DateSeg in all three lists (single occurrence each, grep-verified); notebook ⋮ also carries 'clear all sources' (entries>0, same confirm+undo handler) and its footer button is gone — footer now Import (+show hidden) only; Chat/Summary clears stay in footers per decision. Screenshots desktop (menu open w/ clear item) + phone read back; e2e clear-all retargeted through menu, 60/60 incl. undo; export download still green.
+
+## Critique run — 2026-12-18 (with-links filter duplicates the LINKS column)
+
+Trigger: owner — "remove with links button as we are showing links in tabular one of the column". Checked: the `with links (n)` chip is notebook-only; the notes table already carries a LINKS column (count + hostname) on every row, so the filter answers a question the table visibly answers row-by-row. Recorded + drained same session.
+
+### NoteBook
+
+- [x] CRIT-095: The "with links" filter chip duplicates the LINKS column.
+  - Evidence: Fact — `withLinks` state + chip (`NoteBook.tsx:276,831`) filters to rows with `links.length > 0`; the same rows render a LINKS column (`1 link / vercel.com`) in the table the chip sits above (owner screenshot). Reports keeps a separate "with links" share bar (`ReportsPage.tsx:99`) — an aggregate stat, not a filter; different job, stays.
+  - Question: Owner: why filter by what a column already shows? It doesn't earn its listbar space; starred filter stays (no column shows starred state beyond the row star itself, and starred is a collection slice users return to).
+  - Direction: Fixer deletes `withLinks` state, chip, filter predicate, empty-state branch, and the now-unused `linkCount` const in NoteBook; AGENTS §7 notebook row drops "with-links" from the filter list.
+  - Decision: REMOVE the with-links filter (column stays; reports share bar stays).
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: notebook listbar screenshot shows starred chip only; grep `withLinks` in src/presentation = 0; typecheck/test/e2e green.
+  - Status: Verified (2026-12-18 drain): withLinks state/chip/filter/empty-branch/linkCount removed from NoteBook (grep withLinks in src/presentation = 0); LINKS column unchanged; starred filter kept; Reports 'with links' share bar kept (aggregate stat, not a filter). Listbar screenshot read back (search+date+⋮+starred one row); typecheck/test 318/e2e 60 green.
+
+## Critique run — 2026-12-18 (full drain: all apps + shell, owner-directed)
+
+Trigger: owner — "run critique skill on all the 3 apps and fix all issues". Scope: hub + explore + global nav + reports + settings + model gate, NoteBook, Chat, Summary, shared layers. Method: read the real code (all three app files, hooks, services, adapters, CSS, build config), one preview server (4173) desktop 1280 + phone 390 screenshots read back (`.context/uiux/fresh-*`: hub, explore, reports, settings, gate, notebook create/list, chat thread, summary record/review, phone passes), external-request log captured (Google Fonts only), baseline `bun test` 318 pass. This run also drains every still-open item CRIT-003…CRIT-095 backlog (owner said fix all): each is fixed or decided below in its own entry as it verifies. New findings CRIT-096–109 recorded here first, then drained same session.
+
+**Verdict:** the UI/UX unification from CRIT-059–095 holds up on screen, but the audit found a second layer of drift underneath it: a tablist with no selected tab (096), fake detail sub-tablists (099), a destructive wipe hidden in an export menu firing instantly (098, contradicts the CRIT-094 footer rule it came from), reports that print zeros over corrupt data (100) and still use the chip-row filter CRIT-092 retired elsewhere (101), and the settings rail re-implementing AppTabs worse (102). Underneath, the old backlog is real debt: dead `mood` field in every blob (033), five transcript caps (035), undo restores bypassing services (036), native `confirm()` in a hook (032), divergent undo clocks (042), a share button that shares nothing (045), fonts phoning Google on first paint (031) behind "only here" copy, and no service worker behind "runs without a connection" (043). All drain in this run.
+
+**Controls judged this run:** global-nav home/reports/settings/collapse — keep (deduped markup, CRIT-022/105); Explore ← back — remove (097, nav home beside it); ModelGate ← back — remove (097), gate gains inline offline test (008); rail Create — keep (sole create entry); notebook notes tab — keep, tablist semantics conditional (096); chat thread/chats tabs — keep, thread gains ← all chats (071); summary record/review/saved tabs — keep, differentiated (016); detail sub-tabs — remove, stacked fields (071/099); per-link check — remove (012); share link — remove (045); reports chips — replace with select (101); notebook row star/trash icons — label them (070); chat pin — keep, strip renders only with pins (015).
+
+**Owner questions answered:** why back buttons in apps → gone (074 + 097 survivors now removed); home tab inside apps → gone (075); per-app stats → common reports (076), bars now name denominators (011); new-chat UI drift / "i" space → unified earlier cycles, re-verified this run; navbar equality main vs app → measured equal (084), markup now single-sourced (022/105); time filter pills → dropdowns everywhere incl. reports (092 + 101); exports inline → overflow menus (093/094), notebook wipe back to a visible footer Dialog button (098/067); with-links chip → removed (095).
+
+### Cross-cutting
+
+- [ ] CRIT-096: Notebook's tablist has no selected tab on its default panel — the sole tab is keyboard-unreachable on first open.
+  - Evidence: Fact — `NoteBook.tsx:156-158,266` tab state defaults to `'add'`; `:621-623` tabs array contains only `notes`; `:627` add panel is `role="region"`, not a tabpanel; `AppTabs.tsx:101` gives tabIndex 0 only to the active tab, so the one tab renders `aria-selected=false` + `tabIndex=-1` whenever create is showing. Screenshot `fresh-notebook-list.png`: rail "notes (1)" renders inactive beside the create panel.
+  - Question: Is the rail a tablist when the current surface isn't a tab? Screen readers announce a tablist with nothing selected; keyboard users tab past the only tab.
+  - Direction: Condition tablist roles on a matching tab existing (`value` ∈ tabs): otherwise render rail items as plain nav buttons (no tablist role, no aria-selected, natural tab order).
+  - Decision: ADOPT conditional tab semantics in AppTabs (preferred over restoring a fake add tab).
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: AppTabs test for value∉tabs renders no tablist/selected attrs and tabbable items; screenshot shows notes tab reachable-styled honestly; e2e green.
+  - Status: Identified.
+
+- [ ] CRIT-097: Explore and ModelGate `← back` buttons duplicate the global-nav home beside them (CRIT-074 survivors).
+  - Evidence: Fact — `App.tsx:129` (Explore) and `App.tsx:172` (ModelGate) both call `onBack=goHome` (`:475,478`); the persistent nav home is on screen in both views (`:278-294`). Screenshot `fresh-gate.png` shows both buttons side by side.
+  - Question: CRIT-074 removed rail back for exactly this duplication — why did the two shell panels keep theirs?
+  - Direction: Remove both buttons + props; global-nav home is the canonical hub route everywhere.
+  - Decision: REMOVE both ← back buttons.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: grep "← back" in App.tsx = 0 for these panels; screenshots; e2e green.
+  - Status: Identified.
+
+- [ ] CRIT-098: Notebook's collection-wipe `clear all sources` hides inside the export ⋮ menu and fires instantly.
+  - Evidence: Fact — `NoteBook.tsx:811` puts it in `ExportMenu` items; `clearAllWithUndo` (`:387-397`) executes on click; `ListTools.tsx:143-145` states destructive clears stay visible in the footer; Chat/Summary keep visible footer clears (`NanoChat.tsx:976-979`, `NanoSummary.tsx:1244-1246`); Notebook's footer (`:920-943`) has no clear at all. CRIT-094's decision moved it into the menu; the menu placement now contradicts the skill's own destructive-visibility rule.
+  - Question: Did CRIT-094 mean "remove the sprawl" or "hide the wipe"? A one-tap collection wipe inside an export menu, with only a downstream undo toast, is the highest-risk item in the product wearing the lowest-visibility clothes.
+  - Direction: Remove from menu; restore a visible footer text button behind the shared confirm Dialog (CRIT-067 rule); verb + undo unchanged.
+  - Decision: REMOVE from ⋮ menu; visible footer button + Dialog confirm (button ≠ verb: verb kept, placement corrected).
+  - User impact: Medium. Priority: High.
+  - Bucket: Actionable.
+  - Validation: footer screenshot shows clear button; menu screenshot shows exports only; dialog→clear→undo probe green.
+  - Status: Identified.
+
+- [ ] CRIT-100: Reports renders zeros when a collection fails to load — corruption is indistinguishable from empty.
+  - Evidence: Fact — `ReportsPage.tsx:22-24` catches each load to `[]`, then prints counts (`:93-95`) with no failure note; Notebook surfaces the same condition via `recoveredNote` (`useJournal.ts:17-24`).
+  - Question: A reports page that prints honest-looking zeros over a corrupt blob teaches the user their data is gone when it may be recoverable — why does the newest page skip the load-meta honesty the apps already have?
+  - Direction: Track per-collection load success (service getLoadMeta where available); failed sections render a "couldn't load" note instead of counts.
+  - Decision: ADOPT per-section load-failure notes.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: probe with corrupt journal blob → reports notebook section shows couldn't-load note, other sections unaffected.
+  - Status: Identified.
+
+- [ ] CRIT-101: Reports' app filter is a four-chip pill row — the CRIT-092 pattern survives on the newest page.
+  - Evidence: Fact — `ReportsPage.tsx:71-84` renders four outlined chips in `.bo-listbar`; screenshot `fresh-reports-phone.png` shows them wrapping to two rows at 390px. The sibling single-choice filter is now a select (`ListTools.tsx:32-52`).
+  - Question: CRIT-092 retired pill queues for static single-choice sets — why did the reports page, built after it, reintroduce one?
+  - Direction: Convert to a single-select dropdown (DateSeg grammar), persisted filter unchanged.
+  - Decision: ADOPT select dropdown for the reports app filter.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: phone screenshot shows one-row listbar with select; filter persists across reload (existing uiState slot).
+  - Status: Identified.
+
+- [ ] CRIT-102: Settings hand-rolls its rail and misses both AppTabs landing behaviours (active-tab reveal, collapse).
+  - Evidence: Fact — `SettingsPage.tsx:104-177` duplicates roving-tabindex logic but has no `scrollIntoView` reveal (`AppTabs.tsx:60-66`) and no collapse foot (`:113-126`), while sharing `.app-rail` classes (`SettingsPage.tsx:125`) so the ≤1020 icon-rail/≤760 row CSS still applies to it.
+  - Question: If settings sections are tabs in the same rail, why maintain a second, lesser tab implementation that already drifted twice (back button, collapse)?
+  - Direction: Adopt shared `AppTabs` for settings sections (keeps CRIT-060/087 grammar for free).
+  - Decision: ADOPT AppTabs for the settings rail.
+  - User impact: Low. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: settings screenshots desktop/phone/collapsed; section switching + persistence probe green; SettingsPage tests green.
+  - Status: Identified.
+
+- [ ] CRIT-103: `nano-hub:meta:v1` seeded flag is dead storage; its protecting comment is now false.
+  - Evidence: Fact — `useJournal.ts:44-51` still writes `{seeded:'1'}` on fresh profiles; `LocalStorageJournalRepository.ts:173-176` `seedSampleData()` is a plain load inserting nothing; `:153-154` comment claims META must survive so a seeded sample never resurrects.
+  - Question: Seeds are deleted (CRIT-081) — what is this flag still protecting, and why does its comment describe a load path that no longer inserts anything?
+  - Direction: Remove the seeding effect, `seedSampleData`, `loadMeta/saveMeta` port methods, the META key, and the false comment.
+  - Decision: REMOVE dead meta flag + seeding stub wholesale.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: grep `seedSampleData|loadMeta|saveMeta` in src = only getLoadMeta (corruption meta, different); fresh profile unchanged empty; tests green.
+  - Status: Identified.
+
+- [ ] CRIT-104: Chat queue key bypasses the central key registry.
+  - Evidence: Fact — `LocalStorageChatQueue.ts:5` hardcodes `'nano-hub:chat:queue:v1'`; `persistence/keys.ts:1-19` registers every other key.
+  - Question: Every other key is inventoried in one registry the storage meter reads — why is the queue invisible there?
+  - Direction: Add `CHAT_QUEUE` to `STORAGE_KEYS` and reference it.
+  - Decision: ADOPT registry key.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: grep hard-coded key in adapter = 0; queue probe green.
+  - Status: Identified.
+
+- [ ] CRIT-106: Notebook "show more" sits above the rows; Chat/Summary put it below — same control, two placements and labels.
+  - Evidence: Fact — `NoteBook.tsx:847` (before the list, "n left, shows next 100") vs `NanoChat.tsx:965` and `NanoSummary.tsx:1239` (after, "n more").
+  - Question: A reveal control that Paginates downward belongs after what it reveals — why does notebook alone put it above?
+  - Direction: Move Notebook's below the rows; unify label grammar "show more notes (n more)".
+  - Decision: ADOPT below-rows placement + shared label grammar.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: screenshots per app show the button after rows; >100-item probe reveals next batch in notebook.
+  - Status: Identified.
+
+- [ ] CRIT-107: Bulk-star loops the single-note write (full blob parse+stringify per note) and fails partially in silence.
+  - Evidence: Fact — `NoteBook.tsx:836` maps `toggleStar` per id; `useJournal.ts:156-166` calls `updateEntry` per note (repo load+save each time); bulk-hide uses one `setArchivedMany` (`useJournal.ts:173-176`). Partial failure early-returns with earlier writes already landed.
+  - Question: Why does bulk-star write N times what bulk-hide writes once — and which notes got starred when it fails halfway?
+  - Direction: `starMany` service verb mirroring `setArchivedMany` (single read-modify-write, one result, one toast).
+  - Decision: ADOPT starMany service verb.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: service test (star many incl. unknown id + storage failure); bulk-star UI probe stars all selected with one write.
+  - Status: Identified.
+
+- [ ] CRIT-108: Cross-app toast actions bypass the shell navigation contract via raw `location.hash`.
+  - Evidence: Fact — `NanoChat.tsx:592,677` and `NanoSummary.tsx:652` assign `location.hash='#/notebook'`; `NanoChat` takes no props though `App.tsx:480` passes `onOpenApp` and `:28-32` documents shell-only navigation; Summary itself uses `onOpenApp('notebook')` at `:819` (CRIT-021 pattern, surviving in toast actions).
+  - Question: §2's contract exists because hash writes raced view state before — why do three toast actions still write the hash directly?
+  - Direction: Thread `onOpenApp` into NanoChat; replace all three hash writes with the shell callback.
+  - Decision: ADOPT shell-callback navigation everywhere.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: grep `location.hash =` in apps = 0; toast "open notebook" action probe lands in notebook.
+  - Status: Identified.
+
+- [ ] CRIT-109: Orphaned CSS from retired surfaces (notebook ask bar, old list tools, chat sidebar layout).
+  - Evidence: Fact — `.bo-tools/.bo-tools-row` (`index.css:407-408`), `.g-askbar/.g-ask-input` (`:536-548`), `.gpt-body/.gpt-sidebar` (`:614-620`) — grep shows 0 usages in any `.tsx`; the ask surface they styled was removed in CRIT-089.
+  - Question: Dead CSS for deleted surfaces still ships and still gets read as current design truth — what else in the stylesheet is archaeology?
+  - Direction: Remove the dead blocks (splitting shared selectors so `.gpt-composer` rules survive).
+  - Decision: REMOVE orphaned CSS blocks.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: grep each selector in src/presentation = 0 after removal; screenshots unchanged; build green.
+  - Status: Identified.
+
+### Hub + shell
+
+- [ ] CRIT-105: Global nav markup exists three times; the gear exists twice (same drift class as CRIT-022).
+  - Evidence: Fact — `App.tsx:278-343` (left), `:344-409` (right), `:410-463` (bottom) duplicate the same items; `SettingsButton` is used only at `:451` (bottom) while sidebars inline their own gear (`:320-329`, `:386-395`).
+  - Question: CRIT-022 named this triplication — when the reports item landed (CRIT-076) it needed three edits and the bottom bar overflowed. Why is the shell's most-edited surface still copy-pasted?
+  - Direction: One parameterized nav-items renderer (+ one gear button) for all three placements; collapse toggles stay per-placement.
+  - Decision: ADOPT single nav-items definition (drains CRIT-022 with it).
+  - User impact: Low. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: grep `"Go to` collapses to one map; DOM shows one gear implementation; e2e nav checks + phone bar screenshot green.
+  - Status: Identified.
+
+### NoteBook
+
+- [ ] CRIT-099: Summary detail sub-tabs are fake tablists.
+  - Evidence: Fact — `NanoSummary.tsx:1140-1143` role="tab" Buttons with no aria-controls, no roving tabIndex, no arrow-key handling; panels at `:1145-1162` have no role="tabpanel"/id/aria-labelledby. Contrast AppTabs (`AppTabs.tsx:86-110`).
+  - Question: (Grouped under Summary in the log; filed here cross-cutting because CRIT-071's stacked-fields decision removes the roles entirely — see direction.) Should detail sections be tabs at all, when notebook detail stacks fields and chat thread has none?
+  - Direction: Drain CRIT-071: replace sub-tabs with stacked labelled fields (transcript → summary → action items, mirroring notebook detail order); fake tablist disappears with them.
+  - Decision: REMOVE sub-tabs via CRIT-071 stacked grammar.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: detail screenshot shows three stacked editable sections; grep `bo-subtab` = 0; e2e detail-edit flow green.
+  - Status: Identified.
+
+*End of full-drain critique run — 14 new items (CRIT-096–109). All drain same session per owner instruction; old open items (CRIT-003, 007, 008, 011–018, 020, 022, 031–036, 040–043, 045, 047, 049–052, 054, 056–058, 067, 070, 071) flip to Verified in place as each fix lands with evidence.*
