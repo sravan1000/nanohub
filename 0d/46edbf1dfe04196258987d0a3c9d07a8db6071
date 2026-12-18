@@ -1,0 +1,36 @@
+AGENTS.md
+  h_09f63a8dabfb49 113
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1150
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/FEATURE_DISCOVERY.md
+  h_09f63a8dabfb49 208,213
+CLAUDE.md
+  h_09f63a8dabfb49 62
+src/domain/ports/ISummaryDraftRepository.ts
+  h_09f63a8dabfb49 7-12,14-19
+src/domain/services/__tests__/summaryHelpers.test.ts
+  h_09f63a8dabfb49 3,201-219
+src/domain/services/summaryHelpers.ts
+  h_09f63a8dabfb49 196-208
+src/index.css
+  h_09f63a8dabfb49 580-585
+src/infrastructure/adapters/LocalStorageSummaryDraftRepository.ts
+  h_09f63a8dabfb49 1,4-24,26,28-55,58,64-75,77-78,85,87
+src/infrastructure/adapters/__tests__/LocalStorageSummaryDraftRepository.test.ts
+  h_09f63a8dabfb49 1,24-55,57-62,65,67-72,75,77-78,81,83-90,93-106,110,117,120
+src/infrastructure/persistence/keys.ts
+  h_09f63a8dabfb49 13
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 8,10,71-75,77-88,92,97,146-147,231-239,241-246,252-299,313-316,320,331-336,591-622
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0d46edbf1dfe04196258987d0a3c9d07a8db6071",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
