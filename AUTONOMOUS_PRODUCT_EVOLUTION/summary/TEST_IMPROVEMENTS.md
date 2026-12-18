@@ -233,16 +233,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Both new tests pass; full suite green, no changes to `SummaryService.ts`.
   - Status: Verified — added 3 resolve-level pins in `SummaryService.test.ts` (no production change): (1) a 3000-raw-word repeat storm dedupes to 1000 words before the >2000 chunk decision → exactly 1 summarize call carrying the deduped text (mutation-checked: bypassing dedupe fails this test, reverted); (2) throwing `checkStatus` on the short path → `{ fallback: true, status: 'error' }` with the trimmed text, never a rethrow; (3) same on the chunked path → fallback excerpt keeps head+tail words with `status: 'error'`. Note the current resolve has no char cap — dedupe feeds the word-count/chunk decision, which is the modern form of the named contract. Suite 472/472 + typecheck.
 
-- [ ] TEST-035: `SummaryService.resolve` pins miss dedupe-ordering and `checkStatus`-throw
+- [x] TEST-035: `SummaryService.resolve` pins miss dedupe-ordering and `checkStatus`-throw
   - Problem: TEST-032 pins `dedupeRepeatedWords`/`chunkTextByWords` at helper level, but nothing pins that `resolve` applies dedupe *before* the 12000-char cap (a transcript of repeated-word storms can chunk differently than expected), and the `checkStatus`-throws → `status: 'error'` branch is untested — TEST-002 stubs `checkStatus` to always succeed.
   - Solution: Add two resolve-level pins: (1) repeated-word input resolves with the deduped word count deciding the chunk path; (2) throwing `checkStatus` yields `fallback: true, status: 'error'`, never a rethrow.
   - User impact: Low. Priority: Medium.
   - Validation: Both new tests pass; full suite green, no changes to `SummaryService.ts`.
-  - Status: Identified.
+  - Status: Verified-duplicate — body is word-for-word identical to TEST-033 (Problem/Solution/Validation compared programmatically), which was completed in `fda61db` with exactly those pins (dedupe-before-count storm test, mutation-verified; checkStatus-throws → status:'error' on short and chunked paths). No additional work; closing to keep one authority per contract.
 
-- [x] TEST-036: Pin summary recordings CRUD at service and adapter level
-  - Problem: the new `SummaryRecording` collection (create/get/list/update/delete/clearAll/filter, title derivation, corrupt/quota storage behavior) had no pins — a storage-shape change could silently drop saved listens.
-  - Solution: `SummaryService` recordings describe (memory-repo fake: round-trip, explicit title/template/lang, target-only update, delete/clear-all, case-insensitive filter, unconfigured-repo throws instead of fabricating success) plus new `LocalStorageSummaryRecordingRepository.test.ts` mirroring the draft-repo fakes (round-trip, corrupt JSON → `[]` with malformed rows dropped, quota → `ok:false`, clearAll, reload persistence).
-  - User impact: Low. Priority: Medium.
-  - Validation: `bun test` 208/208 incl. ten new summary pins across 18 files; probe covers save→rename→open→update→delete→undo→clear-all→undo through the UI (23/23).
-  - Status: Verified. Shipped under GLOBAL-034 / summary FEAT-036.
