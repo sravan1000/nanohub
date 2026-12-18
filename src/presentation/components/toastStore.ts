@@ -1,6 +1,7 @@
 // Pure toast state + copy helpers (no React, no DOM) so the notification
 // contract is unit-testable: every CRUD verb maps to one clear message,
 // the stack never shows more than MAX_TOASTS, and errors linger longest.
+import { UNDO_WINDOW_MS } from '../../domain/entities/undoWindow'
 
 export type ToastKind = 'created' | 'updated' | 'deleted' | 'restored' | 'error' | 'info'
 
@@ -17,7 +18,9 @@ export const MAX_TOASTS = 3
 export const TOAST_DURATIONS: Record<ToastKind, number> = {
   created: 4500,
   updated: 4500,
-  deleted: 6000,
+  // CRIT-042 — the deleted toast's Undo lives exactly UNDO_WINDOW_MS,
+  // the same clock hook snapshots expire on.
+  deleted: UNDO_WINDOW_MS,
   restored: 4500,
   error: 9000,
   info: 4500,

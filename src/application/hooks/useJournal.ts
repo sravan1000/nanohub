@@ -4,9 +4,12 @@ import type { StorageResult } from '../../domain/ports/IJournalRepository'
 import { deriveEditedLinks } from '../../domain/services/JournalService'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { getContainer } from '../container'
+import { useStorageSync } from './useStorageSync'
 // STORAGE_KEYS access via container only (hexagonal)
 
 
+// CRIT-089 — ask machinery removed: Chat is the single ask surface
+// (notebook context via its toggle); notebook detail hands off there.
 export function useJournal() {
   const [entries, setEntries] = useState<JournalEntry[]>(() => {
     try { return getContainer().journalService.loadEntries() } catch { return [] }
@@ -29,28 +32,13 @@ export function useJournal() {
   if (initialDraft.current === null) {
     try { initialDraft.current = getContainer().journalRepo.loadDraft() } catch { initialDraft.current = '' }
   }
-  const [title, setTitle] = useState('')
   const [content, setContent] = useState(() => initialDraft.current ?? '')
   const [links, setLinks] = useState<string[]>(() => allUrlsInText(initialDraft.current ?? ''))
   const [summary, setSummary] = useState('')
   const [summarizing, setSummarizing] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [filter, setFilter] = useState('')
-  const [question, setQuestion] = useState('')
-  const [answer, setAnswer] = useState<{ answer: string; fallback: boolean; status?: unknown; contextScope?: string } | null>(null)
-  const [asking, setAsking] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-
-  useEffect(() => {
-    try {
-      if (getContainer().journalRepo.loadMeta().seeded !== '1') {
-        const { journalRepo } = getContainer()
-        const seeded = journalRepo.seedSampleData()
-        setEntries(seeded)
-        getContainer().journalRepo.saveMeta({ seeded: '1' })
-      }
-    } catch { /* noop */ }
-  }, [])
 
   // CRIT-027 — draft autosave outcome: a failed save must be visible, not
   // swallowed behind "autosaved" confidence (words stay in the box meanwhile).
@@ -78,6 +66,12 @@ export function useJournal() {
     const t = setTimeout(() => setDebouncedFilter(filter), 150)
     return () => clearTimeout(t)
   }, [filter])
+  // CRIT-047 / CRIT-058 — another tab's writes refresh this list without reload;
+  // the half-written draft and detail editing states are untouched.
+  useStorageSync(() => {
+    try { setEntries(getContainer().journalService.loadEntries()) } catch { /* keep current list */ }
+  })
+
   const filtered = useMemo(() => {
     const { journalService } = getContainer()
     return journalService.filterEntries(entries, debouncedFilter)
@@ -135,7 +129,7 @@ export function useJournal() {
     // Title is always generated on save — a short 5–8 word first line.
     const autoTitle = deriveAutoTitle(content, links[0])
     const { entries: updated, ok, error } = await journalService.createEntry({
-      title: title.trim() || autoTitle,
+      title: autoTitle,
       content: content.trim() || links.join(' '),
       links,
       summary,
@@ -145,37 +139,13 @@ export function useJournal() {
       return
     }
     setEntries(updated)
-    setTitle('')
     setContent('')
     setLinks([])
     setSummary('')
     setSaveError('')
     try { getContainer().journalRepo.clearDraft() } catch { /* draft already cleared by the autosave effect */ }
     textareaRef.current?.focus()
-  }, [title, content, links, summary, entries])
-
-  const handleAsk = useCallback(async () => {
-    // UX-035 — first-run asks (nothing saved yet) get an explicit empty
-    // state instead of silence.
-    if (entries.length === 0) {
-      if (!question.trim()) return
-      setAnswer({ answer: 'save something first — nothing to search yet', fallback: true })
-      return
-    }
-    if (!question.trim()) return
-    setAsking(true)
-    setAnswer(null)
-    try {
-      const { journalService } = getContainer()
-      const res = await journalService.askMemory(question, entries)
-      setAnswer(res)
-    } catch (e: unknown) {
-      console.error(e)
-      setAnswer({ answer: 'I couldn’t answer just now — try again in a moment.', fallback: true })
-    } finally {
-      setAsking(false)
-    }
-  }, [question, entries])
+  }, [content, links, summary, entries])
 
   const toggleStar = useCallback((id: string): boolean => {
     const current = entries.find((e) => e.id === id)
@@ -189,6 +159,19 @@ export function useJournal() {
     setEntries(updated)
     return true
   }, [entries])
+
+  // CRIT-107 — bulk star in one service write (no per-id loop).
+  const starMany = useCallback((ids: string[], starred: boolean): boolean => {
+    if (ids.length === 0) return false
+    const { journalService } = getContainer()
+    const res = journalService.starMany(ids, starred)
+    if (!res.ok) {
+      setSaveError(`Couldn't star${res.error ? `: ${userFacingError(res.error)}` : ''}`)
+      return false
+    }
+    setEntries(res.entries)
+    return true
+  }, [])
 
   // Bulk hide/show (PROD-030): every id goes through
   // JournalService.updateEntry so presentation never touches the repo
@@ -220,15 +203,13 @@ export function useJournal() {
 
   // Restore a deleted entry as-is (same id) — backing an undo window.
   const restoreEntry = useCallback((entry: JournalEntry): StorageResult => {
-    const { journalRepo } = getContainer()
-    const current = journalRepo.loadEntries()
-    if (current.some((e) => e.id === entry.id)) return { ok: true }
-    const r = journalRepo.saveEntries([entry, ...current])
+    const { journalService } = getContainer()
+    const r = journalService.restoreEntries([entry])
     if (!r.ok) {
       setSaveError(`Couldn't undo delete${r.error ? `: ${userFacingError(r.error)}` : ''}`)
       return r
     }
-    setEntries(journalRepo.loadEntries())
+    setEntries(r.entries)
     return r
   }, [])
 
@@ -239,15 +220,6 @@ export function useJournal() {
       return await getContainer().clipboard.writeText(text)
     } catch {
       return false
-    }
-  }, [])
-
-  // FEAT-031 — explicit, user-initiated link check only (never on render).
-  const checkLink = useCallback(async (url: string) => {
-    try {
-      return await getContainer().linkHealth.check(url)
-    } catch {
-      return 'unreachable' as const
     }
   }, [])
 
@@ -302,19 +274,20 @@ export function useJournal() {
 
   // Snapshot first, then wipe; returns the cleared count (0 = cancelled —
   // the caller starts its 5s undo timer only when this is > 0).
+  // CRIT-032 — the confirm dialog lives in presentation; this verb
+  // assumes the user already confirmed.
   const handleClearAll = useCallback((): number => {
-    const { journalRepo } = getContainer()
-    const snapshot = journalRepo.loadEntries()
+    const { journalService, journalRepo } = getContainer()
+    const snapshot = journalService.loadEntries()
     if (snapshot.length === 0) return 0
-    if (!confirm('Clear all notes?')) return 0
-    const cleared = journalRepo.clearAll()
+    const cleared = journalService.clearAllEntries()
     if (!cleared.ok) {
       // ENG-035 — never clear the UI when storage rejected the wipe.
       setSaveError(`Could not clear: ${userFacingError(cleared.error ?? 'storage rejected the change')}`)
       return 0
     }
     // Belt-and-braces: verify the post-condition even on an ok result.
-    if (journalRepo.loadEntries().length !== 0) {
+    if (journalService.loadEntries().length !== 0) {
       setSaveError('Could not clear: notes are still saved')
       return 0
     }
@@ -334,16 +307,13 @@ export function useJournal() {
   // Restore the pre-clear snapshot through the same saveEntries path as
   // restoreEntry, merging by id so a note added in the meantime survives.
   const undoClearAll = useCallback((snapshot: JournalEntry[]): StorageResult => {
-    const { journalRepo } = getContainer()
-    const current = journalRepo.loadEntries()
-    const snapIds = new Set(snapshot.map((e) => e.id))
-    const merged = [...snapshot, ...current.filter((e) => !snapIds.has(e.id))]
-    const r = journalRepo.saveEntries(merged)
+    const { journalService } = getContainer()
+    const r = journalService.restoreEntries(snapshot)
     if (!r.ok) {
       setSaveError(`Couldn't undo clear all${r.error ? `: ${userFacingError(r.error)}` : ''}`)
       return r
     }
-    setEntries(merged)
+    setEntries(r.entries)
     setClearedSnapshot(null)
     return r
   }, [])
@@ -363,16 +333,15 @@ export function useJournal() {
       const text = await file.text()
       const parsed = JSON.parse(text)
       if (!Array.isArray(parsed)) throw new Error('expected a JSON array')
-      const { journalRepo, journalService } = getContainer()
-      const existing = journalRepo.loadEntries()
+      const { journalService } = getContainer()
+      const existing = journalService.loadEntries()
       // TEST-030 — dedupe / malformed-row rules live in the service so they
       // are unit-testable without a DOM renderer; the hook only persists.
       const { toAdd, skipped } = journalService.selectImportCandidates(parsed, existing)
       if (toAdd.length > 0) {
-        const merged = [...toAdd, ...existing]
-        const r = journalRepo.saveEntries(merged)
+        const r = journalService.restoreEntries(toAdd)
         if (!r.ok) throw new Error(r.error)
-        setEntries(merged)
+        setEntries(r.entries)
       }
       setImportResult({ added: toAdd.length, skipped })
       window.setTimeout(() => setImportResult(null), 6000)
@@ -390,7 +359,6 @@ export function useJournal() {
     const { journalService } = getContainer()
     const snapshot = journalService.loadEntries().filter((e) => ids.includes(e.id))
     if (snapshot.length === 0) return 0
-    if (!confirm(`Delete ${snapshot.length} note${snapshot.length === 1 ? '' : 's'}?`)) return 0
     const { ok, error } = journalService.deleteMany(snapshot.map((e) => e.id))
     if (!ok) {
       setSaveError(`Couldn't delete${error ? `: ${userFacingError(error)}` : ''}`)
@@ -439,10 +407,10 @@ export function useJournal() {
   )
 
   return {
-    entries, setEntries, title, setTitle, content, setContent, links, setLinks,
+    entries, setEntries, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError, draftError,
-    filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, setArchived, updateNote, copyText, checkLink, handleExport, handleClearAll,
+    filter, setFilter, filtered, stats,
+    handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, starMany, setArchived, updateNote, copyText, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, recoveredNote, dismissRecoveredNote, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
   }

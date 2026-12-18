@@ -104,7 +104,7 @@ describe('deriveAutoTitle — link normalization (TEST-003)', () => {
 describe('PROD-034 — detail title edit persists through updateEntry patch', () => {
   test('title patch round-trips via JournalService.updateEntry', async () => {
     const { JournalService } = await import('../services/JournalService')
-    const seed = { id: 'n1', title: 'old title', content: 'hello', links: [], mood: 'neutral', summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }
+    const seed = { id: 'n1', title: 'old title', content: 'hello', links: [], summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }
     const store = [seed]
     const repo = {
       loadEntries: () => store.map((e) => ({ ...e })),
@@ -142,7 +142,7 @@ describe('PROD-034 — detail title edit persists through updateEntry patch', ()
 describe('CRIT-026 — edits no longer store write-only history copies', () => {
   test('update applies content/summary, stores no history, updatedAt advances', async () => {
     const { JournalService } = await import('../services/JournalService')
-    const seed = { id: 'n1', title: 't', content: 'before', links: ['https://example.com'], mood: 'neutral', summary: 'old sum', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z', updatedAt: '2026-12-09T00:00:00Z' }
+    const seed = { id: 'n1', title: 't', content: 'before', links: ['https://example.com'], summary: 'old sum', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z', updatedAt: '2026-12-09T00:00:00Z' }
     const store = [seed]
     const repo = {
       loadEntries: () => store.map((e) => ({ ...e })),

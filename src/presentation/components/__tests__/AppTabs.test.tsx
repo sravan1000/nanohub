@@ -21,7 +21,7 @@ afterAll(() => {
   GlobalRegistrator.unregister()
 })
 
-async function renderTabs(onChange: (id: string) => void, onBack: () => void) {
+async function renderTabs(onChange: (id: string) => void) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -32,7 +32,6 @@ async function renderTabs(onChange: (id: string) => void, onBack: () => void) {
       title: 'Nano NoteBook',
       createButton: createElement('button', { type: 'button' }, 'New note'),
       helpButton: createElement('button', { type: 'button' }, 'i'),
-      onBack,
       value: 'home',
       onChange,
       tabs: [
@@ -50,7 +49,7 @@ const tabsOf = (c: HTMLElement) => [...c.querySelectorAll('[role="tab"]')] as HT
 
 describe('AppTabs rail contract — CRIT-005', () => {
   test('tab ids pair with panel ids and selection is exposed', async () => {
-    const { container, root } = await renderTabs(() => {}, () => {})
+    const { container, root } = await renderTabs(() => {})
     const tabs = tabsOf(container)
     expect(tabs.map((t) => t.id)).toEqual(['notebook-tab-home', 'notebook-tab-notes', 'notebook-tab-stats'])
     expect(tabs.map((t) => t.getAttribute('aria-controls'))).toEqual([
@@ -65,7 +64,7 @@ describe('AppTabs rail contract — CRIT-005', () => {
 
   test('clicking a tab calls onChange with its id', async () => {
     const seen: string[] = []
-    const { container, root } = await renderTabs((id) => seen.push(id), () => {})
+    const { container, root } = await renderTabs((id) => seen.push(id))
     await act(async () => {
       tabsOf(container)[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
@@ -75,7 +74,7 @@ describe('AppTabs rail contract — CRIT-005', () => {
 
   test('arrow keys move focus only (manual activation, no onChange)', async () => {
     const seen: string[] = []
-    const { container, root } = await renderTabs((id) => seen.push(id), () => {})
+    const { container, root } = await renderTabs((id) => seen.push(id))
     const tabs = tabsOf(container)
     tabs[0]!.focus()
     await act(async () => {
@@ -91,12 +90,57 @@ describe('AppTabs rail contract — CRIT-005', () => {
     await act(async () => { root.unmount() })
   })
 
-  test('rail carries title, create button, back, and help affordances', async () => {
-    const { container, root } = await renderTabs(() => {}, () => {})
+  test('collapse toggle folds and unfolds the rail (CRIT-087)', async () => {
+    const { container, root } = await renderTabs(() => {})
+    const toggle = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Collapse app navigation') as HTMLElement
+    expect(toggle).toBeTruthy()
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(container.querySelector('.app-rail')?.classList.contains('is-collapsed')).toBe(false)
+    await act(async () => {
+      toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(container.querySelector('.app-rail')?.classList.contains('is-collapsed')).toBe(true)
+    const expander = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Expand app navigation') as HTMLElement
+    expect(expander.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => {
+      expander.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(container.querySelector('.app-rail')?.classList.contains('is-collapsed')).toBe(false)
+    await act(async () => { root.unmount() })
+  })
+
+  test('rail carries title, create button, and help affordance — no back (CRIT-074)', async () => {
+    const { container, root } = await renderTabs(() => {})
     expect(container.textContent).toContain('Nano NoteBook')
     expect(container.textContent).toContain('New note')
     const back = [...container.querySelectorAll('button')].find((b) => /back to nano hub/i.test(b.getAttribute('aria-label') || ''))
-    expect(back).toBeTruthy()
+    expect(back).toBeFalsy()
+    await act(async () => { root.unmount() })
+  })
+
+  test('value outside tabs renders plain nav buttons with no tablist/aria-selected (CRIT-096)', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(createElement(AppTabs, {
+        ariaLabel: 'notebook sections',
+        storageId: 'notebook',
+        title: 'Nano NoteBook',
+        createButton: createElement('button', { type: 'button' }, 'New note'),
+        helpButton: createElement('button', { type: 'button' }, 'i'),
+        value: 'add',
+        onChange: () => {},
+        tabs: [{ id: 'notes', label: 'notes (1)', icon: StickyNote }],
+        children: createElement('p', null, 'create panel'),
+      }))
+    })
+    expect(container.querySelector('[role="tablist"]')).toBeNull()
+    expect(container.querySelectorAll('[role="tab"]').length).toBe(0)
+    const navBtn = document.getElementById('notebook-tab-notes') as HTMLElement
+    expect(navBtn).toBeTruthy()
+    expect(navBtn.getAttribute('aria-selected')).toBeNull()
+    expect(navBtn.tabIndex).toBe(0)
     await act(async () => { root.unmount() })
   })
 })

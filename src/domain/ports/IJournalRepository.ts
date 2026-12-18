@@ -30,9 +30,6 @@ export interface IJournalRepository {
   // CRUD parity with IChatRepository.clearAll: writes report failure
   // instead of the old void swallow (callers verify via the result).
   clearAll(): StorageResult
-  seedSampleData(): JournalEntry[]
-  loadMeta(): Record<string, unknown>
-  saveMeta(meta: Record<string, unknown>): StorageResult
   loadDraft(): string
   saveDraft(draft: string): StorageResult
   clearDraft(): void

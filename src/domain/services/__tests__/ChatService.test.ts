@@ -166,7 +166,7 @@ describe('ChatService.sendInSession', () => {
     const s = svc.createSession('New chat')
     const nb: JournalEntry[] = [{
       id: 'n1', title: 'seaside photos', content: 'the beach sunset we shot last summer', links: ['https://example.com/beach'],
-      mood: 'neutral', summary: 'beach sunset photos', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z',
+      summary: 'beach sunset photos', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z',
     }]
     const { fallback, usedNotebook, assistantMsg } = await svc.sendInSession(s.id, 'what about the beach sunset?', nb)
     expect(fallback).toBe(true)
@@ -192,7 +192,7 @@ describe('ChatService.sendInSession', () => {
     nano.askMemory = async () => ({ answer: 'the beach was calm', fallback: true, usedNotebook: true })
     const svc = new ChatService(new MemoryChatRepo(), nano)
     const s = svc.createSession('New chat')
-    const r1 = await svc.sendInSession(s.id, 'beach?', [{ id: 'n1', title: 't', content: 'the beach sunset', links: [], mood: 'neutral', summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }])
+    const r1 = await svc.sendInSession(s.id, 'beach?', [{ id: 'n1', title: 't', content: 'the beach sunset', links: [], summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }])
     expect(r1.usedNotebook).toBe(true)
     // And the inverse: prefix present but structured false → not grounded.
     nano.askMemory = async () => ({ answer: 'Based on "x" (2026-01-01): hi', fallback: true, usedNotebook: false })
@@ -205,7 +205,7 @@ describe('ChatService.sendInSession', () => {
     const s = svc.createSession('New chat')
     const nb: JournalEntry[] = [{
       id: 'n1', title: 'seaside photos', content: 'the beach sunset we shot last summer', links: [],
-      mood: 'neutral', summary: 'beach sunset photos', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z',
+      summary: 'beach sunset photos', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z',
     }]
     const { usedNotebook, assistantMsg } = await svc.sendInSession(s.id, 'tell me about the beach', nb, { ignoreNotebook: true })
     expect(usedNotebook).toBe(false)

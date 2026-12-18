@@ -8,6 +8,8 @@ export interface UiState {
   summaryTab?: string
   chatActiveId?: string
   chatDraft?: string
+  /** CRIT-083 — last reports filter ('all' | app id), same place-keeping slot. */
+  reportsFilter?: string
 }
 
 export interface IUiStatePreferences {

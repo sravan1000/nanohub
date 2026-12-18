@@ -17,7 +17,6 @@ import { ModelService } from '../domain/services/ModelService'
 import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
 import { BrowserSpeech } from '../infrastructure/adapters/BrowserSpeech'
 import { BrowserChatShare } from '../infrastructure/adapters/BrowserChatShare'
-import { LinkHealthAdapter } from '../infrastructure/adapters/LinkHealthAdapter'
 import { SpeechRecognizer } from '../infrastructure/adapters/SpeechRecognizer'
 import { LocalStorageChatQueue } from '../infrastructure/adapters/LocalStorageChatQueue'
 import type { IJournalRepository } from '../domain/ports/IJournalRepository'
@@ -32,7 +31,6 @@ import type { IChatQueue } from '../domain/ports/IChatQueue'
 import type { IClipboard } from '../domain/ports/IClipboard'
 import type { ISpeechInput } from '../domain/ports/ISpeechInput'
 import type { IChatShare } from '../domain/ports/IChatShare'
-import type { ILinkHealth } from '../domain/ports/ILinkHealth'
 import type { IThemePreferences } from '../domain/ports/IThemePreferences'
 import type { IUiStatePreferences } from '../domain/ports/IUiStatePreferences'
 import type { INavPreferences } from '../domain/ports/INavPreferences'
@@ -56,8 +54,6 @@ export interface AppContainer {
   clipboard: IClipboard
   speechInput: ISpeechInput
   chatShare: IChatShare
-  // FEAT-031 — notebook link health behind a port.
-  linkHealth: ILinkHealth
   themePrefs: IThemePreferences
   navPrefs: INavPreferences
   uiStatePrefs: IUiStatePreferences
@@ -86,13 +82,12 @@ export function getContainer(): AppContainer {
   const clipboard = new BrowserClipboard()
   const speechInput = new BrowserSpeech()
   const chatShare = new BrowserChatShare()
-  const linkHealth = new LinkHealthAdapter()
   const themePrefs = new LocalStorageTheme()
   const navPrefs = new LocalStorageNav()
   const uiStatePrefs = new LocalStorageUiState()
   const modelService = new ModelService(nanoService, modelPrefs)
   const storageUsage = new LocalStorageUsage()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService, storageUsage }
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService, storageUsage }
   return _container
 }
 

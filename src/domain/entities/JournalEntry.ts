@@ -1,14 +1,10 @@
-export type Mood = 'excited' | 'focused' | 'calm' | 'thoughtful' | 'tired' | 'grateful' | 'neutral'
-
 export interface JournalEntry {
   id: string
   title: string
   content: string
   links: string[] // every URL the user saved with the note (possibly empty)
   starred?: boolean // user favourite — filterable in saved notes
-  collection?: string
   archived?: boolean
-  mood: Mood
   summary: string
   date: string // YYYY-MM-DD
   createdAt: string // ISO
@@ -20,12 +16,9 @@ export interface CreateJournalEntryInput {
   content: string
   links?: string[]
   starred?: boolean
-  mood?: Mood
   summary?: string
   date?: string
 }
-
-export const MOODS: Mood[] = ['excited', 'focused', 'calm', 'thoughtful', 'tired', 'grateful', 'neutral']
 
 export function createJournalEntryId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
@@ -144,7 +137,6 @@ export function toJournalEntry(input: CreateJournalEntryInput): JournalEntry {
     title: input.title?.trim() || deriveAutoTitle(input.content, input.links?.[0]),
     content: input.content.trim(),
     links: (input.links ?? []).map((l) => l.trim()).filter(Boolean),
-    mood: input.mood || 'neutral',
     summary: input.summary || '',
     date: input.date || now.slice(0, 10),
     createdAt: now,

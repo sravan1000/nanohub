@@ -123,7 +123,7 @@ describe('useJournal — draft autosave/restore + save-error routing (TEST-029)'
 
   test('PROD-033 — clear-all clears the persisted draft synchronously (no stale rehydrate)', async () => {
     const repo = freshRepo()
-    repo.entries = [{ id: 'n1', title: 't', content: 'saved note', links: [], mood: 'neutral', summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }]
+    repo.entries = [{ id: 'n1', title: 't', content: 'saved note', links: [], summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }]
     repo.draft = 'half-written note'
     ;(globalThis as any).confirm = () => true
     const { result } = renderHook(() => useJournal())
@@ -155,7 +155,7 @@ describe('useJournal — draft autosave/restore + save-error routing (TEST-029)'
 describe('useJournal — restoreEntry id-collision and storage-failure paths (TEST-032)', () => {
   function makeEntry(id: string, title = 't'): JournalEntry {
     return toJournalEntry({ title, content: `content ${id}` })
-      ? { id, title, content: `content ${id}`, links: [], mood: 'neutral' as const, summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }
+      ? { id, title, content: `content ${id}`, links: [], summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }
       : (null as unknown as JournalEntry)
   }
 

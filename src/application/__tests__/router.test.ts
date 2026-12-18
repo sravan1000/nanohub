@@ -59,8 +59,13 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
     expect(viewToHash('settings')).toBe('#/settings')
   })
 
+  test('#/reports resolves to the common reports page (CRIT-076)', () => {
+    expect(resolveViewFromHash('#/reports')).toBe('reports')
+    expect(viewToHash('reports')).toBe('#/reports')
+  })
+
   test('viewToHash round-trip', () => {
-    for (const v of ['home', 'apps', 'settings', 'notebook', 'chat', 'summary'] as const) {
+    for (const v of ['home', 'apps', 'settings', 'reports', 'notebook', 'chat', 'summary'] as const) {
       expect(resolveViewFromHash(viewToHash(v))).toBe(v)
     }
   })

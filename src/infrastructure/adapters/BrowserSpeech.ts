@@ -20,12 +20,12 @@ export class BrowserSpeech implements ISpeechInput {
     return typeof window !== 'undefined' && Boolean((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition)
   }
 
-  startListening(onResult: (transcript: string) => void, onEnd?: () => void): void {
+  startListening(onResult: (transcript: string) => void, onEnd?: () => void, lang?: string): void {
     const SR = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition
     if (!SR) return
     this.stopListening()
     const r: RecognizerLike = new SR()
-    r.lang = 'en-US'
+    r.lang = lang || 'en-US'
     r.onresult = (e: any) => onResult(e.results[0][0].transcript)
     r.onend = () => {
       if (this.active === r) this.active = null

@@ -133,8 +133,9 @@ try {
   // ---- 2. Notebook: add → summarize → save ----
   await page.evaluate(() => { location.hash = '#/notebook' })
   await sleep(600)
-  check('notebook ask surface loads', await waitText("what's on your mind"))
-  await clickId('notebook-tab-add')
+  // CRIT-089/090 — no ask/add tabs: Create is the create entry, Chat is the ask surface.
+  await page.evaluate(() => document.querySelector('button[aria-label="Create a new note"]')?.click()); await sleep(400)
+  check('notebook create surface loads', await waitText('create a note'))
   check('no false save flash on fresh load', !(await bodyText()).includes('✓ saved'))
   await typeInto('#notebook-unified', 'https://vercel.com https://react.dev\nHooks make stateful logic reusable in React components.')
   check('both links detected as chips', await waitText('link kept'))
@@ -196,30 +197,35 @@ try {
   await sleep(500)
   const rowsAfterDel = await page.evaluate(() => document.querySelectorAll('.g-row').length)
   check('delete removes the row (undo offered)', rowsAfterDel === rowsNow - 1 && (await waitText('deleted', 4000)), `${rowsNow} → ${rowsAfterDel}`)
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText?.trim() === 'undo')?.click())
+  await page.evaluate(() => [...document.querySelectorAll('.toast button')].filter((b) => b.innerText?.trim().toLowerCase() === 'undo').at(-1)?.click())
   await sleep(600)
   check('undo restores the row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === rowsNow)
   const cdp = await page.createCDPSession()
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT })
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText?.trim() === 'Export')?.click())
+  await page.evaluate(() => document.querySelector('button[aria-label="Export options"]')?.click()); await sleep(400)
+  await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((b) => b.innerText?.trim() === 'Export')?.click())
   await sleep(1500)
   const { readdirSync } = await import('node:fs')
   const jsonFile = readdirSync(OUT).find((f) => /^notebook-\d{4}-\d{2}-\d{2}\.json$/.test(f))
   check('export downloads notebook JSON', !!jsonFile, jsonFile || 'no file')
 
-  // ---- 4. Notebook ask (keyword fallback) ----
-  await clickId('notebook-tab-home')
-  await typeInto('input[aria-label="Ask your saved notes"]', 'vercel link?')
-  await clickByText('Ask')
-  check('ask answers from saved note', ((await waitText('FROM YOUR NOTES')) || (await waitText('FROM NANO'))) && (await bodyText()).includes('vercel.com'), 'nano stub or fallback keyword search')
+  // ---- 4. Ask in Chat (CRIT-089: single ask surface; keyword fallback) ----
+  await page.evaluate(() => { location.hash = '#/chat' }); await sleep(700)
+  await typeInto('#chat-composer-input', 'vercel link?')
+  await page.evaluate(() => document.querySelector('button[aria-label="Send"]')?.click()); await sleep(400)
+  check('ask answers from saved note', (await waitText('Based on')) && (await bodyText()).includes('vercel.com'), 'chat keyword fallback cites the saved note')
+  // cleanup: remove the ask session so section 7 still sees a first run
+  await clickId('chat-tab-chats'); await sleep(500)
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => (b.innerText || '').trim() === 'Delete')?.click()); await sleep(500)
 
-  // ---- 5. Notebook stats ----
-  await clickId('notebook-tab-stats')
+  // ---- 5. Common reports (CRIT-076; per-app stats tabs retired) ----
+  await page.evaluate(() => { location.hash = '#/reports' }); await sleep(700)
   const statsText = await bodyText()
   check('stats tab renders counts', /notes?\b/i.test(statsText) && /links?\b/i.test(statsText), statsText.slice(0, 120).replace(/\n/g, ' | '))
 
-  // ---- 6. Notebook help modal + back ----
-  await page.evaluate(() => document.querySelector('.g-info')?.click())
+  // ---- 6. Notebook help modal + back (return from reports first) ----
+  await page.evaluate(() => { location.hash = '#/notebook' }); await sleep(700)
+  await page.evaluate(() => document.querySelector('button[aria-label^="About "]')?.click())
   check('help modal opens', await waitText('About'))
   await page.evaluate(() => document.querySelector('[aria-label="Close"]')?.click())
   await sleep(300)
@@ -227,21 +233,24 @@ try {
   // ---- 6b. Notebook clear-all + undo (CRUD-D) ----
   await clickId('notebook-tab-notes').catch(() => {})
   await sleep(400)
+  // CRIT-098 — clear all sources lives in the footer behind a confirm Dialog.
   await clickByText('clear all sources')
+  await sleep(400)
+  await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.innerText?.trim().toLowerCase() === 'clear all notes')?.click())
   await sleep(500)
-  check('clear all removes every row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 0 && (await waitText('cleared', 4000)))
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText?.trim() === 'undo')?.click())
+  check('clear all removes every row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 0)
+  await page.evaluate(() => [...document.querySelectorAll('.toast button')].filter((b) => b.innerText?.trim().toLowerCase() === 'undo').at(-1)?.click())
   await sleep(800)
-  check('clear-all undo restores rows', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) >= 3)
+  check('clear-all undo restores rows', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 1) // seeds gone (CRIT-081): exactly the one saved note exists at this point
 
-  await clickId('notebook-tab-home').catch(() => {})
-  await page.evaluate(() => document.querySelector('[aria-label="Back to nano hub"]')?.click())
+  await page.evaluate(() => document.querySelector('[aria-label="Go to home"]')?.click())
   await sleep(500)
   check('back returns to hub home', (await hash()) === '' && (await waitText('nano hub')), await hash())
 
   // ---- 7. Chat: start → send → rename → delete ----
   await goto('/#/chat')
-  check('chat home loads', await waitText('talk to nano'))
+  await clickId('chat-tab-chat'); await sleep(300) // restored tab may be chats (cleanup ended there)
+  check('chat thread loads (home tab retired, CRIT-075)', await waitText('how can I help?'))
   await clickByText('New chat')
   await page.waitForSelector('#chat-composer-input', { timeout: 5000 }).catch(() => {})
   check('chat composer opens without crash', await page.evaluate(() => !!document.getElementById('chat-composer-input')))
@@ -262,13 +271,13 @@ try {
   check('chat assistant reply appears', replyOk, 'fallback expected headless')
   await page.screenshot({ path: OUT + 'e2e-chat.png' })
   // Save the assistant answer as a notebook entry (cross-app create)
-  await page.evaluate(() => document.querySelector('button[aria-label="Save as note"]')?.click())
+  await page.evaluate(() => document.querySelector('button[aria-label="Save to notes"]')?.click())
   await sleep(800)
   await page.evaluate(() => { location.hash = '#/notebook' })
   await sleep(700)
   await page.evaluate(() => document.getElementById('notebook-tab-notes')?.click())
   await sleep(500)
-  check('chat answer saved to notebook', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 4)
+  check('chat answer saved to notebook', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 2)
   await page.evaluate(() => { location.hash = '#/chat' })
   await sleep(700)
   await clickId('chat-tab-chats')
@@ -291,20 +300,15 @@ try {
       return true
     })
     await sleep(600)
-    // Delete opens a confirm dialog — confirm it
-    await page.evaluate(() => {
-      const b = [...document.querySelectorAll('[role="dialog"] button')].find((e) => (e.innerText || '').trim() === 'delete')
-      b?.click()
-    })
-    // The delete toast names the chat, so assert on rows, not body text.
-    check('delete removes the session', deleted && (await sleep(800), (await page.evaluate(() => document.querySelectorAll('.gpt-session').length)) === 0))
+    // Row delete is instant + undo (CRIT-067).
+    check('delete removes the session', deleted && (await page.evaluate(() => document.querySelectorAll('.gpt-session').length)) === 0)
   }
-  await clickId('chat-tab-stats')
+  await page.evaluate(() => { location.hash = '#/reports' }); await sleep(700)
   check('chat stats renders', await waitText('chats'))
 
   // ---- 8. Summary: fresh start per listen → summarize → save ----
   await goto('/#/summary')
-  check('summary home loads', await waitText('talk. it becomes notes'))
+  check('summary record loads (home tab retired, CRIT-075)', await waitText('new recording'))
   // Seed an old note via paste, then prove Start listening begins fresh.
   await clickId('summary-tab-review')
   await typeInto('textarea[placeholder*="Speak here"]', 'OLDNOTE old onboarding flow decision to check freshness.')
@@ -339,7 +343,7 @@ try {
   }, { timeout: 8000 }).then(() => true).catch(() => false)
   const kept = await page.evaluate(() => document.querySelector('textarea')?.value.includes('onboarding flow'))
   check('summary review has content', sumPanel && kept)
-  await clickByText('Save to NoteBook')
+  await clickByText('Save to notes')
   check('summary save confirms', await waitText('Saved to notebook'))
   await page.screenshot({ path: OUT + 'e2e-summary.png' })
   // Clear empties the note (two-tap arm)
@@ -348,7 +352,7 @@ try {
   await clickByText('Clear')
   await sleep(400)
   check('clear empties the note', (await page.evaluate(() => (document.querySelector('textarea')?.value || '').trim().length)) === 0)
-  await clickId('summary-tab-stats')
+  await page.evaluate(() => { location.hash = '#/reports' }); await sleep(700)
   check('summary stats renders', await waitText('words'))
 
   // ---- 8b. Settings page (CRIT-009): sections, theme + nav apply and persist ----

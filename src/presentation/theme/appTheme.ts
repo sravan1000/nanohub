@@ -10,50 +10,51 @@ import { createTheme, type Theme } from '@mui/material/styles'
 // the platform sans. Radii are deliberately varied per component.
 export type AppThemeMode = 'light' | 'dark'
 
-const LIGHT = {
-  primary: '#1c1b17',
-  onPrimary: '#ffffff',
-  bg: '#e9e8e1',
-  paper: '#ffffff',
-  ink: '#1c1b17',
-  ink2: '#4a4841',
-  ink3: '#66645c',
-  divider: '#d8d7cf',
-  borderStrong: '#bfbeb4',
-  error: '#c62f2f',
-  warning: '#92400e',
-  success: '#1f7a4d',
-  hover: 'rgba(28, 27, 23, 0.05)',
-  selected: 'rgba(28, 27, 23, 0.09)',
-  well: '#f1f0ea',
-  disabledBg: '#e3e2d8',
-}
-
-const DARK = {
-  primary: '#f0eee6',
-  onPrimary: '#1c1b17',
-  bg: '#161613',
-  paper: '#1f1e1a',
-  ink: '#f0eee6',
-  ink2: '#c9c7bc',
-  ink3: '#9b998f',
-  divider: '#35342e',
-  borderStrong: '#4a4941',
-  error: '#f28b82',
-  warning: '#f5d76e',
-  success: '#69b57f',
-  hover: 'rgba(240, 238, 230, 0.07)',
-  selected: 'rgba(240, 238, 230, 0.13)',
-  well: '#2a2924',
-  disabledBg: '#35342e',
-}
+export const THEME_TOKENS = {
+  light: {
+    primary: '#1c1b17',
+    onPrimary: '#ffffff',
+    bg: '#e9e8e1',
+    paper: '#ffffff',
+    ink: '#1c1b17',
+    ink2: '#4a4841',
+    ink3: '#66645c',
+    divider: '#d8d7cf',
+    borderStrong: '#bfbeb4',
+    error: '#c62f2f',
+    warning: '#7a5a12',
+    success: '#1f7a4d',
+    hover: 'rgba(28, 27, 23, 0.05)',
+    selected: 'rgba(28, 27, 23, 0.09)',
+    well: '#f1f0ea',
+    disabledBg: '#e3e2d8',
+  },
+  dark: {
+    primary: '#f0eee6',
+    onPrimary: '#1c1b17',
+    bg: '#161613',
+    paper: '#1f1e1a',
+    ink: '#f0eee6',
+    ink2: '#c9c7bc',
+    ink3: '#a19f94',
+    divider: '#35342e',
+    borderStrong: '#4c4b43',
+    error: '#f28b82',
+    warning: '#f5e6a3',
+    success: '#69b57f',
+    hover: 'rgba(240, 238, 230, 0.07)',
+    selected: 'rgba(240, 238, 230, 0.13)',
+    well: '#2a2924',
+    disabledBg: '#35342e',
+  },
+} as const
 
 const cache = new Map<AppThemeMode, Theme>()
 
 export function createAppTheme(mode: AppThemeMode): Theme {
   const cached = cache.get(mode)
   if (cached) return cached
-  const c = mode === 'dark' ? DARK : LIGHT
+  const c = THEME_TOKENS[mode]
   const theme = createTheme({
     palette: {
       mode,

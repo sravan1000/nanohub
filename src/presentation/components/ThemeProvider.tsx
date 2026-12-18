@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CssBaseline, ThemeProvider as MuiThemeProvider } from '@mui/material'
 import { getContainer } from '../../application/container'
-import { createAppTheme } from '../theme/appTheme'
+import { createAppTheme, THEME_TOKENS } from '../theme/appTheme'
 import { resolveTheme } from '../../domain/services/theme'
 import type { ResolvedTheme, ThemePreference } from '../../domain/ports/IThemePreferences'
+import { useStorageSync } from '../../application/hooks/useStorageSync'
 
 export interface ThemeState {
   preference: ThemePreference
@@ -60,20 +61,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // CRIT-030 — another tab's appearance choice syncs here via `storage`
-  // (fires only in non-writer tabs); re-read through the port.
-  useEffect(() => {
-    const onStorage = () => setPreferenceState(loadPreference())
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  // CRIT-030 / CRIT-058 — another tab's appearance choice syncs here via `storage`.
+  useStorageSync(() => setPreferenceState(loadPreference()))
 
   const resolved = resolveTheme(preference, systemDark)
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolved
-    // Keep browser chrome (theme-color) in step with the chosen theme.
-    const hex = resolved === 'dark' ? '#161613' : '#e9e8e1'
+    // Keep browser chrome (theme-color) in step with the chosen theme (CRIT-054).
+    const hex = THEME_TOKENS[resolved].bg
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', hex))
   }, [resolved])
 

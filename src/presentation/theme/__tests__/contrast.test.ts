@@ -1,11 +1,12 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { createAppTheme } from '../appTheme'
+import { createAppTheme, THEME_TOKENS } from '../appTheme'
 
 // CRIT-055 — light-theme muted text (`--text-3` / MUI `ink3`) painted the
 // ubiquitous small secondary labels at 4.29:1 / 3.98:1 on `--bg`, below the
 // WCAG AA 4.5:1 floor for normal text. Pin every muted-on-ground pair.
+// CRIT-054 — also pin zero token drift between THEME_TOKENS and index.css.
 
 function luminance(hex: string): number {
   const rgb = [0, 2, 4].map((i) => {
@@ -47,5 +48,48 @@ describe('CRIT-055 — muted text meets WCAG AA', () => {
     expect(contrast(text3!, surface!)).toBeGreaterThanOrEqual(4.5)
     // The two token homes must not drift apart again (CRIT-054 symptom).
     expect(text3!.toLowerCase()).toBe(createAppTheme('light').palette.text.disabled.toLowerCase())
+  })
+})
+
+describe('CRIT-054 — CSS and MUI palette tokens stay in sync', () => {
+  const PAIRS: Array<[keyof typeof THEME_TOKENS.light, string]> = [
+    ['bg', '--bg'],
+    ['paper', '--surface'],
+    ['well', '--surface-2'],
+    ['divider', '--border'],
+    ['borderStrong', '--border-strong'],
+    ['ink', '--text'],
+    ['ink2', '--text-2'],
+    ['ink3', '--text-3'],
+    ['primary', '--accent'],
+    ['onPrimary', '--on-accent'],
+    ['error', '--danger'],
+    ['warning', '--warn-text'],
+    ['success', '--ok'],
+  ]
+
+  function extractCssVars(block: string): Record<string, string> {
+    const out: Record<string, string> = {}
+    for (const m of block.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) {
+      out[m[1]!] = m[2]!.toLowerCase()
+    }
+    return out
+  }
+
+  test('light, dark, and prefers-color-scheme fallback CSS blocks match THEME_TOKENS', () => {
+    const css = readFileSync(new URL('../../../index.css', import.meta.url), 'utf8')
+    const lightBlock = css.match(/:root\s*\{[^}]*\}/)?.[0] ?? ''
+    const darkBlock = css.match(/:root\[data-theme="dark"\]\s*\{[^}]*\}/)?.[0] ?? ''
+    const mediaBlock = css.match(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)\s*\{[^}]*\}/)?.[0] ?? ''
+
+    const lightVars = extractCssVars(lightBlock)
+    const darkVars = extractCssVars(darkBlock)
+    const mediaVars = extractCssVars(mediaBlock)
+
+    for (const [tokenKey, cssVar] of PAIRS) {
+      expect(lightVars[cssVar]).toBe(THEME_TOKENS.light[tokenKey].toLowerCase())
+      expect(darkVars[cssVar]).toBe(THEME_TOKENS.dark[tokenKey].toLowerCase())
+      expect(mediaVars[cssVar]).toBe(THEME_TOKENS.dark[tokenKey].toLowerCase())
+    }
   })
 })

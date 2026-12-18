@@ -1,8 +1,15 @@
 // ENG-030 — recorder unit tests with a fake recognizer (no browser needed).
 // @ts-ignore — bun:test types not in registry, runtime provides it
-import { describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { SpeechRecognizer } from '../../../infrastructure/adapters/SpeechRecognizer'
 import type { ISpeechRecognizer, SpeechRecognizerLike } from '../../../domain/ports/ISpeechRecognizer'
+
+const { createRoot } = await import('react-dom/client')
+const { act, createElement } = await import('react')
+const { useSpeechRecognizer } = await import('../useSpeechRecognizer')
+
+;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 class FakeRecognizer implements SpeechRecognizerLike {
   lang = ''
@@ -119,5 +126,54 @@ describe('fake recognizer result folding (no React needed)', () => {
       lastFolded = 0
     }
     expect(finalAccum).toBe('hello world')
+  })
+})
+
+describe('useSpeechRecognizer hook lifecycle', () => {
+  beforeAll(() => {
+    GlobalRegistrator.register()
+  })
+  afterAll(() => {
+    GlobalRegistrator.unregister()
+  })
+
+  test('rerendering with a fresh onTranscript callback while listening does not stop the recognizer', async () => {
+    const port = new FakePort()
+    const seen: string[] = []
+    let latestHook: ReturnType<typeof useSpeechRecognizer> | null = null
+    function Harness({ cb }: { cb: (t: string) => void }) {
+      latestHook = useSpeechRecognizer({
+        recognizer: port,
+        lang: 'en-US',
+        onTranscript: cb,
+        onError: () => {},
+        tab: 'record',
+      })
+      return null
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(createElement(Harness, { cb: (t: string) => seen.push(t) }))
+    })
+    await act(async () => {
+      latestHook!.start(() => {})
+    })
+    expect(latestHook!.listening).toBe(true)
+    expect(port.lastCreated?.started).toBe(true)
+    expect(port.lastCreated?.stopped).toBe(false)
+
+    // Rerender with a brand-new inline callback reference (like NanoSummary applyTranscript)
+    await act(async () => {
+      root.render(createElement(Harness, { cb: (t: string) => seen.push(`v2:${t}`) }))
+    })
+    expect(latestHook!.listening).toBe(true)
+    expect(port.lastCreated?.stopped).toBe(false)
+
+    await act(async () => {
+      root.unmount()
+    })
   })
 })

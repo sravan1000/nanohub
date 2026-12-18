@@ -118,6 +118,10 @@ a { color: var(--accent); }
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* CRIT-038 — programmatic-focus targets (tabindex=-1 headings the app
+   moves focus to on detail open) get a visible landing spot instead of
+   the old inline `outline: none` that left keyboard users nowhere. */
+[tabindex="-1"]:focus { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 button:disabled { cursor: not-allowed; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 #root {
@@ -271,65 +275,87 @@ button:disabled { cursor: not-allowed; }
    Title + the one Create button on top, tabs below, back + help in
    the foot. Phones: one sticky horizontal row. — */
 .icon-btn.is-active { background: var(--accent) !important; color: var(--on-accent) !important; }
-.app-layout { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 28px; align-items: start; padding-top: 20px; }
+.app-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 28px; align-items: start; padding-top: 20px; }
 .app-panels { min-width: 0; }
+/* CRIT-091 — full-height rail like the main sidebar: the foot
+   (collapse row) pins to the viewport bottom instead of clustering
+   under the tabs. Phones override height:auto below. */
 .app-rail {
   display: flex; flex-direction: column; gap: 3px;
   position: sticky; top: calc(var(--hub-offset, 0px) + 20px);
+  height: calc(100dvh - var(--hub-offset, 0px) - 40px);
   transition: top 180ms var(--ease);
 }
+/* CRIT-084 — rail title matches the main nav's brand row metrics. */
+/* CRIT-088 — help sits beside the app name in one head row. */
+.app-rail-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px 14px; }
+/* Head-row help is a compact 32px icon button so the full app name
+   fits beside it at brand size (40px truncated "Nano NoteBook"). */
+.app-rail-head .MuiIconButton-root { width: 32px; height: 32px; flex: 0 0 auto; }
 .app-rail-title {
-  font-family: var(--serif); font-size: 21px; font-weight: 560; letter-spacing: -0.01em;
-  padding: 2px 12px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--serif); font-size: 24px; font-weight: 550; letter-spacing: -0.01em;
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .app-rail-create { margin: 0 0 14px; }
 .app-rail-create .bo-create-btn { width: 100%; justify-content: center; }
 .app-rail-nav { display: flex; flex-direction: column; gap: 3px; }
+/* CRIT-084 — tab rows copy .hub-side-btn metrics exactly (one navbar
+   language): gap 11, min-height 44, padding 10px 11px, weight 600. */
 .app-tab {
-  display: flex; align-items: center; gap: 12px; width: 100%;
+  display: flex; align-items: center; gap: 11px; width: 100%;
   border: 1px solid transparent; background: transparent; border-radius: 12px;
-  padding: 12px 14px; font-size: 14.5px; font-weight: 550; color: var(--text-2);
-  min-height: 46px; text-align: left; transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  padding: 10px 11px; font-size: 14.5px; font-weight: 600; color: var(--text-2);
+  min-height: 44px; text-align: left; transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .app-tab:hover { background: var(--surface-3); color: var(--text); }
-.app-tab.is-active { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+.app-tab.is-active { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .app-tab.is-active:hover { background: var(--accent); }
 .app-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* MUI ButtonBase resets padding to 0 and its injected styles win
    ties — outrank it so rail icons never hug the pill edge. */
-.app-rail .app-tab { padding: 11px 12px; }
+.app-rail .app-tab { padding: 10px 11px; }
 .app-rail-foot {
-  margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px;
+  margin-top: auto; border-top: 1px solid var(--border); padding-top: 8px;
   display: flex; align-items: center; gap: 4px;
 }
-.app-rail-back {
-  display: inline-flex; align-items: center; gap: 9px;
-  padding: 9px 12px; min-height: 40px; border-radius: 12px;
-  background: transparent; color: var(--text-2);
-  font-size: 14px; font-weight: 600;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+/* CRIT-087 — manual rail collapse (desktop widths; phones keep the
+   horizontal row). Mirrors the ≤1020px icon-rail treatment; the grid
+   column shrinks with it via :has. */
+@media (min-width: 761px) {
+  .app-layout:has(.app-rail.is-collapsed) { grid-template-columns: 68px minmax(0, 1fr); }
+  .app-rail.is-collapsed .app-rail-title { display: none; }
+  .app-rail.is-collapsed .app-rail-head { justify-content: center; padding: 6px 0 12px; }
+  .app-rail.is-collapsed .app-tab { justify-content: center; padding: 12px 6px; }
+  .app-rail.is-collapsed .app-tab-label { display: none; }
+  .app-rail.is-collapsed .app-rail-create .bo-create-full,
+  .app-rail.is-collapsed .app-rail-create .bo-create-short { display: none; }
+  .app-rail.is-collapsed .app-rail-create .bo-create-btn { padding: 10px; }
+  .app-rail.is-collapsed .app-rail-foot { justify-content: center; }
 }
-.app-rail-back:hover { background: var(--surface-3); color: var(--text); }
+
 .tab-panel { min-width: 0; animation: panel-in 200ms var(--ease); scroll-margin-top: calc(var(--hub-offset, 0px) + 20px); }
 @keyframes panel-in { from { transform: translateY(6px); } to { transform: translateY(0); } }
 /* Narrow desktops: icon rail (title and labels step aside). */
 @media (max-width: 1020px) {
   .app-layout { grid-template-columns: 68px minmax(0, 1fr); gap: 16px; }
   .app-rail-title { display: none; }
+  .app-rail-head { justify-content: center; padding: 6px 0 12px; }
   .app-tab { justify-content: center; padding: 12px 6px; }
   .app-tab-label { display: none; }
   .app-rail-create .bo-create-full, .app-rail-create .bo-create-short { display: none; }
   .app-rail-foot { justify-content: center; }
-  .app-rail-back { padding: 10px; }
 }
-/* Phones: one sticky row — Create, scrollable tabs, back + help — so
+/* Phones: one sticky row — Create, scrollable tabs, help — so
    content keeps the full width (same buttons, laid across the top). */
 @media (max-width: 760px) {
   .app-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 12px; }
+  /* CRIT-084 — flat stone like the bottom bar (no card): same ground,
+     bottom hairline mirroring the bar's top hairline. */
   .app-rail {
+    height: auto;
     flex-direction: row; align-items: center; gap: 6px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-    box-shadow: var(--shadow-sm); padding: 8px;
+    background: var(--bg); border: none; border-bottom: 1px solid var(--border); border-radius: 0;
+    padding: 8px 2px;
     position: sticky; top: calc(var(--hub-offset, 0px) + 8px); z-index: 30;
   }
   .app-rail-title { display: none; }
@@ -338,11 +364,11 @@ button:disabled { cursor: not-allowed; }
   .app-rail-create .bo-create-short { display: inline; }
   .app-rail-nav { flex-direction: row; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .app-rail-nav::-webkit-scrollbar { display: none; }
-  .app-tab { flex: 0 0 auto; width: auto; padding: 9px 12px; font-size: 13.5px; min-height: 42px; }
+  .app-tab { flex: 0 0 auto; width: auto; padding: 9px 12px; font-size: 13.5px; min-height: 44px; }
   .app-tab-label { display: inline; }
+  .app-rail-head { order: 3; padding: 0; margin-left: 2px; }
   .app-rail-foot { margin: 0; border-top: none; padding: 0; flex: 0 0 auto; }
-  .app-rail-back { padding: 10px; }
-  .app-rail-back .app-tab-label { display: none; }
+  .app-rail-foot { display: none; }
   .tab-panel { scroll-margin-top: calc(var(--hub-offset, 0px) + 84px); }
 }
 
@@ -369,19 +395,21 @@ button:disabled { cursor: not-allowed; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 2px 0 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
 }
-.gpt-main .bo-panel-head { padding: 16px 20px 12px; }
+.gpt-main .bo-panel-head { padding: 16px 20px 12px; flex-wrap: wrap; }
+/* Thread/detail panel titles carry the same serif heading as every other
+   panel head (g-panel-head h2) — the thread was the one sans-<strong>. */
+.bo-panel-head h2 { font-family: var(--serif); font-size: 21px; font-weight: 550; letter-spacing: -0.01em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bo-panel-head strong { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bo-panel-head .muted { flex-shrink: 0; }
-.bo-list-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-/* Back-office list tools — the same three rows in every app:
-   search + sort, filters + dates, quiet actions. */
-.bo-tools { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-.bo-tools-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bo-search { flex: 1 1 180px; min-width: 0; }
 .bo-sort { flex: 0 0 auto; min-width: 148px; }
 .bo-date-group { flex-wrap: nowrap; }
 .bo-date-group .bo-date-input { flex: 1 1 130px; min-width: 0; width: auto !important; }
 @media (max-width: 640px) { .bo-date-group { flex-wrap: wrap; } }
+/* Phone-only sort select (CRIT-079): hidden on desktop where the
+   thead's SortTh headers carry sorting; shown ≤759px where thead hides. */
+.bo-phone-sort { display: none; }
+@media (max-width: 759px) { .bo-phone-sort { display: inline-flex; } }
 .bo-actions {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   /* No top border: the last table row's hairline already closes the
@@ -394,19 +422,7 @@ button:disabled { cursor: not-allowed; }
    app bar already carries CREATE). */
 .bo-listbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .bo-listbar .bo-search { flex: 1 1 200px; min-width: 0; }
-.bo-seg {
-  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
-  border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-2);
-}
-.bo-seg-btn {
-  border: none; background: transparent; color: var(--text-2);
-  font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px;
-  min-height: 34px; white-space: nowrap; transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.bo-seg-btn:hover { color: var(--text); }
-.bo-seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .bo-custom-dates { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-@media (max-width: 640px) { .bo-seg { overflow-x: auto; max-width: 100%; scrollbar-width: none; } .bo-seg::-webkit-scrollbar { display: none; } }
 .bo-thead, .bo-row { display: grid; align-items: center; gap: 14px; padding: 13px 6px; }
 .bo-thead { border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border); padding-top: 9px; padding-bottom: 9px; }
 .bo-row { border-bottom: 1px solid var(--border); transition: background var(--dur) var(--ease); }
@@ -414,10 +430,15 @@ button:disabled { cursor: not-allowed; }
 /* Table rows shed the old card chrome (.g-row) — hairlines only. */
 .bo-row.g-row { border: none; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 13px 6px; }
 .bo-row.g-row:hover { box-shadow: none; }
-@media (max-width: 900px) { .bo-seg-btn { padding: 7px 9px; } }
-.bo-row-notes { grid-template-columns: 34px minmax(0, 1fr) 92px 100px auto; }
-.bo-row-chats { grid-template-columns: minmax(0, 1fr) 80px 144px auto; }
-.bo-row-recs { grid-template-columns: minmax(0, 1fr) 72px 164px auto; }
+/* Actions tracks are FIXED widths (buttons wrap inside them), never
+   `auto`: with auto the thead's empty actions cell collapsed to 0 while
+   rows sized to the buttons, misaligning every column — and at phone
+   widths the actions ate the whole row, hiding titles entirely. */
+.bo-row-notes { grid-template-columns: 34px minmax(0, 1fr) 92px 100px 84px; }
+/* Actions tracks wide enough for two buttons a line (4 actions = a neat
+   2×2 block at the row's right edge, not a 1-2-1 staircase). */
+.bo-row-chats { grid-template-columns: minmax(0, 1fr) 64px 140px 216px; }
+.bo-row-recs { grid-template-columns: minmax(0, 1fr) 72px 144px 232px; }
 .bo-th {
   display: inline-flex; align-items: center; gap: 5px; border: none; background: none;
   color: var(--text-3); font-size: 11.5px; font-weight: 700; letter-spacing: .07em;
@@ -445,7 +466,11 @@ button:disabled { cursor: not-allowed; }
 .bo-row-chats.is-active { background: var(--accent-soft); }
 @media (max-width: 759px) {
   .bo-row-notes { grid-template-columns: 34px minmax(0, 1fr) auto; }
-  .bo-row-chats, .bo-row-recs { grid-template-columns: minmax(0, 1fr) auto; }
+  /* One column: title full-width on line 1, labelled actions beneath it
+     left-aligned — instead of a capped side track that starved the
+     title to zero width or stacked buttons in a ragged column. */
+  .bo-row-chats, .bo-row-recs { grid-template-columns: minmax(0, 1fr); }
+  .bo-row-chats .bo-row-actions, .bo-row-recs .bo-row-actions { justify-content: flex-start; }
   .bo-col-sm { display: none; }
   .bo-only-sm { display: inline; }
   .bo-thead { display: none; }
@@ -459,11 +484,12 @@ button:disabled { cursor: not-allowed; }
 .bo-chip:hover { background: var(--surface-2); color: var(--text); }
 .bo-chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .bo-date-input { width: 158px !important; color-scheme: inherit; }
-.bo-subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 6px; }
+/* CRIT-084 — radius/height match the nav rows (12px/44px), no shadow:
+   the one primary action, dressed like a nav row that is always on. */
 .bo-create-btn {
   background: var(--accent); color: var(--on-accent); border-color: transparent;
-  padding: 11px 18px; font-size: 14px; font-weight: 700; min-height: 46px; flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
+  padding: 10px 16px; font-size: 14px; font-weight: 700; min-height: 44px; flex-shrink: 0;
+  border-radius: 12px;
 }
 .bo-create-short { display: none; }
 @media (max-width: 560px) {
@@ -500,19 +526,10 @@ button:disabled { cursor: not-allowed; }
 .link { color: var(--accent); font-weight: 600; }
 .fallback-toggle { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: inherit; }
 
-/* — Notebook: ask bar, note rows — */
-.g-askbar {
-  display: flex; gap: 8px; align-items: center;
-  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px;
-  padding: 7px; box-shadow: var(--shadow-sm);
-  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
-}
-@media (min-width: 560px) { .g-askbar { border-radius: 999px; padding: 6px 6px 6px 10px; } }
-.g-askbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
-/* The bar owns the border — the field inside stays borderless. */
-.g-askbar .MuiOutlinedInput-root, .gpt-composer .MuiOutlinedInput-root { background: transparent; }
-.g-askbar .MuiOutlinedInput-notchedOutline, .gpt-composer .MuiOutlinedInput-notchedOutline { display: none; }
-.g-askbar .MuiInputBase-input, .gpt-composer .MuiInputBase-input { outline: none; }
+/* — Chat composer + notebook note rows — */
+.gpt-composer .MuiOutlinedInput-root { background: transparent; }
+.gpt-composer .MuiOutlinedInput-notchedOutline { display: none; }
+.gpt-composer .MuiInputBase-input { outline: none; }
 .g-ask-input { flex: 1; min-width: 0; }
 .bo-save-btn kbd { margin-left: 7px; font-family: var(--mono); font-size: 11px; opacity: .65; }
 .chat-tools-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px 0; }
@@ -579,13 +596,6 @@ button:disabled { cursor: not-allowed; }
 .g-x { min-width: 38px !important; min-height: 38px !important; padding: 7px !important; border-radius: 10px !important; }
 
 /* — Chat: thread + sessions + composer — */
-.gpt-body { display: grid; grid-template-columns: 1fr; gap: 14px; }
-@media (min-width: 861px) { .gpt-body { grid-template-columns: 272px 1fr; } }
-.gpt-sidebar {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 340px; box-shadow: var(--shadow-sm);
-}
-@media (min-width: 861px) { .gpt-sidebar { height: 640px; max-height: none; position: sticky; top: calc(var(--topbar-h) + 22px); } }
 .gpt-sessions { display: flex; flex-direction: column; gap: 6px; }
 .gpt-session {
   border: 1px solid transparent; border-radius: var(--radius-md); padding: 13px 14px; cursor: pointer;
@@ -595,26 +605,36 @@ button:disabled { cursor: not-allowed; }
 .gpt-session.is-active { background: var(--surface-2); border-color: var(--border-strong); }
 .gpt-session-title { font-weight: 650; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gpt-session-preview { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+/* List rows shed the old session-card chrome — hairlines only, the same
+   ruled row as notebook/summary lists (was a rounded card among rules). */
+.gpt-session.bo-row { border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 13px 6px; }
 .gpt-session.compact { padding: 10px 14px; }
 .gpt-session.compact .gpt-session-preview { display: none; }
 .gpt-session.compact .gpt-session-meta { margin-top: 3px; }
 .gpt-session-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 7px; gap: 8px; }
 .gpt-side-foot { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+/* CRIT-073 — capped like bo-panel-wide so thread lines stay readable
+   at ultra-wide widths instead of stretching past every other panel. */
 .gpt-main {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   overflow: hidden; display: flex; flex-direction: column; min-height: 520px; box-shadow: var(--shadow-sm);
+  max-width: 980px;
 }
 .chat-messages { padding: 24px 18px 14px; min-height: 360px; max-height: 600px; overflow: auto; display: flex; flex-direction: column; gap: 14px; flex: 1; }
 @media (min-width: 720px) { .chat-messages { padding: 28px 24px 14px; min-height: 420px; } }
-.chat-empty { text-align: left; padding: 36px 10px 26px; max-width: 640px; margin: 0 auto; width: 100%; }
-@media (min-width: 720px) { .chat-empty { padding: 52px 10px 34px; } }
+.chat-empty { text-align: left; padding: 28px 10px 20px; max-width: 640px; margin: 0 auto; width: 100%; }
+@media (min-width: 720px) { .chat-empty { padding: 32px 10px 24px; } }
+/* CRIT-086 — empty thread hugs its content instead of floating in the
+   forced-height messages void. */
+.gpt-main:has(.chat-empty) .chat-messages { min-height: 0; }
+/* CRIT-086 — same outlined-box material as the shared .empty-icon. */
 .chat-empty-icon {
-  width: 54px; height: 54px; margin: 0 0 18px; background: var(--accent); color: var(--on-accent);
-  border-radius: 16px; display: grid; place-items: center;
+  width: 50px; height: 50px; margin: 0 0 14px; background: var(--surface-2); color: var(--text-2);
+  border: 1px solid var(--border); border-radius: 15px; display: grid; place-items: center;
 }
-.chat-empty-icon svg { width: 26px; height: 26px; }
+.chat-empty-icon svg { width: 22px; height: 22px; }
 .chat-empty h1, .chat-empty h2 {
-  font-family: var(--serif); font-size: clamp(28px, 5vw, 36px); font-weight: 500;
+  font-family: var(--serif); font-size: 21px; font-weight: 550;
   margin: 0 0 10px; letter-spacing: -0.015em; line-height: 1.15;
 }
 .chat-empty p { color: var(--text-2); font-size: 15px; line-height: 1.65; max-width: 540px; margin: 0 0 22px; text-wrap: balance; }
@@ -650,15 +670,18 @@ button:disabled { cursor: not-allowed; }
   margin: 0 16px 10px; font-size: 13px; color: var(--warn-text); background: var(--warn-bg);
   border: 1px solid var(--warn-border); padding: 11px 14px; border-radius: var(--radius-md); line-height: 1.55;
 }
+/* Not sticky: inside the flex-column .gpt-main (overflow hidden) a
+   sticky bottom offsets the composer UP over the tools row — measured
+   52px of overlap on phones, hiding mic + use-notebook entirely. The
+   messages area scrolls on its own, so in-flow keeps the composer
+   pinned under the thread at every viewport. */
 .gpt-composer {
   display: flex; gap: 8px; align-items: flex-end; padding: 8px; margin: 12px;
   padding-bottom: calc(8px + env(safe-area-inset-bottom));
   border: 1px solid var(--border-strong); border-radius: 24px; background: var(--surface-2);
-  box-shadow: var(--shadow-sm); position: sticky; bottom: calc(10px + env(safe-area-inset-bottom));
+  box-shadow: var(--shadow-sm);
 }
 @media (min-width: 560px) { .gpt-composer { border-radius: 999px; } }
-.app-shell.pos-bottom .gpt-composer { bottom: calc(var(--nav-bottom-h, 64px) + 12px); }
-@media (max-width: 719px) { .app-shell.pos-left .gpt-composer, .app-shell.pos-right .gpt-composer { bottom: calc(var(--nav-bottom-h, 64px) + 12px); } }
 .gpt-composer:focus-within { border-color: var(--accent); }
 .gpt-input { flex: 1; }
 .gpt-send { width: 48px; min-width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 999px !important; flex-shrink: 0; }
@@ -666,7 +689,10 @@ button:disabled { cursor: not-allowed; }
 .gpt-main-msgs { min-height: 0; }
 
 /* — Summary: record surface, saved library, detail — */
-.summary-controls { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 18px 0 14px; flex-wrap: wrap; }
+/* Left-aligned like every other app's action row (was centered — the
+   one floating cluster in otherwise left-aligned panels, and buttons
+   re-centered/shifted whenever the rescue Save appeared). */
+.summary-controls { display: flex; gap: 10px; align-items: center; justify-content: flex-start; margin: 18px 0 14px; flex-wrap: wrap; }
 .summary-grid { grid-template-columns: 1fr; }
 @media (min-width: 1400px) { .summary-grid { grid-template-columns: 1.1fr 0.9fr; } }
 .recording-detail { animation: panel-in 200ms var(--ease); }
@@ -696,7 +722,6 @@ button:disabled { cursor: not-allowed; }
 .btn-secondary { background: var(--surface); border: 1px solid var(--border-strong); color: var(--text); padding: 12px 18px; min-height: 44px; border-radius: 999px; font-weight: 600; }
 .help-details { margin-top: 10px; font-size: 13.5px; }
 .help-body { padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); margin-top: 8px; line-height: 1.6; }
-.g-info { font-family: var(--serif) !important; font-style: italic; }
 .spread { justify-content: space-between; }
 
 /* — Stats — */
@@ -710,7 +735,7 @@ button:disabled { cursor: not-allowed; }
   margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-sm);
 }
-.bar-row { display: grid; grid-template-columns: 140px 1fr 44px; gap: 12px; align-items: center; font-size: 13px; }
+.bar-row { display: grid; grid-template-columns: 184px 1fr 44px; gap: 12px; align-items: center; font-size: 13px; }
 .bar-label { font-weight: 600; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-track { height: 9px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .bar-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
@@ -803,6 +828,13 @@ button:disabled { cursor: not-allowed; }
 .hub-bottom-btn:hover { color: var(--text); background: var(--surface-3); }
 .hub-bottom-btn.is-active { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 480px) { .hub-bottom-btn { min-width: 54px; padding: 6px 6px; } }
+/* CRIT-076 added a sixth bottom-bar item (reports): fixed min-widths
+   overflowed a 390px bar and clipped it under the gear. Items now
+   share the bar equally and labels ellipsize instead of pushing out. */
+@media (max-width: 640px) {
+  .hub-bottom-items .hub-bottom-btn { flex: 1 1 0; min-width: 0; padding: 6px 2px; }
+  .hub-bottom-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+}
 .hub-bottom-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .settings-note { margin: 12px 0 0; }
 .theme-options { display: flex; flex-direction: column; gap: 9px; }

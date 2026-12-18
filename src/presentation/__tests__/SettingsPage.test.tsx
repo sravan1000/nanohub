@@ -35,7 +35,6 @@ async function renderSettings(onNavPositionChange: (p: string) => void) {
     root.render(createElement(ThemeProvider, null,
       createElement(ToastProvider, null,
         createElement(SettingsPage, {
-          onBack: () => {},
           onOpenApps: () => {},
           onModelSelected: () => {},
           navPosition: 'left',

@@ -280,7 +280,7 @@ describe("PROD-031 — summarize failure never leaks error text", () => {
 
 describe('JournalService.selectImportCandidates — TEST-030', () => {
   const svc = () => new JournalService(new MemoryJournalRepo(), new EchoNano())
-  const existing = [{ id: 'a', title: 'Alpha', content: 'hello', links: ['https://x.com'], mood: 'neutral' as const, summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]
+  const existing = [{ id: 'a', title: 'Alpha', content: 'hello', links: ['https://x.com'], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]
 
   test('id collision is skipped', () => {
     const { toAdd, skipped } = svc().selectImportCandidates([{ id: 'a', title: 'New', content: 'different', links: [] }], existing)
@@ -346,7 +346,7 @@ describe('JournalService.selectImportCandidates — CRIT-046 import boundary', (
       [],
     )
     const entry = toAdd[0]!
-    expect(entry.mood).toBe('neutral')
+    expect((entry as unknown as Record<string, unknown>).mood).toBeUndefined()  // CRIT-033 — dead field dropped at import
     expect(entry.starred).toBeUndefined()
     expect((entry as unknown as Record<string, unknown>).evil).toBeUndefined()
     expect((entry as unknown as Record<string, unknown>).link).toBeUndefined()
@@ -449,7 +449,7 @@ describe('JournalService.getEntry/deleteMany — CRUD parity', () => {
 })
 
 describe('deriveEditedLinks — detail-edit link invariant', () => {
-  const base = { id: 'n1', title: 't', mood: 'neutral' as const, summary: '', date: '2026-12-16', createdAt: '2026-12-16T00:00:00Z' }
+  const base = { id: 'n1', title: 't', summary: '', date: '2026-12-16', createdAt: '2026-12-16T00:00:00Z' }
 
   test('text that held URLs re-derives links from the edited text (add + remove)', () => {
     const prev = { ...base, content: 'read https://example.com/a today', links: ['https://example.com/a'] }

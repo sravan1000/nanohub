@@ -6,7 +6,7 @@ import type { JournalEntry } from '../../../domain/entities/JournalEntry'
 import type { NanoState, NanoStatus } from '../../../domain/entities/NanoTypes'
 
 const entry = (id: string, title: string, content: string, links: string[] = []): JournalEntry => ({
-  id, title, content, links, mood: 'neutral', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z',
+  id, title, content, links, summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z',
 })
 
 const memories = [

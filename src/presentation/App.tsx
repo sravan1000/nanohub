@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Box, Button, Paper, Typography } from '@mui/material'
-import { ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, Home as HomeIcon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Settings as SettingsIcon } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChartColumn, ChevronDown, ChevronUp, Home as HomeIcon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react'
 // CRIT-002 — app views load on demand so the shell chunk stays small and
 // each app ships as its own chunk (the obfuscator handles every dist asset).
 const NoteBook = lazy(() => import('./apps/NoteBook'))
@@ -13,7 +13,9 @@ import { ThemeProvider } from './components/ThemeProvider'
 import SettingsButton from './components/SettingsButton'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import SettingsPage from './SettingsPage'
+import ReportsPage from './ReportsPage'
 import { getContainer } from '../application/container'
+import { useStorageSync } from '../application/hooks/useStorageSync'
 import { APPS, type AppId, type AppInfo } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
 import type { NavPosition } from '../domain/ports/INavPreferences'
@@ -24,9 +26,10 @@ const fade = (reduced: boolean | null) =>
     : { initial: { opacity: 1, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 1, y: -6 } }
 
 export interface AppViewProps {
-  onBack: () => void
   /** CRIT-021 — cross-app navigation goes through the shell that owns
-   *  routing (atomic setView + hash), never pushState/synthetic events. */
+   *  routing (atomic setView + hash), never pushState/synthetic events.
+   *  CRIT-074 removed the old onBack: hub access lives in the global
+   *  nav only (the rail ← back duplicated its home button). */
   onOpenApp: (id: AppId) => void
 }
 
@@ -105,10 +108,8 @@ function Home({ onExplore, onOpenApp }: { onExplore: () => void; onOpenApp: (id:
 }
 
 function ExploreApps({
-  onBack,
   onOpenApp,
 }: {
-  onBack: () => void
   onOpenApp: (id: AppId) => void
 }) {
   const reduced = useReducedMotion()
@@ -119,12 +120,9 @@ function ExploreApps({
       transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
     >
       <section className="apps-section" style={{ paddingTop: 28 }}>
-        <div className="section-head section-head-row">
-          <div>
-            <h2>your apps</h2>
-            <p className="section-sub">start with today. more arrive slowly.</p>
-          </div>
-          <Button variant="outlined" onClick={onBack}>← back</Button>
+        <div className="section-head">
+          <h2>your apps</h2>
+          <p className="section-sub">start with today. more arrive slowly.</p>
         </div>
         <div className="app-index">
           {APPS.map((app, i) => (
@@ -132,7 +130,7 @@ function ExploreApps({
           ))}
         </div>
         <p className="hub-foot">
-          <span>everything runs on this device — nothing to sign up for.</span>
+          <span>everything stays on this device — nothing to sign up for.</span>
         </p>
       </section>
     </motion.div>
@@ -152,7 +150,26 @@ function AppLoadingFallback({ title }: { title: string }) {
   )
 }
 
-function ModelGate({ onChooseModel, onBack }: { onChooseModel: () => void; onBack: () => void }) {
+/** CRIT-008 + CRIT-097 — gate offers the offline-basics test inline (no
+ *  route errand needed) while preserving test-before-select; global nav
+ *  home stays the canonical hub return (no duplicate ← back). */
+function ModelGate({ onChooseModel, onModelSelected }: { onChooseModel: () => void; onModelSelected: (id: string) => void }) {
+  const [testing, setTesting] = useState(false)
+  const [detail, setDetail] = useState('')
+  const tryOfflineInline = async () => {
+    if (testing) return
+    setTesting(true)
+    setDetail('')
+    try {
+      const res = await getContainer().modelService.testAndSelect('offline-basics')
+      if (res.selectedModelId) onModelSelected(res.selectedModelId)
+      else setDetail(res.detail)
+    } catch {
+      setDetail('that test could not run. open settings to pick a model.')
+    } finally {
+      setTesting(false)
+    }
+  }
   return (
     <motion.div className="home model-gate" initial={{ opacity: 1, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }} style={{ paddingTop: 36 }}>
       <Paper variant="outlined" elevation={0} className="model-gate-panel g-panel" sx={{ borderRadius: '20px' }}>
@@ -161,16 +178,68 @@ function ModelGate({ onChooseModel, onBack }: { onChooseModel: () => void; onBac
           first, choose your model
         </Typography>
         <Typography color="text.secondary" sx={{ fontSize: 16, lineHeight: 1.65, mb: 3.5, maxWidth: 480 }}>
-          your apps need a model to think with. pick one in settings — we test it once, then you&apos;re in.
+          your apps need a model to think with. start now with offline basics, or pick gemini nano in settings.
         </Typography>
-        <Box sx={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <Button variant="contained" size="large" onClick={onChooseModel} endIcon={<ArrowRight size={16} aria-hidden="true" />}>
-            choose a model
+        {detail && <p className="alert error" role="alert" style={{ marginBottom: 14 }}>{detail}</p>}
+        <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>
+          <Button variant="contained" size="large" onClick={() => void tryOfflineInline()} disabled={testing} endIcon={<ArrowRight size={16} aria-hidden="true" />}>
+            {testing ? 'testing offline basics…' : 'use offline basics'}
           </Button>
-          <Button variant="outlined" size="large" onClick={onBack}>← back</Button>
+          <Button variant="outlined" size="large" onClick={onChooseModel}>
+            choose in settings
+          </Button>
         </Box>
       </Paper>
     </motion.div>
+  )
+}
+
+/** CRIT-022 / CRIT-105 — single source of truth for global nav items
+ *  across left sidebar, right sidebar, and phone/bottom bar. */
+function GlobalNavItems({
+  variant,
+  showLabels,
+  view,
+  onHome,
+  onOpenApp,
+  onReports,
+}: {
+  variant: 'side' | 'bottom'
+  showLabels: boolean
+  view: AppView
+  onHome: () => void
+  onOpenApp: (id: AppId) => void
+  onReports: () => void
+}) {
+  const cls = variant === 'side' ? 'hub-side-btn' : 'hub-bottom-btn'
+  const iconSize = variant === 'side' ? 19 : 20
+  const items: Array<{ id: AppView; label: string; aria: string; icon: ReactNode; onClick: () => void }> = [
+    { id: 'home', label: 'home', aria: 'Go to home', icon: <HomeIcon size={iconSize} aria-hidden="true" />, onClick: onHome },
+    ...APPS.map((app) => ({
+      id: app.id as AppView,
+      label: app.id,
+      aria: `Go to ${app.title}`,
+      icon: <AppIcon id={app.id} fallback={app.icon} />,
+      onClick: () => onOpenApp(app.id),
+    })),
+    { id: 'reports', label: 'reports', aria: 'Go to reports', icon: <ChartColumn size={iconSize} aria-hidden="true" />, onClick: onReports },
+  ]
+  return (
+    <>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={view === item.id ? `${cls} is-active` : cls}
+          onClick={item.onClick}
+          aria-label={item.aria}
+          aria-current={view === item.id ? 'page' : undefined}
+        >
+          {item.icon}
+          {showLabels && <span>{item.label}</span>}
+        </button>
+      ))}
+    </>
   )
 }
 
@@ -192,20 +261,13 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  // CRIT-030 — cross-tab sync: a settings write in another tab fires
-  // `storage` here (never in the writer tab). Re-read the shell prefs
-  // through their ports (keys stay in adapters); unchanged values bail
-  // out of render, so unrelated data writes cost nothing.
-  useEffect(() => {
-    const onStorage = () => {
-      setSelectedModelId(loadSelectedModelId())
-      try {
-        setNavPosition(getContainer().navPrefs.load())
-      } catch { /* keep current placement */ }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  // CRIT-030 / CRIT-058 — cross-tab sync via shared storage hook.
+  useStorageSync(() => {
+    setSelectedModelId(loadSelectedModelId())
+    try {
+      setNavPosition(getContainer().navPrefs.load())
+    } catch { /* keep current placement */ }
+  })
 
   const goHome = useCallback(() => {
     setView('home')
@@ -218,6 +280,10 @@ export default function App() {
   const goSettings = useCallback(() => {
     setView('settings')
     if (location.hash !== viewToHash('settings')) location.hash = viewToHash('settings')
+  }, [])
+  const goReports = useCallback(() => {
+    setView('reports')
+    if (location.hash !== viewToHash('reports')) location.hash = viewToHash('reports')
   }, [])
   const openApp = useCallback((id: AppId) => {
     setView(id)
@@ -253,7 +319,7 @@ export default function App() {
   }, [])
   useEffect(() => { setNavHidden(false) }, [view])
 
-  const isHubView = view === 'home' || view === 'apps' || view === 'settings'
+  const isHubView = view === 'home' || view === 'apps' || view === 'settings' || view === 'reports'
   // Gate: no tested model selected yet → apps ask for one instead of opening.
   const activeAppId = VIEW_TO_APP[view]
   const needsModel = !!activeAppId && !selectedModelId
@@ -269,48 +335,17 @@ export default function App() {
           inside all three apps. Position is configurable in settings
           (appearance → navigation bar): left sidebar, right sidebar,
           or bottom bar (sidebars become the bottom bar on phones). */}
-          {navPosition === 'left' && (
-            <aside className={`hub-side${navCollapsed ? ' is-collapsed' : ''}`} aria-label="primary navigation">
+          {(navPosition === 'left' || navPosition === 'right') && (
+            <aside className={`hub-side${navPosition === 'right' ? ' is-right' : ''}${navCollapsed ? ' is-collapsed' : ''}`} aria-label="primary navigation">
               <button type="button" className="hub-side-brand" onClick={goHome} aria-label="nano hub home">
                 <span className="brand-mark" aria-hidden="true">◈</span>
                 {!navCollapsed && <span className="brand-word">nano hub</span>}
               </button>
               <nav className="hub-side-nav" aria-label="primary">
-                <button
-                  type="button"
-                  className={view === 'home' ? 'hub-side-btn is-active' : 'hub-side-btn'}
-                  onClick={goHome}
-                  aria-label="Go to home"
-                  aria-current={view === 'home' ? 'page' : undefined}
-                >
-                  <HomeIcon size={19} aria-hidden="true" />
-                  {!navCollapsed && <span>home</span>}
-                </button>
-                {APPS.map((app) => (
-                  <button
-                    key={app.id}
-                    type="button"
-                    className={view === app.id ? 'hub-side-btn is-active' : 'hub-side-btn'}
-                    onClick={() => openApp(app.id)}
-                    aria-label={`Go to ${app.title}`}
-                    aria-current={view === app.id ? 'page' : undefined}
-                  >
-                    <AppIcon id={app.id} fallback={app.icon} />
-                    {!navCollapsed && <span>{app.id}</span>}
-                  </button>
-                ))}
+                <GlobalNavItems variant="side" showLabels={!navCollapsed} view={view} onHome={goHome} onOpenApp={openApp} onReports={goReports} />
               </nav>
               <div className="hub-side-foot">
-                <button
-                  type="button"
-                  className={view === 'settings' ? 'hub-side-btn is-active' : 'hub-side-btn'}
-                  onClick={goSettings}
-                  aria-label="Settings"
-                  aria-current={view === 'settings' ? 'page' : undefined}
-                >
-                  <SettingsIcon size={19} aria-hidden="true" />
-                  {!navCollapsed && <span>settings</span>}
-                </button>
+                <SettingsButton variant="side" showLabel={!navCollapsed} onClick={goSettings} active={view === 'settings'} />
                 <button
                   type="button"
                   className="hub-side-btn"
@@ -319,63 +354,9 @@ export default function App() {
                   aria-label={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
                   title={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
                 >
-                  {navCollapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
-                  {!navCollapsed && <span>collapse</span>}
-                </button>
-              </div>
-            </aside>
-          )}
-          {navPosition === 'right' && (
-            <aside className={`hub-side is-right${navCollapsed ? ' is-collapsed' : ''}`} aria-label="primary navigation">
-              <button type="button" className="hub-side-brand" onClick={goHome} aria-label="nano hub home">
-                <span className="brand-mark" aria-hidden="true">◈</span>
-                {!navCollapsed && <span className="brand-word">nano hub</span>}
-              </button>
-              <nav className="hub-side-nav" aria-label="primary">
-                <button
-                  type="button"
-                  className={view === 'home' ? 'hub-side-btn is-active' : 'hub-side-btn'}
-                  onClick={goHome}
-                  aria-label="Go to home"
-                  aria-current={view === 'home' ? 'page' : undefined}
-                >
-                  <HomeIcon size={19} aria-hidden="true" />
-                  {!navCollapsed && <span>home</span>}
-                </button>
-                {APPS.map((app) => (
-                  <button
-                    key={app.id}
-                    type="button"
-                    className={view === app.id ? 'hub-side-btn is-active' : 'hub-side-btn'}
-                    onClick={() => openApp(app.id)}
-                    aria-label={`Go to ${app.title}`}
-                    aria-current={view === app.id ? 'page' : undefined}
-                  >
-                    <AppIcon id={app.id} fallback={app.icon} />
-                    {!navCollapsed && <span>{app.id}</span>}
-                  </button>
-                ))}
-              </nav>
-              <div className="hub-side-foot">
-                <button
-                  type="button"
-                  className={view === 'settings' ? 'hub-side-btn is-active' : 'hub-side-btn'}
-                  onClick={goSettings}
-                  aria-label="Settings"
-                  aria-current={view === 'settings' ? 'page' : undefined}
-                >
-                  <SettingsIcon size={19} aria-hidden="true" />
-                  {!navCollapsed && <span>settings</span>}
-                </button>
-                <button
-                  type="button"
-                  className="hub-side-btn"
-                  onClick={() => setNavCollapsed((v) => !v)}
-                  aria-expanded={!navCollapsed}
-                  aria-label={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
-                  title={navCollapsed ? 'Expand navigation bar' : 'Collapse navigation bar'}
-                >
-                  {navCollapsed ? <PanelRightOpen size={19} aria-hidden="true" /> : <PanelRightClose size={19} aria-hidden="true" />}
+                  {navPosition === 'right'
+                    ? (navCollapsed ? <PanelRightOpen size={19} aria-hidden="true" /> : <PanelRightClose size={19} aria-hidden="true" />)
+                    : (navCollapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />)}
                   {!navCollapsed && <span>collapse</span>}
                 </button>
               </div>
@@ -387,29 +368,7 @@ export default function App() {
               </button>
               <span className="hub-bottom-current" aria-hidden="true">{view}</span>
               <div className="hub-bottom-items">
-                <button
-                  type="button"
-                  className={view === 'home' ? 'hub-bottom-btn is-active' : 'hub-bottom-btn'}
-                  onClick={goHome}
-                  aria-label="Go to home"
-                  aria-current={view === 'home' ? 'page' : undefined}
-                >
-                  <HomeIcon size={20} aria-hidden="true" />
-                  <span>home</span>
-                </button>
-                {APPS.map((app) => (
-                  <button
-                    key={app.id}
-                    type="button"
-                    className={view === app.id ? 'hub-bottom-btn is-active' : 'hub-bottom-btn'}
-                    onClick={() => openApp(app.id)}
-                    aria-label={`Go to ${app.title}`}
-                    aria-current={view === app.id ? 'page' : undefined}
-                  >
-                    <AppIcon id={app.id} fallback={app.icon} />
-                    <span>{app.id}</span>
-                  </button>
-                ))}
+                <GlobalNavItems variant="bottom" showLabels view={view} onHome={goHome} onOpenApp={openApp} onReports={goReports} />
               </div>
               <div className="hub-bottom-actions">
                 {!navCollapsed && <SettingsButton onClick={goSettings} active={view === 'settings'} />}
@@ -436,11 +395,12 @@ export default function App() {
         >
           <ErrorBoundary resetKey={viewKey} onBackToHub={goHome}>
           {view === 'home' && <Home onExplore={goExplore} onOpenApp={openApp} />}
-          {view === 'apps' && <ExploreApps onBack={goHome} onOpenApp={openApp} />}
-          {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
-          {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : (
+          {view === 'apps' && <ExploreApps onOpenApp={openApp} />}
+          {view === 'reports' && <ReportsPage />}
+          {view === 'settings' && <SettingsPage onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
+          {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onModelSelected={handleModelSelected} /> : (
             <Suspense fallback={<AppLoadingFallback title={APPS.find((a) => a.id === activeAppId)?.title ?? 'your app'} />}>
-              <ActiveApp onBack={goHome} onOpenApp={openApp} />
+              <ActiveApp onOpenApp={openApp} />
             </Suspense>
           ))}
           </ErrorBoundary>

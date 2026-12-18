@@ -19,7 +19,13 @@ export interface UseSpeechRecognizerOptions {
 
 export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, tab, onSilenceStop }: UseSpeechRecognizerOptions) {
   const onSilenceStopRef = useRef(onSilenceStop)
-  useEffect(() => { onSilenceStopRef.current = onSilenceStop })
+  const onTranscriptRef = useRef(onTranscript)
+  const onErrorRef = useRef(onError)
+  useEffect(() => {
+    onSilenceStopRef.current = onSilenceStop
+    onTranscriptRef.current = onTranscript
+    onErrorRef.current = onError
+  })
   const [listening, setListening] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const recRef = useRef<SpeechRecognizerLike | null>(null)
@@ -40,18 +46,18 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
         rafRef.current = null
         const t = pendingTextRef.current
         pendingTextRef.current = null
-        if (t !== null) onTranscript(t)
+        if (t !== null) onTranscriptRef.current(t)
       })
     }
-  }, [onTranscript])
+  }, [])
 
   const flushPending = useCallback(() => {
     if (rafRef.current !== null) { cancelAnimationFrame(rafRef.current); rafRef.current = null }
     const t = pendingTextRef.current
     pendingTextRef.current = null
-    if (t !== null) onTranscript(t)
+    if (t !== null) onTranscriptRef.current(t)
     return t
-  }, [onTranscript])
+  }, [])
 
   // Returns the final transcript incl. any just-flushed interim, so callers
   // saving synchronously on Stop don't read a pre-flush ref and lose words.
@@ -81,13 +87,13 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
   const start = useCallback((reset: () => void) => {
     reset()
     if (!recognizer.isSupported()) {
-      onError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
+      onErrorRef.current('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
       return
     }
     try {
       const rec = recognizer.createRecognizer(lang)
       if (!rec) {
-        onError('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
+        onErrorRef.current('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
         return
       }
 
@@ -126,14 +132,14 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       rec.onerror = (e) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           wantListeningRef.current = false
-          onError('Microphone blocked — allow mic, or paste a transcript below.', 'blocked')
+          onErrorRef.current('Microphone blocked — allow mic, or paste a transcript below.', 'blocked')
           setRestarting(false)
           setListening(false)
         } else if (e.error === 'no-speech') {
           // keep listening — Chrome fires this when quiet
         } else {
           wantListeningRef.current = false
-          onError(`Speech error: ${e.error}`, 'speech')
+          onErrorRef.current(`Speech error: ${e.error}`, 'speech')
           setRestarting(false)
           setListening(false)
         }
@@ -153,7 +159,7 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
               setRestarting(false)
             } catch (err: unknown) {
               wantListeningRef.current = false
-              onError(err instanceof Error ? err.message : String(err), null)
+              onErrorRef.current(err instanceof Error ? err.message : String(err), null)
               setRestarting(false)
               setListening(false)
             }
@@ -175,10 +181,10 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       setListening(true)
     } catch (e: unknown) {
       wantListeningRef.current = false
-      onError(e instanceof Error ? e.message : String(e), null)
+      onErrorRef.current(e instanceof Error ? e.message : String(e), null)
       setListening(false)
     }
-  }, [recognizer, lang, onTranscript, onError, scheduleTranscript, stop])
+  }, [recognizer, lang, scheduleTranscript, stop])
 
   // Stop on tab leave and cleanup on unmount.
   useEffect(() => {
@@ -189,6 +195,7 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
     return () => {
       flushPending()
       wantListeningRef.current = false
+      if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
       if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
       try { recRef.current?.stop() } catch { /* noop */ }
       recRef.current = null
