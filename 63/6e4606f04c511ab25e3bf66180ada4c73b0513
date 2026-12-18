@@ -1,0 +1,22 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1187
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/PERFORMANCE_IMPROVEMENTS.md
+  h_09f63a8dabfb49 222,227-242
+src/domain/services/__tests__/summaryHelpers.test.ts
+  h_09f63a8dabfb49 3,311-336
+src/domain/services/summaryHelpers.ts
+  h_09f63a8dabfb49 30-46
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 10,127,153-155,173-175,526,769,891,895
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "636e4606f04c511ab25e3bf66180ada4c73b0513",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
