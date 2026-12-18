@@ -1,0 +1,36 @@
+AGENTS.md
+  h_09f63a8dabfb49 52
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1123
+AUTONOMOUS_PRODUCT_EVOLUTION/notebook/FEATURE_DISCOVERY.md
+  h_09f63a8dabfb49 215,220
+CLAUDE.md
+  h_09f63a8dabfb49 28
+src/application/container.ts
+  h_09f63a8dabfb49 21,45,73,104-105
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 271-274,460
+src/domain/ports/ILinkHealth.ts
+  h_09f63a8dabfb49 1-7
+src/index.css
+  h_09f63a8dabfb49 193
+src/infrastructure/adapters/LinkHealthAdapter.ts
+  h_09f63a8dabfb49 1-40
+src/infrastructure/adapters/__tests__/LinkHealthAdapter.test.ts
+  h_09f63a8dabfb49 1-69
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 570
+src/presentation/components/NoteDetailView.tsx
+  h_09f63a8dabfb49 2,6,89-91,119,123-134,195-219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fdf79eed38d4d7b704459e7cb03ad058bdda45d6",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
