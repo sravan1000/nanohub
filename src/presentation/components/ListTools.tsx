@@ -148,7 +148,7 @@ interface ExportMenuItem {
  *  and destructive clears stay visible in the footer itself. The
  *  trigger is a ⋮ icon button by default; pass `label` (notebook) to
  *  render a labelled "export" button with a chevron instead. */
-export function ExportMenu({ items, disabled, label }: { items: ExportMenuItem[]; disabled?: boolean; label?: string }) {
+export function ExportMenu({ items, disabled, label, ariaLabel = 'Export options' }: { items: ExportMenuItem[]; disabled?: boolean; label?: string; ariaLabel?: string }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   return (
     <>
@@ -157,11 +157,11 @@ export function ExportMenu({ items, disabled, label }: { items: ExportMenuItem[]
           variant="outlined"
           size="small"
           className="bo-toolbar-btn"
-          aria-label="Export options"
+          aria-label={ariaLabel}
           aria-haspopup="menu"
           aria-expanded={anchor !== null}
           disabled={disabled}
-          title="Export options"
+          title={ariaLabel}
           onClick={(e) => setAnchor(e.currentTarget)}
           endIcon={<ChevronDown size={15} aria-hidden="true" />}
         >
@@ -170,11 +170,11 @@ export function ExportMenu({ items, disabled, label }: { items: ExportMenuItem[]
       ) : (
         <IconButton
           size="small"
-          aria-label="Export options"
+          aria-label={ariaLabel}
           aria-haspopup="menu"
           aria-expanded={anchor !== null}
           disabled={disabled}
-          title="Export options"
+          title={ariaLabel}
           onClick={(e) => setAnchor(e.currentTarget)}
           sx={{ width: 34, height: 34, borderRadius: '10px', color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}
         >

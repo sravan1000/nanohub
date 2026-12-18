@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: type, switch, switch back → draft intact; sending clears only that session’s draft.
   - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 69/69; restored-draft screenshot read back) with 2 new hook pins (suite 417/417). `useChat` keeps a per-session draft map (in-memory; restored thread also survives reload via the existing `chatDraft` slot): `selectSession`/`newChat` stash the outgoing draft and restore the incoming one, the exposed `setInput` writes through to the current session's entry, and send-success clears only that entry (clear-all resets the map). Probe: type in alpha → switch (beta empty) → type beta → back (alpha restored) → send alpha → beta draft intact, alpha cleared.
 
-- [ ] UX-032: Export/Print/Thread are scattered and Print prints the whole hub
+- [x] UX-032: Export/Print/Thread are scattered and Print prints the whole hub
   - Problem: Export MD (`563-582`), `window.print()` (`583`, prints hub+rail+composer), and Thread TXT (`584`, loses role markers vs Export’s `**You:**/**Nano:**`) live as three look-alike buttons inside each session row; Thread blob is never revoked (URL leak).
   - Solution: one "share/export" menu per session with three honestly-labelled actions (markdown / plain text with roles / print view), scoped print stylesheet that prints only the thread, and `revokeObjectURL` on all downloads.
   - User impact: Medium. Priority: Medium.
   - Validation: Print preview shows only the chosen thread; all blobs revoked; Thread keeps roles.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 80/80; share-menu screenshot read back). The row's lone Export icon became a per-session share menu (`markdown` / `plain text` / `print this chat`, `ExportMenu` gained an `ariaLabel` prop): markdown keeps `**You:**`/`**Nano:**` roles (and fixed a garbled-body bug where the joined string was spread into the sections array), plain text keeps `You:`/`Nano:` roles, and print renders a portal sheet outside `.app-shell` with print CSS hiding the hub chrome so only the chosen thread prints (unmounts on `afterprint`). Blob revocation already lived in `BrowserChatShare` (1s deferred revoke) — now probe-asserted per download. Probe: menu items, both formats' role text, revoke counts, sheet contents, print-media computed styles + topmost-paint proof.
 
 - [ ] UX-033: "Key points" rail can never appear and truncates to 140 chars
   - Problem: `Chat.ts:6 pinned?` exists but no service/hook ever sets it; `NanoChat.tsx:367` computes `pinned` via `useMemo` inside JSX (hook called conditionally — rules violation) and renders `content.slice(0,140)` with no expand. Dead surface that reads broken to readers.

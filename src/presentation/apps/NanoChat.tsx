@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, ButtonBase, Checkbox, TextField } from '@mui/material'
-import { ArrowUp, BookmarkCheck, Check, Copy, CopyPlus, Download, MessageSquare, MessagesSquare, Mic, Pencil, Pin, RotateCcw, Square, Trash2 } from 'lucide-react'
+import { ArrowUp, BookmarkCheck, Check, Copy, CopyPlus, MessageSquare, MessagesSquare, Mic, Pencil, Pin, RotateCcw, Square, Trash2 } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
@@ -238,6 +239,23 @@ export default function NanoChat({ onOpenApp }: Props) {
     const t = setTimeout(() => setDebouncedChatQuery(chatQuery), 150)
     return () => clearTimeout(t)
   }, [chatQuery])
+  // UX-032 — thread-only print: selecting "print this chat" renders a
+  // print sheet for that session outside the app shell, prints, and
+  // unmounts it on afterprint (long fallback for dialog-less contexts).
+  const [printTargetId, setPrintTargetId] = useState<string | null>(null)
+  const printTarget = printTargetId ? c.sessions.find((s) => s.id === printTargetId) ?? null : null
+  useEffect(() => {
+    if (!printTargetId) return
+    const raf = requestAnimationFrame(() => getContainer().chatShare.print())
+    const clear = () => setPrintTargetId(null)
+    window.addEventListener('afterprint', clear)
+    const t = setTimeout(clear, 30000)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('afterprint', clear)
+      clearTimeout(t)
+    }
+  }, [printTargetId])
   const [chatSort, setChatSort] = useState<SortSpec>({ key: 'date', dir: 'desc' })
   const [chatDateChip, setChatDateChip] = useState<DateChip>('all')
   const [chatDateFrom, setChatDateFrom] = useState('')
@@ -889,17 +907,40 @@ export default function NanoChat({ onOpenApp }: Props) {
                               onClick={() => { setRenamingId(s.id); setRenameDraft(s.title) }}
                               icon={<Pencil size={16} aria-hidden="true" />}
                             />
-                            <RowIconAction
-                              label="Export"
-                              ariaLabel={`Export ${s.title}`}
-                              onClick={() => {
-                                const date = new Date().toISOString().slice(0, 10)
-                                const safe = s.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
-                                const body = [`# ${s.title}`, '', ...s.messages.map((m) => `${m.role === 'user' ? '**You:**' : '**Nano:**'}\n${m.content}`).join('\n\n---\n\n')].join('\n\n')
-                                getContainer().chatShare.downloadText(`chat-${date}-${safe || 'chat'}.md`, body, 'text/markdown')
-                                notify('info', `chat “${s.title}” exported`)
-                              }}
-                              icon={<Download size={16} aria-hidden="true" />}
+                            {/* UX-032 — one share menu per session: markdown,
+                                plain text with roles, or thread-only print. */}
+                            <ExportMenu
+                              ariaLabel={`Share ${s.title}`}
+                              items={[
+                                {
+                                  label: 'markdown',
+                                  title: 'Download this chat as markdown',
+                                  onClick: () => {
+                                    const date = new Date().toISOString().slice(0, 10)
+                                    const safe = s.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
+                                    const sections = s.messages.map((m) => `${m.role === 'user' ? '**You:**' : '**Nano:**'}\n${m.content}`)
+                                    const body = [`# ${s.title}`, '', sections.join('\n\n---\n\n')].join('\n\n')
+                                    getContainer().chatShare.downloadText(`chat-${date}-${safe || 'chat'}.md`, body, 'text/markdown')
+                                    notify('info', `chat “${s.title}” exported`)
+                                  },
+                                },
+                                {
+                                  label: 'plain text',
+                                  title: 'Download this chat as plain text with speaker roles',
+                                  onClick: () => {
+                                    const date = new Date().toISOString().slice(0, 10)
+                                    const safe = s.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
+                                    const body = [`${s.title}`, '', ...s.messages.map((m) => `${m.role === 'user' ? 'You' : 'Nano'}: ${m.content}`)].join('\n\n')
+                                    getContainer().chatShare.downloadText(`chat-${date}-${safe || 'chat'}.txt`, body, 'text/plain')
+                                    notify('info', `chat “${s.title}” exported`)
+                                  },
+                                },
+                                {
+                                  label: 'print this chat',
+                                  title: 'Print only this chat',
+                                  onClick: () => setPrintTargetId(s.id),
+                                },
+                              ]}
                             />
                             <RowIconAction
                               label="Delete"
@@ -945,6 +986,17 @@ export default function NanoChat({ onOpenApp }: Props) {
           />
         </AppTabs>
       </PageContainer>
+      {/* UX-032 — print sheet lives outside .app-shell so print CSS can
+          hide the whole hub chrome and show only this thread. */}
+      {printTarget && createPortal(
+        <div className="chat-print-sheet" aria-hidden="true">
+          <h1>{printTarget.title}</h1>
+          {printTarget.messages.map((m) => (
+            <p key={m.id}><strong>{m.role === 'user' ? 'You:' : 'Nano:'}</strong> {m.content}</p>
+          ))}
+        </div>,
+        document.body,
+      )}
     </motion.div>
   )
 }
