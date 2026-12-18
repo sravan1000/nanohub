@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Clear or Translate, then Undo restores the prior transcript exactly.
   - Status: Verified. Browser probe `.context/verify-summary.mjs feat033-undo`: typed a transcript, two-tap Clear empties it, Undo restores the exact prior text; Translate overwrites the transcript, Undo restores the exact pre-translate text; Cmd+Z outside a text field (native undo correctly wins inside one — confirmed by blurring the textarea first) also undoes — 8/8 checks passed, screenshot `.context/summary-feat033-undo.png`. `bun test` 178/178 + typecheck + build green.
 
-- [ ] FEAT-034: Extracted key points are dropped by Save
+- [x] FEAT-034: Extracted key points are dropped by Save
   - Problem: `extractKeyPoints` renders into `keyPoints` state, but `saveAsNotebook` persists only `{title, content, summary}` and `savedSnap` never shows key points. The Extract→Save flow — the printed purpose of the button — silently discards the extraction unless the user manually retypes it into the summary editor. FEAT-003 verified only the extraction UI, not the save path.
   - Solution: When `keyPoints` is non-empty at save time, append it to the saved `summary` (e.g. `\n\nKey points — decisions & actions\n…`) so it lands in the notebook entry and the saved snapshot.
   - User impact: Medium. Priority: Medium.
   - Validation: Extract key points, Save, notebook entry's summary contains the bullets; empty key points saves exactly as before.
-  - Status: Identified.
+  - Status: Verified-superseded — the surface this bug lived in no longer exists. Commit `52c4c9c` (UI unification) deleted `extractKeyPoints`/`keyPoints`/`saveAsNotebook`/`savedSnap` entirely (verified in git history; zero references in `src/` today). Extraction now happens in the insights worker on save (`generateRecordingInsights` fills `summary` + `actionItems` — the key-points equivalent — directly into the saved entry), so there is no ephemeral state left to drop: persisted by construction, shown in the detail summary/action-items tabs, and included in the FEAT-031 downloads. Verified through the public path: probe `.context/tmp/verify-pe-summary.mjs` 37/37 — typed listen → Save meeting → saved entry in `nano-hub:journal:v1` carries worker-filled summary + action items with the full transcript, no manual retyping; detail tabs render both. No code change.
 
 - [ ] FEAT-035: Translate target is hardcoded to English
   - Problem: `translate` always resolves `'Translate to English: …'`. The language select (`lang`) only feeds `createRecognizer(lang)` for recognition. A Hindi speaker who dictated in Hindi can translate to English but never to, say, Hindi-to-French; FEAT-004 (recognition lang) and FEAT-009 (translate exists) leave the target dimension empty.
