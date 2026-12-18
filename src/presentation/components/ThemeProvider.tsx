@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { CssBaseline, ThemeProvider as MuiThemeProvider } from '@mui/material'
 import { getContainer } from '../../application/container'
 import { createAppTheme, THEME_TOKENS } from '../theme/appTheme'
-import { resolveTheme } from '../../domain/services/theme'
+import { DEFAULT_THEME_PREFERENCE, resolveTheme } from '../../domain/services/theme'
 import type { ResolvedTheme, ThemePreference } from '../../domain/ports/IThemePreferences'
 import { useStorageSync } from '../../application/hooks/useStorageSync'
 
@@ -12,10 +12,10 @@ export interface ThemeState {
   setPreference: (preference: ThemePreference) => void
 }
 
-// Safe outside a provider (component tests): system preference, no-op setter.
+// Safe outside a provider (component tests): dark default, no-op setter.
 const ThemeContext = createContext<ThemeState>({
-  preference: 'system',
-  resolved: 'light',
+  preference: DEFAULT_THEME_PREFERENCE,
+  resolved: 'dark',
   setPreference: () => {},
 })
 
@@ -35,7 +35,7 @@ function loadPreference(): ThemePreference {
   try {
     return getContainer().themePrefs.load()
   } catch {
-    return 'system'
+    return DEFAULT_THEME_PREFERENCE
   }
 }
 

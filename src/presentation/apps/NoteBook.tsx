@@ -637,12 +637,6 @@ export default function NoteBook({ onOpenApp }: Props) {
                         toLabel="Notes to date"
                         groupLabel="Filter notes by date"
                       />
-                      <ExportMenu items={[
-                        { label: 'Export', onClick: () => j.handleExport('json') },
-                        { label: 'MD', title: 'Download a readable markdown digest', onClick: () => j.handleExport('markdown') },
-                        { label: 'starred export', title: 'Download only your starred notes', onClick: () => j.handleExport('json', { starredOnly: true }) },
-                        { label: 'export matches', title: 'Download only the notes shown now', onClick: () => j.handleExport('json', { matches: visible }) },
-                      ]} />
                       <Tooltip title={starredOnly ? 'Showing starred notes' : `Show starred notes (${starredCount})`}>
                         <IconButton
                           size="small"
@@ -667,6 +661,24 @@ export default function NoteBook({ onOpenApp }: Props) {
                           hidden ({hiddenCount})
                         </Button>
                       )}
+                      <ExportMenu
+                        label="export"
+                        disabled={j.entries.length === 0}
+                        items={[
+                          // Ticked notes take over the menu: only the
+                          // selected scopes show (no "export" repeated in
+                          // the labels — the button already says it, and
+                          // all-notes exports hide until unticked).
+                          ...(selectedForBulk.size > 0 ? [
+                            { label: `selected (${selectedForBulk.size}) (JSON)`, title: 'Download only the ticked notes as JSON', onClick: () => j.handleExport('json', { selectedIds: [...selectedForBulk] }) },
+                            { label: `selected (${selectedForBulk.size}) (markdown)`, title: 'Download only the ticked notes as a markdown digest', onClick: () => j.handleExport('markdown', { selectedIds: [...selectedForBulk] }) },
+                          ] : [
+                            { label: 'all notes (JSON)', title: 'Download every note as JSON', disabled: j.entries.length === 0, onClick: () => j.handleExport('json') },
+                            { label: 'all notes (markdown)', title: 'Download a readable markdown digest of every note', disabled: j.entries.length === 0, onClick: () => j.handleExport('markdown') },
+                          ]),
+                          { label: `starred notes (${starredCount})`, title: 'Download only your starred notes', disabled: starredCount === 0, onClick: () => j.handleExport('json', { starredOnly: true }) },
+                        ]}
+                      />
                     </>
                   )}
                   subToolbar={(visible.length > 0 && (isMobile || selectedForBulk.size > 0)) ? (
@@ -750,10 +762,9 @@ export default function NoteBook({ onOpenApp }: Props) {
                       transition={{ duration: 0.15 }}
                     >
                       <Checkbox
-                        aria-describedby="bulk-hint"
                         checked={selectedForBulk.has(e.id)}
                         onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })}
-                        aria-label={`Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`}
+                        slotProps={{ input: { 'aria-label': `Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`, 'aria-describedby': 'bulk-hint' } }}
                         size="small"
                       />
                       <div style={{ minWidth: 0 }}>

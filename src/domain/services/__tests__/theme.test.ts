@@ -9,12 +9,12 @@ describe('normalizeThemePreference', () => {
     expect(normalizeThemePreference('system')).toBe('system')
   })
 
-  test('missing or garbage fails closed to system', () => {
-    expect(normalizeThemePreference(null)).toBe('system')
-    expect(normalizeThemePreference(undefined)).toBe('system')
-    expect(normalizeThemePreference('')).toBe('system')
-    expect(normalizeThemePreference('blue')).toBe('system')
-    expect(normalizeThemePreference('LIGHT')).toBe('system')
+  test('missing or garbage fails closed to the dark default', () => {
+    expect(normalizeThemePreference(null)).toBe('dark')
+    expect(normalizeThemePreference(undefined)).toBe('dark')
+    expect(normalizeThemePreference('')).toBe('dark')
+    expect(normalizeThemePreference('blue')).toBe('dark')
+    expect(normalizeThemePreference('LIGHT')).toBe('dark')
   })
 })
 

@@ -447,6 +447,18 @@ describe('JournalService.selectExportEntries — FEAT-030', () => {
     expect(scoped.length).toBe(3)
     expect(scoped).toEqual(matches)
   })
+  test('selectedIds narrows to the ticked rows (entries order, unknown ignored)', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    for (const t of ['A', 'B', 'C', 'D', 'E']) {
+      await svc.createEntry({ title: t, content: t, links: [], summary: '' })
+    }
+    const all = svc.loadEntries()
+    // Deliberately unordered ids + one unknown id: result keeps entries order.
+    const picked = svc.selectExportEntries(all, { selectedIds: [all[3]!.id, 'no-such-id', all[1]!.id] })
+    expect(picked.map((e) => e.id)).toEqual([all[1]!.id, all[3]!.id])
+    expect(svc.selectExportEntries(all, { selectedIds: [] })).toEqual([])
+  })
 })
 
 describe('JournalService.getEntry/deleteMany — CRUD parity', () => {
