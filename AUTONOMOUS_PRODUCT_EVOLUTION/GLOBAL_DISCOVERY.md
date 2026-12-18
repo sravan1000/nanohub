@@ -284,9 +284,18 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   `normalizeNavPosition` return its input unchecked each turn the suites red (3 failures), reverted clean
   (working tree back to the shipped implementations, `git diff` empty on both modules).
 
-- [ ] GLOBAL-041: supportedDownloadFormatsFor re-probes encoder support on every card selection
+- [x] GLOBAL-041: supportedDownloadFormatsFor re-probes encoder support on every card selection
   - Problem: `VideoService.supportedDownloadFormatsFor(id)` probes the renderer (`supportedFormats({width, height})`) on every export-card selection via NanoExport's effect, though the answer depends only on the project's dimensions — flipping through cards of the same size re-probes identical dimensions repeatedly.
   - Solution: memoize resolved format lists in VideoService keyed by `${width}x${height}` (cache successes; do not cache failures so a transient probe error can retry on next selection).
   - User impact: Low. Priority: Low.
   - Validation: unit pin — two same-size projects share one renderer probe (spy count 1), a different size probes again, a rejected probe is retried next call.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, per-size memo in VideoService, 530 tests).
+  `formatsBySize` Map keyed `${width}x${height}` on the service instance: `supportedDownloadFormatsFor`
+  returns the cached list without probing when the size was already answered; successes are cached,
+  rejections are not (next selection retries), unknown ids still return `[]` without probing. Concurrent
+  selections of two same-size cards before the first probe settles can still double-probe — user card
+  clicks are sequential in practice and the probe is the renderer's own support check; noted, not
+  promise-shared. Tests: 4 new in `VideoService.test.ts` with a counting renderer (same-size share = 1
+  probe, different size = 2, unknown id = 0 probes, rejected probe retried) — the share test failed
+  pre-fix as expected. No browser probe: there is no export-app probe harness and the change is
+  behaviour-identical (same lists), only fewer probes — the unit pins are the honest layer.
