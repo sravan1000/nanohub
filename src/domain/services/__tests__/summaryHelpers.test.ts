@@ -1,6 +1,7 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
 import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview, recordingTranscriptText } from '../summaryHelpers'
+import { chunkTextByWords, dedupeRepeatedWords } from '../SummaryService'
 
 describe('sampleBatches', () => {
   test('passes short lists through untouched', () => {
@@ -76,17 +77,53 @@ describe('estimateMinutes', () => {
   })
 })
 
-describe('summary helpers — edge pins', () => {
-  test('countWords empty/whitespace', () => {
-    expect(countWords('')).toBe(0)
-    expect(countWords('   ')).toBe(0)
+// TEST-032 — dedupe/chunk boundary pins (the old duplicated edge-pins
+// block lived here; countWords/estimateMinutes cases are owned by their
+// own describes above).
+describe('dedupeRepeatedWords — TEST-032', () => {
+  test('collapses consecutive repeats separated by single spaces', () => {
+    expect(dedupeRepeatedWords('the the cat')).toBe('the cat')
+    expect(dedupeRepeatedWords('a a a b')).toBe('a b')
   })
-  test('estimateMinutes floor 1', () => {
-    expect(estimateMinutes(0)).toBe(1)
+
+  test('case-insensitive: keeps the first occurrence as written', () => {
+    expect(dedupeRepeatedWords('The the cat')).toBe('The cat')
+    expect(dedupeRepeatedWords('Word WORD word next')).toBe('Word next')
+  })
+
+  test('punctuation-adjacent repeats still collapse', () => {
+    expect(dedupeRepeatedWords('hello hello.')).toBe('hello.')
+    expect(dedupeRepeatedWords('word word, next')).toBe('word, next')
+  })
+
+  test('non-consecutive repeats are untouched', () => {
+    expect(dedupeRepeatedWords('a b a b')).toBe('a b a b')
+    expect(dedupeRepeatedWords('no repeats here')).toBe('no repeats here')
+    expect(dedupeRepeatedWords('')).toBe('')
   })
 })
 
-describe('dedupe/chunk pins (TEST-006/007)', () => { test('dedupe and chunk', async () => { expect((await import('../SummaryService')).chunkTextByWords('a b c', 1)).toEqual(['a','b','c']) }) })
+describe('chunkTextByWords — TEST-032', () => {
+  const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ')
+
+  test('exact 900-word boundary stays one chunk; 901 splits 900 + 1', () => {
+    expect(chunkTextByWords(words(900))).toHaveLength(1)
+    const split = chunkTextByWords(words(901))
+    expect(split).toHaveLength(2)
+    expect(split[0]!.split(' ')).toHaveLength(900)
+    expect(split[1]).toBe('w900')
+  })
+
+  test('custom chunk size packs in order', () => {
+    expect(chunkTextByWords('a b c d e', 2)).toEqual(['a b', 'c d', 'e'])
+    expect(chunkTextByWords('a b c', 1)).toEqual(['a', 'b', 'c'])
+  })
+
+  test('empty and whitespace-only input fall back to the raw text as one chunk', () => {
+    expect(chunkTextByWords('')).toEqual([''])
+    expect(chunkTextByWords('   ')).toEqual(['   '])
+  })
+})
 
 describe("micRecoveryHint — UX-029", () => {
   test("blocked shows allow-mic steps", () => { expect(micRecoveryHint("blocked")).toContain("Allow mic in site settings") })

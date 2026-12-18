@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Test asserts mic stops on tab change and draft persists after debounce.
   - Status: Verified. Tab-stop now lives in useSpeechRecognizer effect (tab!=='record'→stop, 300s silence auto-stop, 10-restart budget) with fake-recognizer pins in useSpeechRecognizer.test.ts; debounce autosave is via summaryDraftRepo (TEST-030 round-trip) with 300ms best-effort effect. bun test 131/131 + typecheck green.
 
-- [ ] TEST-032: Dedup/chunk edge pins incomplete; helper suites duplicated
+- [x] TEST-032: Dedup/chunk edge pins incomplete; helper suites duplicated
   - Problem: `summaryHelpers.test.ts` duplicates empty/floor suites (lines 46-54 repeat lines 6-44); `dedupeRepeatedWords` regex `b(\w+)( \1\b)+` single-space case and `chunkTextByWords` 900-boundary/empty path are unasserted.
   - Solution: Consolidate duplicates; pin dedupe (case, punctuation-adjacent), chunk exact-900, and empty-input paths.
   - User impact: Low. Priority: Medium.
   - Validation: Helper suite has one authority per case and all boundary pins green.
-  - Status: Identified.
+  - Status: Verified — removed the duplicated "edge pins" block (its countWords/estimateMinutes cases were already owned by their own describes) and the one-line dedupe/chunk stub; replaced with 7 real pins: dedupe single-space + triple repeats, case-insensitive keeping first occurrence, punctuation-adjacent collapse, non-consecutive untouched, chunk exact-900 vs 901 split, custom chunk sizes, and empty/whitespace fallbacks. All expectations matched the current implementations as written (no production change). Suite 469/469 + typecheck.
 
 - [ ] TEST-033: Fallback-reason copy untested in Summary context
   - Problem: `fallbackReason()` maps every `NanoState` to user copy but has no test; `SummaryService` returns `status` on fallback yet `NanoSummary` fallback-toggle copy (lines 650-660) is unasserted.
