@@ -114,7 +114,7 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected }: Pr
         </div>
         <p className="muted small settings-intro">just for this device.</p>
 
-        <Paper variant="outlined" elevation={0} className="settings-panel" sx={{ borderRadius: '24px', p: { xs: 2, sm: 2.75 }, bgcolor: 'background.paper' }}>
+        <Paper variant="outlined" elevation={0} className="settings-panel" sx={{ borderRadius: '20px', p: { xs: 2, sm: 2.75 }, bgcolor: 'background.paper' }}>
           <p className="settings-label" id="settings-appearance-label">appearance</p>
           <div className="theme-options" role="radiogroup" aria-labelledby="settings-appearance-label">
             {THEME_OPTIONS.map((opt) => {
@@ -128,7 +128,7 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected }: Pr
                   className={selected ? 'theme-option is-selected' : 'theme-option'}
                   onClick={() => setPreference(opt.id)}
                   sx={{
-                    justifyContent: 'flex-start', textAlign: 'left', borderRadius: '16px',
+                    justifyContent: 'flex-start', textAlign: 'left', borderRadius: '14px',
                     border: '1px solid', borderColor: selected ? 'primary.main' : 'divider',
                     bgcolor: selected ? 'action.selected' : 'transparent',
                   }}
@@ -151,7 +151,7 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected }: Pr
           </p>
         </Paper>
 
-        <Paper variant="outlined" elevation={0} className="settings-panel" sx={{ borderRadius: '24px', p: { xs: 2, sm: 2.75 }, bgcolor: 'background.paper' }}>
+        <Paper variant="outlined" elevation={0} className="settings-panel" sx={{ borderRadius: '20px', p: { xs: 2, sm: 2.75 }, bgcolor: 'background.paper' }}>
           <p className="settings-label" id="settings-model-label">model</p>
           <p className="muted small settings-model-note">
             your apps think with the model you pick. test one once — only a passing test selects it.
@@ -163,7 +163,7 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected }: Pr
               const isTesting = testingId === m.id
               const result = results[m.id]
               return (
-                <Paper key={m.id} variant="outlined" elevation={0} className={isSelected ? 'model-card is-selected' : 'model-card'} sx={{ borderRadius: '16px', bgcolor: 'background.paper' }}>
+                <Paper key={m.id} variant="outlined" elevation={0} className={isSelected ? 'model-card is-selected' : 'model-card'} sx={{ borderRadius: '20px', bgcolor: 'background.paper' }}>
                   <span className="app-icon model-icon" aria-hidden="true"><Icon size={19} /></span>
                   <div className="flex-1 model-card-body">
                     <div className="model-card-top">

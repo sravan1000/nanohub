@@ -839,9 +839,10 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
       {tab === 'home' && (
         <div className="tab-panel" id="summary-panel-home" role="tabpanel" aria-labelledby="summary-tab-home">
           <div className="g-hero">
+            <p className="hub-kicker" style={{ marginBottom: 12 }}>summary · listen, then keep it</p>
             <h1>talk. it becomes notes.</h1>
             <p>press start, speak, then save once to notebook.</p>
-            <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center' }}>
+            <div style={{ marginTop: 8, display: 'flex' }}>
               <CreateButton label="New recording" shortLabel="New" onClick={startNewRecording} className="btn-xl" />
             </div>
             <div className="bo-stat-chips" aria-label="Summary counts">
@@ -850,12 +851,12 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
             </div>
           </div>
           {words > 0 && (
-            <p className="muted tiny center" style={{ marginTop: 16 }}>
+            <p className="muted tiny" style={{ marginTop: 16 }}>
               {words} words captured{draftRestored ? ' (draft restored)' : ''} — <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('review')}>review them</Button>
             </p>
           )}
           {recordings.length > 0 && (
-            <p className="muted tiny center" style={{ marginTop: 8 }}>
+            <p className="muted tiny" style={{ marginTop: 8 }}>
               {recordings.length} saved recording{recordings.length === 1 ? '' : 's'} — <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} onClick={() => setTab('saved')}>open saved</Button>
             </p>
           )}
@@ -921,9 +922,9 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
               placeholder={listening ? 'listening…' : 'what you say shows up here as you speak'}
               aria-live={listening ? 'off' : 'polite'}
             />
-            {words > 0 && <p className="muted tiny center" style={{ marginTop: 10 }}><span aria-hidden="true">{words} words captured{listening ? ' …hearing' : ''}</span>{!listening && <span className="sr-only"> — {words} words captured</span>}</p>}
+            {words > 0 && <p className="muted tiny" style={{ marginTop: 10 }}><span aria-hidden="true">{words} words captured{listening ? ' …hearing' : ''}</span>{!listening && <span className="sr-only"> — {words} words captured</span>}</p>}
             {liveSummary && <div className="g-summary" style={{marginTop:10}} role="region" aria-label="live summary preview"><strong>live preview</strong><p className="tiny">{liveSummary}</p></div>}
-            <p className="muted tiny center">private — mic, transcript, and summary stay in this browser.</p>
+            <p className="muted tiny">private — mic, transcript, and summary stay in this browser.</p>
           </div>
         </div>
       )}
@@ -1220,7 +1221,7 @@ export default function NanoSummary({ onBack, onOpenSettings }: Props) {
                 cleared {clearedRecordings.length} recordings — <Button variant="text" className="link" onClick={undoClearAllRecordings} style={{ minHeight: 0, padding: 0 }}>undo</Button>
               </div>
             )}
-            <p className="muted tiny center">Stored locally — private.</p>
+            <p className="muted tiny">Stored locally — private.</p>
           </div>
         </div>
       )}

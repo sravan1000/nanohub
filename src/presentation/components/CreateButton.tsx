@@ -21,7 +21,7 @@ export default function CreateButton({ label, shortLabel, onClick, ariaLabel, cl
       type="button"
       variant="contained"
       color="primary"
-      className={className}
+      className={className ? `bo-create-btn ${className}` : 'bo-create-btn'}
       onClick={onClick}
       aria-label={ariaLabel ?? label}
       startIcon={<Plus size={17} aria-hidden="true" />}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
-import { AppBar, BottomNavigation, BottomNavigationAction, Box, Button, Card, CardActionArea, Chip, Paper, Toolbar, Typography } from '@mui/material'
-import { ArrowRight, Home as HomeIcon, LayoutGrid } from 'lucide-react'
+import { BottomNavigation, BottomNavigationAction, Box, Button, Paper, Typography } from '@mui/material'
+import { ArrowRight, ArrowUpRight, Home as HomeIcon, LayoutGrid } from 'lucide-react'
 import NoteBook from './apps/NoteBook'
 import NanoChat from './apps/NanoChat'
 import NanoSummary from './apps/NanoSummary'
@@ -11,7 +11,7 @@ import { ThemeProvider } from './components/ThemeProvider'
 import SettingsButton from './components/SettingsButton'
 import SettingsPage from './SettingsPage'
 import { getContainer } from '../application/container'
-import { APPS, type AppId } from '../domain/entities/AppConfig'
+import { APPS, type AppId, type AppInfo } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
 
 const fade = (reduced: boolean | null) =>
@@ -38,39 +38,61 @@ const VIEW_TO_APP: Partial<Record<AppView, AppId>> = {
   summary: 'summary',
 }
 
-function Home({ onExplore }: { onExplore: () => void }) {
+function AppRow({ app, index, onOpen }: { app: AppInfo; index: number; onOpen: (id: AppId) => void }) {
+  return (
+    <button type="button" className="app-row" onClick={() => onOpen(app.id)} aria-label={`Open ${app.title}`}>
+      <span className="app-row-num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+      <span className="app-row-icon" aria-hidden="true"><AppIcon id={app.id} fallback={app.icon} /></span>
+      <span className="app-row-text">
+        <span className="app-row-title" style={{ display: 'block' }}>{app.title}</span>
+        <span className="app-row-desc" style={{ display: 'block' }}>{app.desc}</span>
+        {app.why && <span className="app-row-why" style={{ display: 'block' }}>{app.why}</span>}
+      </span>
+      <span className="app-row-open">open <ArrowUpRight size={16} aria-hidden="true" /></span>
+    </button>
+  )
+}
+
+function Home({ onExplore, onOpenApp }: { onExplore: () => void; onOpenApp: (id: AppId) => void }) {
   const reduced = useReducedMotion()
   return (
     <motion.div
       className="home home-single"
       {...fade(reduced)}
-      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+      transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
     >
-      <section className="hero-single">
-        <Paper elevation={2} sx={{ borderRadius: '28px', px: 3, py: { xs: 5.5, md: 7 }, pb: { xs: 4.5, md: 6 }, textAlign: 'center' }}>
-          <Box
-            aria-hidden="true"
-            sx={{
-              width: 52, height: 52, mx: 'auto', mb: 2, borderRadius: '16px',
-              bgcolor: 'primary.main', color: 'primary.contrastText',
-              display: 'grid', placeItems: 'center', fontSize: 24,
-            }}
-          >
-            ◈
-          </Box>
-          <Typography component="h1" sx={{ fontSize: 'clamp(40px, 10vw, 56px)', fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1 }}>
-            nano hub
-          </Typography>
-          <Typography color="text.secondary" sx={{ fontSize: 'clamp(15px, 3.6vw, 16px)', lineHeight: 1.55, mt: 1.75, mb: 0, mx: 'auto', maxWidth: 430 }}>
-            your private memory that quietly grows with you.
-          </Typography>
-          <div className="waveform waveform-hero" aria-hidden="true">
-            <span /><span /><span /><span /><span /><span /><span />
-          </div>
+      <section className="hub-hero">
+        <p className="hub-kicker">on this device · no account · yours</p>
+        <h1 className="hub-title">
+          your private memory that <em>quietly grows</em> with you.
+        </h1>
+        <p className="hub-sub">
+          clip a link, ask a question, or talk it out — nano remembers it here, and only here.
+        </p>
+        <div className="waveform waveform-hero" aria-hidden="true">
+          <span /><span /><span /><span /><span /><span /><span />
+        </div>
+        <div className="hub-ctas">
           <Button variant="contained" size="large" onClick={onExplore} endIcon={<ArrowRight size={16} aria-hidden="true" />}>
             explore apps
           </Button>
-        </Paper>
+          <Button variant="outlined" size="large" onClick={() => onOpenApp('notebook')}>
+            open notebook
+          </Button>
+        </div>
+      </section>
+
+      <section aria-label="Your apps preview">
+        <div className="app-index" style={{ marginTop: 8 }}>
+          {APPS.map((app, i) => (
+            <AppRow key={app.id} app={app} index={i} onOpen={onOpenApp} />
+          ))}
+        </div>
+        <p className="hub-foot">
+          <span>notes, chats and recordings stay in this browser.</span>
+          <span aria-hidden="true">·</span>
+          <span>pick a model in settings to begin.</span>
+        </p>
       </section>
     </motion.div>
   )
@@ -88,35 +110,24 @@ function ExploreApps({
     <motion.div
       className="home clean-home"
       {...fade(reduced)}
-      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+      transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
     >
-      <section className="apps-section">
+      <section className="apps-section" style={{ paddingTop: 28 }}>
         <div className="section-head section-head-row">
-          <h2>your apps</h2>
+          <div>
+            <h2>your apps</h2>
+            <p className="section-sub">start with today. more arrive slowly.</p>
+          </div>
           <Button variant="outlined" onClick={onBack}>← back</Button>
         </div>
-        <div className="apps-grid apps-grid-5">
-          {APPS.map((app) => (
-            <Card key={app.id} variant="outlined" className="app-card app-live" sx={{ borderRadius: '16px', height: '100%' }}>
-              <CardActionArea
-                onClick={() => onOpenApp(app.id)}
-                aria-label={`Open ${app.title}`}
-                sx={{ textAlign: 'left', p: 2.25, height: '100%', alignItems: 'stretch' }}
-              >
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="app-icon"><AppIcon id={app.id} fallback={app.icon} /></span>
-                  <Chip label="open" size="small" variant="outlined" />
-                </Box>
-                <Typography variant="h6" component="h3" sx={{ mt: 1.5, mb: 0.75, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{app.title}</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.5 }}>{app.desc}</Typography>
-                <Typography variant="body2" className="app-why" sx={{ mt: 1.25, fontWeight: 600, lineHeight: 1.45 }}>{app.why}</Typography>
-                <Box component="span" className="app-cta" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, mt: 1.75, fontSize: 13, fontWeight: 700 }}>
-                  open <ArrowRight size={14} aria-hidden="true" />
-                </Box>
-              </CardActionArea>
-            </Card>
+        <div className="app-index">
+          {APPS.map((app, i) => (
+            <AppRow key={app.id} app={app} index={i} onOpen={onOpenApp} />
           ))}
         </div>
+        <p className="hub-foot">
+          <span>everything runs on this device — nothing to sign up for.</span>
+        </p>
       </section>
     </motion.div>
   )
@@ -124,33 +135,22 @@ function ExploreApps({
 
 function ModelGate({ onChooseModel, onBack }: { onChooseModel: () => void; onBack: () => void }) {
   return (
-    <motion.div className="home home-single model-gate" initial={{ opacity: 1, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}>
-      <section className="hero-single">
-        <Paper elevation={2} sx={{ borderRadius: '28px', px: 3, py: { xs: 5.5, md: 7 }, pb: { xs: 4.5, md: 6 }, textAlign: 'center' }}>
-          <Box
-            aria-hidden="true"
-            sx={{
-              width: 52, height: 52, mx: 'auto', mb: 2, borderRadius: '16px',
-              bgcolor: 'primary.main', color: 'primary.contrastText',
-              display: 'grid', placeItems: 'center', fontSize: 24,
-            }}
-          >
-            ◈
-          </Box>
-          <Typography component="h1" sx={{ fontSize: 'clamp(26px, 6vw, 34px)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.15 }}>
-            first, choose your model
-          </Typography>
-          <Typography color="text.secondary" sx={{ fontSize: 'clamp(15px, 3.6vw, 16px)', lineHeight: 1.55, mt: 1.75, mb: 3.5, mx: 'auto', maxWidth: 430 }}>
-            your apps need a model to think with. pick one in settings — we test it once, then you&apos;re in.
-          </Typography>
+    <motion.div className="home model-gate" initial={{ opacity: 1, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }} style={{ paddingTop: 36 }}>
+      <Paper variant="outlined" elevation={0} className="model-gate-panel g-panel" sx={{ borderRadius: '20px' }}>
+        <p className="hub-kicker" style={{ marginBottom: 14 }}>one step first</p>
+        <Typography component="h1" sx={{ fontFamily: "'Fraunces', Georgia, serif", fontSize: 'clamp(30px, 6vw, 40px)', fontWeight: 500, letterSpacing: '-0.015em', lineHeight: 1.15, mb: 1.75 }}>
+          first, choose your model
+        </Typography>
+        <Typography color="text.secondary" sx={{ fontSize: 16, lineHeight: 1.65, mb: 3.5, maxWidth: 480 }}>
+          your apps need a model to think with. pick one in settings — we test it once, then you&apos;re in.
+        </Typography>
+        <Box sx={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <Button variant="contained" size="large" onClick={onChooseModel} endIcon={<ArrowRight size={16} aria-hidden="true" />}>
             choose a model
           </Button>
-          <Box sx={{ mt: 2 }}>
-            <Button variant="outlined" onClick={onBack}>← back</Button>
-          </Box>
-        </Paper>
-      </section>
+          <Button variant="outlined" size="large" onClick={onBack}>← back</Button>
+        </Box>
+      </Paper>
     </motion.div>
   )
 }
@@ -207,53 +207,36 @@ export default function App() {
     <div className="app-shell">
       {isHubView && (
         <>
-          <AppBar
-            position="sticky"
-            elevation={0}
-            sx={{
-              top: 12, zIndex: 30, mb: 3,
-              bgcolor: 'background.paper', color: 'text.primary',
-              border: '1px solid', borderColor: 'divider', borderRadius: '999px', boxShadow: 1,
-            }}
-          >
-            <Toolbar disableGutters sx={{ minHeight: 56, px: 1, gap: 1 }}>
-              <Button
-                color="inherit"
-                onClick={goHome}
-                aria-label="nano hub home"
-                startIcon={<span className="brand-mark brand-mark-round" aria-hidden="true">◈</span>}
-                sx={{ fontWeight: 700, fontSize: 17, letterSpacing: '-0.02em', textTransform: 'none', borderRadius: '999px', px: 1.5 }}
-              >
+          <header className="hub-bar">
+            <div className="hub-bar-inner">
+              <span className="brand-mark" aria-hidden="true">◈</span>
+              <button type="button" className="brand-word" onClick={goHome} aria-label="nano hub home">
                 nano hub
-              </Button>
+              </button>
               <Box sx={{ flex: 1 }} />
               <div className="topbar-actions">
-                <Box component="nav" aria-label="primary" sx={{ display: { xs: 'none', md: 'flex' }, gap: 0.75 }}>
-                  <Button
-                    variant={view === 'home' ? 'contained' : 'text'}
-                    color={view === 'home' ? 'primary' : 'inherit'}
+                <nav className="hub-nav" aria-label="primary">
+                  <button
+                    type="button"
+                    className={view === 'home' ? 'hub-nav-btn is-current' : 'hub-nav-btn'}
                     onClick={goHome}
                     aria-current={view === 'home' ? 'page' : undefined}
-                    startIcon={<HomeIcon size={14} aria-hidden="true" />}
-                    sx={{ borderRadius: '999px' }}
                   >
                     home
-                  </Button>
-                  <Button
-                    variant={view === 'apps' ? 'contained' : 'text'}
-                    color={view === 'apps' ? 'primary' : 'inherit'}
+                  </button>
+                  <button
+                    type="button"
+                    className={view === 'apps' ? 'hub-nav-btn is-current' : 'hub-nav-btn'}
                     onClick={goExplore}
                     aria-current={view === 'apps' ? 'page' : undefined}
-                    startIcon={<LayoutGrid size={14} aria-hidden="true" />}
-                    sx={{ borderRadius: '999px' }}
                   >
                     apps
-                  </Button>
-                </Box>
+                  </button>
+                </nav>
                 <SettingsButton onClick={goSettings} active={view === 'settings'} />
               </div>
-            </Toolbar>
-          </AppBar>
+            </div>
+          </header>
           <BottomNavigation
             showLabels
             value={view === 'settings' ? 'apps' : view}
@@ -261,7 +244,7 @@ export default function App() {
             sx={{
               display: { xs: 'flex', md: 'none' },
               position: 'fixed', left: 12, right: 12, bottom: 'calc(10px + env(safe-area-inset-bottom))',
-              zIndex: 30, borderRadius: '999px', border: '1px solid', borderColor: 'divider',
+              zIndex: 40, borderRadius: '18px', border: '1px solid', borderColor: 'divider',
               boxShadow: 3, bgcolor: 'background.paper', height: 64,
             }}
           >
@@ -279,7 +262,7 @@ export default function App() {
           transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
           style={{ display: 'contents' }}
         >
-          {view === 'home' && <Home onExplore={goExplore} />}
+          {view === 'home' && <Home onExplore={goExplore} onOpenApp={openApp} />}
           {view === 'apps' && <ExploreApps onBack={goHome} onOpenApp={openApp} />}
           {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} />}
           {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : <ActiveApp onBack={goHome} onOpenSettings={goSettings} />)}

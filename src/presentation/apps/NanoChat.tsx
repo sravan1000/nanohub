@@ -187,7 +187,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
         <div className="chat-empty">
           <div className="chat-empty-icon"><MessageSquare size={26} aria-hidden="true" /></div>
           <h1>How can I help?</h1>
-          <p>Chatting with Gemini Nano on this device. I see your notebook (links + notes) so answers feel personal.</p>
+          <p>Ask anything — answers draw on your notebook (links + notes), right here on this device.</p>
           <div className="gpt-starters">
             <button className="gpt-starter" onClick={() => onStarter('What links did I save about Nano?')}>
               <strong>Notebook</strong><span>what links did I save?</span>
@@ -581,9 +581,10 @@ export default function NanoChat({ onBack, onOpenSettings }: Props) {
       {tab === 'home' && (
         <div className="tab-panel" id="chat-panel-home" role="tabpanel" aria-labelledby="chat-tab-home">
           <div className="g-hero">
+            <p className="hub-kicker" style={{ marginBottom: 12 }}>chat · remembers your notebook</p>
             <h1>talk to nano, on your device.</h1>
             <p>it reads your notebook, so answers feel personal.</p>
-            <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center' }}>
+            <div style={{ marginTop: 8, display: 'flex' }}>
               <CreateButton label="New chat" shortLabel="New" onClick={handleNewChat} className="btn-xl" />
             </div>
           </div>
@@ -591,14 +592,14 @@ export default function NanoChat({ onBack, onOpenSettings }: Props) {
             <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => setTab('chats')}><strong>{c.sessions.length}</strong> chats saved</Button>
             <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => setTab('chats')}><strong>{totalMessages}</strong> messages</Button>
           </div>
-          <div style={{ maxWidth: 480, margin: '20px auto 0' }}>
+          <div style={{ maxWidth: 640, marginTop: 20 }}>
             {lastSession && lastSession.messages.length > 0 ? (
               <Button variant="outlined" className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => { c.selectSession(lastSession.id); setTab('chat') }}>
                 <span><strong>continue:</strong> {lastSession.title}</span>
                 <span className="muted tiny">{lastSession.messages.length} messages</span>
               </Button>
             ) : (
-              <p className="muted tiny center">{c.sessions.length} chat{c.sessions.length === 1 ? '' : 's'} saved on this device</p>
+              <p className="muted tiny">{c.sessions.length} chat{c.sessions.length === 1 ? '' : 's'} saved on this device</p>
             )}
           </div>
         </div>

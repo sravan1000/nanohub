@@ -35,7 +35,7 @@ export default function StatsPanel({ stats, bars, note }: { stats: StatItem[]; b
           })}
         </div>
       )}
-      {note && <p className="muted tiny center" style={{ marginTop: 12 }}>{note}</p>}
+      {note && <p className="muted tiny" style={{ marginTop: 12 }}>{note}</p>}
     </div>
   )
 }

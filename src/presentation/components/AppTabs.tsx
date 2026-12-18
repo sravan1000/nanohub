@@ -53,7 +53,7 @@ export default function AppTabs({ tabs, value, onChange, ariaLabel, storageId, o
 
   return (
     <div className={collapsed ? 'app-layout is-collapsed' : 'app-layout'}>
-      <Paper variant="outlined" elevation={0} className="app-tabs" sx={{ borderRadius: '24px', bgcolor: 'background.paper' }}>
+      <Paper variant="outlined" elevation={0} className="app-tabs" sx={{ borderRadius: '20px', bgcolor: 'background.paper' }}>
         <ButtonBase
           type="button"
           className="app-tab app-back"

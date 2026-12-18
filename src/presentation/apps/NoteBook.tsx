@@ -627,6 +627,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
       {tab === 'home' && (
         <div className="tab-panel" id="notebook-panel-home" role="tabpanel" aria-labelledby="notebook-tab-home">
           <div className="g-hero">
+            <p className="hub-kicker" style={{ marginBottom: 12 }}>notebook · ask your notes</p>
             <h1>what's on your mind?</h1>
             <p>search your saved notes only — nothing else.</p>
             <div className="g-askbar">
@@ -646,7 +647,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 {j.asking ? 'Searching…' : 'Search'}
               </Button>
             </div>
-            <p className="muted tiny center" style={{ marginTop: 10 }}>answers come only from what you saved — not from the web.</p>
+            <p className="muted tiny" style={{ marginTop: 10 }}>answers come only from what you saved — not from the web.</p>
             <div className="g-chips">
               <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('what links did I save?'); setTimeout(() => void j.handleAsk(), 0) }}>what links did I save?</Button>
               <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('summarize my notebook'); setTimeout(() => void j.handleAsk(), 0) }}>summarize my notebook</Button>
@@ -670,7 +671,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 {j.answer.contextScope && <p className="muted tiny" style={{ marginTop: 6 }} data-context-scope>{j.answer.contextScope}</p>}
               </div>
             )}
-            <div style={{ marginTop: 18, display: 'flex', justifyContent: 'center' }}>
+            <div style={{ marginTop: 18, display: 'flex' }}>
               <CreateButton label="Create note" shortLabel="New" onClick={goCreateNote} />
             </div>
             <div className="bo-stat-chips" aria-label="Notebook counts">
@@ -1030,7 +1031,7 @@ export default function NoteBook({ onBack, onOpenSettings }: Props) {
                 deleted “{undoEntry.title.slice(0, 40)}” — <Button variant="text" className="link" onClick={applyUndo} style={{ minHeight: 0, padding: 0 }}>undo</Button>
               </div>
             )}
-            <p className="muted tiny center">Stored locally — localStorage, private.</p>
+            <p className="muted tiny">Stored locally — localStorage, private.</p>
           </div>
           )}
         </div>
