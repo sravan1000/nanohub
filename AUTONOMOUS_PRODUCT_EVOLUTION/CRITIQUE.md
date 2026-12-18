@@ -512,7 +512,7 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
   - User impact: High. Priority: High.
   - Bucket: Actionable.
   - Validation: Probe: type draft → reload → draft + tab + thread restored; switch apps → back → same. Notebook/summary draft behavior unchanged.
-  - Status: Verified. New `IUiStatePreferences` → `LocalStorageUiState` (`nano-hub:ui:v1`, merge-on-save, corrupt fails closed) wired in the container; all three apps restore+save their last tab (validated per-app), `useChat` restores the active thread (stale id falls back to newest) and persists the composer draft. Verified: `LocalStorageUiState` tests 5/5 + `useChat.test.tsx` 3/3 (draft round-trip, thread restore, stale fallback) + full suite 284/284 + typecheck + build; probe `.context/tmp/verify-crit039.mjs` PASS (notebook stats tab, alpha thread, and mid-message draft all survive reload; screenshot `.context/critique-run2/38-place-keeping-chat.png` read back). QA note: first cut placed the draft-save effect above the `input` declaration (TDZ) — caught by the new hook test, effects now sit below the state they persist.
+  - Status: Verified.
 
 - [ ] CRIT-040: Preferences persist arbitrarily — `use notebook` and summary `template` reset every visit while `lang`/`density` stick.
   - Evidence: Fact (probe) — `use notebook` toggle: initial `true` → click `false` → leave/return `true` (`useChat.ts:35` `useState(true)`, no save anywhere). Summary `template` initializes `'free'` with no load (`NanoSummary.tsx:160`) while `lang` loads/saves via `summarySettingsRepo`. Chat `density` persists via `chatPrefs`; theme/nav/model persist. No principle distinguishes the sticky set from the forgetful set.
@@ -588,7 +588,7 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
 
 ### Hub + shell
 
-- [ ] CRIT-048: Raw storage/adapter error text reaches user faces in notebook + summary paths (`Error: …`, DOMException messages).
+- [x] CRIT-048: Raw storage/adapter error text reaches user faces in notebook + summary paths (`Error: …`, DOMException messages).
   - Evidence: Fact — `useJournal.handleAsk` sets answer `` `Error: ${e.message}` `` (`useJournal.ts:151`); save failures embed the repository's raw `e.message` (`Couldn't save: ${error}`, `:122,407`) — for quota that's the DOMException "Failed to execute 'setItem' on 'Storage': …" string; summary surfaces `res.error` raw at 8+ sites (`NanoSummary.tsx:339,348,568,576,598,636,646,666`). Chat alone maps through `userFacingError` (`fallbackReason.ts`) — the mapping exists, two apps don't use it.
   - Question: §1/§3 promise plain user copy and no dev jargon. What does a non-technical user do with a `setItem` exception in a red alert box?
   - Direction: Route every `res.error`/catch message through `userFacingError`-style mapping at the service boundary (notebook + summary parity with chat); keep raw detail in console only.

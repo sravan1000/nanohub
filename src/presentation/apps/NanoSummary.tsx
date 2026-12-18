@@ -119,6 +119,7 @@
 // PROD-010 — scoped slice
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
+import { userFacingError } from '../../domain/entities/fallbackReason'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
@@ -354,7 +355,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       if (openRecordingId) {
         const res = svc.updateRecording(openRecordingId, { transcript: text, summary: summary.trim(), ...(title ? { title } : {}), template, lang })
         if (!res.ok) {
-          setMicError(`Couldn't save recording: ${res.error}`, null)
+          setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null)
           setAnnounce(`stopped — ${n} words captured — saving failed, your text is still here`)
           return false
         }
@@ -363,7 +364,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       } else {
         const res = svc.createRecording({ transcript: text, summary: summary.trim(), title: title || undefined, template, lang })
         if (!res.ok) {
-          setMicError(`Couldn't save recording: ${res.error}`, null)
+          setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null)
           setAnnounce(`stopped — ${n} words captured — saving failed, your text is still here`)
           return false
         }
@@ -588,7 +589,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
           template,
           lang,
         })
-        if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+        if (!res.ok) { setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
         setRecordings(res.recordings)
         flashRecording('recording updated')
         setAnnounce('recording updated')
@@ -596,7 +597,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
         void generateInsightsInBackground(openRecordingId)
       } else {
         const res = svc.createRecording({ transcript: transcript.trim(), summary: summary.trim(), title: title || undefined, actionItems: keyPoints.trim() || undefined, template, lang })
-        if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+        if (!res.ok) { setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
         setRecordings(res.recordings)
         setOpenRecordingId(res.recording.id)
         flashRecording('recording saved')
@@ -618,7 +619,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
         actionItems: detailActions.trim(),
         ...(detailTitle.trim() ? { title: detailTitle.trim() } : {}),
       })
-      if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+      if (!res.ok) { setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
       setRecordings(res.recordings)
       setDetailBaseline({ title: detailTitle.trim(), transcript: detailTranscript.trim(), summary: detailSummary.trim(), actions: detailActions.trim() })
       notify('updated', crudToastText('updated', 'recording', detailTitle.trim() || selectedRecording.title))
@@ -631,7 +632,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       const { journalService } = getContainer()
       const { ok, error } = await journalService.createEntry({ title: rec.title, content: rec.transcript, summary: rec.summary ?? '' })
       if (!ok) {
-        notify('error', `Couldn't save to notes${error ? `: ${error}` : ''}`)
+        notify('error', `Couldn't save to notes${error ? `: ${userFacingError(error)}` : ''}`)
         return
       }
       notify('created', crudToastText('created', 'note', rec.title))
@@ -671,7 +672,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     if (!name) return
     try {
       const res = getContainer().summaryService.updateRecording(id, { title: name })
-      if (!res.ok) { setMicError(`Couldn't rename recording: ${res.error}`, null); return }
+      if (!res.ok) { setMicError(`Couldn't rename recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
       setRecordings(res.recordings)
       if (id === openRecordingId) setNotesTitle(name)
       notify('updated', `recording renamed — “${name.slice(0, 40)}”`)
@@ -681,7 +682,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const deleteRecording = (rec: SummaryRecording) => {
     try {
       const res = getContainer().summaryService.deleteRecording(rec.id)
-      if (!res.ok) { setMicError(`Couldn't delete recording: ${res.error}`, null); return }
+      if (!res.ok) { setMicError(`Couldn't delete recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
       setRecordings(res.recordings)
       if (openRecordingId === rec.id) setOpenRecordingId(null)
       if (selectedRecordingId === rec.id) setSelectedRecordingId(null)
@@ -701,7 +702,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       const current = repo.loadRecordings()
       if (current.some((r) => r.id === snap.id)) { setDeletedRecording(null); return }
       const r = repo.saveRecordings([snap, ...current])
-      if (!r.ok) { setMicError(`Couldn't undo delete: ${r.error}`, null); return }
+      if (!r.ok) { setMicError(`Couldn't undo delete${r.error ? `: ${userFacingError(r.error)}` : ''}`, null); return }
       setRecordings(repo.loadRecordings())
       setDeletedRecording(null)
       notify('restored', crudToastText('restored', 'recording', snap.title))
@@ -719,7 +720,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     try {
       const snapshot = recordings
       const res = getContainer().summaryService.clearAllRecordings()
-      if (!res.ok) { setMicError(`Couldn't clear recordings: ${res.error}`, null); return }
+      if (!res.ok) { setMicError(`Couldn't clear recordings${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
       setRecordings(res.recordings)
       setOpenRecordingId(null)
       setClearedRecordings(snapshot)
@@ -739,7 +740,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       const snapIds = new Set(snap.map((r) => r.id))
       const merged = [...snap, ...current.filter((r) => !snapIds.has(r.id))]
       const r = repo.saveRecordings(merged)
-      if (!r.ok) { setMicError(`Couldn't undo clear all: ${r.error}`, null); return }
+      if (!r.ok) { setMicError(`Couldn't undo clear all${r.error ? `: ${userFacingError(r.error)}` : ''}`, null); return }
       setRecordings(merged)
       setClearedRecordings(null)
       notify('restored', crudToastText('restored', `${snap.length} recording${snap.length === 1 ? '' : 's'}`))

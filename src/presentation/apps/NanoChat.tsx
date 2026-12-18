@@ -118,6 +118,7 @@
 // UX-010 — scoped slice
 // PROD-010 — scoped slice
 import { APPS } from '../../domain/entities/AppConfig'
+import { userFacingError } from '../../domain/entities/fallbackReason'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
@@ -557,8 +558,8 @@ export default function NanoChat({ onBack }: Props) {
       const { journalService } = getContainer()
       const { ok, error } = await journalService.createEntry({ content: text, summary: '' })
       if (!ok) {
-        setSaveNoteError(error ? `Couldn't save note: ${error}` : "Couldn't save note")
-        notify('error', error ? `Couldn't save note: ${error}` : "Couldn't save note")
+        setSaveNoteError(error ? `Couldn't save note: ${userFacingError(error)}` : "Couldn't save note")
+        notify('error', error ? `Couldn't save note: ${userFacingError(error)}` : "Couldn't save note")
         return
       }
       setSaveNoteError('')
@@ -667,7 +668,7 @@ export default function NanoChat({ onBack }: Props) {
                   const transcript = c.active.messages.map((m) => `${m.role === 'user' ? 'You' : 'Nano'}: ${m.content}`).join('\n\n')
                   const { journalService } = getContainer()
                   const { ok, error } = await journalService.createEntry({ content: `## ${c.active.title}\n\n${transcript}`, summary: '' })
-                  if (!ok) { setSaveNoteError(error ? `Couldn't save chat: ${error}` : "Couldn't save chat"); notify('error', error ? `Couldn't save chat: ${error}` : "Couldn't save chat"); return }
+                  if (!ok) { setSaveNoteError(error ? `Couldn't save chat: ${userFacingError(error)}` : "Couldn't save chat"); notify('error', error ? `Couldn't save chat: ${userFacingError(error)}` : "Couldn't save chat"); return }
                   setSaveNoteError('')
                   notify('created', crudToastText('created', 'note', c.active.title))
                   setSavedFlash('saved whole chat as note')

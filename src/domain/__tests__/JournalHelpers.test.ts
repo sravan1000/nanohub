@@ -196,6 +196,11 @@ describe('userFacingError — ENG-033 no adapter jargon', () => {
     expect(userFacingError('No Nano session API in this browser')).toContain('start a new one')
     expect(userFacingError('Save failed')).toContain('couldn’t save')
     expect(userFacingError('service not running')).toContain('queued')
+    // CRIT-048 — DOMException quota strings become plain, actionable copy.
+    const quota = userFacingError("Failed to execute 'setItem' on 'Storage': Setting the value of 'nano-hub:journal:v1' exceeded the quota.")
+    expect(quota).toContain('storage is full')
+    expect(quota).not.toContain('setItem')
+    expect(userFacingError('QuotaExceededError')).toContain('storage is full')
   })
 
   test('unknown messages pass through unchanged', async () => {

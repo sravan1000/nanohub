@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { allUrlsInText, deriveAutoTitle, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { StorageResult } from '../../domain/ports/IJournalRepository'
 import { deriveEditedLinks } from '../../domain/services/JournalService'
+import { userFacingError } from '../../domain/entities/fallbackReason'
 import { getContainer } from '../container'
 // STORAGE_KEYS access via container only (hexagonal)
 
@@ -140,7 +141,7 @@ export function useJournal() {
       summary,
     })
     if (!ok) {
-      setSaveError(`Couldn't save: ${error}`)
+      setSaveError(`Couldn't save${error ? `: ${userFacingError(error)}` : ''}`)
       return
     }
     setEntries(updated)
@@ -169,7 +170,8 @@ export function useJournal() {
       const res = await journalService.askMemory(question, entries)
       setAnswer(res)
     } catch (e: unknown) {
-      setAnswer({ answer: `Error: ${e instanceof Error ? e.message : String(e)}`, fallback: true })
+      console.error(e)
+      setAnswer({ answer: 'I couldn’t answer just now — try again in a moment.', fallback: true })
     } finally {
       setAsking(false)
     }
@@ -181,7 +183,7 @@ export function useJournal() {
     const { journalService } = getContainer()
     const { entries: updated, ok, error } = journalService.updateEntry(id, { starred: !current.starred })
     if (!ok) {
-      setSaveError(`Couldn't star: ${error}`)
+      setSaveError(`Couldn't star${error ? `: ${userFacingError(error)}` : ''}`)
       return false
     }
     setEntries(updated)
@@ -199,7 +201,7 @@ export function useJournal() {
     if (!res.ok) {
       // ENG-035 — never apply a write storage rejected; keep memory in
       // sync with disk and surface the failure.
-      setSaveError(`Couldn't ${archived ? 'hide' : 'show'}: ${res.error}`)
+      setSaveError(`Couldn't ${archived ? 'hide' : 'show'}${res.error ? `: ${userFacingError(res.error)}` : ''}`)
       return false
     }
     setEntries(res.entries)
@@ -210,7 +212,7 @@ export function useJournal() {
     const { journalService } = getContainer()
     const { entries: updated, ok, error } = journalService.deleteEntry(id)
     if (!ok) {
-      setSaveError(`Delete failed: ${error}`)
+      setSaveError(`Delete failed${error ? `: ${userFacingError(error)}` : ''}`)
       return
     }
     setEntries(updated)
@@ -223,7 +225,7 @@ export function useJournal() {
     if (current.some((e) => e.id === entry.id)) return { ok: true }
     const r = journalRepo.saveEntries([entry, ...current])
     if (!r.ok) {
-      setSaveError(`Couldn't undo delete: ${r.error}`)
+      setSaveError(`Couldn't undo delete${r.error ? `: ${userFacingError(r.error)}` : ''}`)
       return r
     }
     setEntries(journalRepo.loadEntries())
@@ -291,7 +293,7 @@ export function useJournal() {
       // the blob URL goes away.
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) {
-      setSaveError(`Couldn't export: ${e instanceof Error ? e.message : String(e)}`)
+      setSaveError(`Couldn't export: ${userFacingError(e instanceof Error ? e.message : String(e))}`)
     }
   }, [entries])
 
@@ -333,7 +335,7 @@ export function useJournal() {
     const merged = [...snapshot, ...current.filter((e) => !snapIds.has(e.id))]
     const r = journalRepo.saveEntries(merged)
     if (!r.ok) {
-      setSaveError(`Couldn't undo clear all: ${r.error}`)
+      setSaveError(`Couldn't undo clear all${r.error ? `: ${userFacingError(r.error)}` : ''}`)
       return r
     }
     setEntries(merged)
@@ -370,7 +372,7 @@ export function useJournal() {
       setImportResult({ added: toAdd.length, skipped })
       window.setTimeout(() => setImportResult(null), 6000)
     } catch (e: unknown) {
-      setImportResult({ added: 0, skipped: 0, error: e instanceof Error ? e.message : String(e) })
+      setImportResult({ added: 0, skipped: 0, error: userFacingError(e instanceof Error ? e.message : String(e)) })
       window.setTimeout(() => setImportResult(null), 6000)
     }
   }, [])
@@ -386,7 +388,7 @@ export function useJournal() {
     if (!confirm(`Delete ${snapshot.length} note${snapshot.length === 1 ? '' : 's'}?`)) return 0
     const { ok, error } = journalService.deleteMany(snapshot.map((e) => e.id))
     if (!ok) {
-      setSaveError(`Couldn't delete: ${error}`)
+      setSaveError(`Couldn't delete${error ? `: ${userFacingError(error)}` : ''}`)
       return 0
     }
     setEntries(journalService.loadEntries())
@@ -425,7 +427,7 @@ export function useJournal() {
       }
       const { entries: updated, ok, error } = journalService.updateEntry(id, patch)
       if (!ok) {
-        setSaveError(`Couldn't save: ${error}`)
+        setSaveError(`Couldn't save${error ? `: ${userFacingError(error)}` : ''}`)
         return false
       }
       setEntries(updated)
