@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
-- [ ] UX-029: "jump to it" duplicate banner filters by title prefix and can land on the wrong note
+- [x] UX-029: "jump to it" duplicate banner filters by title prefix and can land on the wrong note
   - Problem: `useJournal.dupWarning` + `NoteBook.tsx` `dupWarning` banner calls `j.setFilter(j.dupWarning.title.slice(0,12))` — a 12-char title prefix can match several notes, and `filterEntries` searches title/content/summary/links so it may miss the exact duplicate.
   - Solution: Jump by id (`setSelectedId` + `openNote(dup.id)` into the detail view) instead of fuzzy filter text.
   - User impact: Medium. Priority: Medium.
   - Validation: Save a note, re-save identical content, click "jump to it"; assert detail view opens on the original id.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; `dupWarning` now carries the entry `id` and 'jump to it' opens `openNote(id)` into the detail view — no fuzzy prefix filter remains), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (save, re-save identical, 'jump to it' opens the original id's detail) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 44/44; detail screenshot read back). `dupWarning` carries the entry id and 'jump to it' calls `openNote(id)` — no fuzzy prefix filter remains. Probe saves a note through the real create flow, re-saves identical content (banner `already saved as “zebra unique note 029”` with jump action, list stays at 6), clicks jump, and lands in detail on the original note. No code change.
 
 - [ ] UX-030: Detail pager wraps silently and strands the reader at list ends
   - Problem: `NoteBook.tsx` detail `← prev` / `next →` compute from `j.entries.map(x=>x.id)` with `(idx±1+len)%len`, so pressing prev on the newest note jumps to the oldest with no cue; order also ignores the current `visible` filter.
