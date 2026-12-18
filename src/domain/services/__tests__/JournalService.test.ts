@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { AI_BATCH_MAX_CHARS, deriveEditedLinks, JournalService, splitIntoBatches } from '../JournalService'
+import { AI_BATCH_MAX_CHARS, deriveEditedLinks, JournalService, notebookFlagCounts, splitIntoBatches } from '../JournalService'
 import type { IJournalRepository, SaveResult } from '../../ports/IJournalRepository'
 import type { INanoService } from '../../ports/INanoService'
 import type { CreateJournalEntryInput, JournalEntry } from '../../entities/JournalEntry'
@@ -639,5 +639,32 @@ describe('JournalService.computeStats — ENG-031 word-count semantics', () => {
 
   test('no entries → all zeros', () => {
     expect(svc().computeStats([])).toEqual({ total: 0, words: 0, distinctDays: 0 })
+  })
+})
+
+describe('notebookFlagCounts — PERF-035 single-pass counts', () => {
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 't', content: '', links: [], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z', ...over,
+  })
+
+  test('counts hidden and starred in one pass; both flags on one entry count in each', () => {
+    const counts = notebookFlagCounts([
+      entry({ id: 'a' }),
+      entry({ id: 'b', archived: true }),
+      entry({ id: 'c', starred: true }),
+      entry({ id: 'd', archived: true, starred: true }),
+    ])
+    expect(counts).toEqual({ hidden: 2, starred: 2 })
+  })
+
+  test('false and undefined flags never count', () => {
+    expect(notebookFlagCounts([
+      entry({ id: 'a', archived: false, starred: false }),
+      entry({ id: 'b' }),
+    ])).toEqual({ hidden: 0, starred: 0 })
+  })
+
+  test('empty list → zeros', () => {
+    expect(notebookFlagCounts([])).toEqual({ hidden: 0, starred: 0 })
   })
 })

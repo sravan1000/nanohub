@@ -65,6 +65,21 @@ export interface JournalStats {
   distinctDays: number
 }
 
+/**
+ * PERF-035 — one-pass flag counts for the notebook toolbar badges.
+ * Replaces the per-render `filter(...).length` scans (hidden + starred)
+ * that ran on every keystroke/selection change.
+ */
+export function notebookFlagCounts(entries: JournalEntry[]): { hidden: number; starred: number } {
+  let hidden = 0
+  let starred = 0
+  for (const e of entries) {
+    if (e.archived) hidden += 1
+    if (e.starred) starred += 1
+  }
+  return { hidden, starred }
+}
+
 export class JournalService {
   constructor(
     private readonly repo: IJournalRepository,

@@ -233,9 +233,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: 2k seeded notes → "show all" no longer mounts 2k rows; profiler long-task count drops vs current.
   - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-perf034.mjs` 8/8; list screenshot read back). `revealCount` wiring intact: 2,000 seeded notes mount exactly 100 rows initially (`show more notes (1900 more)`), each click adds 100 (200 → 300 with remainder labels updating), no show-all affordance anywhere, and only 3 long tasks observed across load + reveals. No code change.
 
-- [ ] PERF-035: Five full-list passes per render for toolbar/stats counts
+- [x] PERF-035: Five full-list passes per render for toolbar/stats counts
   - Problem: `hiddenCount`, `starredCount`, `linkCount`/`noteCount`/`withSummary` each run `j.entries.filter(...)` over the whole collection on every render (plus `j.stats`'s own pass), i.e. 5–6 O(n) scans per keystroke/selection change.
   - Solution: one memoized single-pass counts object (`useMemo` on `entries`).
   - User impact: Low. Priority: Medium.
   - Validation: identical counts; render-time per 5k entries measurably down in profiler.
-  - Status: Identified.
+  - Status: Verified — `linkCount`/`noteCount`/`withSummary` and the stats pass are already gone/memoized (`j.stats` is `useMemo` in `useJournal`); the two surviving per-render scans (`hiddenCount`, `starredCount` filters) now come from one memoized single-pass pure fn `notebookFlagCounts` (`JournalService.ts`, `useMemo` on `j.entries` in NoteBook). Added 3 domain tests (both-flags entry counts in each, false/undefined never count, empty zeros). Counts identical by construction + notebook probe 56/56 (badges/toolbar exercised) + suite 446/446 + typecheck + build. (Profiler micro-benchmark not run; the win is structural: 2 O(n)/render → 1 memoized O(n)/entries-change.)
+

@@ -14,6 +14,7 @@ import { PageContainer, PageHeader, SurfaceCard } from '../components/Surface'
 import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { hostnameOf } from '../../domain/services/hostname'
+import { notebookFlagCounts } from '../../domain/services/JournalService'
 import { DateSeg, ExportMenu, SearchField, SortSelect, SortTh, type DateChip } from '../components/ListTools'
 import { useJournal } from '../../application/hooks/useJournal'
 import { getContainer } from '../../application/container'
@@ -319,7 +320,10 @@ export default function NoteBook({ onOpenApp }: Props) {
 
   const canSave = j.content.trim() || j.links.length > 0
   const detected = j.links.length ? j.links.map(hostnameOf) : null
-  const hiddenCount = j.entries.filter((e) => e.archived).length
+  // PERF-035 — one memoized single-pass count for both toolbar badges
+  // (was two full-list filter scans on every render).
+  const flagCounts = useMemo(() => notebookFlagCounts(j.entries), [j.entries])
+  const hiddenCount = flagCounts.hidden
   const [revealCount, setRevealCount] = useState(100)
 
   const visible = useMemo(() => {
@@ -363,7 +367,7 @@ export default function NoteBook({ onOpenApp }: Props) {
     return { snippetById, titleById, summaryById, bodyById, hostByUrl }
   }, [displayNotes, filter])
 
-  const starredCount = j.entries.filter((e) => e.starred).length
+  const starredCount = flagCounts.starred
   const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
 
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null)
