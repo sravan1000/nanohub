@@ -1,0 +1,94 @@
+AGENTS.md
+  h_09f63a8dabfb49 56,99,104,110
+CLAUDE.md
+  h_09f63a8dabfb49 4,16,24,39,41-42,61
+src/application/__tests__/router.test.ts
+  h_09f63a8dabfb49 40-43,74
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 111
+src/application/hooks/useVideos.ts
+  h_09f63a8dabfb49 5-11,31,45-85,88,93,99,101-106,111,114,118,120-122,128-130,132,137,139,142,144-147,153,157,160,163-216,246,271,288,290-292,297,312-313,315-323
+src/application/router.ts
+  h_09f63a8dabfb49 1,7-9,22
+src/domain/__tests__/JournalHelpers.test.ts
+  h_09f63a8dabfb49 61,63
+src/domain/__tests__/storageUsage.test.ts
+  h_09f63a8dabfb49 23
+src/domain/entities/AppConfig.ts
+  h_09f63a8dabfb49 1,37-39,41
+src/domain/entities/Chat.ts
+  h_09f63a8dabfb49 32
+src/domain/entities/Pptx.ts
+  h_09f63a8dabfb49 1-367
+src/domain/entities/VideoProject.ts
+  h_09f63a8dabfb49 1-14,19,22-61,95-108,136-141,150-233,336-340,362,373-377,391-411,415-420,427,429-442,445-448,451,461,490,493-494,510-511,523-525,582,587-588,600-699
+src/domain/entities/__tests__/Pptx.test.ts
+  h_09f63a8dabfb49 1-93
+src/domain/ports/IStorageUsage.ts
+  h_09f63a8dabfb49 5
+src/domain/ports/IUiStatePreferences.ts
+  h_09f63a8dabfb49 9-11
+src/domain/services/ChatService.ts
+  h_09f63a8dabfb49 369
+src/domain/services/JournalService.ts
+  h_09f63a8dabfb49 120,134,138,153,210,216,397
+src/domain/services/SummaryService.ts
+  h_09f63a8dabfb49 133,139,154-155,158,165,180,192,200
+src/domain/services/VideoService.ts
+  h_09f63a8dabfb49 7,9,11-14,17-18,20,22,24,26,31,38-39,47-48,53-62,64-70,89,124,128-157,166,181-184,186-225,227-271,274-279,281,297-298,302-304,307,310-311,321,342-347,349,352-401,406-409,411,413-424,426-430,432-434,442-443,447-448,450-451,456-470,484-503
+src/domain/services/__tests__/ChatService.test.ts
+  h_09f63a8dabfb49 297,299
+src/domain/services/__tests__/JournalService.test.ts
+  h_09f63a8dabfb49 296,302
+src/domain/services/__tests__/SummaryService.test.ts
+  h_09f63a8dabfb49 3,34,38,111-112,129-131,157,174-175
+src/domain/services/__tests__/VideoService.test.ts
+  h_09f63a8dabfb49 7,9-10,13,17,54,58,61-65,149,155-173,222-223,226-245,249,252,258-265,271-283,293,307,310,314,317,322,326,328-428,431-507
+src/domain/services/storageUsage.ts
+  h_09f63a8dabfb49 15-16
+src/domain/services/summaryHelpers.ts
+  h_09f63a8dabfb49 20
+src/index.css
+  h_09f63a8dabfb49 968-1043
+src/infrastructure/adapters/BrowserHyperFramesRenderer.ts
+  h_09f63a8dabfb49 36,203
+src/infrastructure/adapters/LocalStorageChatRepository.ts
+  h_09f63a8dabfb49 2,6-8,98,166,168,194-195,200
+src/infrastructure/adapters/LocalStorageVideoRepository.ts
+  h_09f63a8dabfb49 1,30-32
+src/infrastructure/adapters/NanoAdapter.ts
+  h_09f63a8dabfb49 201,241,250
+src/infrastructure/adapters/__tests__/LocalStorageChatRepository.test.ts
+  h_09f63a8dabfb49 116,123-124
+src/presentation/App.tsx
+  h_09f63a8dabfb49 10,44,51,86
+src/presentation/ReportsPage.tsx
+  h_09f63a8dabfb49 18,26,29,74-76,166-170,174-177,179
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 370,435,552,554,556,793,833,857,859-860
+src/presentation/apps/NanoExport.tsx
+  h_09f63a8dabfb49 19-20,22-23,26,29-31,41,44-45,47-52,54-56,61,63-64,82,92-106,118-121,125,128-131,134,136,141-165,175-178,180,184,201,203,206-207,213,218-219,231,236,240,245,250-251,268,270-274,279,281-292,297,320,323-350,352,355-356,360,362,368-381,385-387,395,397,400-402,405,409,425-442,445,451-474,482,487-488,497,501,519,524,541-573,637,640-641,643-651,653-681,685-690,694-695,701,709,713-716,722,725-726,728-729,734,741,743,764,766,769,772,783,789-864,867-875,877-881,884,887,892,894,897-917,932-1024,1026,1033,1035,1041-1042,1044,1046-1048,1050-1052,1090-1111,1116,1120-1128,1133,1138-1139,1142,1146,1152,1156,1158,1164-1278,1280-1282,1284-1285,1287-1307,1309-1313,1315-1355,1357-1373,1378,1380-1381,1384-1385,1388,1390,1394,1396-1408,1411
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 355-357,619
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 269,471
+src/presentation/components/AppIcon.tsx
+  h_09f63a8dabfb49 8
+src/presentation/components/EditableContent.tsx
+  h_09f63a8dabfb49 291
+src/presentation/components/__tests__/toastStore.test.ts
+  h_09f63a8dabfb49 36,39
+src/presentation/components/toastStore.ts
+  h_09f63a8dabfb49 29-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "221f927d9bfcc08700e1bf5b877bf221ec540d9a",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
