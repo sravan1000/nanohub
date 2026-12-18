@@ -233,12 +233,20 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: pin → rail appears in chat tab; unpin → removed; `bun test` covers toggle.
   - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 85/85; rail screenshot read back). Current code already carries the full Solution: `ChatService.togglePinned` + bubble pin/unpin action (pinned tests in `ChatService.test.ts` FEAT-029 cover toggle/unknown ids), `pinned` computed at component scope, and the rail renders full message text (no 140-char slice; expand unnecessary). Probe: pin a >300-char assistant message → rail appears with complete text and pin persists to storage → unpin → rail removed. No code change.
 
-- [ ] UX-034: "copy first question" is fire-and-forget
+- [x] UX-034: "copy first question" is fire-and-forget
   - Problem: "copy first question" does `void clipboard.writeText(...)` ignoring `ok`, no Check flash — unlike `copyMessage` (checks `ok`, flashes 1.5s). Failure or success is invisible.
   - Solution: reuse copy pattern: temp `copiedFirst` state + Check + `saveNoteError`-style `.alert.error` on `!ok`.
   - User impact: Low. Priority: Low.
   - Validation: click → check appears 1.5s; mocked denied clipboard → inline error, no false success.
-  - Status: Identified.
+  - Status: Closed superseded (2026-12-19) — the "copy first question" affordance no longer exists.
+  The exact fire-and-forget line (`void getContainer().clipboard.writeText(first.content)`) was in
+  `ba397c0^`'s NanoChat (composer grab-bag) and removed by `ba397c0` ("style(ui): single app rail after
+  the global nav", which explicitly dropped chat's composer grab-bag). Today `grep -n writeText
+  src/presentation/apps/NanoChat.tsx` shows only the two checked copies — line 456 `copyMessage`
+  (`const ok = await …; if (!ok) return` + 1.5s Check flash) and line 467 `copyMessageMarkdown`
+  (FEAT-034, same pattern) — no unchecked write remains for the fix to land on. The underlying need is
+  better met by FEAT-034's per-bubble copy on user bubbles (the first question is one tap away, with
+  checked feedback). Suite 503 pass; no code change.
 
 - [x] UX-035: Composer single-line `<input>` blocks multiline paste
   - Problem: `<input id="chat-composer-input">` is one visual line; pasting 5 lines / 3 URLs collapses. Notebook unified box accepts multiline; chat does not.
