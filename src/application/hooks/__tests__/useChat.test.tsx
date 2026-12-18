@@ -8,7 +8,8 @@ GlobalRegistrator.register()
 
 const { renderHook, act } = await import('@testing-library/react')
 const { useChat } = await import('../useChat')
-const { getContainer } = await import('../../container')
+const { getContainer, setContainer } = await import('../../container')
+const { NanoAdapter } = await import('../../../infrastructure/adapters/NanoAdapter')
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -179,6 +180,70 @@ describe('useChat first-send contract — TEST-031', () => {
     expect(result.current.sessions).toHaveLength(1)
     expect(result.current.activeId).toBe(firstId)
     expect(result.current.sessions[0]!.messages).toHaveLength(4)
+    unmount()
+  })
+})
+
+describe('useChat retryQueued targeting — TEST-035', () => {
+  let availability = 'unavailable'
+  const seedAB = () => {
+    const svc = getContainer().chatService
+    const a = { id: 't035-a', title: 'chat A', messages: [], createdAt: '2026-12-19T09:00:00.000Z', updatedAt: '2026-12-19T09:00:00.000Z' }
+    const b = { id: 't035-b', title: 'chat B', messages: [], createdAt: '2026-12-19T09:00:00.000Z', updatedAt: '2026-12-19T09:01:00.000Z' }
+    expect(svc.saveSessions([a, b]).ok).toBe(true)
+    getContainer().uiStatePrefs.saveUiState({ chatActiveId: a.id })
+    return { a, b }
+  }
+
+  beforeEach(() => {
+    availability = 'unavailable'
+    ;(window as any).LanguageModel = {
+      availability: async () => availability,
+      create: async () => ({ prompt: async () => 'stub reply', destroy: () => {} }),
+    }
+    // Fresh adapter with a 1ms status TTL so availability flips are honest.
+    setContainer({
+      ...getContainer(),
+      nanoService: new NanoAdapter({ loadSelected: () => 'gemini-nano', saveSelected: () => {} }, { statusTtlMs: 1 }),
+    })
+  })
+
+  test('queued in A, switch to B, retry delivers exact text to A only and dequeues', async () => {
+    const { a, b } = seedAB()
+    const { result, unmount } = renderHook(() => useChat())
+    expect(result.current.activeId).toBe(a.id)
+    act(() => { result.current.setInput('queued for A') })
+    await act(async () => { await result.current.send() })
+    // Offline: nothing delivered yet; entry carries origin session + exact text.
+    expect(result.current.sessions.find((s) => s.id === a.id)?.messages).toHaveLength(0)
+    expect(result.current.queued).toHaveLength(1)
+    expect(result.current.queued[0]).toMatchObject({ text: 'queued for A', sessionId: a.id })
+
+    act(() => { result.current.selectSession(b.id) })
+    availability = 'available'
+    await new Promise((r) => setTimeout(r, 10))
+    await act(async () => { await result.current.retryQueued() })
+
+    const sessions = getContainer().chatService.loadSessions()
+    const aAfter = sessions.find((s) => s.id === a.id)!
+    const bAfter = sessions.find((s) => s.id === b.id)!
+    expect(aAfter.messages.map((m) => m.content)).toEqual(['queued for A', 'stub reply'])
+    expect(bAfter.messages).toHaveLength(0)
+    expect(result.current.queued).toHaveLength(0)
+    expect(getContainer().chatQueue.loadQueue()).toHaveLength(0)
+    unmount()
+  })
+
+  test('still-offline retry keeps the entry and delivers nothing', async () => {
+    const { a } = seedAB()
+    const { result, unmount } = renderHook(() => useChat())
+    act(() => { result.current.setInput('keep me queued') })
+    await act(async () => { await result.current.send() })
+    expect(result.current.queued).toHaveLength(1)
+    await act(async () => { await result.current.retryQueued() })
+    expect(result.current.queued).toHaveLength(1)
+    expect(getContainer().chatQueue.loadQueue()).toHaveLength(1)
+    expect(getContainer().chatService.loadSessions().find((s) => s.id === a.id)?.messages).toHaveLength(0)
     unmount()
   })
 })
