@@ -3,7 +3,7 @@ export type NanoState = 'available' | 'downloadable' | 'downloading' | 'unavaila
 export interface NanoStatus {
   state: NanoState
   message: string
-  api?: 'LanguageModel' | 'window.ai' | 'Summarizer' | 'none'
+  api?: 'LanguageModel' | 'window.ai' | 'Summarizer' | 'transformers' | 'none'
 }
 
 export interface SummarizeOptions {
@@ -24,7 +24,7 @@ export interface AskResult {
 
 export interface NanoSessionLike {
   prompt?: (prompt: string) => Promise<unknown>
-  promptStreaming?: (prompt: string) => AsyncIterable<string>
+  promptStreaming?: (prompt: string) => AsyncIterable<string> | ReadableStream<string>
   destroy?: () => void
 }
 

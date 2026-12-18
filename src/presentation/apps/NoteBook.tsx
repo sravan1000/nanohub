@@ -147,7 +147,6 @@ export default function NoteBook({ onOpenApp }: Props) {
     try { getContainer().uiStatePrefs.saveUiState({ notebookTab: tab }) } catch { /* place-keeping is best-effort */ }
   }, [tab])
 
-  const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
   const [sort, setSort] = useState<SortSpec>({ key: 'date', dir: 'desc' })
   const [dateChip, setDateChip] = useState<DateChip>('all')
@@ -266,10 +265,16 @@ export default function NoteBook({ onOpenApp }: Props) {
     if (j.entries.length > prevCount.current && saveArmedRef.current) {
       saveArmedRef.current = false
       const latest = [...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]
-      setSavedFlash(latest ? `saved “${latest.title}”` : 'saved')
+      // Land on the notes list with the saved note at the top; insights
+      // keep preparing in the background (row state + toasts say so).
+      // Staying on the emptied form with a "see it in notes" pill only
+      // confused — the user had to notice and click a second time.
+      setSelectedId(null)
+      setTab('notes')
+      notify('created', crudToastText('created', 'note', latest?.title))
     }
     prevCount.current = j.entries.length
-  }, [j.entries])
+  }, [j.entries, notify])
 
   const importToastRef = useRef<typeof j.importResult>(null)
   useEffect(() => {
@@ -471,18 +476,6 @@ export default function NoteBook({ onOpenApp }: Props) {
                     already saved as “{j.dupWarning.title}”
                   </StatusBanner>
                 )}
-                {savedFlash && (
-                  <Button
-                    variant="outlined"
-                    className="saved-flash"
-                    onClick={() => setTab('notes')}
-                    style={{ marginBottom: 14 }}
-                    aria-live="polite"
-                  >
-                    ✓ {savedFlash} — see it in notes
-                  </Button>
-                )}
-
                 <LabeledField
                   id="notebook-unified"
                   label="your note"

@@ -189,8 +189,11 @@ describe('JournalService.createEntry — simple save without auto-summarize', ()
 
   test('generateEntryInsights generates AI title, summary, and action items in background', async () => {
     class InsightsNano extends EchoNano {
-      override async prompt(_p?: string) {
+      override async prompt(p?: string) {
         this.calls++
+        // Action extraction is a prompt task: the fake answers it as an
+        // extraction, never as a summary.
+        if (p?.startsWith('From this section')) return '• Ship the onboarding checklist tomorrow'
         return 'AI Generated Sprint Plan'
       }
     }
@@ -212,13 +215,18 @@ describe('JournalService.createEntry — simple save without auto-summarize', ()
     expect(stages).toEqual(['title', 'summary', 'actions', 'done'])
     expect(res.entry?.title).toBe('AI Generated Sprint Plan')
     expect(res.entry?.summary).toContain('SUMMARY(')
-    expect(res.entry?.actionItems).toContain('SUMMARY(')
+    // Action items are extracted via prompt — never relabeled summaries.
+    expect(res.entry?.actionItems).toContain('Ship the onboarding checklist')
+    expect(res.entry?.actionItems).not.toContain('SUMMARY(')
   })
 
   test('generateEntryInsights with forceInsights refreshes summary & action items without overwriting title', async () => {
     class RefreshNano extends EchoNano {
       override async summarize(text: string) {
         return `REFRESHED(${text.length})`
+      }
+      override async prompt(p?: string) {
+        return p?.startsWith('From this section') ? '• Refreshed action' : ''
       }
     }
     const svc = new JournalService(new MemoryJournalRepo(), new RefreshNano())
@@ -239,7 +247,8 @@ describe('JournalService.createEntry — simple save without auto-summarize', ()
     expect(stages).toEqual(['summary', 'actions', 'done'])
     expect(res.entry?.title).toBe('My Custom Title')
     expect(res.entry?.summary).toContain('REFRESHED(')
-    expect(res.entry?.actionItems).toContain('REFRESHED(')
+    expect(res.entry?.actionItems).toContain('Refreshed action')
+    expect(res.entry?.actionItems).not.toContain('REFRESHED(')
   })
 })
 
@@ -546,19 +555,23 @@ describe('unlimited save & batched AI processing', () => {
     expect(batches.join('\n')).toContain('Sentence number 119')
   })
 
-  test('generateEntryInsights processes >20k chars in batches for both summary and action items', async () => {
+  test('generateEntryInsights bounds model calls on >20k chars (sampled batches, windowed title prompt)', async () => {
     const repo = new MemoryJournalRepo()
     const summaryBatches: string[] = []
     const actionBatches: string[] = []
+    const titlePrompts: string[] = []
     const batchNano: INanoService = {
       async checkStatus() { return { state: 'available', message: 'ok', api: 'LanguageModel' } },
       async createSession(): Promise<NanoSessionLike> { throw new Error('unused') },
-      async prompt() { return 'Long Strategy Sync' },
-      async summarize(text, opts) {
-        if (opts?.type === 'key-points') {
-          actionBatches.push(text)
+      async prompt(p?: string) {
+        if (p?.startsWith('From this section')) {
+          actionBatches.push(p)
           return `• Task batch ${actionBatches.length}`
         }
+        titlePrompts.push(p ?? '')
+        return 'Long Strategy Sync'
+      },
+      async summarize(text) {
         summaryBatches.push(text)
         return `Summary part ${summaryBatches.length}`
       },
@@ -576,10 +589,17 @@ describe('unlimited save & batched AI processing', () => {
     const res = await svc.generateEntryInsights(entry.id)
     expect(res.ok).toBe(true)
     expect(res.entry?.title).toBe('Long Strategy Sync')
-    // Multiple chunks summarized + combined
-    expect(summaryBatches.length).toBeGreaterThan(5)
-    expect(actionBatches.length).toBeGreaterThan(5)
+    // Bounded calls: sampled batches only (4 summary + final, 3 action
+    // batches) instead of one call per ~3.5k-char batch — a 78k transcript
+    // used to fan out to ~50 sequential calls and never settle.
+    expect(summaryBatches.length).toBeGreaterThanOrEqual(4)
+    expect(summaryBatches.length).toBeLessThanOrEqual(6)
+    expect(actionBatches.length).toBeGreaterThanOrEqual(1)
+    expect(actionBatches.length).toBeLessThanOrEqual(3)
     expect(res.entry?.actionItems).toContain('Task batch 1')
     expect(res.entry?.actionItems).toContain(`Task batch ${actionBatches.length}`)
+    // The title prompt never carries the whole 25k+ note.
+    expect(titlePrompts).toHaveLength(1)
+    expect(titlePrompts[0]!.length).toBeLessThan(12000)
   })
 })

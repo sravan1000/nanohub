@@ -1,6 +1,39 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, micRecoveryHint, savedRecordingStats, recordingMarkdown } from '../summaryHelpers'
+import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown } from '../summaryHelpers'
+
+describe('sampleBatches', () => {
+  test('passes short lists through untouched', () => {
+    expect(sampleBatches(['a', 'b', 'c'], 4)).toEqual(['a', 'b', 'c'])
+    expect(sampleBatches([], 4)).toEqual([])
+  })
+
+  test('bounds long lists to an even spread including first and last', () => {
+    const items = Array.from({ length: 23 }, (_, i) => `b${i}`)
+    expect(sampleBatches(items, 4)).toEqual(['b0', 'b7', 'b15', 'b22'])
+  })
+
+  test('max of 1 keeps only the first item; max of 0 keeps none', () => {
+    expect(sampleBatches(['a', 'b', 'c'], 1)).toEqual(['a'])
+    expect(sampleBatches(['a', 'b', 'c'], 0)).toEqual([])
+  })
+})
+
+describe('headTailWindow', () => {
+  test('short text passes through unchanged', () => {
+    expect(headTailWindow('hello world', 8000)).toBe('hello world')
+  })
+
+  test('long text keeps head and tail within budget with an omission marker', () => {
+    const text = `${'H'.repeat(6000)}${'M'.repeat(6000)}${'T'.repeat(6000)}`
+    const windowed = headTailWindow(text, 8000)
+    expect(windowed.length).toBeLessThanOrEqual(8000)
+    expect(windowed.startsWith('HHHH')).toBe(true)
+    expect(windowed.endsWith('TTTT')).toBe(true)
+    expect(windowed).toContain('middle omitted')
+    expect(windowed).not.toContain('M'.repeat(100))
+  })
+})
 
 describe('countWords', () => {
   test('empty and whitespace-only are zero', () => {

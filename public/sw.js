@@ -1,7 +1,9 @@
 // CRIT-043 — minimal app-shell cache so offline reloads boot cleanly
 // with all localStorage data intact. Hashed Vite assets under /assets/
 // are cache-first; navigation / HTML is network-first with cache fallback.
-const CACHE_NAME = 'nano-hub-shell-v1'
+// v2 — purge shells cached by v1 (pre-fix bundles kept serving from the
+// cache-first asset path in long-lived tabs).
+const CACHE_NAME = 'nano-hub-shell-v2'
 const SHELL_URLS = ['/', '/index.html', '/favicon.svg']
 
 self.addEventListener('install', (event) => {
@@ -14,7 +16,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      // Only our own shell caches: deleting every other cache would wipe
+      // Transformers.js model weights ('transformers-cache') on update.
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('nano-hub-shell-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   )
 })

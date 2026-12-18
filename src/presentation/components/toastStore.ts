@@ -53,11 +53,26 @@ export type ToastAction =
   | { type: 'dismiss'; id: number }
   | { type: 'clear' }
 
-/** Push keeps only the newest MAX_TOASTS (oldest falls off, never queue-spams). */
+/**
+ * Push keeps only the newest MAX_TOASTS (oldest falls off, never queue-spams).
+ * An identical error/info toast that is already showing collapses into it
+ * instead of stacking — retrying a failing model test used to stack the
+ * same error twice. Action toasts (Undo) are never deduped: each one owns
+ * a live undo handler.
+ */
 export function toastsReducer(state: ToastItem[], action: ToastAction): ToastItem[] {
   switch (action.type) {
-    case 'push':
-      return [...state, action.toast].slice(-MAX_TOASTS)
+    case 'push': {
+      const toast = action.toast
+      if (
+        (toast.kind === 'error' || toast.kind === 'info') &&
+        !toast.actionLabel &&
+        state.some((t) => t.kind === toast.kind && t.message === toast.message && !t.actionLabel)
+      ) {
+        return state
+      }
+      return [...state, toast].slice(-MAX_TOASTS)
+    }
     case 'dismiss':
       return state.filter((t) => t.id !== action.id)
     case 'clear':

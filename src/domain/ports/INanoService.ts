@@ -4,7 +4,7 @@ import type { JournalEntry } from '../entities/JournalEntry'
 export interface INanoService {
   checkStatus(): Promise<NanoStatus>
   createSession(): Promise<NanoSessionLike>
-  prompt(prompt: string, opts?: { systemPrompt?: string }): Promise<string>
+  prompt(prompt: string, opts?: { systemPrompt?: string; timeoutMs?: number; maxNewTokens?: number }): Promise<string>
   summarize(text: string, opts?: SummarizeOptions): Promise<string>
   askMemory(question: string, memories: JournalEntry[]): Promise<AskResult>
 }

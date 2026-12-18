@@ -5,5 +5,6 @@ import type { ModelAvailability, ModelProbeResult } from '../entities/Models'
 // nano stubs stay untouched.
 export interface IModelProbe {
   modelAvailability(id: string): Promise<ModelAvailability>
-  probeModel(id: string): Promise<ModelProbeResult>
+  /** onProgress carries human progress lines (e.g. a first-time model download). */
+  probeModel(id: string, onProgress?: (detail: string) => void): Promise<ModelProbeResult>
 }

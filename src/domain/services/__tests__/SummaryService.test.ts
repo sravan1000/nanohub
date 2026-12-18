@@ -14,7 +14,8 @@ const stubNano = (result: string | Error): INanoService => ({
     throw new Error('no session in test')
   },
   async prompt() {
-    return ''
+    if (result instanceof Error) throw result
+    return result
   },
   async summarize() {
     if (result instanceof Error) throw result
@@ -79,6 +80,31 @@ describe('SummaryService chunked path — TEST-029 (>2000 words)', () => {
     expect(r.fallback).toBe(false)
     expect(r.summary).toContain('FINAL:')
     expect(calls).toBe(4) // 3 chunks + 1 final
+  })
+
+  test('10000-word resolve bounds model calls to sampled chunks incl. the last', async () => {
+    const seen: string[] = []
+    let calls = 0
+    const nano: INanoService = {
+      async checkStatus() { return { state: 'available' as const, message: 'ok', api: 'LanguageModel' as const } },
+      async createSession(): Promise<NanoSessionLike> { throw new Error('no session in test') },
+      async prompt() { return '' },
+      async summarize(text: string) {
+        calls++
+        seen.push(text)
+        return calls <= 4 ? `CHUNK${calls}` : 'FINAL'
+      },
+      async askMemory(): Promise<AskResult> { throw new Error('no ask in test') },
+    }
+    const r = await new SummaryService(nano).resolve(longText(10000))
+    expect(r.fallback).toBe(false)
+    expect(r.summary).toBe('FINAL')
+    // 4 sampled chunks + 1 final — not 12 chunks + final. Sampling spans
+    // the whole text: first chunk starts at w0, last sampled chunk ends
+    // at the final word.
+    expect(calls).toBe(5)
+    expect(seen[0]).toContain('w0 ')
+    expect(seen[3]).toContain('w9999')
   })
 
   test('12000-char cap middle-omits long input before chunking', async () => {
@@ -348,5 +374,45 @@ describe('SummaryService recordings — action items + insights worker', () => {
     expect(res.ok).toBe(true)
     expect(res.recording?.summary.startsWith('Priya shipped onboarding')).toBe(true)
     expect(res.recording?.summary).not.toContain('Format as a standup')
+  })
+
+  test('a 10000-word transcript settles within bounded model calls', async () => {
+    let calls = 0
+    const nano: INanoService = {
+      async checkStatus() { return { state: 'available' as const, message: 'ok', api: 'LanguageModel' as const } },
+      async createSession(): Promise<NanoSessionLike> { throw new Error('no session in test') },
+      async prompt() { calls++; return 'ok' },
+      async summarize() { calls++; return 'ok' },
+      async askMemory(): Promise<AskResult> { throw new Error('no ask in test') },
+    }
+    const svc = new SummaryService(nano, new MemoryRecordingRepo())
+    const transcript = Array.from({ length: 10000 }, (_, i) => `w${i}`).join(' ')
+    const rec = svc.createRecording({ transcript }).recording
+    const res = await svc.generateRecordingInsights(rec.id)
+    expect(res.ok).toBe(true)
+    expect(res.generated).toBe(true)
+    // Summary resolve (bounded sampled chunks + final) plus prompt
+    // extraction over sampled chunks: at most 10 calls for a transcript
+    // that used to fan out to 34 sequential calls.
+    expect(calls).toBeLessThanOrEqual(10)
+    expect(res.recording?.summary).toBe('ok')
+    expect(res.recording?.actionItems).toBe('ok')
+  })
+
+  test('action items come from prompt extraction, not the summary', async () => {
+    const nano: INanoService = {
+      async checkStatus() { return { state: 'available' as const, message: 'ok', api: 'LanguageModel' as const } },
+      async createSession(): Promise<NanoSessionLike> { throw new Error('no session in test') },
+      async prompt() { return '• Real action from prompt' },
+      async summarize() { return 'SUMMARYONLY' },
+      async askMemory(): Promise<AskResult> { throw new Error('no ask in test') },
+    }
+    const svc = new SummaryService(nano, new MemoryRecordingRepo())
+    const rec = svc.createRecording({ transcript: 'we will ship onboarding next week and approve budget' }).recording
+    const res = await svc.generateRecordingInsights(rec.id)
+    expect(res.ok).toBe(true)
+    expect(res.recording?.summary).toBe('SUMMARYONLY')
+    expect(res.recording?.actionItems).toContain('Real action from prompt')
+    expect(res.recording?.actionItems).not.toContain('SUMMARYONLY')
   })
 })

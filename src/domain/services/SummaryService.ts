@@ -2,7 +2,7 @@ import type { INanoService } from '../ports/INanoService'
 import type { ISummaryRecordingRepository } from '../ports/ISummaryRecordingRepository'
 import type { NanoState, SummarizeOptions } from '../entities/NanoTypes'
 import type { CreateSummaryRecordingInput, SummaryRecording } from '../entities/SummaryRecording'
-import { extractActionItems } from './summaryHelpers'
+import { extractActionItems, sampleBatches } from './summaryHelpers'
 
 /** Characters of head excerpt a failed Nano summarize degrades to. */
 
@@ -29,6 +29,9 @@ export interface SummaryResolution {
  * The resolution carries the Nano state behind a fallback so the UI can
  * explain it in plain words.
  */
+/** Max chunks one resolve sends to the model (sampled evenly, first/last kept). */
+export const MAX_RESOLVE_CHUNKS = 4
+
 export function dedupeRepeatedWords(text: string): string { return text.replace(/\b(\w+)( \1\b)+/gi, '$1') }
 export function chunkTextByWords(text: string, chunkWords = 900): string[] {
   const words = text.split(/\s+/).filter(Boolean)
@@ -136,14 +139,42 @@ export class SummaryService {
 
     let actionItems = rec.actionItems ?? ''
     if (needActions) {
-      const prompt = `From this transcript, list ONLY decisions and action items as short bullets. If none, say "no decisions found".\n\n${transcript}`
-      const resolution = await this.resolve(prompt, { type: 'key-points', format: 'bulleted' })
-      actionItems = resolution.fallback ? extractActionItems(transcript) : resolution.summary.trim()
+      actionItems = await this.extractActionsViaPrompt(transcript)
     }
 
     const { recordings, result } = repo.updateRecording(id, { summary, actionItems })
     if (!result.ok) return { ok: false, error: result.error, generated: false }
     return { recording: recordings.find((r) => r.id === id), ok: true, generated: true }
+  }
+
+  /**
+   * Action-item extraction via prompt (never summarize(): routing an
+   * extraction instruction through the summarizer relabeled summary key
+   * points as action items). Sampled word chunks bound the calls like
+   * resolve(); every chunk failing degrades to the offline keyword
+   * extractor, exactly as before.
+   */
+  private async extractActionsViaPrompt(transcript: string): Promise<string> {
+    const chunks = sampleBatches(chunkTextByWords(dedupeRepeatedWords(transcript), 900), MAX_RESOLVE_CHUNKS)
+    const collected: string[] = []
+    let anyOk = false
+    for (const chunk of chunks) {
+      try {
+        const reply = await this.nano.prompt(
+          `From this transcript section, list ONLY decisions and action items as short bullets. If none, say "no decisions found".\n\n${chunk}`,
+          { maxNewTokens: 256 },
+        )
+        anyOk = true
+        for (const line of reply.split('\n')) {
+          const item = line.trim()
+          if (item && !/^no decisions found\.?$/i.test(item) && !collected.includes(item)) collected.push(item)
+        }
+      } catch {
+        // Per-chunk failure: keyword fallback below if every chunk fails.
+      }
+    }
+    if (!anyOk) return extractActionItems(transcript)
+    return collected.length > 0 ? collected.join('\n') : 'No action items found.'
   }
 
   // ENG-032 — SummarizeOptions thread through to Nano (bulleted standup,
@@ -155,7 +186,11 @@ export class SummaryService {
     const wordCount = fullText.split(/\s+/).filter(Boolean).length
     try {
       if (wordCount > 2000) {
-        const chunks = chunkTextByWords(fullText, 900)
+        // Bounded fan-out: sample an even spread of chunks (first/last
+        // included) instead of one sequential call per 900 words — a
+        // 14k-word transcript is 16 chunks × 2 resolves = 34 calls and
+        // reads as a hang even on Gemini Nano.
+        const chunks = sampleBatches(chunkTextByWords(fullText, 900), MAX_RESOLVE_CHUNKS)
         const partSummaries: string[] = []
         let sawChunkFallback = false
         let chunkStatus: NanoState | undefined

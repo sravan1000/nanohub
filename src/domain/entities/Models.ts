@@ -13,6 +13,11 @@ export const MODEL_OPTIONS: ModelOption[] = [
     desc: "google's model, running right here in chrome on this device.",
   },
   {
+    id: 'qwen2.5-1.5b',
+    title: 'qwen',
+    desc: 'an open model that downloads once to this device, then answers here. works in any browser. nothing is selected until its test passes.',
+  },
+  {
     id: 'offline-basics',
     title: 'offline basics',
     desc: 'simple built-in matching over your own notes. no download, works in any browser.',
