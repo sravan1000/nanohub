@@ -266,9 +266,16 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: browser probe with stubbed `window.LanguageModel` — send → edit assistant text persists → delete user bubble → undo restores in place → clear all chats (confirm) empties → undo restores (`.context/verify/crud-chat.png`); service pins in chat TEST-036.
   - Status: Verified. Shipped under GLOBAL-034 (AGENTS.md §7 contract); `bun test` 208/208 + typecheck + build green, probe 23/23, no page errors.
 
-- [ ] FEAT-037: User bubbles have no plain copy — only assistant answers can be copied raw
+- [x] FEAT-037: User bubbles have no plain copy — only assistant answers can be copied raw
   - Problem: FEAT-034 added Copy-as-markdown to both roles, but plain `Copy message` still exists only on assistant bubbles; to copy your own question verbatim you must use markdown format (with the `**You:**` prefix) or select the text by hand. The asymmetry is visible in every thread.
   - Solution: add the same plain Copy button (icon, `copiedId` Check feedback, `copyMessage` handler) to user bubbles beside the markdown-copy button, keeping button order parallel across roles.
   - User impact: Low. Priority: Low.
   - Validation: probe — user bubble plain copy puts the raw question text (no prefix) on the stubbed clipboard; assistant plain copy unchanged.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, plain Copy button on user bubbles, 519 tests + 103/103 chat probe + screenshot).
+  User bubbles now carry the same first two actions as assistant bubbles — plain `Copy message` (raw
+  content, shared `copiedId` Check feedback + `copied to clipboard` toast) then FEAT-034's Copy as
+  markdown — followed by Edit/Delete as before. Failure path is UX-036's error toast (shared handler).
+  Probe: new FEAT-037 block clicks the user bubble's plain copy through the real UI with a stubbed
+  clipboard and asserts the raw question text with no `**You:**` prefix; full chat probe 103/103.
+  Screenshot `.context/verify/pe-feat037-chat.png` read back (`copied to clipboard` toast). §7 chat row
+  already describes per-bubble copy generically (FEAT-034 sync), no doc change needed.

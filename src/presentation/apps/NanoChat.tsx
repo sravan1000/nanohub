@@ -157,6 +157,9 @@ const ChatMessagesList = memo(function ChatMessagesList({
                   })()}
                   {m.role === 'user' && (
                     <>
+                      <Button variant="text" size="small" className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
+                        {copiedId === m.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                      </Button>
                       <Button variant="text" size="small" className="msg-copy" onClick={() => onCopyMarkdown(m.id, m.role, m.content)} aria-label="Copy as markdown" title="Copy as markdown">
                         {copiedMdId === m.id ? <Check size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
                       </Button>

@@ -1191,3 +1191,4 @@ Batch of 10 in one commit (user request: 10 things in one commit instead of 1 th
 - UX-036 (chat, ux): refused clipboard writes in both copy handlers now toast `couldn't copy — select the text manually` (UX-032 parity), no false Check; chat probe 102/102 with denying-stub block, screenshot read back.
 - GLOBAL-040 (global, test): first suites for contextRank (relevance order/ties/limit/recency fallback/substring) and navPosition (passthrough + legacy/garbage defaults); mutation-verified; 518 tests.
 - TEST-036 (notebook, test): happy-dom pins for chunked export (parked-timer determinism — no blob mid-build, exporting flag, re-entry ignored, one complete 250-entry download); mutation-verified yield removal; 519 tests.
+- FEAT-037 (chat, feat): plain Copy on user bubbles (raw text, shared copiedId feedback) completing role parity with assistant bubbles after FEAT-034; 519 tests, 103/103 chat probe, screenshot read back.
