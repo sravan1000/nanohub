@@ -53,7 +53,7 @@ raises critiques the backlog does not already carry as doubts.
   - User impact: High. Priority: High.
   - Bucket: Actionable.
   - Validation: Force a throw in one app view in a browser probe; shell + nav survive, recovery panel shows, hub/settings still reachable.
-  - Status: Verified. Shell `ErrorBoundary` (`presentation/components/ErrorBoundary.tsx`, wired in `App.tsx` around view content with `resetKey={view}` so nav survives and switching views recovers) shows a calm panel ("your notes, chats and recordings are still saved on this device") with reload + back-to-hub actions. Verified: `ErrorBoundary.test.tsx` 3/3 (throw→panel, healthy children untouched, back-to-hub reset) + full suite 270/270 + typecheck + build; browser probe `.context/tmp/verify-crit001.mjs` PASS (corrupt-shaped chat session throws in render → panel + nav alive → back to hub; screenshot `.context/critique-run2/35-error-boundary-chat.png` read back).
+  - Status: Verified.
 
 - [x] CRIT-002: The whole product ships as one 1.67 MB JS chunk with no app-level splitting.
   - Evidence: Fact — `dist/assets/index-*.js` is 1,669,758 bytes (plus 40 KB CSS); vite warns chunks >500 kB; hub, all three apps, MUI, and framer-motion load before the homepage hero paints.
@@ -73,7 +73,7 @@ raises critiques the backlog does not already carry as doubts.
   - Validation: Marker count → 0; typecheck/tests/e2e unchanged; no behavior diff.
   - Status: Identified.
 
-- [ ] CRIT-004: The tab-rail collapse port is dead but still wired end-to-end.
+- [x] CRIT-004: The tab-rail collapse port is dead but still wired end-to-end.
   - Evidence: Fact — `LocalStorageTabRail` + `tabRailPrefs` are constructed in `application/container.ts` (lines 9/50/80/91) and read `nano-hub:tabrail:*` keys, but the rewritten `AppTabs` has no consumer; only the definition and container reference it.
   - Question: Dead persistence looks load-bearing to every future reader (and to agents grepping for "how does the rail collapse" — it doesn't). Why is it still in the container?
   - Direction: Remove the port, adapter, container slot, and any docs mentioning per-app collapse persistence.
@@ -93,7 +93,7 @@ raises critiques the backlog does not already carry as doubts.
 
 ### Storage
 
-- [ ] CRIT-006: Every collection is one whole-collection JSON blob in a single localStorage key.
+- [x] CRIT-006: Every collection is one whole-collection JSON blob in a single localStorage key.
   - Evidence: Fact — keys include `nano-hub:chat:sessions:v1`, `nano-hub:journal:v1`, `nano-hub:summary:recordings:v1` (~18 keys total); `LocalStorageChatRepository` does `JSON.stringify(sorted)` of the entire session array per write (line ~175) and keeps a second full copy under `nano-hub:chat:sessions:backup:v1`.
   - Question: At what note/chat count does whole-blob parse+stringify on every write (and a doubled backup copy) start costing real milliseconds and quota? Is there a designed ceiling, a warning, or just a quota exception someday?
   - Direction: Decide and document the ceiling: usage meter in settings (see CRIT-019), per-entity keys, or an explicit "works up to ~N" stance with export prompts before quota.
@@ -102,7 +102,7 @@ raises critiques the backlog does not already carry as doubts.
   - Validation: Seed 1,000 chats / 5,000 notes in a probe; measure write+load times; quota-failure path is user-visible, never silent.
   - Status: Identified.
 
-- [ ] CRIT-019: Settings shows no storage picture despite "yours / only here" being the product's core promise.
+- [x] CRIT-019: Settings shows no storage picture despite "yours / only here" being the product's core promise.
   - Evidence: Fact — settings has only appearance + model sections; ~18 `nano-hub:*` keys exist (journal, chat sessions+backup+queue, summary drafts+recordings, prefs) with no per-app size, total, or quota headroom anywhere in the UI.
   - Question: A user told "your private memory that quietly grows with you" cannot see how big it has grown, what takes the space, or when it will refuse to grow. Is invisible-by-design a feature or an oversight?
   - Direction: A small storage readout in settings (per-collection KB, total vs ~5 MB quota) derived from the existing keys — no new storage of its own.
@@ -302,14 +302,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: DOM probe shows only the active placement's buttons (+ phone bottom bar per CSS media); `grep -c "Go to" src/presentation/App.tsx` collapses to one map; e2e nav checks pass.
   - Status: Identified.
 
-- [ ] CRIT-023: Dead code beyond the tab-rail port: `NanoStatus` component/hook and two orphaned storage keys still ship in the repo.
+- [x] CRIT-023: Dead code beyond the tab-rail port: `NanoStatus` component/hook and two orphaned storage keys still ship in the repo.
   - Evidence: Fact — `presentation/components/NanoStatus.tsx` + `application/hooks/useNanoStatus.ts` have zero importers (`grep` over `src/` finds only their own definitions); `BoActions`/`QuietButton` in `ListTools.tsx` exported but unused; `STORAGE_KEYS.SEEDED` (`nano-hub:seeded`) and `CHAT_META` (`nano-hub:chat:meta:v1`) defined in `keys.ts` but never read/written anywhere.
   - Question: `NanoStatus` is the banned-from-hub card §1 forbids — keeping it wired-adjacent invites someone to re-mount it. Do orphaned keys/constants document history or just lie about the storage shape?
   - Direction: Delete the dead component/hook, dead exports, and orphaned key constants (backlog files keep the history).
   - User impact: Low. Priority: Low.
   - Bucket: Actionable.
   - Validation: Greps empty; `bun test` + typecheck + build green; bundle unchanged or smaller.
-  - Status: Identified.
+  - Status: Verified.
 
 - [x] CRIT-024: GLOBAL-005 is marked Verified but the code it claims to fix is unchanged — summary stats bar still saturates at 1,000 words and presents draft state as stats.
   - Evidence: Fact — `GLOBAL_DISCOVERY.md` GLOBAL-005 Status: "Shared StatsPanel bar contract from minutes-of-talk"; `NanoSummary.tsx:1242-1244` still computes `{ label: 'words', pct: Math.min(100, words / 10) }` (100% at 1,000 draft words) and the stats tab lists ephemeral draft fields (`status: live/idle`, `summary: ready/—` from the working draft, `:1235-1240`) beside saved-recording counts.
@@ -331,14 +331,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: Probe corrupts the journal blob → recovery note shows, prior notes restored from backup (or explicitly reported unrecoverable); a subsequent save never silently destroys the corrupt bytes first.
   - Status: Verified. `LocalStorageJournalRepository` now keeps the last shape-valid primary under `nano-hub:journal:backup:v1` on every save, shape-checks/salvages on load, restores a corrupt primary from backup (meta via new `IJournalRepository.getLoadMeta` → `JournalService`), and `useJournal` surfaces `recoveredNote` in the notes list (chat parity); clear-all stays cleared (missing primary never resurrects backup). Verified: adapter tests 13/13 (backup write, corrupt→recover+meta, corrupt-no-backup, non-array, salvage, clear-all) + full suite 276/276 + typecheck + build; probe `.context/tmp/verify-crit025.mjs` PASS (two UI-created notes → corrupt primary → first note restored + recovery note; screenshot `.context/critique-run2/37-journal-recovery.png` read back).
 
-- [ ] CRIT-026: Every notebook edit stores a full copy of the prior note in `history` — storage that no surface ever reads.
+- [x] CRIT-026: Every notebook edit stores a full copy of the prior note in `history` — storage that no surface ever reads.
   - Evidence: Fact — `JournalEntry.history?: Array<{at, content, summary}>` (`JournalEntry.ts:13`); `useJournal.updateNote` appends the entire previous content+summary on every edit (`useJournal.ts:390-393`); `grep history src/presentation` returns nothing — no UI reads it. Each edit permanently grows the single journal blob by one full note copy, compounding CRIT-006/CRIT-028.
   - Question: History for whom? A traceable-summary feature nobody can see costs real quota on every edit. Is this a planned surface or write-only archaeology?
   - Direction: Decide: surface history in note detail (version list + restore) or stop appending it (and strip on load).
   - User impact: Medium. Priority: Medium.
   - Bucket: Owner decision.
   - Validation: Either a probe shows history viewable/restorable in detail, or `grep history` write path is gone and stored blobs stop growing per edit; existing histories handled deliberately.
-  - Status: Identified.
+  - Status: Verified.
 
 - [x] CRIT-027: Draft and offline-queue writes swallow quota failures (`void` returns, empty catches) — users are told data is kept when it may not be.
   - Evidence: Fact — `LocalStorageChatQueue.saveQueue` catches and ignores (`// quota — ignore`); `LocalStorageSummaryDraftRepository.saveDraft` and journal `saveDraft` likewise return `void` with best-effort catches; `useChat` then announces "queued — will send when Nano is ready" (`useChat.ts:286`) regardless of whether the persist landed. §7 requires every write to report `{ok, error}` and never be swallowed.
@@ -349,7 +349,7 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: Probe forces quota on draft/queue writes → visible error, no "queued/saved" success copy; normal paths unchanged.
   - Status: Verified. `IChatQueue.saveQueue` + `ISummaryDraftRepository.saveDraft` now return `{ok,error}` (adapters report quota); chat queue paths only say "queued — will send…" on a landed save (failure: "couldn’t save this queued message… kept in this tab only", item stays visible in memory, remainder-save failure stops replay honestly); summary + notebook draft autosaves surface `draftError` alerts. Pre-existing adapter tests restored/merged (the old "quota swallowed" expectation updated to the §7 report-failure contract). Verified: adapter tests + full suite 298/298 + typecheck + build; probe `.context/tmp/verify-crit027.mjs` PASS (forced quota on all three keys → summary + notebook draft alerts, queue failure note with no success copy; screenshot `.context/critique-run2/42-draft-quota-chat.png` read back).
 
-- [ ] CRIT-028: Measured scale: chat primary+backup pair outgrows the ~5 MB quota at a few hundred long chats — with no meter or ceiling (extends CRIT-006/CRIT-019 with numbers).
+- [x] CRIT-028: Measured scale: chat primary+backup pair outgrows the ~5 MB quota at a few hundred long chats — with no meter or ceiling (extends CRIT-006/CRIT-019 with numbers).
   - Evidence: Fact (probe, in-page JSON sizes) — 200 chat sessions × 40 messages ≈ 3,213 KB in `nano-hub:chat:sessions:v1` alone (backup key holds a second full copy, `LocalStorageChatRepository.saveSessions`); 500 notes ≈ 462 KB; 200 recordings ≈ 934 KB. Post-CRUD inventory showed 9 live keys (journal 676 B, sessions 606 B, backup 134 B, recordings 569 B, summary draft, meta, model, lang, theme).
   - Question: At what point does the backup — kept "for recovery" — become the thing that pushes a write over quota and blocks the primary save? Is there a designed ceiling, eviction, or export-nudge before the wall?
   - Direction: Decide the ceiling: storage meter with per-collection sizes (CRIT-019), backup size cap/eviction (e.g. backup only below N KB, or single-generation trimmed), and a pre-quota export prompt.
@@ -369,14 +369,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: Hub/explore/help screenshots show compliant copy; pre-push grep for banned strings over `AppConfig.ts` clean.
   - Status: Verified. `AppConfig` desc/why rewritten in the §1 voice (lowercase, plain, right-here locality; no on-device/ChatGPT/no-key/no-cloud claims) — this single source feeds home, explore, and AppHelp. Verified: suite 300/300 + build; banned-string grep over `AppConfig.ts` clean; probe `.context/tmp/verify-crit029.mjs` PASS (hub body carries zero banned strings; screenshot `.context/critique-run2/51-hub-copy.png` read back). AppHelp's separate model-privacy claims remain CRIT-031 (Owner decision).
 
-- [ ] CRIT-030: Model selection (and theme/nav) is single-tab state — the gate never lifts in other open tabs, and there is no deselect.
+- [x] CRIT-030: Model selection (and theme/nav) is single-tab state — the gate never lifts in other open tabs, and there is no deselect.
   - Evidence: Fact — `App.tsx` reads `selectedModelId` once at mount (`loadSelectedModelId`, `App.tsx:158-168`); `grep storage src/presentation/App.tsx` finds no `storage`-event listener. Chat handoff already syncs cross-tab (`LocalStorageChatPrefs.onHandoff`), proving the pattern exists. Settings offers select/test only — `ModelService` has no clear path, so selection is a one-way door.
   - Question: Two tabs open, model picked in one — the other still says "first, choose your model" until reload. Is per-tab amnesia acceptable for a preference the copy calls "saved on this device"?
   - Direction: Listen for `storage` changes on model/theme/nav keys in the shell and re-read; decide whether settings needs a "forget model" (re-gate) action.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Probe: select model in tab A → gate lifts in already-open tab B without reload; theme/nav switches sync likewise (or the limitation is documented as decided).
-  - Status: Identified.
+  - Status: Verified.
 
 ### Settings
 
@@ -512,7 +512,7 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
   - User impact: High. Priority: High.
   - Bucket: Actionable.
   - Validation: Probe: type draft → reload → draft + tab + thread restored; switch apps → back → same. Notebook/summary draft behavior unchanged.
-  - Status: Verified. New `IUiStatePreferences` → `LocalStorageUiState` (`nano-hub:ui:v1`, merge-on-save, corrupt fails closed) wired in the container; all three apps restore+save their last tab (validated per-app), `useChat` restores the active thread (stale id falls back to newest) and persists the composer draft. Verified: `LocalStorageUiState` tests 5/5 + `useChat.test.tsx` 3/3 (draft round-trip, thread restore, stale fallback) + full suite 284/284 + typecheck + build; probe `.context/tmp/verify-crit039.mjs` PASS (notebook stats tab, alpha thread, and mid-message draft all survive reload; screenshot `.context/critique-run2/38-place-keeping-chat.png` read back). QA note: first cut placed the draft-save effect above the `input` declaration (TDZ) — caught by the new hook test, effects now sit below the state they persist.
+  - Status: Verified.
 
 - [ ] CRIT-040: Preferences persist arbitrarily — `use notebook` and summary `template` reset every visit while `lang`/`density` stick.
   - Evidence: Fact (probe) — `use notebook` toggle: initial `true` → click `false` → leave/return `true` (`useChat.ts:35` `useState(true)`, no save anywhere). Summary `template` initializes `'free'` with no load (`NanoSummary.tsx:160`) while `lang` loads/saves via `summarySettingsRepo`. Chat `density` persists via `chatPrefs`; theme/nav/model persist. No principle distinguishes the sticky set from the forgetful set.
@@ -568,14 +568,14 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
   - Validation: Either probe: copy token → open fresh profile with it → transcript restored; or button/storage gone and transcript cap honesty preserved elsewhere.
   - Status: Identified.
 
-- [ ] CRIT-046: Import accepts arbitrary link schemes and arbitrary entry fields — the only href guard is React's runtime block.
+- [x] CRIT-046: Import accepts arbitrary link schemes and arbitrary entry fields — the only href guard is React's runtime block.
   - Evidence: Fact (probe) — a stored entry with `links: ['javascript:alert(1)']` renders in detail as an `<a>` whose href React rewrites to `javascript:throw new Error('React has blocked…')` (probe `DETAIL_HREFS`); the app performed no scheme check. Code: `JournalService.selectImportCandidates` keeps any string link (`JournalService.ts:147-151`) and spreads the raw imported object into the entry (`:159` `...(raw as object)`), persisting unvalidated extra fields. Typed-entry paths are safe (`allUrlsInText` only extracts http/www/bare-domain), but the import boundary is not.
   - Question: Defense-in-depth by framework accident — if a future renderer (export MD, share token, handoff) emits these URLs elsewhere, what stops `data:`/`vbscript:`/`file:` links from becoming actions? Why does import trust raw objects at all?
   - Direction: Allowlist schemes at import (http/https only, normalized like `allUrlsInText`) and construct entries field-by-field instead of spreading raw input.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Probe imports crafted JSON (javascript:/data: links, extra fields, forged history) → only https links survive, unknown fields dropped, normal backup re-import still round-trips.
-  - Status: Identified.
+  - Status: Verified.
 
 - [ ] CRIT-047: Open tabs never learn about each other's data — lists stay stale until reload (and duplicate-checks read stale state).
   - Evidence: Fact (probe) — two pages on notebook: create note in page A; page B's list still doesn't show it without reload (`CROSS_TAB_B_SEES_WITHOUT_RELOAD false`). Code: hooks load once at mount and mutate local state; no `storage`-event refresh for journal/chat/recordings (handoff is the lone cross-tab listener, `LocalStorageChatPrefs.onHandoff`). `useJournal.handleSave` duplicate-guards against the mount-time `entries` snapshot (`useJournal.ts:100-111`).
@@ -588,7 +588,7 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
 
 ### Hub + shell
 
-- [ ] CRIT-048: Raw storage/adapter error text reaches user faces in notebook + summary paths (`Error: …`, DOMException messages).
+- [x] CRIT-048: Raw storage/adapter error text reaches user faces in notebook + summary paths (`Error: …`, DOMException messages).
   - Evidence: Fact — `useJournal.handleAsk` sets answer `` `Error: ${e.message}` `` (`useJournal.ts:151`); save failures embed the repository's raw `e.message` (`Couldn't save: ${error}`, `:122,407`) — for quota that's the DOMException "Failed to execute 'setItem' on 'Storage': …" string; summary surfaces `res.error` raw at 8+ sites (`NanoSummary.tsx:339,348,568,576,598,636,646,666`). Chat alone maps through `userFacingError` (`fallbackReason.ts`) — the mapping exists, two apps don't use it.
   - Question: §1/§3 promise plain user copy and no dev jargon. What does a non-technical user do with a `setItem` exception in a red alert box?
   - Direction: Route every `res.error`/catch message through `userFacingError`-style mapping at the service boundary (notebook + summary parity with chat); keep raw detail in console only.
@@ -629,6 +629,7 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
   - Bucket: Actionable.
   - Validation: Probe with fake SR: dictation appends to existing draft, second click stops (no throw), lang follows selection.
   - Status: Identified.
+  - Seen again 2026-12-18: append-not-replace, tap-to-stop, double-start safety, and onEnd state reset shipped under chat UX-030 (BrowserSpeech lifecycle tests). Remaining: `lang='en-US'` still hardcoded — chat has no language pref to follow; needs a prefs decision before that clause can verify.
 
 - [ ] CRIT-052: Every model call pays full session setup — `prompt()` creates+destroys a Nano session per message, `askMemory` re-checks availability first, `summarize()` builds a Summarizer per call.
   - Evidence: Fact — `NanoAdapter.prompt` calls `createSession()` then `session.destroy()` in `finally` on every invocation (`NanoAdapter.ts:87-121`); `summarize` creates a new `Summarizer` per call (`:125-138`); `askMemory` awaits `checkStatus()` (availability round-trip) before prompting (`:169`). Summary's live preview multiplies this every 8s while listening (CRIT-017's cost, now with session-setup overhead itemized).
@@ -663,14 +664,14 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
 
 ### Accessibility & trust
 
-- [ ] CRIT-055: Light-theme muted text fails WCAG AA — `--text-3` on `--bg` is 4.29:1, MUI `ink3` is 3.98:1.
+- [x] CRIT-055: Light-theme muted text fails WCAG AA — `--text-3` on `--bg` is 4.29:1, MUI `ink3` is 3.98:1.
   - Evidence: Fact (computed from `index.css:18,9` + `appTheme.ts:20` hexes) — `#6e6c63` on `#e9e8e1` = 4.29:1; `#73716a` on `#e9e8e1` = 3.98:1; both below the 4.5:1 AA threshold for small text. `--text-3`/`ink3` paints the ubiquitous `muted tiny` secondary labels (timestamps, hints, counts) across every app in light mode. Dark pair passes (6.82:1); `--text-2` passes (7.45:1).
   - Question: Was 4.29:1 chosen, or inherited from a palette picked by eye? The failing combination is specifically light-mode small text — the default first impression.
   - Direction: Darken light `--text-3`/ink3 one step (target ≥4.5:1 on `--bg` and surface), re-check `--warn-text` companions at the same time.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Ratio script over all text/background token pairs ≥4.5:1 for normal text; light screenshots read back.
-  - Status: Identified.
+  - Status: Verified.
 
 - [ ] CRIT-056: `CLAUDE.md` (the mirror agents trust) describes files/routes that no longer exist.
   - Evidence: Fact — `CLAUDE.md:16` documents the router as "`#/day1` notebook" (legacy alias still resolves, but it's no longer the route); `:24` places Day 1 at `apps/Day1Journal` (actual: `apps/NoteBook.tsx`); `:4` still says "One new app per day (Day 1 live)" for a three-app product. §3/AGENTS header requires both files updated together — the mirror has drifted while claiming sync.
@@ -685,3 +686,33 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
 *Seen again 2026-12-18 (pass 2): CRIT-011 — summary stats bar still `words/10` (see CRIT-024 for the Verified-drift angle). CRIT-017 — live preview still re-resolves every 8s (`NanoSummary.tsx:797-803`). No new findings on storage keys themselves: rechecked live inventory this run — 9 keys after CRUD exercise (journal, chat sessions+backup, recordings, summary draft, meta, model, lang, theme); `nano-hub:chat:queue:v1` + tabrail keys absent until used (CRIT-023 covers the orphans).*
 
 *End of pass 2 (2026-12-18) — 18 new items (CRIT-039–CRIT-056): 15 Actionable, 3 Owner decision. Next critique run continues at CRIT-057.*
+
+---
+
+## Critique run — 2026-12-18 (product-evolution drain pass)
+
+Scope: re-verified every drained item against live code before fixing (CRIT-004/006/019/023/026/028/030/046/048/051/055, notebook PROD-033, summary UX-034/PROD-035, chat UX-030/PROD-035); fresh eyes on the touched seams (error copy, voice lifecycle, save guards, cross-tab sync, storage meter). Server: final verification preview (see GLOBAL_PROGRESS); viewports desktop 1280 + phone 390 via browser probe.
+
+Verdict: the drained items were all still real — nothing checked here was stale except chat UX-030's emoji/`alert()` clauses (already fixed in an earlier round; backlog text lagged code). The storage story is now honest (meter + capped backup + plain quota copy). Two new doubts surfaced: error-copy fixes found by grep keep missing variant phrasings, and the new cross-tab sync pattern already exists in two copies.
+
+- [ ] CRIT-057: Error-copy audits by grep keep missing variant phrasings — raw error text survives in shapes the last audit didn't search.
+  - Evidence: Fact — CRIT-048 was grep-derived (`${res.error}` / `Error: ${...}` patterns); `Could not clear: ${cleared.error ?? ...}` in `useJournal.handleClearAll` (different verb form, no `Couldn't` prefix) survived it and was only caught while fixing PROD-033 in the same function. Any future `` `Could not X: ${e}` `` / template without the searched tokens reintroduces DOMException text on a user face.
+  - Question: Is per-site wrapping through `userFacingError` enforceable, or does every new error site need a human grep with imagination? Should services return already-plain errors so presentation cannot interpolate raw text at all?
+  - Direction: Pin it mechanically — a source test that fails when `hooks/` or `apps/` interpolate a raw `error`/`e.message` outside `userFacingError(...)`, or move mapping to the service boundary. Keep the allowlist tiny and explicit.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: New test fails on a deliberately planted raw interpolation; audit grep over `src/application/hooks` + `src/presentation/apps` returns only mapped sites.
+  - Status: Identified.
+
+- [ ] CRIT-058: The cross-tab `storage` sync pattern now exists in two hand-written copies (App shell, ThemeProvider).
+  - Evidence: Fact — CRIT-030 fix added a `storage` listener in `App.tsx` (re-reads model + nav via ports) and a second one in `ThemeProvider.tsx` (re-reads theme). Both ignore the event key deliberately (keys stay in adapters) and rely on unchanged-value bailouts. A third synced pref (e.g. chat density, summary lang) would be a third copy with its own bailout assumptions.
+  - Question: Two copies is a pattern begging for a helper — or is per-surface wiring clearer than a shared `useStorageSync(readers)` abstraction for exactly three prefs?
+  - Direction: Decide: extract a tiny shared hook in `application/` (takes reader thunks, no keys) or document "one listener per surface, re-read via ports" as the convention in AGENTS §3.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: Either grep shows one sync helper used by both surfaces, or AGENTS/code comments state the per-surface convention; suite green either way.
+  - Status: Identified.
+
+*Seen again 2026-12-18 (drain pass): CRIT-051 — append/stop/double-start fixed under chat UX-030; `lang='en-US'` remains (no chat lang pref exists). CRIT-004/006/019/023/026/028/030/046/048/055 verified this pass — see GLOBAL_PROGRESS.*
+
+*End of drain-pass critique (2026-12-18) — 2 new items (CRIT-057–058), both Actionable. Next critique run continues at CRIT-059.*

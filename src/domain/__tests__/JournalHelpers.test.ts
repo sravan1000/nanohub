@@ -139,8 +139,8 @@ describe('PROD-034 — detail title edit persists through updateEntry patch', ()
   })
 })
 
-describe('ENG-032 — updateNote history push is traceable', () => {
-  test('history patch round-trips and updatedAt advances', async () => {
+describe('CRIT-026 — edits no longer store write-only history copies', () => {
+  test('update applies content/summary, stores no history, updatedAt advances', async () => {
     const { JournalService } = await import('../services/JournalService')
     const seed = { id: 'n1', title: 't', content: 'before', links: ['https://example.com'], mood: 'neutral', summary: 'old sum', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z', updatedAt: '2026-12-09T00:00:00Z' }
     const store = [seed]
@@ -166,10 +166,10 @@ describe('ENG-032 — updateNote history push is traceable', () => {
     const { entries, ok } = svc.updateEntry('n1', {
       content: 'after',
       summary: 'new sum',
-      history: [{ at: '2026-12-16T00:00:00Z', content: 'before', summary: 'old sum' }],
     })
     expect(ok).toBe(true)
-    expect(entries[0]!.history).toEqual([{ at: '2026-12-16T00:00:00Z', content: 'before', summary: 'old sum' }])
+    expect(entries[0]!.content).toBe('after')
+    expect('history' in entries[0]!).toBe(false)
     expect(entries[0]!.updatedAt).not.toBe('2026-12-09T00:00:00Z')
   })
 })
@@ -196,6 +196,11 @@ describe('userFacingError — ENG-033 no adapter jargon', () => {
     expect(userFacingError('No Nano session API in this browser')).toContain('start a new one')
     expect(userFacingError('Save failed')).toContain('couldn’t save')
     expect(userFacingError('service not running')).toContain('queued')
+    // CRIT-048 — DOMException quota strings become plain, actionable copy.
+    const quota = userFacingError("Failed to execute 'setItem' on 'Storage': Setting the value of 'nano-hub:journal:v1' exceeded the quota.")
+    expect(quota).toContain('storage is full')
+    expect(quota).not.toContain('setItem')
+    expect(userFacingError('QuotaExceededError')).toContain('storage is full')
   })
 
   test('unknown messages pass through unchanged', async () => {

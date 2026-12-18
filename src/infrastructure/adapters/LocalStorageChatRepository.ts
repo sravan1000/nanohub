@@ -3,6 +3,13 @@ import { createId } from '../../domain/entities/Chat'
 import type { IChatRepository, ChatStorageResult, ChatLoadMeta } from '../../domain/ports/IChatRepository'
 import { STORAGE_KEYS } from '../persistence/keys'
 
+// CRIT-028 — backup size cap: the previous-good backup is a second full
+// copy of the sessions blob. Past ~500k chars (≈1 MB UTF-16) it stops
+// being cheap insurance and becomes the thing that pushes a write over
+// quota. Oversized primaries simply skip the backup; the primary write
+// (and its user-visible quota error) is never blocked by the backup.
+export const CHAT_BACKUP_MAX_CHARS = 500_000
+
 function isQuotaError(e: unknown): boolean {
   if (e instanceof DOMException && e.name === 'QuotaExceededError') return true
   if (e instanceof Error && (e.name === 'QuotaExceededError' || /quota/i.test(e.message))) return true
@@ -159,9 +166,9 @@ export class LocalStorageChatRepository implements IChatRepository {
       // Distinguish empty write: still persist (clear is explicit) but mark kind.
       // We treat an intentional empty save as ok, with kind 'empty' for diagnostics.
       try {
-        // Backup previous good value before clearing, if any.
+        // Backup previous good value before clearing, if any (capped).
         const prevRaw = this.readRaw(this.sessionsKey())
-        if (prevRaw) {
+        if (prevRaw && prevRaw.length <= CHAT_BACKUP_MAX_CHARS) {
           const { corrupt } = this.tryParseSessions(prevRaw)
           if (!corrupt) {
             try {
@@ -187,27 +194,19 @@ export class LocalStorageChatRepository implements IChatRepository {
     const sorted = [...sessions].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     const serialized = JSON.stringify(sorted)
 
-    // Versioned backup: keep the last good primary before overwriting.
+    // Versioned backup: keep the last good primary before overwriting,
+    // capped (CRIT-028). A backup that cannot fit must never block the
+    // primary save — the primary overwrite only grows storage by the
+    // delta, and its own quota failure surfaces below.
     try {
       const prevRaw = this.readRaw(this.sessionsKey())
-      if (prevRaw) {
+      if (prevRaw && prevRaw.length <= CHAT_BACKUP_MAX_CHARS) {
         const { corrupt } = this.tryParseSessions(prevRaw)
-        if (!corrupt) {
-          // Only backup if previous was valid and different.
-          if (prevRaw !== serialized) {
-            try {
-              this.writeRaw(this.backupKey(), prevRaw)
-            } catch (backupErr) {
-              if (isQuotaError(backupErr)) {
-                // Quota on backup is also a quota failure — surface it.
-                return {
-                  ok: false,
-                  error: backupErr instanceof Error ? backupErr.message : 'Storage quota exceeded',
-                  kind: 'quota',
-                }
-              }
-              // Non-quota backup failure shouldn't block primary write; continue.
-            }
+        if (!corrupt && prevRaw !== serialized) {
+          try {
+            this.writeRaw(this.backupKey(), prevRaw)
+          } catch {
+            // Best-effort: quota or other backup failure never blocks primary.
           }
         }
       }

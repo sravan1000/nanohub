@@ -1,4 +1,4 @@
-import { Button, TextField } from '@mui/material'
+import { TextField } from '@mui/material'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { SortKey, SortSpec } from '../../domain/services/dateRange'
 
@@ -88,15 +88,3 @@ export function SortTh({ label, sortKey, spec, onSort, className }: SortThProps)
   )
 }
 
-/** Quiet footer action row under a list table (export / import / clear). */
-export function BoActions({ children }: { children: React.ReactNode }) {
-  return <div className="bo-actions">{children}</div>
-}
-
-export function QuietButton({ children, ...props }: React.ComponentProps<typeof Button>) {
-  return (
-    <Button variant="text" className="g-btn g-btn-text g-btn-small" {...props}>
-      {children}
-    </Button>
-  )
-}

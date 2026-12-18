@@ -118,6 +118,7 @@
 // UX-010 — scoped slice
 // PROD-010 — scoped slice
 import { APPS } from '../../domain/entities/AppConfig'
+import { userFacingError } from '../../domain/entities/fallbackReason'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
@@ -167,7 +168,7 @@ type Tab = 'home' | 'chat' | 'chats' | 'stats'
 const CHAT_TABS: Tab[] = ['home', 'chat', 'chats', 'stats']
 
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
+  messages, loading, reduced, copiedId, savedNoteId, savingNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
 }: {
   messages: ReturnType<typeof useChat>['messages']
   notebookEmpty: boolean
@@ -175,6 +176,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
   reduced: boolean
   copiedId: string | null
   savedNoteId: string | null
+  savingNoteId: string | null
   lastId: string | undefined
   onCopy: (id: string, text: string) => void
   onSave: (id: string, text: string) => void
@@ -268,7 +270,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
                     <Button variant="text" size="small" className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
                       {copiedId === m.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                     </Button>
-                    <Button variant="text" size="small" className="msg-copy" onClick={() => onSave(m.id, m.content)} aria-label="Save as note" title="Save as note">
+                    <Button variant="text" size="small" className="msg-copy" onClick={() => onSave(m.id, m.content)} disabled={savingNoteId === m.id} aria-label="Save as note" title="Save as note">
                       {savedNoteId === m.id ? <Check size={13} aria-hidden="true" /> : <BookmarkCheck size={13} aria-hidden="true" />}
                     </Button>
                     <Button variant="text" size="small" className="msg-copy" onClick={() => onTogglePin(m.id)} aria-label={m.pinned ? 'Unpin message' : 'Pin to key points'} aria-pressed={Boolean(m.pinned)} title={m.pinned ? 'Remove from key points' : 'Keep in key points'} style={{ color: m.pinned ? 'var(--accent)' : undefined }}>
@@ -325,6 +327,10 @@ export default function NanoChat({ onBack }: Props) {
   const [renameDraft, setRenameDraft] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
+  // PROD-035 — in-flight save guards: a double-click must not create two notes.
+  const [savingNoteId, setSavingNoteId] = useState<string | null>(null)
+  const savingNoteRef = useRef<Set<string>>(new Set())
+  const [savingChat, setSavingChat] = useState(false)
   const [saveNoteError, setSaveNoteError] = useState('')
   const [showChatReason, setShowChatReason] = useState(false)
   // FEAT-029 — expanded key-point line (full text vs 140-char preview).
@@ -349,6 +355,28 @@ export default function NanoChat({ onBack }: Props) {
   // A11Y-031 — inline replacements for prompt/confirm/alert (keyboard-first,
   // Escape + focus return, AppHelp dialog pattern).
   const [voiceError, setVoiceError] = useState('')
+  const [voiceOn, setVoiceOn] = useState(false)
+  // UX-030 — voice toggles instead of firing once: tap again to stop,
+  // and dictated text APPENDS to whatever was typed (base captured at
+  // start) instead of wholesale replacing the draft. The recognizer's
+  // own end (silence) resets the state via onEnd.
+  const toggleVoice = () => {
+    const speech = getContainer().speechInput
+    if (voiceOn) {
+      speech.stopListening()
+      setVoiceOn(false)
+      return
+    }
+    if (!speech.isSupported()) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return }
+    setVoiceError('')
+    const base = c.input
+    let appended = ''
+    setVoiceOn(true)
+    speech.startListening((t) => {
+      appended = appended ? `${appended} ${t}` : t
+      c.setInput(base ? `${base} ${appended}` : appended)
+    }, () => setVoiceOn(false))
+  }
   // Any-message edit (CRUD parity): editingMsg targets one bubble — user
   // turns resend from there, assistant answers save in place.
   const [editingMsg, setEditingMsg] = useState<{ id: string; role: 'user' | 'assistant' } | null>(null)
@@ -553,23 +581,30 @@ export default function NanoChat({ onBack }: Props) {
   // createEntry never throws on storage failure — it returns `ok: false` — so that
   // must be checked explicitly, or a failed save would still flash a "saved" check.
   const saveAsNote = useCallback(async (id: string, text: string) => {
+    if (savingNoteRef.current.has(id)) return
+    savingNoteRef.current.add(id)
+    setSavingNoteId(id)
     try {
       const { journalService } = getContainer()
       const { ok, error } = await journalService.createEntry({ content: text, summary: '' })
       if (!ok) {
-        setSaveNoteError(error ? `Couldn't save note: ${error}` : "Couldn't save note")
-        notify('error', error ? `Couldn't save note: ${error}` : "Couldn't save note")
+        setSaveNoteError(error ? `Couldn't save note: ${userFacingError(error)}` : "Couldn't save note")
+        notify('error', error ? `Couldn't save note: ${userFacingError(error)}` : "Couldn't save note")
         return
       }
       setSaveNoteError('')
       try { setNotebookCount(getContainer().journalRepo.loadEntries().length) } catch { /* count stays stale-safe */ }
       setSavedNoteId(id)
-      notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)))
+      notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => setSavedNoteId(null), 2500)
     } catch (e) {
-      setSaveNoteError(`Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
-      notify('error', `Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
+      const msg = `Couldn't save note: ${userFacingError(e instanceof Error ? e.message : String(e))}`
+      setSaveNoteError(msg)
+      notify('error', msg)
+    } finally {
+      savingNoteRef.current.delete(id)
+      setSavingNoteId((cur) => (cur === id ? null : cur))
     }
   }, [notify])
   const handleEditMessage = useCallback((id: string, role: 'user' | 'assistant', content: string, trigger: HTMLButtonElement) => {
@@ -663,17 +698,20 @@ export default function NanoChat({ onBack }: Props) {
               <span className="muted tiny">{c.messages.length} message{c.messages.length === 1 ? '' : 's'}{savedFlash ? ` · ${savedFlash}` : ''}</span>
               <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small"
                 onClick={async () => {
-                  if (!c.active || c.messages.length === 0) return
+                  if (savingChat || !c.active || c.messages.length === 0) return
+                  setSavingChat(true)
+                  try {
                   const transcript = c.active.messages.map((m) => `${m.role === 'user' ? 'You' : 'Nano'}: ${m.content}`).join('\n\n')
                   const { journalService } = getContainer()
                   const { ok, error } = await journalService.createEntry({ content: `## ${c.active.title}\n\n${transcript}`, summary: '' })
-                  if (!ok) { setSaveNoteError(error ? `Couldn't save chat: ${error}` : "Couldn't save chat"); notify('error', error ? `Couldn't save chat: ${error}` : "Couldn't save chat"); return }
+                  if (!ok) { setSaveNoteError(error ? `Couldn't save chat: ${userFacingError(error)}` : "Couldn't save chat"); notify('error', error ? `Couldn't save chat: ${userFacingError(error)}` : "Couldn't save chat"); return }
                   setSaveNoteError('')
-                  notify('created', crudToastText('created', 'note', c.active.title))
+                  notify('created', crudToastText('created', 'note', c.active.title), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
                   setSavedFlash('saved whole chat as note')
                   window.setTimeout(() => setSavedFlash(null), 3500)
+                  } finally { setSavingChat(false) }
                 }}
-                disabled={!c.active || c.messages.length === 0}
+                disabled={!c.active || c.messages.length === 0 || savingChat}
                 title="Save the whole thread as one notebook note"
               >
                 Save chat as note
@@ -688,6 +726,7 @@ export default function NanoChat({ onBack }: Props) {
                 reduced={reduced ?? false}
                 copiedId={copiedId}
                 savedNoteId={savedNoteId}
+                savingNoteId={savingNoteId}
                 notebookEmpty={notebookCount === 0}
                 lastId={c.messages[c.messages.length - 1]?.id}
                 onCopy={copyMessage}
@@ -720,7 +759,7 @@ export default function NanoChat({ onBack }: Props) {
             <span id="send-hint" className="sr-only">{!canSend && !c.loading ? 'Type a message to send' : 'Ready to send'}</span>
             {voiceError && <div className="alert error" style={{ margin: '0 16px 8px' }} role="status"><span>{voiceError}</span> <Button variant="text" className="link" onClick={() => setVoiceError('')}>got it</Button></div>}
             <div className="chat-tools-row">
-              <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => { const speech = getContainer().speechInput; if (!speech.isSupported()) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return } setVoiceError(''); speech.startListening((t) => c.setInput(t)) }} aria-label="Voice input"><Mic size={15} aria-hidden="true" /></Button>
+              <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={toggleVoice} aria-label={voiceOn ? 'Stop voice input' : 'Voice input'} aria-pressed={voiceOn}>{voiceOn ? <Square size={15} aria-hidden="true" /> : <Mic size={15} aria-hidden="true" />}</Button>
               <label className="tiny muted chat-notebook-label">
                 <Checkbox checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" size="small" /> use notebook
               </label>

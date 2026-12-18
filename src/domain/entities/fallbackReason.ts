@@ -24,6 +24,12 @@ export function userFacingError(msg: string): string {
   if (/chrome:\/\/flags|no nano session api|session not found|message not found/i.test(msg)) {
     return 'that chat is gone or not ready yet — start a new one and try again'
   }
+  // CRIT-048 — raw DOMException quota text ("Failed to execute 'setItem'
+  // on 'Storage': … exceeded the quota") must never reach a user face;
+  // notebook/summary/chat all map storage failures through here.
+  if (/quotaexceeded|failed to execute 'setitem'|exceeded the quota|storage is full/i.test(msg)) {
+    return 'couldn’t save — this device’s storage is full. Export or delete older items, then try again.'
+  }
   if (/save failed|storage quota exceeded|could not save/i.test(msg)) {
     return 'couldn’t save — your messages are kept in memory, tap Retry when storage is free'
   }

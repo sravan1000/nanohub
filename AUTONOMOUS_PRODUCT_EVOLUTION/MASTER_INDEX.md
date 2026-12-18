@@ -55,3 +55,7 @@ Second `critique` run appended `CRITIQUE.md`: CRIT-020–038 (13 Actionable, 6 O
 ## Status 2026-12-18 (critique run 2, continuous pass 2)
 
 Pass 2 appended CRIT-039–056 (15 Actionable, 3 Owner decision): place-keeping amnesia (tab/thread/composer reset), arbitrary preference persistence (`use notebook`, `template`), template-chip title overwrite, dual-surface divergent undo clocks, no service worker vs offline copy, recordings lack export, write-only share token, import scheme/field validation, cross-tab stale lists, raw error text on notebook/summary faces, probe≠real-path fidelity, dead `title` state, chat voice fire-and-forget, per-call model session churn, dead `.gpt-new` focus fallback, quadruplicated palette drift, light `--text-3` contrast 4.29:1, CLAUDE.md drift. Method: same preview server, explicit-light screenshots, remount/draft/reload/cross-tab/import-href probes, token contrast computed. Next free critique ID: CRIT-057. Drain ownership note: critique records only — `product-evolution` fixes (see CRITIQUE.md header).
+
+## Status 2026-12-18 (product-evolution drain + critique run 3)
+
+Drain pass verified CRIT-004, CRIT-006, CRIT-019, CRIT-023, CRIT-026, CRIT-028, CRIT-030, CRIT-046, CRIT-048, CRIT-055 (CRITIQUE.md), notebook PROD-033, summary UX-034 + PROD-035, chat UX-030 + PROD-035 — one commit per task on this branch (see GLOBAL_PROGRESS.md). Critique run 3 appended CRIT-057–058 (error-copy grep evasion; duplicated cross-tab sync pattern). Unchecked total drops accordingly; next free critique ID: CRIT-059.

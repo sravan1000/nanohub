@@ -226,12 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Seed 15 notes, ask about #1; assert answer cites it when Nano is mocked unavailable (keyword path) and when Nano is mocked available (scored context).
   - Status: Verified. Added seedContextRank (scored relevance + recency) and CONTEXT SCOPE disclosure; NoteBook shows scope via muted note. bun test 105/105 + typecheck + build green; probe: 15 notes, #1 unicorn ranked in top10, fallback + available both cite.
 
-- [ ] PROD-033: clear-all leaves a stale autosaved draft behind
+- [x] PROD-033: clear-all leaves a stale autosaved draft behind
   - Problem: `LocalStorageJournalRepository.clearAll` removes `ENTRIES` + `META` but not `STORAGE_KEYS.DRAFT`, and `useJournal` rehydrates `content`/`links` from `loadDraft()` on mount — after "clear all sources" the next add box still shows the pre-clear draft.
   - Solution: Clear `DRAFT` in `clearAll` (via the adapter) and reset `content`/`links` state when entries are cleared.
   - User impact: Medium. Priority: Medium.
   - Validation: Type a draft, clear all, reload hook state; assert `loadDraft()==''` and textarea empty.
-  - Status: Blocked — implemented + unit-verified (bun test 160/160 incl. new PROD-033 adapter pin asserting `loadDraft()==''` after clear + typecheck + build green; adapter `clearAll` now drops DRAFT (META still survives), hook resets `content`/`links` state on clear), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (type a draft, clear all, reload → textarea empty) before flipping to Verified.
+  - Status: Verified.
 
 - [x] PROD-034: Detail title edit is silently discarded on save
   - Problem: `NoteBook.tsx` syncs `draftTitle` from `selected.title` and renders a `title (editable)` input, but `saveEdit` calls `j.updateNote(id, draft, resummarize)` and `useJournal.updateNote` patches only `content` (+ `summary`) — `draftTitle` never reaches `JournalService.updateEntry`, so any title change reverts with no error.

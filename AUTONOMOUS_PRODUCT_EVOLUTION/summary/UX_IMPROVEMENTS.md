@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: With 300 words restored, home primary action opens review.
   - Status: Identified.
 
-- [ ] UX-034: `liveSummary` preview survives Clear (stale preview on record tab)
+- [x] UX-034: `liveSummary` preview survives Clear (stale preview on record tab)
   - Problem: `clear()` resets `transcript`/`summary`/`notesTitle`/`savedSnap`/`keyPoints` but not `liveSummary`; the record tab renders the preview gated only on state. After Clear, an empty transcript shows the previous listen's preview. `undo()` likewise never touches `liveSummary`.
   - Solution: `setLiveSummary('')` inside `clear()` and inside `undo()` (and `saveAsNotebook` success for symmetry with `start()`, which already clears it).
   - User impact: Medium. Priority: Medium.
   - Validation: Listen past 100 words (live preview visible), tap Clear twice → preview gone; headless probe confirms no `live preview` node with empty transcript.
-  - Status: Identified.
+  - Status: Verified.
 
 - [ ] UX-035: "Open in Notebook" lands on notebook home, not the saved entry
   - Problem: `openInNotebook()` only `pushState`s to `#/notebook`; `savedSnap` stores just `{title, content, summary}` — no entry id — so the user must hunt for the note they just saved.

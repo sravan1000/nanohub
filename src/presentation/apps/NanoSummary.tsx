@@ -119,6 +119,7 @@
 // PROD-010 — scoped slice
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
+import { userFacingError } from '../../domain/entities/fallbackReason'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
@@ -354,7 +355,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       if (openRecordingId) {
         const res = svc.updateRecording(openRecordingId, { transcript: text, summary: summary.trim(), ...(title ? { title } : {}), template, lang })
         if (!res.ok) {
-          setMicError(`Couldn't save recording: ${res.error}`, null)
+          setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null)
           setAnnounce(`stopped — ${n} words captured — saving failed, your text is still here`)
           return false
         }
@@ -363,7 +364,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       } else {
         const res = svc.createRecording({ transcript: text, summary: summary.trim(), title: title || undefined, template, lang })
         if (!res.ok) {
-          setMicError(`Couldn't save recording: ${res.error}`, null)
+          setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null)
           setAnnounce(`stopped — ${n} words captured — saving failed, your text is still here`)
           return false
         }
@@ -560,7 +561,9 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
     setClearArmed(false)
     pushUndoSnap({ transcript, summary, notesTitle })
-    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); setOpenRecordingId(null)
+    // UX-034 — clear() was the one wipe path that left the live-summary
+    // preview behind, showing a stale preview over a blank record tab.
+    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); setLiveSummary(''); setOpenRecordingId(null)
     setAnnounce('cleared — undo available')
     notify('deleted', 'draft cleared', { actionLabel: 'Undo', onAction: () => undo() })
   }
@@ -588,7 +591,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
           template,
           lang,
         })
-        if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+        if (!res.ok) { setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
         setRecordings(res.recordings)
         flashRecording('recording updated')
         setAnnounce('recording updated')
@@ -596,7 +599,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
         void generateInsightsInBackground(openRecordingId)
       } else {
         const res = svc.createRecording({ transcript: transcript.trim(), summary: summary.trim(), title: title || undefined, actionItems: keyPoints.trim() || undefined, template, lang })
-        if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+        if (!res.ok) { setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
         setRecordings(res.recordings)
         setOpenRecordingId(res.recording.id)
         flashRecording('recording saved')
@@ -618,7 +621,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
         actionItems: detailActions.trim(),
         ...(detailTitle.trim() ? { title: detailTitle.trim() } : {}),
       })
-      if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+      if (!res.ok) { setMicError(`Couldn't save recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
       setRecordings(res.recordings)
       setDetailBaseline({ title: detailTitle.trim(), transcript: detailTranscript.trim(), summary: detailSummary.trim(), actions: detailActions.trim() })
       notify('updated', crudToastText('updated', 'recording', detailTitle.trim() || selectedRecording.title))
@@ -626,17 +629,32 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save recording', null) }
   }
 
+  // PROD-035 — duplicate-save guard: in-flight ids block re-entry, and a
+  // successful save's fingerprint (id + updatedAt + transcript length)
+  // keeps both Save-to-notes buttons disabled until the recording changes.
+  const [savingNoteIds, setSavingNoteIds] = useState<ReadonlySet<string>>(new Set())
+  const [savedNotePrints, setSavedNotePrints] = useState<ReadonlySet<string>>(new Set())
+  const savingNoteRef = useRef<Set<string>>(new Set())
+  const notePrint = (rec: SummaryRecording) => `${rec.id}@${rec.updatedAt}#${rec.transcript.length}`
+
   const saveRecordingToNotes = async (rec: SummaryRecording) => {
+    if (savingNoteRef.current.has(rec.id)) return
+    savingNoteRef.current.add(rec.id)
+    setSavingNoteIds((prev) => new Set(prev).add(rec.id))
     try {
       const { journalService } = getContainer()
       const { ok, error } = await journalService.createEntry({ title: rec.title, content: rec.transcript, summary: rec.summary ?? '' })
       if (!ok) {
-        notify('error', `Couldn't save to notes${error ? `: ${error}` : ''}`)
+        notify('error', `Couldn't save to notes${error ? `: ${userFacingError(error)}` : ''}`)
         return
       }
-      notify('created', crudToastText('created', 'note', rec.title))
+      setSavedNotePrints((prev) => new Set(prev).add(notePrint(rec)))
+      notify('created', crudToastText('created', 'note', rec.title), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
     } catch (e: unknown) {
-      notify('error', `Couldn't save to notes: ${e instanceof Error ? e.message : String(e)}`)
+      notify('error', `Couldn't save to notes: ${userFacingError(e instanceof Error ? e.message : String(e))}`)
+    } finally {
+      savingNoteRef.current.delete(rec.id)
+      setSavingNoteIds((prev) => { const next = new Set(prev); next.delete(rec.id); return next })
     }
   }
 
@@ -671,7 +689,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     if (!name) return
     try {
       const res = getContainer().summaryService.updateRecording(id, { title: name })
-      if (!res.ok) { setMicError(`Couldn't rename recording: ${res.error}`, null); return }
+      if (!res.ok) { setMicError(`Couldn't rename recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
       setRecordings(res.recordings)
       if (id === openRecordingId) setNotesTitle(name)
       notify('updated', `recording renamed — “${name.slice(0, 40)}”`)
@@ -681,7 +699,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const deleteRecording = (rec: SummaryRecording) => {
     try {
       const res = getContainer().summaryService.deleteRecording(rec.id)
-      if (!res.ok) { setMicError(`Couldn't delete recording: ${res.error}`, null); return }
+      if (!res.ok) { setMicError(`Couldn't delete recording${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
       setRecordings(res.recordings)
       if (openRecordingId === rec.id) setOpenRecordingId(null)
       if (selectedRecordingId === rec.id) setSelectedRecordingId(null)
@@ -701,7 +719,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       const current = repo.loadRecordings()
       if (current.some((r) => r.id === snap.id)) { setDeletedRecording(null); return }
       const r = repo.saveRecordings([snap, ...current])
-      if (!r.ok) { setMicError(`Couldn't undo delete: ${r.error}`, null); return }
+      if (!r.ok) { setMicError(`Couldn't undo delete${r.error ? `: ${userFacingError(r.error)}` : ''}`, null); return }
       setRecordings(repo.loadRecordings())
       setDeletedRecording(null)
       notify('restored', crudToastText('restored', 'recording', snap.title))
@@ -719,7 +737,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     try {
       const snapshot = recordings
       const res = getContainer().summaryService.clearAllRecordings()
-      if (!res.ok) { setMicError(`Couldn't clear recordings: ${res.error}`, null); return }
+      if (!res.ok) { setMicError(`Couldn't clear recordings${res.error ? `: ${userFacingError(res.error)}` : ''}`, null); return }
       setRecordings(res.recordings)
       setOpenRecordingId(null)
       setClearedRecordings(snapshot)
@@ -739,7 +757,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
       const snapIds = new Set(snap.map((r) => r.id))
       const merged = [...snap, ...current.filter((r) => !snapIds.has(r.id))]
       const r = repo.saveRecordings(merged)
-      if (!r.ok) { setMicError(`Couldn't undo clear all: ${r.error}`, null); return }
+      if (!r.ok) { setMicError(`Couldn't undo clear all${r.error ? `: ${userFacingError(r.error)}` : ''}`, null); return }
       setRecordings(merged)
       setClearedRecordings(null)
       notify('restored', crudToastText('restored', `${snap.length} recording${snap.length === 1 ? '' : 's'}`))
@@ -1180,7 +1198,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                     <span className="tiny muted" role="status">unsaved changes</span>
                     <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={saveDetailChanges}>save changes</Button>
                   </>)}
-                  <Button variant="text" className="g-btn g-btn-text" onClick={() => void saveRecordingToNotes(selectedRecording)}>Save to notes</Button>
+                  <Button variant="text" className="g-btn g-btn-text" onClick={() => void saveRecordingToNotes(selectedRecording)} disabled={savingNoteIds.has(selectedRecording.id) || savedNotePrints.has(notePrint(selectedRecording))}>Save to notes</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => exportRecording(selectedRecording)} aria-label={`Export ${selectedRecording.title}`}>Export</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => void regenerateDetail()} disabled={regenerating}>{regenerating ? 'Working…' : 'Regenerate summary & action items'}</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => deleteRecording(selectedRecording)}>delete</Button>
@@ -1239,7 +1257,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                       <span className="bo-cell-num bo-col-sm">{countWords(rec.transcript)}</span>
                       <span className="bo-cell-date bo-col-sm">{new Date(rec.createdAt).toLocaleDateString()} · {rec.template}</span>
                       <div className="bo-row-actions">
-                        <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => void saveRecordingToNotes(rec)} aria-label={`Save ${rec.title} to notes`}>Save to notes</Button>
+                        <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => void saveRecordingToNotes(rec)} disabled={savingNoteIds.has(rec.id) || savedNotePrints.has(notePrint(rec))} aria-label={`Save ${rec.title} to notes`}>Save to notes</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => exportRecording(rec)} aria-label={`Export ${rec.title}`}>Export</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}>Rename</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}>Delete</Button>

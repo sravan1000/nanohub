@@ -17,7 +17,7 @@ const LIGHT = {
   paper: '#ffffff',
   ink: '#1c1b17',
   ink2: '#4a4841',
-  ink3: '#73716a',
+  ink3: '#66645c',
   divider: '#d8d7cf',
   borderStrong: '#bfbeb4',
   error: '#c62f2f',

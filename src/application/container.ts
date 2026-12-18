@@ -6,13 +6,13 @@ import { LocalStorageChatRepository } from '../infrastructure/adapters/LocalStor
 import { LocalStorageSummaryDraftRepository } from '../infrastructure/adapters/LocalStorageSummaryDraftRepository'
 import { LocalStorageSummaryRecordingRepository } from '../infrastructure/adapters/LocalStorageSummaryRecordingRepository'
 import { LocalStorageSummarySettings } from '../infrastructure/adapters/LocalStorageSummarySettings'
-import { LocalStorageTabRail } from '../infrastructure/adapters/LocalStorageTabRail'
 import { NanoAdapter } from '../infrastructure/adapters/NanoAdapter'
 import { LocalStorageChatPrefs } from '../infrastructure/adapters/LocalStorageChatPrefs'
 import { LocalStorageTheme } from '../infrastructure/adapters/LocalStorageTheme'
 import { LocalStorageNav } from '../infrastructure/adapters/LocalStorageNav'
 import { LocalStorageUiState } from '../infrastructure/adapters/LocalStorageUiState'
 import { LocalStorageModelPrefs } from '../infrastructure/adapters/LocalStorageModelPrefs'
+import { LocalStorageUsage } from '../infrastructure/adapters/LocalStorageUsage'
 import { ModelService } from '../domain/services/ModelService'
 import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
 import { BrowserSpeech } from '../infrastructure/adapters/BrowserSpeech'
@@ -26,7 +26,6 @@ import type { INanoService } from '../domain/ports/INanoService'
 import type { ISummaryDraftRepository } from '../domain/ports/ISummaryDraftRepository'
 import type { ISummaryRecordingRepository } from '../domain/ports/ISummaryRecordingRepository'
 import type { ISummarySettingsRepository } from '../domain/ports/ISummarySettingsRepository'
-import type { ITabRailPreferences } from '../domain/ports/ITabRailPreferences'
 import type { ISpeechRecognizer } from '../domain/ports/ISpeechRecognizer'
 import type { IChatPrefs } from '../domain/ports/IChatPrefs'
 import type { IChatQueue } from '../domain/ports/IChatQueue'
@@ -38,6 +37,7 @@ import type { IThemePreferences } from '../domain/ports/IThemePreferences'
 import type { IUiStatePreferences } from '../domain/ports/IUiStatePreferences'
 import type { INavPreferences } from '../domain/ports/INavPreferences'
 import type { IModelPreferences } from '../domain/ports/IModelPreferences'
+import type { IStorageUsage } from '../domain/ports/IStorageUsage'
 
 export interface AppContainer {
   journalRepo: IJournalRepository
@@ -49,7 +49,6 @@ export interface AppContainer {
   summaryDraftRepo: ISummaryDraftRepository
   summaryRecordingRepo: ISummaryRecordingRepository
   summarySettingsRepo: ISummarySettingsRepository
-  tabRailPrefs: ITabRailPreferences
   speechRecognizer: ISpeechRecognizer
   chatQueue: IChatQueue
   // ENG-029 — chat browser services behind ports.
@@ -64,6 +63,7 @@ export interface AppContainer {
   uiStatePrefs: IUiStatePreferences
   modelPrefs: IModelPreferences
   modelService: ModelService
+  storageUsage: IStorageUsage
 }
 
 let _container: AppContainer | null = null
@@ -80,7 +80,6 @@ export function getContainer(): AppContainer {
   const summaryRecordingRepo = new LocalStorageSummaryRecordingRepository()
   const summaryService = new SummaryService(nanoService, summaryRecordingRepo)
   const summarySettingsRepo = new LocalStorageSummarySettings()
-  const tabRailPrefs = new LocalStorageTabRail()
   const speechRecognizer = new SpeechRecognizer()
   const chatQueue = new LocalStorageChatQueue()
   const chatPrefs = new LocalStorageChatPrefs()
@@ -92,7 +91,8 @@ export function getContainer(): AppContainer {
   const navPrefs = new LocalStorageNav()
   const uiStatePrefs = new LocalStorageUiState()
   const modelService = new ModelService(nanoService, modelPrefs)
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService }
+  const storageUsage = new LocalStorageUsage()
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService, storageUsage }
   return _container
 }
 
