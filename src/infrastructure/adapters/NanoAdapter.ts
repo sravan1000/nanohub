@@ -37,6 +37,8 @@ export type QwenPipelineLoader = (onProgress?: (percent: number) => void) => Pro
 
 export interface NanoAdapterDeps {
   loadQwenPipeline?: QwenPipelineLoader
+  // PERF-032 — checkStatus cache lifetime; injectable for tests.
+  statusTtlMs?: number
 }
 
 /** Transformers.js chat output → plain assistant text. Tolerates string output too. */
@@ -70,6 +72,11 @@ export class NanoAdapter implements INanoService, IModelProbe {
   // model switch or any call failure.
   private cachedSession: NanoSessionLike | null = null
   private cachedSessionModel: string | null = null
+  // PERF-032 — availability results are cached per selected model for a
+  // short TTL so one send (gate + fallback naming + summary chunks)
+  // probes the platform APIs once; session failure and settings probes
+  // invalidate immediately.
+  private statusCache: { key: string; value: NanoStatus; expiresAt: number } | null = null
   private cachedSummarizer: { key: string; summarizer: { summarize(text: string): Promise<string>; destroy?: () => void } } | null = null
   // Qwen pipeline is a process-wide singleton created on demand (probe or
   // first prompt after selection); concurrent loads share one promise.
@@ -198,6 +205,10 @@ export class NanoAdapter implements INanoService, IModelProbe {
     }
     this.cachedSession = null
     this.cachedSessionModel = null
+    // PERF-032 — a failed session also invalidates cached availability so
+    // the caller's honest fallback naming re-probes instead of repeating
+    // a stale "available".
+    this.statusCache = null
   }
 
   // When the user picked offline basics in settings, the model paths step
@@ -211,6 +222,17 @@ export class NanoAdapter implements INanoService, IModelProbe {
   }
 
   async checkStatus(): Promise<NanoStatus> {
+    const key = this.selectedModelKey()
+    const now = Date.now()
+    if (this.statusCache && this.statusCache.key === key && this.statusCache.expiresAt > now) {
+      return { ...this.statusCache.value }
+    }
+    const value = await this.checkStatusUncached()
+    this.statusCache = { key, value, expiresAt: now + (this.deps.statusTtlMs ?? 30000) }
+    return { ...value }
+  }
+
+  private async checkStatusUncached(): Promise<NanoStatus> {
     if (this.usesQwen()) {
       if (this.qwenPipeline) return { state: 'available', message: 'qwen is answering on this device', api: 'transformers' }
       if (!isBrowser() && !this.deps.loadQwenPipeline) return { state: 'unsupported', message: 'SSR', api: 'none' }
@@ -497,6 +519,9 @@ export class NanoAdapter implements INanoService, IModelProbe {
   }
 
   async probeModel(id: string, onProgress?: (detail: string) => void): Promise<ModelProbeResult> {
+    // PERF-032 — a settings test re-probes reality (download state may
+    // have changed); never serve it a cached availability answer.
+    this.statusCache = null
     if (id === QWEN_MODEL_ID) {
       // The probe IS the download: weights fetch + cache on first test,
       // and ModelService only persists the selection when this passes.

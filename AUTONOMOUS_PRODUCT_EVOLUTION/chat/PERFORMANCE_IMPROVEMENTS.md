@@ -219,12 +219,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: count `loadSessions`/`saveSessions` calls per send in a probe; show reduction.
   - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 42/42) + existing parse-cache pin. Current shape: init loads sessions once (ENG-032), repository caches the parse by raw string (`_cachedRaw`/`getParseCount`, pinned by `LocalStorageChatRepository.test.ts` "second load hits cache"), each service op does one cached load + one `saveSessions`, and `useChat.sendText` merges the returned session directly with no reload. Probe instruments `localStorage.setItem` during a live send on the 500-message thread: exactly 1 primary sessions write (+1 best-effort backup), reply lands. Whole-store stringify per save remains by the CRIT-006 single-blob decision — the redundant-parse/reload half of the task is closed. No code change.
 
-- [ ] PERF-032: Two Nano hops + uncached availability per send
+- [x] PERF-032: Two Nano hops + uncached availability per send
   - Problem: `NanoAdapter.prompt:72-92` creates a fresh `LanguageModel` session per call; `useChat.send:104` calls `checkStatus()` again after every fallback, and `checkStatus` re-checks 3 APIs. Session creation is the visible latency on-device.
   - Solution: cache `checkStatus` for the tab session (invalidate on state change), reuse/destroy sessions per adapter contract, and fold the fallback-reason lookup into the same check.
   - User impact: Medium. Priority: Medium.
   - Validation: send records one `checkStatus`; fallback reason still shown.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 46/46; fallback-banner screenshot read back) with 4 new `NanoAdapter` cache pins (suite 413/413). Session reuse already shipped (CRIT-052 cached session/summarizer); added a per-selected-model `checkStatus` cache (30s TTL, `statusTtlMs` injectable) invalidated on session failure (via `destroyCachedSession`) and at `probeModel` entry, so settings tests always re-probe reality. Probe counts real `LanguageModel.availability()` calls through the UI: successful send = 1; failing-create send = 2 (gate + honest re-probe after invalidation) with the "isn't ready yet" fallback banner still shown. No behavior change beyond probe count.
 
 - [x] PERF-033: No timeout, no stream progress, no prompt budget
   - Problem: `prompt` consumes `promptStreaming` into a single string so the UI shows `Thinking on-device…` until done; hangs never time out; `buildContext:135` has no total-char cap (8 notes × ~240 chars + links unbounded).
