@@ -13,20 +13,22 @@ describe('storageUsage — CRIT-019', () => {
       { key: 'nano-hub:chat:sessions:v1', valueLength: 1000 },
       { key: 'nano-hub:chat:sessions:backup:v1', valueLength: 500 },
       { key: 'nano-hub:summary:recordings:v1', valueLength: 200 },
+      { key: 'nano-hub:video:v1', valueLength: 50 },
       { key: 'nano-hub:theme:v1', valueLength: 5 },
     ])
     const byId = Object.fromEntries(entries.map((e) => [e.id, e.bytes]))
     expect(byId.notebook).toBe(('nano-hub:journal:v1'.length + 100) * 2 + ('nano-hub:journal:draft:v1'.length + 50) * 2)
     expect(byId.chat).toBeGreaterThan(byId.notebook)
     expect(byId.summary).toBeGreaterThan(0)
+    expect(byId.video).toBe(('nano-hub:video:v1'.length + 50) * 2)
     expect(byId.other).toBeGreaterThan(0)
     // Largest first.
     expect(entries[0]!.id).toBe('chat')
   })
 
-  test('empty storage still returns all four groups at zero', () => {
+  test('empty storage still returns all five groups at zero', () => {
     const entries = groupStorageUsage([])
-    expect(entries).toHaveLength(4)
+    expect(entries).toHaveLength(5)
     expect(entries.every((e) => e.bytes === 0)).toBe(true)
     expect(summarizeStorageUsage(entries)).toEqual({ totalBytes: 0, percent: 0 })
   })

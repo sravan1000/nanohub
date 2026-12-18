@@ -1,7 +1,10 @@
 import { JournalService } from '../domain/services/JournalService'
 import { ChatService } from '../domain/services/ChatService'
 import { SummaryService } from '../domain/services/SummaryService'
+import { VideoService } from '../domain/services/VideoService'
 import { LocalStorageJournalRepository } from '../infrastructure/adapters/LocalStorageJournalRepository'
+import { LocalStorageVideoRepository } from '../infrastructure/adapters/LocalStorageVideoRepository'
+import { BrowserHyperFramesRenderer } from '../infrastructure/adapters/BrowserHyperFramesRenderer'
 import { LocalStorageChatRepository } from '../infrastructure/adapters/LocalStorageChatRepository'
 import { LocalStorageSummaryDraftRepository } from '../infrastructure/adapters/LocalStorageSummaryDraftRepository'
 import { LocalStorageSummaryRecordingRepository } from '../infrastructure/adapters/LocalStorageSummaryRecordingRepository'
@@ -20,6 +23,8 @@ import { BrowserChatShare } from '../infrastructure/adapters/BrowserChatShare'
 import { SpeechRecognizer } from '../infrastructure/adapters/SpeechRecognizer'
 import { LocalStorageChatQueue } from '../infrastructure/adapters/LocalStorageChatQueue'
 import type { IJournalRepository } from '../domain/ports/IJournalRepository'
+import type { IVideoRepository } from '../domain/ports/IVideoRepository'
+import type { IHyperFramesRenderer } from '../domain/ports/IHyperFramesRenderer'
 import type { IChatRepository } from '../domain/ports/IChatRepository'
 import type { INanoService } from '../domain/ports/INanoService'
 import type { ISummaryDraftRepository } from '../domain/ports/ISummaryDraftRepository'
@@ -44,6 +49,9 @@ export interface AppContainer {
   journalService: JournalService
   chatService: ChatService
   summaryService: SummaryService
+  videoService: VideoService
+  videoRepo: IVideoRepository
+  hyperFramesRenderer: IHyperFramesRenderer
   summaryDraftRepo: ISummaryDraftRepository
   summaryRecordingRepo: ISummaryRecordingRepository
   summarySettingsRepo: ISummarySettingsRepository
@@ -76,6 +84,9 @@ export function getContainer(): AppContainer {
   const summaryRecordingRepo = new LocalStorageSummaryRecordingRepository()
   const summaryService = new SummaryService(nanoService, summaryRecordingRepo)
   const summarySettingsRepo = new LocalStorageSummarySettings()
+  const videoRepo = new LocalStorageVideoRepository()
+  const hyperFramesRenderer = new BrowserHyperFramesRenderer()
+  const videoService = new VideoService(videoRepo, nanoService, hyperFramesRenderer)
   const speechRecognizer = new SpeechRecognizer()
   const chatQueue = new LocalStorageChatQueue()
   const chatPrefs = new LocalStorageChatPrefs()
@@ -87,7 +98,7 @@ export function getContainer(): AppContainer {
   const uiStatePrefs = new LocalStorageUiState()
   const modelService = new ModelService(nanoService, modelPrefs)
   const storageUsage = new LocalStorageUsage()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService, storageUsage }
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, videoService, videoRepo, hyperFramesRenderer, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService, storageUsage }
   return _container
 }
 
