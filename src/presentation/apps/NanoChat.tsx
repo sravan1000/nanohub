@@ -124,6 +124,7 @@ import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
+import { CONTEXT_MESSAGE_WINDOW } from '../../domain/services/ChatService'
 import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { useChat } from '../../application/hooks/useChat'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
@@ -688,7 +689,7 @@ export default function NanoChat({ onBack }: Props) {
               </Button>
             )}
 
-            {c.messages.length > 8 && <p className="tiny muted" role="status">⚠ long history — only last {6} messages are sent to keep answers sharp</p>}
+            {c.messages.length > CONTEXT_MESSAGE_WINDOW && <p className="tiny muted" role="status">long chat — nano only sees the last {CONTEXT_MESSAGE_WINDOW} messages. earlier ones stay here but aren’t sent. start a new chat to keep answers focused.</p>}
             <span id="send-hint" className="sr-only">{!canSend && !c.loading ? 'Type a message to send' : 'Ready to send'}</span>
             {voiceError && <div className="alert error" style={{ margin: '0 16px 8px' }} role="status"><span>{voiceError}</span> <Button variant="text" className="link" onClick={() => setVoiceError('')}>got it</Button></div>}
             <div className="chat-tools-row">

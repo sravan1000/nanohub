@@ -173,14 +173,14 @@ raises critiques the backlog does not already carry as doubts.
 
 ### Chat
 
-- [ ] CRIT-013: The long-history warning uses a symbol the product's own icon rule excludes, and describes a silent context cut.
+- [x] CRIT-013: The long-history warning uses a symbol the product's own icon rule excludes, and describes a silent context cut.
   - Evidence: Fact — NanoChat renders `⚠ long history — only last ${6} messages are sent to keep answers sharp`; AGENTS.md §1 allows only `◈ ▣ ⌂ ◷ ◎` glyphs as icons, and `⚠` is not among them. Judgment: answers quietly lose all earlier context past the cut.
   - Question: Is a ≤6-message memory presented as a warning line an acceptable product behavior — and if the limit is a quality guardrail, why does the copy read like an aside instead of explaining what to do (start a new chat)?
   - Direction: Fix the glyph/copy inconsistency now; separately decide whether the truncation deserves a first-class control (new chat prompt) instead of a footnote.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: No `⚠` in UI; warning copy states consequence + action; probe with >6 messages shows the new treatment.
-  - Status: Identified.
+  - Status: Verified. The ⚠ glyph is gone (`grep ⚠ src/` empty); copy now states consequence + action ("long chat — nano only sees the last 6 messages. earlier ones stay here but aren't sent. start a new chat to keep answers focused.") and the threshold uses the real `CONTEXT_MESSAGE_WINDOW` constant (was hardcoded >8 while the cut starts at >6, leaving 7–8-message threads silently truncated). Retained as a footnote line rather than a blocking prompt — the rail's New chat button is always on screen as the action target. Verified: suite 300/300 + typecheck + build; probe `.context/tmp/verify-crit013.mjs` PASS (10-message thread warns, 3-message thread doesn't, no glyph; screenshot `.context/critique-run2/49-context-warning.png` read back).
 
 - [ ] CRIT-014: Chat starters promise notebook answers even when the notebook is empty.
   - Evidence: Judgment — the empty-chat starters ("what links did I save?", "summarize what I saved today") render identically on a first-run install with zero notes, where both can only disappoint or fall back.
