@@ -1,0 +1,26 @@
+AGENTS.md
+  h_09f63a8dabfb49 100
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1158
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/UX_IMPROVEMENTS.md
+  h_09f63a8dabfb49 208,213
+CLAUDE.md
+  h_09f63a8dabfb49 60
+src/application/hooks/__tests__/useSpeechRecognizer.test.ts
+  h_09f63a8dabfb49 23-24,31,36,179-288
+src/application/hooks/useSpeechRecognizer.ts
+  h_09f63a8dabfb49 31-35,71-72,94-134,173-174,182-183,191-193,207-208,225-226,233-234,238,256
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 4,196,525,528,539-547,549-556,591-592,595
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3bdd5bd71f5e3b618104c670ca9d6d318558f2ca",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
