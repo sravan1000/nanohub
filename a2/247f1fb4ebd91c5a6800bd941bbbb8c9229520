@@ -1,0 +1,72 @@
+AGENTS.md
+  h_09f63a8dabfb49 18,56,99
+CLAUDE.md
+  h_09f63a8dabfb49 4,16,24,39,41,61
+bun.lock
+  h_09f63a8dabfb49 13,169-172,447-448
+package.json
+  h_09f63a8dabfb49 20
+src/application/__tests__/router.test.ts
+  h_09f63a8dabfb49 40-44,73
+src/application/container.ts
+  h_09f63a8dabfb49 4,6-7,26-27,52-54,87-89,101
+src/application/hooks/useVideos.ts
+  h_09f63a8dabfb49 1-228
+src/application/router.ts
+  h_09f63a8dabfb49 1,7,20
+src/domain/__tests__/storageUsage.test.ts
+  h_09f63a8dabfb49 16,23,29,31
+src/domain/entities/AppConfig.ts
+  h_09f63a8dabfb49 1,36-42
+src/domain/entities/VideoProject.ts
+  h_09f63a8dabfb49 1-432
+src/domain/ports/IHyperFramesRenderer.ts
+  h_09f63a8dabfb49 1-55
+src/domain/ports/IStorageUsage.ts
+  h_09f63a8dabfb49 5
+src/domain/ports/IUiStatePreferences.ts
+  h_09f63a8dabfb49 9-10
+src/domain/ports/IVideoRepository.ts
+  h_09f63a8dabfb49 1-25
+src/domain/services/VideoService.ts
+  h_09f63a8dabfb49 1-274
+src/domain/services/__tests__/VideoService.test.ts
+  h_09f63a8dabfb49 1-314
+src/domain/services/storageUsage.ts
+  h_09f63a8dabfb49 15,20
+src/index.css
+  h_09f63a8dabfb49 861-967
+src/infrastructure/adapters/AviMuxer.ts
+  h_09f63a8dabfb49 1-121
+src/infrastructure/adapters/BrowserHyperFramesRenderer.ts
+  h_09f63a8dabfb49 1-455
+src/infrastructure/adapters/LocalStorageVideoRepository.ts
+  h_09f63a8dabfb49 1-79
+src/infrastructure/adapters/__tests__/AviMuxer.test.ts
+  h_09f63a8dabfb49 1-54
+src/infrastructure/adapters/__tests__/BrowserHyperFramesRenderer.test.ts
+  h_09f63a8dabfb49 1-86
+src/infrastructure/persistence/keys.ts
+  h_09f63a8dabfb49 14
+src/presentation/App.tsx
+  h_09f63a8dabfb49 10,44,51,86
+src/presentation/ReportsPage.tsx
+  h_09f63a8dabfb49 18,25-26,29,32,60,74-77,165-183
+src/presentation/apps/NanoVideo.tsx
+  h_09f63a8dabfb49 1-969
+src/presentation/components/AppIcon.tsx
+  h_09f63a8dabfb49 1,8
+src/presentation/components/VideoStage.tsx
+  h_09f63a8dabfb49 1-150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a2247f1fb4ebd91c5a6800bd941bbbb8c9229520",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
