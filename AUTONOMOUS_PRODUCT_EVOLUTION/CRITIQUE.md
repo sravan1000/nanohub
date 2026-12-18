@@ -53,7 +53,7 @@ raises critiques the backlog does not already carry as doubts.
   - User impact: High. Priority: High.
   - Bucket: Actionable.
   - Validation: Force a throw in one app view in a browser probe; shell + nav survive, recovery panel shows, hub/settings still reachable.
-  - Status: Verified. Shell `ErrorBoundary` (`presentation/components/ErrorBoundary.tsx`, wired in `App.tsx` around view content with `resetKey={view}` so nav survives and switching views recovers) shows a calm panel ("your notes, chats and recordings are still saved on this device") with reload + back-to-hub actions. Verified: `ErrorBoundary.test.tsx` 3/3 (throw→panel, healthy children untouched, back-to-hub reset) + full suite 270/270 + typecheck + build; browser probe `.context/tmp/verify-crit001.mjs` PASS (corrupt-shaped chat session throws in render → panel + nav alive → back to hub; screenshot `.context/critique-run2/35-error-boundary-chat.png` read back).
+  - Status: Verified.
 
 - [x] CRIT-002: The whole product ships as one 1.67 MB JS chunk with no app-level splitting.
   - Evidence: Fact — `dist/assets/index-*.js` is 1,669,758 bytes (plus 40 KB CSS); vite warns chunks >500 kB; hub, all three apps, MUI, and framer-motion load before the homepage hero paints.
@@ -73,7 +73,7 @@ raises critiques the backlog does not already carry as doubts.
   - Validation: Marker count → 0; typecheck/tests/e2e unchanged; no behavior diff.
   - Status: Identified.
 
-- [ ] CRIT-004: The tab-rail collapse port is dead but still wired end-to-end.
+- [x] CRIT-004: The tab-rail collapse port is dead but still wired end-to-end.
   - Evidence: Fact — `LocalStorageTabRail` + `tabRailPrefs` are constructed in `application/container.ts` (lines 9/50/80/91) and read `nano-hub:tabrail:*` keys, but the rewritten `AppTabs` has no consumer; only the definition and container reference it.
   - Question: Dead persistence looks load-bearing to every future reader (and to agents grepping for "how does the rail collapse" — it doesn't). Why is it still in the container?
   - Direction: Remove the port, adapter, container slot, and any docs mentioning per-app collapse persistence.
