@@ -277,6 +277,17 @@ export default function NoteBook({ onOpenApp }: Props) {
       setSelectedId(null)
       setTab('notes')
       notify('created', crudToastText('created', 'note', latest?.title))
+      // UX-034 — the add textarea unmounts with the tab switch, so the
+      // hook's focus() lands on BODY. Move keyboard focus to the new
+      // note's Open button on the list instead (re-read the remounted
+      // row inside the timeout, same as closeDetail).
+      const createdId = latest?.id
+      if (createdId) {
+        window.setTimeout(() => {
+          const opener = openersRef.current.get(createdId)
+          if (opener && opener.isConnected) opener.focus()
+        }, 0)
+      }
     }
     prevCount.current = j.entries.length
   }, [j.entries, notify])

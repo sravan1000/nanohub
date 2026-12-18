@@ -233,12 +233,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Filter query appearing 3× in one note; assert 3 `<mark>` nodes in that row.
   - Status: Verified. highlight now splits loop for every occurrence (3× → 3 marks); findSnippet chooses max-hit field (note/summary/title/link) and labels it. bun test 105/105 + typecheck + build green.
 
-- [ ] UX-034: Post-save focus never returns to the add box
+- [x] UX-034: Post-save focus never returns to the add box
   - Problem: `useJournal.handleSave` ends with `textareaRef.current?.focus()`, but `NoteBook.tsx` binds the unified textarea to its own local `noteRef` and never binds `j.textareaRef`, so the ref is always `null` and keyboard users land on `body`/button after every save.
   - Solution: bind the add textarea to `j.textareaRef` (or focus `noteRef` when `savedFlash` appears), keeping one owner.
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard-only save → `document.activeElement` is the add textarea; `grep` shows a single bound ref.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; unified textarea now binds `j.textareaRef`, dropped the dead local `noteRef` — single bound ref, `handleSave` focus lands), but the DOM probe asserting `document.activeElement` after a keyboard save could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard-only save → activeElement is the add textarea) before flipping to Verified.
+  - Status: Verified — gap closed + browser-verified 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 56/56; list screenshot read back). Single bound ref held (`inputRef={j.textareaRef}`, `grep noteRef` = 0), but save now intentionally lands on the notes list (AGENTS §4), so the hook's textarea focus unmounted into BODY. The landing effect now focuses the new note's Open button (openersRef re-read inside timeout, A11Y-032 pattern) — same never-strand job at the current landing surface, recorded here rather than silently retargeted. Probe: keyboard ⌘S save → activeElement is `Open focus probe 034`. Suite 409/409 + typecheck + build.
 
 - [ ] UX-035: Ask with an empty notebook fails silently
   - Problem: `useJournal.handleAsk` returns early when `entries.length === 0` with no surface, while the home Search button is enabled whenever the question is non-empty — first-run users get zero feedback.
