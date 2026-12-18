@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Button, MenuItem, TextField } from '@mui/material'
 import { Bookmark, Download, Mic, Pencil, Square, Trash2 } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
+import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
@@ -155,7 +156,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
       generateTitle: true,
     })
     if (!res.ok || !res.entry) {
-      const msg = j.saveError || 'Could not save recording'
+      const msg = res.error ? userFacingError(res.error) : 'Could not save recording'
       setMicError(msg, null)
       return false
     }
@@ -526,7 +527,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   onCopy={(txt) => void j.copyText(txt)}
                   actions={(
                     <>
-                      <Button variant="text" className="g-btn g-btn-text" onClick={() => onOpenApp('notebook')}>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => { try { getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes' }) } catch {} onOpenApp('notebook') }}>
                         Open in NoteBook
                       </Button>
                       <Button variant="text" className="g-btn g-btn-text" onClick={() => exportNote(selectedNote)} aria-label={`Export ${selectedNote.title}`}>
