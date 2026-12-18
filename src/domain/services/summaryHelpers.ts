@@ -51,6 +51,25 @@ export function savedRecordingStats(transcripts: string[]): SavedRecordingStats 
   }
 }
 
+export interface RecordingExportInput {
+  title: string
+  transcript: string
+  summary?: string
+  actionItems?: string
+  createdAt: string
+}
+
+/** CRIT-044 — per-recording Markdown export (chat per-chat MD parity):
+ *  title + date, then summary/action-items sections when present, then
+ *  the full transcript. Empty sections are omitted, never stubbed. */
+export function recordingMarkdown(rec: RecordingExportInput): string {
+  const parts = [`# ${rec.title.trim() || 'Untitled recording'}`, '', `Recorded: ${rec.createdAt.slice(0, 10)}`, '']
+  if (rec.summary?.trim()) parts.push('## Summary', '', rec.summary.trim(), '')
+  if (rec.actionItems?.trim()) parts.push('## Action items', '', rec.actionItems.trim(), '')
+  parts.push('## Transcript', '', rec.transcript)
+  return parts.join('\n')
+}
+
 /** Typed mic error codes — never derive recovery copy from error strings. */
 export type MicErrorCode = 'blocked' | 'unsupported' | 'speech'
 

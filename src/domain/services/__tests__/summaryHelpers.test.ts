@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, micRecoveryHint, savedRecordingStats } from '../summaryHelpers'
+import { countWords, estimateMinutes, extractActionItems, micRecoveryHint, savedRecordingStats, recordingMarkdown } from '../summaryHelpers'
 
 describe('countWords', () => {
   test('empty and whitespace-only are zero', () => {
@@ -97,5 +97,30 @@ describe('savedRecordingStats — CRIT-024 (saved-only stats)', () => {
 
   test('empty transcripts count as recordings with zero words', () => {
     expect(savedRecordingStats(['', '  '])).toEqual({ count: 2, words: 0, minutes: 0 })
+  })
+})
+
+describe('recordingMarkdown — CRIT-044 (recordings export)', () => {
+  test('includes title, date, summary, action items, and transcript', () => {
+    const md = recordingMarkdown({
+      title: 'Team standup', transcript: 'hello world transcript', summary: 'short summary',
+      actionItems: '- ship it', createdAt: '2026-12-18T10:00:00.000Z',
+    })
+    expect(md).toContain('# Team standup')
+    expect(md).toContain('2026-12-18')
+    expect(md).toContain('## Summary')
+    expect(md).toContain('short summary')
+    expect(md).toContain('## Action items')
+    expect(md).toContain('- ship it')
+    expect(md).toContain('## Transcript')
+    expect(md).toContain('hello world transcript')
+  })
+
+  test('omits empty summary/action sections and falls back on title', () => {
+    const md = recordingMarkdown({ title: '', transcript: 'only this', summary: '', actionItems: '', createdAt: '2026-12-18T00:00:00.000Z' })
+    expect(md).toContain('# Untitled recording')
+    expect(md).not.toContain('## Summary')
+    expect(md).not.toContain('## Action items')
+    expect(md).toContain('only this')
   })
 })

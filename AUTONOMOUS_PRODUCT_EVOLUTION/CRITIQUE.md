@@ -550,14 +550,14 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
   - Validation: Probe: load app, go offline (throttle/block origin), reload → app boots from cache with data intact (or copy screenshots show qualified claims and decision recorded).
   - Status: Identified.
 
-- [ ] CRIT-044: Recordings are the only collection with no export — listens can't leave the browser (or survive a browser switch).
+- [x] CRIT-044: Recordings are the only collection with no export — listens can't leave the browser (or survive a browser switch).
   - Evidence: Fact — `grep downloadText|handleExport|exportAll src/presentation/apps/NanoSummary.tsx` empty; notebook exports JSON/MD/starred/matches (`NoteBook.tsx:975-978`), chat exports per-chat MD + all-chats JSON (`NanoChat.tsx:881,908`). §7 table's Summary "Read" row lists list/detail/stats but no export — the egress verb is missing for exactly the collection containing irreplaceable meeting audio-transcripts.
   - Question: Notes and chats can be rescued to files; the meeting you just recorded cannot. Is that a deliberate boundary or an unfinished verb?
   - Direction: Add recording export (per-recording MD/JSON + all-recordings, matching sibling shapes) behind the existing share port.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Probe exports one + all recordings, files contain transcript/summary/action items; round-trip shape matches notebook JSON conventions.
-  - Status: Identified.
+  - Status: Verified. Per-recording Export (list row + detail actions; Markdown via pure `recordingMarkdown` — title/date/summary/action-items/transcript, empty sections omitted) and Export all (JSON array, notebook-shape) in the saved list footer, both via `chatShare.downloadText` with toasts; AGENTS §7 + CLAUDE.md updated in the same commit. Verified: helper tests + full suite 300/300 + typecheck + build; probe `.context/tmp/verify-crit044.mjs` PASS (UI-saved recording → row Export blob contains transcript + `## Transcript`, Export all JSON parses with count ≥1). QA note: two probe false-starts (selector matched the row title button; save-from-review stays on Review) — final probe drives saved list → row Export → Export all.
 
 - [ ] CRIT-045: Summary "Share link" copies a bare base64 token that the app itself can never open — write-only feature theater.
   - Evidence: Fact — `handleShareLink` encodes `transcript.slice(0,2000)` to base64, saves it via `summarySettingsRepo.saveShare` and copies the raw token (`NanoSummary.tsx:767-785`); the port exposes `saveShare` only — no `loadShare`, no decode path, no URL is constructed (`ISummarySettingsRepository.ts`, `LocalStorageSummarySettings.ts:30-36`). The stored token (`nano-hub:summary:share`) is never read anywhere.

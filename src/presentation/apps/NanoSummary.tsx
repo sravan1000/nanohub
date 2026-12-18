@@ -125,7 +125,7 @@ import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
 import { getContainer } from '../../application/container'
-import { countWords, micRecoveryHint, savedRecordingStats, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { countWords, micRecoveryHint, recordingMarkdown, savedRecordingStats, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
@@ -638,6 +638,21 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     } catch (e: unknown) {
       notify('error', `Couldn't save to notes: ${e instanceof Error ? e.message : String(e)}`)
     }
+  }
+
+  // CRIT-044 — recordings egress parity (notebook/chat export): one
+  // recording as Markdown, all recordings as JSON.
+  const exportRecording = (rec: SummaryRecording) => {
+    const date = new Date().toISOString().slice(0, 10)
+    const safe = rec.title.replace(/[\\/:*?"<>|]/g, '').slice(0, 50) || 'untitled'
+    getContainer().chatShare.downloadText(`recording-${date}-${safe.slice(0, 24)}.md`, recordingMarkdown(rec), 'text/markdown')
+    notify('info', `recording “${rec.title.slice(0, 40)}” exported`)
+  }
+
+  const exportAllRecordings = () => {
+    const date = new Date().toISOString().slice(0, 10)
+    getContainer().chatShare.downloadText(`summary-recordings-${date}.json`, JSON.stringify(recordings, null, 2), 'application/json')
+    notify('info', `${recordings.length} recording${recordings.length === 1 ? '' : 's'} exported`)
   }
 
   const regenerateDetail = async () => {
@@ -1166,6 +1181,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                     <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={saveDetailChanges}>save changes</Button>
                   </>)}
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => void saveRecordingToNotes(selectedRecording)}>Save to notes</Button>
+                  <Button variant="text" className="g-btn g-btn-text" onClick={() => exportRecording(selectedRecording)} aria-label={`Export ${selectedRecording.title}`}>Export</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => void regenerateDetail()} disabled={regenerating}>{regenerating ? 'Working…' : 'Regenerate summary & action items'}</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => deleteRecording(selectedRecording)}>delete</Button>
                 </div>
@@ -1224,6 +1240,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                       <span className="bo-cell-date bo-col-sm">{new Date(rec.createdAt).toLocaleDateString()} · {rec.template}</span>
                       <div className="bo-row-actions">
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => void saveRecordingToNotes(rec)} aria-label={`Save ${rec.title} to notes`}>Save to notes</Button>
+                        <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => exportRecording(rec)} aria-label={`Export ${rec.title}`}>Export</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}>Rename</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}>Delete</Button>
                       </div>
@@ -1238,6 +1255,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
               )}
               {recordings.length > 0 && (
                 <div className="bo-actions" style={{ marginTop: 14 }}>
+                  <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={exportAllRecordings}>Export all</Button>
                   <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-pressed={clearAllArmed} onClick={clearAllRecordings}>
                     {clearAllArmed ? 'Tap again to clear all' : 'clear all'}
                   </Button>
