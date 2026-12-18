@@ -226,12 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Perf trace shows one `countWords` pass per committed transcript frame.
   - Status: Identified.
 
-- [ ] PERF-033: Unbounded upload vs 20000-char review cap divergence
+- [x] PERF-033: Unbounded upload vs 20000-char review cap divergence
   - Problem: Review textarea truncates to 20000 (line 594 `slice(0,20000)`) but upload line 624 appends the full `await f.text()` without cap; a 200k `.txt`/`.srt` blows up draft storage and summarize chunking.
   - Solution: Cap/confirm uploads at the same 20000 budget (or chunk explicitly) and parse `.srt` timestamps.
   - User impact: Medium. Priority: Medium.
   - Validation: Upload a 100k file; transcript is capped or explicitly chunked, draft stays writable.
-  - Status: Identified.
+  - Status: Verified-superseded — both named surfaces are gone (no `slice(0,20000)` and no file-upload input anywhere in Summary today; grep-verified), and the product settled the either/or in the Solution toward "chunk explicitly" (CRIT-035 comment + AGENTS §7): stored transcripts stay uncapped (a 78k transcript is a supported case), while every model read is bounded (`sampleBatches` sampling, `headTailWindow` head+tail with `[middle omitted]` marker, Qwen timeout/token caps). Capping storage at 20000 would silently destroy user words and regress that decision. Draft writability is guarded by PERF-030 (hide/close flush + visible quota banner). Verified via the remaining paste entry path: probe `.context/tmp/verify-pe-summary.mjs` 49/49 — 100,863-char transcript stores whole in drafts (no quota banner), saves whole as the entry content, and insights resolve on it. No code change.
 
 - [ ] PERF-034: 8s live-summary interval has no in-flight guard (overlapping Nano calls)
   - Problem: The effect runs `setInterval(async () => { …resolve… })`. If a summarize call exceeds 8s (slow device, model still downloading), ticks stack and multiple chunk loops run concurrently against fresh Nano sessions, multiplying session create/destroy churn (the N+1 pattern PERF-031 tracks, in parallel rather than sequential).
