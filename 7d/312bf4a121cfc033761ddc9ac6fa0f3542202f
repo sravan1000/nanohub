@@ -1,0 +1,20 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 287,294
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1094
+src/presentation/App.tsx
+  h_09f63a8dabfb49 26-28,411
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 121,141,148,743-745,777
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d312bf4a121cfc033761ddc9ac6fa0f3542202f",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
