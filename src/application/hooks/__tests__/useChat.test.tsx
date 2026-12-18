@@ -92,3 +92,44 @@ describe('useChat clear semantics — PROD-032', () => {
     unmount()
   })
 })
+
+describe('useChat per-session drafts — UX-031', () => {
+  const seed = () => {
+    const svc = getContainer().chatService
+    const a = { id: 'ux031-a', title: 'chat a', messages: [], createdAt: '2026-12-19T09:00:00.000Z', updatedAt: '2026-12-19T09:00:00.000Z' }
+    const b = { id: 'ux031-b', title: 'chat b', messages: [], createdAt: '2026-12-19T09:00:00.000Z', updatedAt: '2026-12-19T09:00:00.000Z' }
+    expect(svc.saveSessions([a, b]).ok).toBe(true)
+    return { a, b }
+  }
+
+  test('draft survives switch away and back, per session', () => {
+    const { a, b } = seed()
+    const { result, unmount } = renderHook(() => useChat())
+    expect(result.current.activeId).toBe(a.id)
+    act(() => { result.current.setInput('draft for A') })
+    act(() => { result.current.selectSession(b.id) })
+    expect(result.current.input).toBe('')
+    act(() => { result.current.setInput('draft for B') })
+    act(() => { result.current.selectSession(a.id) })
+    expect(result.current.input).toBe('draft for A')
+    act(() => { result.current.selectSession(b.id) })
+    expect(result.current.input).toBe('draft for B')
+    unmount()
+  })
+
+  test('clearing one draft (send success path) leaves the other intact', () => {
+    const { a, b } = seed()
+    const { result, unmount } = renderHook(() => useChat())
+    act(() => { result.current.setInput('send me') })
+    act(() => { result.current.selectSession(b.id) })
+    act(() => { result.current.setInput('keep me') })
+    act(() => { result.current.selectSession(a.id) })
+    expect(result.current.input).toBe('send me')
+    act(() => { result.current.setInput('') })
+    act(() => { result.current.selectSession(b.id) })
+    expect(result.current.input).toBe('keep me')
+    act(() => { result.current.selectSession(a.id) })
+    expect(result.current.input).toBe('')
+    unmount()
+  })
+})

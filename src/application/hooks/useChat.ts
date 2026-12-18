@@ -48,7 +48,7 @@ export function useChat() {
   useEffect(() => { isDraftRef.current = isDraft }, [isDraft])
   // CRIT-039 — the half-typed composer draft persists like the notebook /
   // summary drafts, so an app switch or reload never eats a message.
-  const [input, setInput] = useState<string>(() => {
+  const [input, setInputState] = useState<string>(() => {
     try { return getContainer().uiStatePrefs.loadUiState().chatDraft ?? '' } catch { return '' }
   })
   // CRIT-039 — persist place (thread + draft) as it changes.
@@ -58,6 +58,30 @@ export function useChat() {
   useEffect(() => {
     try { getContainer().uiStatePrefs.saveUiState({ chatDraft: input }) } catch { /* place-keeping is best-effort */ }
   }, [input])
+  // UX-031 — per-session composer drafts (in-memory; the restored thread's
+  // draft also survives reload via the chatDraft slot above). Switching
+  // chats stashes the outgoing draft and restores the incoming one
+  // instead of discarding both; sending clears only its own entry.
+  const inputRef = useRef(input)
+  useEffect(() => { inputRef.current = input }, [input])
+  const draftsRef = useRef<Record<string, string>>({})
+  const draftKey = useCallback(() => (isDraftRef.current || !activeIdRef.current ? '__new__' : activeIdRef.current), [])
+  const setInput = useCallback((v: string) => {
+    inputRef.current = v
+    setInputState(v)
+    const key = draftKey()
+    if (v === '') delete draftsRef.current[key]
+    else draftsRef.current[key] = v
+  }, [draftKey])
+  const stashAndRestoreDraft = useCallback((nextKey: string) => {
+    const fromKey = draftKey()
+    const current = inputRef.current ?? ''
+    if (current) draftsRef.current[fromKey] = current
+    else delete draftsRef.current[fromKey]
+    const restored = draftsRef.current[nextKey] ?? ''
+    inputRef.current = restored
+    setInputState(restored)
+  }, [draftKey])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fallbackNote, setFallbackNote] = useState(false)
@@ -193,6 +217,7 @@ export function useChat() {
   // composer without persisting an empty session. The persisted session is
   // created by the first send (see below), honoring "no starter session".
   const newChat = useCallback(() => {
+    stashAndRestoreDraft('__new__')
     setError('')
     setStorageError('')
     // PROD-034 — fallback banner is session-scoped; a fresh draft must not
@@ -205,10 +230,10 @@ export function useChat() {
     isDraftRef.current = true
     setActiveId(null)
     activeIdRef.current = null
-    setInput('')
-  }, [])
+  }, [stashAndRestoreDraft])
 
   const selectSession = useCallback((id: string) => {
+    stashAndRestoreDraft(id)
     setIsDraft(false)
     isDraftRef.current = false
     setActiveId(id)
@@ -220,8 +245,7 @@ export function useChat() {
     setFallbackUsedNotebook(false)
     setFallbackReasonText('')
     setContextScope('')
-    setInput('')
-  }, [])
+  }, [stashAndRestoreDraft])
 
   const renameSession = useCallback((id: string, title: string) => {
     const name = title.trim()
@@ -661,6 +685,7 @@ export function useChat() {
       activeIdRef.current = null
       setIsDraft(false)
       isDraftRef.current = false
+      draftsRef.current = {}
       setInput('')
       setClearedChatsSnapshot(snapshot)
       return true

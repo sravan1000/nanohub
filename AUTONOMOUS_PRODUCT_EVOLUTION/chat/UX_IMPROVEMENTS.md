@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: without SpeechRecognition → inline note, no `alert(`; during listen → visible recording state + stop.
   - Status: Verified.
 
-- [ ] UX-031: Switching chats silently discards the typed draft
+- [x] UX-031: Switching chats silently discards the typed draft
   - Problem: `useChat.ts:58-61` `selectSession` does `setInput('')`, so typing in chat A then opening chat B loses A’s draft. AGENTS keeps sessions long-lived; losing drafts punishes the multi-session model.
   - Solution: per-session draft map (in `useChat` state, optionally persisted like density) restored on `selectSession`; `newChat`/`send` clear only the affected draft.
   - User impact: Medium. Priority: Medium.
   - Validation: type, switch, switch back → draft intact; sending clears only that session’s draft.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 69/69; restored-draft screenshot read back) with 2 new hook pins (suite 417/417). `useChat` keeps a per-session draft map (in-memory; restored thread also survives reload via the existing `chatDraft` slot): `selectSession`/`newChat` stash the outgoing draft and restore the incoming one, the exposed `setInput` writes through to the current session's entry, and send-success clears only that entry (clear-all resets the map). Probe: type in alpha → switch (beta empty) → type beta → back (alpha restored) → send alpha → beta draft intact, alpha cleared.
 
 - [ ] UX-032: Export/Print/Thread are scattered and Print prints the whole hub
   - Problem: Export MD (`563-582`), `window.print()` (`583`, prints hub+rail+composer), and Thread TXT (`584`, loses role markers vs Export’s `**You:**/**Nano:**`) live as three look-alike buttons inside each session row; Thread blob is never revoked (URL leak).
