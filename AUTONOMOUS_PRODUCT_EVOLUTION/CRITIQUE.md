@@ -93,7 +93,7 @@ raises critiques the backlog does not already carry as doubts.
 
 ### Storage
 
-- [ ] CRIT-006: Every collection is one whole-collection JSON blob in a single localStorage key.
+- [x] CRIT-006: Every collection is one whole-collection JSON blob in a single localStorage key.
   - Evidence: Fact — keys include `nano-hub:chat:sessions:v1`, `nano-hub:journal:v1`, `nano-hub:summary:recordings:v1` (~18 keys total); `LocalStorageChatRepository` does `JSON.stringify(sorted)` of the entire session array per write (line ~175) and keeps a second full copy under `nano-hub:chat:sessions:backup:v1`.
   - Question: At what note/chat count does whole-blob parse+stringify on every write (and a doubled backup copy) start costing real milliseconds and quota? Is there a designed ceiling, a warning, or just a quota exception someday?
   - Direction: Decide and document the ceiling: usage meter in settings (see CRIT-019), per-entity keys, or an explicit "works up to ~N" stance with export prompts before quota.
