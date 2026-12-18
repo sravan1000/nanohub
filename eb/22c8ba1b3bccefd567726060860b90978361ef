@@ -1,0 +1,60 @@
+AGENTS.md
+  h_09f63a8dabfb49 13,18,31-32,52,56-58,99
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 67,74,116,123,125,132,156,163,165,172,194,201,205,212,214,221,223,230,278,285,296,303,383,385,390,394,401,403,410,414,421,425,432,434,441,517,524,526,533,535,542,544,551,562,569,580,587,602,609,613,620,624,631,633,640,655,662,675,682,697,704,706,713,745,752,810,817,819,826,1179,1187,1189,1197,1199,1207,1209,1217,1219,1227,1229,1237,1239,1247,1249,1257,1259,1267,1269,1277,1279,1287,1289,1297,1301,1309,1313,1321
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1119
+AUTONOMOUS_PRODUCT_EVOLUTION/MASTER_INDEX.md
+  h_09f63a8dabfb49 81
+CLAUDE.md
+  h_09f63a8dabfb49 4,16,23-24,28,30-31,38-41,43-44,60
+public/sw.js
+  h_09f63a8dabfb49 1-57
+scripts/verify-e2e.mjs
+  h_09f63a8dabfb49 200,219,236-239,242,303-304
+src/application/hooks/__tests__/useSpeechRecognizer.test.ts
+  h_09f63a8dabfb49 3-4,8-13,131-179
+src/application/hooks/useChat.ts
+  h_09f63a8dabfb49 8,767,769-771
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 7,69,71-73
+src/application/hooks/useSpeechRecognizer.ts
+  h_09f63a8dabfb49 22-28,49,52,58,60,90,96,135,142,162,184,187,198
+src/application/hooks/useStorageSync.ts
+  h_09f63a8dabfb49 1-23
+src/domain/entities/__tests__/fallbackReason.test.ts
+  h_09f63a8dabfb49 1-55
+src/index.css
+  h_09f63a8dabfb49 529-532
+src/main.tsx
+  h_09f63a8dabfb49 14-19
+src/presentation/App.tsx
+  h_09f63a8dabfb49 1,4,18,123-125,133,153-172,181,183-189,197-245,264-270,338-339,345,348,357-359,371,398,401
+src/presentation/SettingsPage.tsx
+  h_09f63a8dabfb49 140-142
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 181
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 18,61,69,147,149-151,294,396,519,538,605,620,632,647,659
+src/presentation/components/SettingsButton.tsx
+  h_09f63a8dabfb49 7-8,11-26
+src/presentation/components/ThemeProvider.tsx
+  h_09f63a8dabfb49 4,7,64-65,71-72
+src/presentation/components/__tests__/AppTabs.test.tsx
+  h_09f63a8dabfb49 120-145
+src/presentation/theme/__tests__/contrast.test.ts
+  h_09f63a8dabfb49 4,9,53-95
+src/presentation/theme/appTheme.ts
+  h_09f63a8dabfb49 13-50,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eb22c8ba1b3bccefd567726060860b90978361ef",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
