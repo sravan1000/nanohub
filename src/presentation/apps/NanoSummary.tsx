@@ -5,9 +5,9 @@ import { Bookmark, Download, Mic, Pencil, Square, Trash2 } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
-import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
+import type { SummaryDraftEntry } from '../../domain/ports/ISummaryDraftRepository'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
-import { countWords, micRecoveryHint, segmentTranscript, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { countWords, draftPreview, micRecoveryHint, segmentTranscript, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { getContainer } from '../../application/container'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
@@ -68,19 +68,33 @@ export default function NanoSummary({ onOpenApp }: Props) {
     try { getContainer().uiStatePrefs.saveUiState({ summaryTab: tab }) } catch { /* place-keeping is best-effort */ }
   }, [tab])
 
-  const initialDraft = useRef<SummaryDraft | null>(null)
-  if (initialDraft.current === null) {
-    try { initialDraft.current = getContainer().summaryDraftRepo.loadDraft() } catch { initialDraft.current = null }
+  // FEAT-030 — draft list: the newest entry is the active draft restored
+  // into the editor; older entries park in the restore list below.
+  const initialDrafts = useRef<SummaryDraftEntry[] | null>(null)
+  if (initialDrafts.current === null) {
+    try { initialDrafts.current = getContainer().summaryDraftRepo.loadDrafts() } catch { initialDrafts.current = [] }
   }
+  const [drafts, setDrafts] = useState<SummaryDraftEntry[]>(() => initialDrafts.current ?? [])
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(() => initialDrafts.current?.[0]?.id ?? null)
+  const activeDraftIdRef = useRef<string | null>(activeDraftId)
+  const setActiveDraft = useCallback((id: string | null) => {
+    activeDraftIdRef.current = id
+    setActiveDraftId(id)
+  }, [])
+  const reloadDrafts = useCallback(() => {
+    try { setDrafts(getContainer().summaryDraftRepo.loadDrafts()) } catch { /* in-memory state stands */ }
+  }, [])
+  const mintDraftId = useCallback(() =>
+    `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, [])
   const [lang, setLang] = useState(() => { try { return getContainer().summarySettingsRepo.loadLang() } catch { return 'en-US' } })
   useEffect(() => { try { getContainer().summarySettingsRepo.saveLang(lang) } catch {} }, [lang])
 
-  const [transcript, setTranscript] = useState(() => initialDraft.current?.transcript ?? '')
+  const [transcript, setTranscript] = useState(() => initialDrafts.current?.[0]?.transcript ?? '')
   const applyTranscript = useCallback((next: string) => {
     setTranscript(next)
   }, [])
 
-  const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDraft.current?.transcript.trim()))
+  const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDrafts.current?.[0]?.transcript.trim()))
   const [error, setError] = useState('')
   const [errorCode, setErrorCode] = useState<MicErrorCode | null>(null)
   const clearError = useCallback(() => { setError(''); setErrorCode(null) }, [])
@@ -129,6 +143,8 @@ export default function NanoSummary({ onOpenApp }: Props) {
   // shift the text deactivate it automatically.
   const segments = useMemo(() => segmentTranscript(transcript), [transcript])
   const [activeSegment, setActiveSegment] = useState<{ start: number; end: number } | null>(null)
+  // FEAT-030 — parked drafts are every saved entry except the active one.
+  const parkedDrafts = drafts.filter((d) => d.id !== activeDraftId)
   const jumpToSegment = useCallback((start: number, end: number) => {
     const el = liveRef.current
     if (!el) return
@@ -212,16 +228,75 @@ export default function NanoSummary({ onOpenApp }: Props) {
       try {
         const { summaryDraftRepo } = getContainer()
         if (transcript.trim()) {
-          const res = summaryDraftRepo.saveDraft({ transcript, summary: '', notesTitle: '' })
-          setDraftError(res.ok ? '' : 'couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
+          const id = activeDraftIdRef.current ?? mintDraftId()
+          const res = summaryDraftRepo.upsertDraft({ id, transcript, summary: '', notesTitle: '', updatedAt: Date.now() })
+          if (res.ok) {
+            setActiveDraft(id)
+            setDraftError('')
+            reloadDrafts()
+          } else {
+            setDraftError('couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
+          }
         } else {
-          summaryDraftRepo.clearDraft()
+          const id = activeDraftIdRef.current
+          if (id) {
+            summaryDraftRepo.deleteDraft(id)
+            setActiveDraft(null)
+            reloadDrafts()
+          }
           setDraftError('')
         }
       } catch { /* storage unavailable */ }
     }, 300)
     return () => clearTimeout(t)
-  }, [transcript])
+  }, [transcript, mintDraftId, reloadDrafts, setActiveDraft])
+
+  // FEAT-030 — synchronously park the editor's current text as its draft
+  // entry, so starting a new listen/recording or restoring another draft
+  // never loses unsaved words (the old single slot was just overwritten).
+  const parkCurrentDraft = useCallback(() => {
+    const text = transcriptStateRef.current
+    if (!text.trim()) return
+    try {
+      const { summaryDraftRepo } = getContainer()
+      const id = activeDraftIdRef.current ?? mintDraftId()
+      const res = summaryDraftRepo.upsertDraft({ id, transcript: text, summary: '', notesTitle: '', updatedAt: Date.now() })
+      if (res.ok) {
+        setActiveDraft(id)
+        reloadDrafts()
+      } else {
+        setDraftError('couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
+      }
+    } catch { /* storage unavailable */ }
+  }, [mintDraftId, reloadDrafts, setActiveDraft])
+
+  const restoreDraft = useCallback((entry: SummaryDraftEntry) => {
+    parkCurrentDraft()
+    setActiveDraft(entry.id)
+    setTranscript(entry.transcript)
+    setDraftRestored(true)
+    clearError()
+    window.setTimeout(() => liveRef.current?.focus(), 0)
+    notify('restored', 'draft restored')
+  }, [parkCurrentDraft, setActiveDraft, clearError, notify])
+
+  const discardDraft = useCallback((entry: SummaryDraftEntry) => {
+    try {
+      const res = getContainer().summaryDraftRepo.deleteDraft(entry.id)
+      if (!res.ok) {
+        setDraftError('couldn’t discard that draft — this device storage may be full.')
+        return
+      }
+    } catch { /* storage unavailable */ }
+    reloadDrafts()
+    notify('deleted', 'draft discarded', {
+      actionLabel: 'Undo',
+      onAction: () => {
+        try { getContainer().summaryDraftRepo.upsertDraft(entry) } catch { /* storage unavailable */ }
+        reloadDrafts()
+      },
+    })
+  }, [notify, reloadDrafts])
 
   useEffect(() => {
     const el = liveRef.current
@@ -235,10 +310,14 @@ export default function NanoSummary({ onOpenApp }: Props) {
     setAnnounce('')
     flushPending()
     hookStart(() => {
+      // FEAT-030 — park the previous listen as a restorable draft
+      // instead of silently overwriting the single draft slot.
+      parkCurrentDraft()
+      setActiveDraft(null)
       setTranscript('')
       setDraftRestored(false)
     })
-  }, [hookStart, flushPending, clearError])
+  }, [hookStart, flushPending, clearError, parkCurrentDraft, setActiveDraft])
 
   const restoreClearedDraft = useCallback(() => {
     if (undoDraftRef.current === null) return
@@ -249,7 +328,12 @@ export default function NanoSummary({ onOpenApp }: Props) {
 
   const startNewRecording = () => {
     if (listening) stop()
-    if (transcript.trim()) undoDraftRef.current = transcript
+    // FEAT-030 — park the current text as a restorable draft (the one-shot
+    // in-memory undo ref alone lost it on reload / second new recording).
+    if (transcript.trim()) {
+      parkCurrentDraft()
+      setActiveDraft(null)
+    }
     clearError()
     setTranscript('')
     setDraftRestored(false)
@@ -501,6 +585,38 @@ export default function NanoSummary({ onOpenApp }: Props) {
                         <span className="segment-chip-text">{seg.heading}</span>
                       </Button>
                     ))}
+                  </div>
+                )}
+
+                {parkedDrafts.length > 0 && (
+                  <div className="draft-list" role="group" aria-label="earlier drafts">
+                    <span className="tiny draft-list-label" aria-hidden="true">earlier drafts</span>
+                    {parkedDrafts.map((d) => {
+                      const preview = draftPreview(d.transcript) || 'untitled draft'
+                      return (
+                        <span className="draft-row" key={d.id}>
+                          <span className="draft-preview" title={preview}>{preview}</span>
+                          <Button
+                            type="button"
+                            variant="text"
+                            className="g-btn g-btn-text"
+                            aria-label={`Restore draft: ${preview}`}
+                            onClick={() => restoreDraft(d)}
+                          >
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="text"
+                            className="g-btn g-btn-text"
+                            aria-label={`Discard draft: ${preview}`}
+                            onClick={() => discardDraft(d)}
+                          >
+                            Discard
+                          </Button>
+                        </span>
+                      )
+                    })}
                   </div>
                 )}
 

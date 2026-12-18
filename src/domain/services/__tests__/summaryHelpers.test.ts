@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript } from '../summaryHelpers'
+import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview } from '../summaryHelpers'
 
 describe('sampleBatches', () => {
   test('passes short lists through untouched', () => {
@@ -196,5 +196,24 @@ describe('segmentTranscript — FEAT-029', () => {
   test('empty and whitespace-only text yield no segments', () => {
     expect(segmentTranscript('')).toEqual([])
     expect(segmentTranscript('   \n  ')).toEqual([])
+  })
+})
+
+describe('draftPreview — FEAT-030', () => {
+  test('first non-empty line, whitespace collapsed', () => {
+    expect(draftPreview('\n\n  budget   review notes  \nsecond line')).toBe('budget review notes')
+  })
+
+  test('long first line caps at 80 chars with ellipsis', () => {
+    const long = 'word '.repeat(30).trim()
+    const preview = draftPreview(long)
+    expect(preview.length).toBeLessThanOrEqual(80)
+    expect(preview.endsWith('…')).toBe(true)
+    expect(long.startsWith(preview.slice(0, -1))).toBe(true)
+  })
+
+  test('empty and whitespace-only text preview empty', () => {
+    expect(draftPreview('')).toBe('')
+    expect(draftPreview('  \n  \n')).toBe('')
   })
 })

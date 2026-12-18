@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: 2+ heading transcript shows distinct, accurate part titles.
   - Status: Verified — `segmentTranscript` (pure, `summaryHelpers.ts`) packs sentences into ~700-char segments on sentence boundaries (word-boundary hard-split for oversized sentences), heading = first sentence capped at 64 chars, source offsets tile the text; record panel renders a chapter index (`in this transcript` chips, shown at 2+ segments) whose tap focuses the textarea and selects the segment range (native caret scroll). 4 new domain tests (short=1 segment, long splits with distinct accurate headings tiling, no-boundary chunking, empty=[]). Verified: probe `.context/tmp/verify-pe-summary.mjs` 11/11 (distinct accurate chips, click selects 700..1399 starting at the chapter heading ending on a sentence boundary, pressed marker, index hides for short text; screenshot read back — chips ellipsize inside their pills) + suite 421/421 + typecheck + build.
 
-- [ ] FEAT-030: Multi-draft history (multiple unsaved listens)
+- [x] FEAT-030: Multi-draft history (multiple unsaved listens)
   - Problem: Single `SUMMARY_DRAFT` key (`keys.ts` line 7) overwrites on each listen; starting a second meeting loses the first unsaved transcript.
   - Solution: Keep a small draft list with one-tap restore/discard per draft.
   - User impact: Medium. Priority: Medium.
   - Validation: Record two short listens; both drafts restorable before any notebook save.
-  - Status: Identified.
+  - Status: Verified — `ISummaryDraftRepository` is now a capped list (`nano-hub:summary:drafts:v1`, cap 4, newest first; legacy single draft migrates on first load; `upsertDraft`/`deleteDraft` report quota per §7). NanoSummary: newest entry restores into the editor as the active draft; autosave upserts the active entry; Start listening and rail New recording park the current text synchronously (replacing the one-shot in-memory undo ref, which lost drafts on reload); parked entries render under the transcript (`earlier drafts` label + `draftPreview` first-line preview) with one-tap Restore (parks current first, swaps active) / Discard (deleted toast + Undo re-upsert). AGENTS §7 draft exception + CLAUDE.md synced. Verified: 9 rewritten adapter tests (round-trip, replace-by-id, cap drops oldest, delete no-op, clear both keys, corrupt→[], coercion, legacy migration, quota ok:false) + 3 `draftPreview` tests + probe `.context/tmp/verify-pe-summary.mjs` 25/25 (two listens park/restore both ways, discard+Undo, reload restores active + keeps parked; screenshot read back) + suite 426/426 + typecheck + build.
 
 - [ ] FEAT-031: Export transcript + summary as .txt/.md
   - Problem: NoteBook has JSON export but Summary review has no download; only Share (2000-char base64 slice) exists, so the full listen cannot leave the browser as a file.

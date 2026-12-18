@@ -193,6 +193,19 @@ export function segmentTranscript(text: string, maxChars = 700): TranscriptSegme
   return segments
 }
 
+/**
+ * FEAT-030 — one-line preview of a parked draft for the restore list:
+ * first non-empty line, whitespace collapsed, capped at 80 chars.
+ */
+export function draftPreview(text: string): string {
+  const line = text.split('\n').find((l) => l.trim()) ?? ''
+  const flat = line.replace(/\s+/g, ' ').trim()
+  if (flat.length <= 80) return flat
+  const cut = flat.slice(0, 79)
+  const lastSpace = cut.lastIndexOf(' ')
+  return `${(lastSpace > 24 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
+}
+
 /** UX-029 — recovery hint keyed by the typed recorder code. */
 export function micRecoveryHint(code: MicErrorCode | null): string {
   switch (code) {
