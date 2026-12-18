@@ -1,0 +1,24 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 334,341
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1109
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 408-410
+src/domain/__tests__/JournalHelpers.test.ts
+  h_09f63a8dabfb49 142-143,171-172
+src/domain/services/__tests__/JournalService.test.ts
+  h_09f63a8dabfb49 353
+src/infrastructure/adapters/LocalStorageJournalRepository.ts
+  h_09f63a8dabfb49 21-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f364c1bd5566add2ceba321e12400f3302ddf433",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
