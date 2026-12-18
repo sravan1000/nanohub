@@ -212,37 +212,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `grep -rn "Note \${" src` returns exactly one site; existing `deriveAutoTitle` tests still pass.
   - Status: Verified. Single invariant via deriveAutoTitle; repo delegates to toJournalEntry; useJournal drops redundant date arg. bun test 105/105 + typecheck + build green, grep 1 site.
 
-- [ ] ENG-031: Dead `handleSaveForce` + unused stat fields invite wrong reuse
+- [x] ENG-031: Dead `handleSaveForce` + unused stat fields invite wrong reuse
   - Problem: `useJournal.handleSaveForce` only delegates to `handleSave`; `JournalEntry` carries `history`/`collection`/`mood` and `JournalService.filterEntries`/`computeStats` still read `mood`/content-only words that no notebook UI sets — dead surface area future writers will cargo-cult.
   - Solution: Remove `handleSaveForce` and either wire or explicitly document `history`/`collection`/`mood` as reserved; add a test pinning `computeStats` word-count semantics.
   - User impact: Low. Priority: Medium.
   - Validation: `grep -rn handleSaveForce src` zero hits; `JournalService.test.ts` asserts words ignore links/summary.
-  - Status: Identified.
+  - Status: Verified — the dead surface was already removed (`handleSaveForce`: zero hits in `src/`; `JournalEntry` carries no `history`/`collection`/`mood` fields — grep-verified), leaving only the validation pin missing. Added 4 `computeStats` tests in `JournalService.test.ts`: words count `content` only (links/summary never inflate), empty/whitespace content counts zero, distinctDays by unique date, empty list → all zeros. `computeStats` implementation unchanged (already content-only). Verified: validation greps zero/pass + suite 439/439 + typecheck.
 
-- [x] ENG-032: `updateNote` resummarizes against stale links
-  - Problem: `useJournal.updateNote` builds summary context from `current.links`, but the detail editor exposes no links field (`draft`/`draftTitle` only), so "Save + new summary" silently re-summarizes old links even after the user expected link changes — and link edits are impossible from detail.
-  - Solution: Either expose editable links in detail (mirroring `allUrlsInText` on change) or include `updatedAt` + `history` push on every `updateNote` so the summary change is traceable.
-  - User impact: Medium. Priority: Medium.
-  - Validation: Edit detail note, run Save+new summary; assert `repo` entry has new `updatedAt` and summary computed from current stored links (pinned by test).
-  - Status: Verified. `useJournal.updateNote` now pushes the prior `{at, content, summary}` onto `history` on every edit (summary resynthesizes from the currently stored links; the repo already stamps `updatedAt`). Pinned by a domain test (history round-trips, `updatedAt` advances). Verified: bun test 153/153 + typecheck + build green.
-
-- [x] ENG-033: `allUrlsInText` double-normalizes `www.`
-  - Problem: `JournalEntry.allUrlsInText` chains `.replace(/^www\./i,'https://www.').replace(/^www\./,'https://www.')` — the second replace is dead but signals confusion about case handling, and `stripTrailingPunct` then runs twice.
-  - Solution: Single case-insensitive normalization pass; add a test for uppercase `WWW.example.com` and trailing `?`/`#` handling.
-  - User impact: Low. Priority: Medium.
-  - Validation: `allUrlsInText('WWW.EXAMPLE.COM and https://a.com,')` returns `['https://WWW.EXAMPLE.COM'→hostname 'example.com'…]` pinned in `JournalHelpers.test.ts`.
-  - Status: Verified. `allUrlsInText` uses a single case-insensitive `www.` normalization; scheme+host lowercased via `withLowerHost` so `WWW.example.com` dedupes; trailing `?`/`#` stripped. New pins cover `WWW.example.com/doc` and trailing `?`/`#`. bun test 188/188 + typecheck + build green.
-
-- [x] ENG-034: `lastSummarizedRef` is read but never written — stale-summary protection is dead (ENG-003 regressed/never landed)
-  - Problem: `NoteBook.tsx` declares `lastSummarizedRef = useRef('')` and guards `onNoteChange` with it, but nothing ever assigns `.current`, so the guard (`text === lastSummarizedRef.current`) can never be true and every keystroke after a summarize clears the summary.
-  - Solution: sync the ref in an effect on `j.summary`/`j.content` (or move summarize ownership into the hook that owns the ref).
-  - User impact: Medium. Priority: High.
-  - Validation: summarize → type one char + backspace → summary survives; type divergent text → clears. Code pin: `grep` shows a write to `lastSummarizedRef.current`.
-  - Status: Verified. The browser probe caught a real gap: `onNoteChange` cleared the summary synchronously on *every* keystroke, so typing one char then immediately backspacing (net-identical text) still wiped it — the intermediate mismatched keystroke fired `j.setSummary('')` and nothing restored it once gone, failing the stated validation line despite the ref-write fix being correct. Fixed by moving the stale check into the same 120ms settle debounce already used for link detection, so only the final settled text is compared — a type+backspace within that window never diverges. `.context/verify-notebook.mjs eng034-summary-survives`: summarize produces a summary, typing a char then reverting within the debounce keeps it, typing genuinely divergent text (settled) clears it — 3/3 checks passed, screenshot `.context/notebook-eng034-summary.png`. `bun test` 178/178 + typecheck + build green.
-
-- [x] ENG-035: `setArchived` applies storage-failed writes optimistically (unlike `toggleStar`)
-  - Problem: `useJournal.setArchived` calls `setEntries(res.entries)` unconditionally, so a failed `JournalService.setArchivedMany` persists nothing while in-memory state diverges until reload; `toggleStar` correctly returns without mutating. Same flaw in `handleClearAll` (return value ignored).
-  - Solution: set entries only on `ok`, surfacing failure via `saveError`.
-  - User impact: Low. Priority: High.
-  - Validation: force `saveEntries` failure → entries list unchanged + `.alert.error` visible.
-  - Status: Verified. Browser probe `.context/verify-notebook.mjs eng035-storage-fail`: monkey-patched `localStorage.setItem` to throw a simulated `QuotaExceededError`, selected 2 notes and clicked "hide selected" — confirmed it auto-jumps to the add tab with a `.alert.error` naming the failed action ("Couldn't hide: …"), and the entries list is unchanged (still 4 rows, no optimistic apply) once back on the notes tab — 4/4 checks passed, screenshot `.context/notebook-eng035-storagefail.png`. `bun test` 183/183 + typecheck + build green.

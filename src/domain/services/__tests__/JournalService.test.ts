@@ -603,3 +603,41 @@ describe('unlimited save & batched AI processing', () => {
     expect(titlePrompts[0]!.length).toBeLessThan(12000)
   })
 })
+
+describe('JournalService.computeStats — ENG-031 word-count semantics', () => {
+  const svc = () => new JournalService(new MemoryJournalRepo(), undefined as never)
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 't', content: '', links: [], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z', ...over,
+  })
+
+  test('words count content only — links and summary never inflate the count', () => {
+    const stats = svc().computeStats([
+      entry({ id: 'a', content: 'one two three', links: ['https://example.com/some/long/path'], summary: 'four five six seven eight' }),
+      entry({ id: 'b', content: 'four five', links: ['https://a.example/x', 'https://b.example/y'], summary: 'six seven eight nine ten' }),
+    ])
+    expect(stats.words).toBe(5)
+    expect(stats.total).toBe(2)
+  })
+
+  test('empty and whitespace-only content count zero words', () => {
+    const stats = svc().computeStats([
+      entry({ id: 'a', content: '' }),
+      entry({ id: 'b', content: '   \n\t  ' }),
+    ])
+    expect(stats.words).toBe(0)
+    expect(stats.total).toBe(2)
+  })
+
+  test('distinctDays counts unique entry dates', () => {
+    const stats = svc().computeStats([
+      entry({ id: 'a', date: '2026-12-10', content: 'x' }),
+      entry({ id: 'b', date: '2026-12-10', content: 'y' }),
+      entry({ id: 'c', date: '2026-12-11', content: 'z' }),
+    ])
+    expect(stats.distinctDays).toBe(2)
+  })
+
+  test('no entries → all zeros', () => {
+    expect(svc().computeStats([])).toEqual({ total: 0, words: 0, distinctDays: 0 })
+  })
+})
