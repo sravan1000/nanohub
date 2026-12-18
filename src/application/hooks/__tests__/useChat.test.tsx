@@ -50,3 +50,45 @@ describe('useChat place-keeping — CRIT-039', () => {
     unmount()
   })
 })
+
+describe('useChat clear semantics — PROD-032', () => {
+  const msg = (id: string, content: string) => ({
+    id, role: 'user' as const, content, createdAt: '2026-12-19T09:00:00.000Z',
+  })
+  const seedTwo = () => {
+    const svc = getContainer().chatService
+    const first = { id: 'prod032-a', title: 'first chat', messages: [msg('a1', 'first hello')], createdAt: '2026-12-19T09:00:00.000Z', updatedAt: '2026-12-19T09:00:00.000Z' }
+    const second = { id: 'prod032-b', title: 'second chat', messages: [msg('b1', 'second hello')], createdAt: '2026-12-19T09:00:00.000Z', updatedAt: '2026-12-19T09:00:00.000Z' }
+    const r = svc.saveSessions([first, second])
+    expect(r.ok).toBe(true)
+    return { first, second }
+  }
+
+  test('clearActive empties only the active session', () => {
+    const { first, second } = seedTwo()
+    const { result, unmount } = renderHook(() => useChat())
+    expect(result.current.activeId).toBe(first.id)
+    act(() => { result.current.clearActive() })
+    expect(result.current.sessions).toHaveLength(2)
+    expect(result.current.sessions.find((s) => s.id === first.id)?.messages).toHaveLength(0)
+    expect(result.current.sessions.find((s) => s.id === second.id)?.messages).toHaveLength(1)
+    const stored = getContainer().chatService.loadSessions()
+    expect(stored.find((s) => s.id === first.id)?.messages).toHaveLength(0)
+    expect(stored.find((s) => s.id === second.id)?.messages).toHaveLength(1)
+    unmount()
+  })
+
+  test('clearAllChats removes every session and undo restores the snapshot', () => {
+    const { first, second } = seedTwo()
+    const { result, unmount } = renderHook(() => useChat())
+    let cleared = false
+    act(() => { cleared = result.current.clearAllChats() })
+    expect(cleared).toBe(true)
+    expect(result.current.sessions).toHaveLength(0)
+    expect(getContainer().chatService.loadSessions()).toHaveLength(0)
+    act(() => { result.current.undoClearAllChats() })
+    expect(result.current.sessions.map((s) => s.id).sort()).toEqual([first.id, second.id].sort())
+    expect(result.current.sessions.find((s) => s.id === second.id)?.messages).toHaveLength(1)
+    unmount()
+  })
+})
