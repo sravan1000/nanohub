@@ -265,3 +265,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: High. Priority: High.
   - Validation: browser probe with stubbed `window.LanguageModel` — send → edit assistant text persists → delete user bubble → undo restores in place → clear all chats (confirm) empties → undo restores (`.context/verify/crud-chat.png`); service pins in chat TEST-036.
   - Status: Verified. Shipped under GLOBAL-034 (AGENTS.md §7 contract); `bun test` 208/208 + typecheck + build green, probe 23/23, no page errors.
+
+- [ ] FEAT-037: User bubbles have no plain copy — only assistant answers can be copied raw
+  - Problem: FEAT-034 added Copy-as-markdown to both roles, but plain `Copy message` still exists only on assistant bubbles; to copy your own question verbatim you must use markdown format (with the `**You:**` prefix) or select the text by hand. The asymmetry is visible in every thread.
+  - Solution: add the same plain Copy button (icon, `copiedId` Check feedback, `copyMessage` handler) to user bubbles beside the markdown-copy button, keeping button order parallel across roles.
+  - User impact: Low. Priority: Low.
+  - Validation: probe — user bubble plain copy puts the raw question text (no prefix) on the stubbed clipboard; assistant plain copy unchanged.
+  - Status: Identified.

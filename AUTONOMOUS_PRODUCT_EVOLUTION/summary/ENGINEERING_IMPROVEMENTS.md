@@ -246,3 +246,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: Mock recognizer emits finals for 6 simulated minutes → still listening; no finals for 300s → autocop stops; existing hook tests stay green.
   - Status: Verified. `rearmSilence()` re-arms the 300s auto-stop on every new final result (Start arms it via the same helper); a speaking meeting no longer cuts at minute 5. bun test 188/188 + typecheck + build green.
+
+- [ ] ENG-036: Two preference writes in NanoSummary swallow failures in empty catches
+  - Problem: the lang-persist effect (`summarySettingsRepo.saveLang`) and the Open-in-NoteBook handoff (`uiStatePrefs.saveUiState({notebookTab, notebookOpenId})` before `onOpenApp('notebook')`) both wrap in `try { … } catch {}` — a quota/serialization failure vanishes silently. The handoff case is user-visible: UX-035's deep link then lands the user on whatever notebook tab was open, with no hint the handoff failed (the §7 writes-report-failure rule covers collections; prefs should not silently lie either).
+  - Solution: surface both failures with an error toast (`couldn't save that language` / `couldn't open that note in your notebook — find it in the notes list`) reusing the deduped error toast so a failing lang write can't stack duplicates; navigation still proceeds.
+  - User impact: Low. Priority: Low.
+  - Validation: probe/test with a throwing prefs stub (localStorage setItem throwing) — toast appears; normal path unchanged (deep link still lands on the note).
+  - Status: Identified.

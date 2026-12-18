@@ -254,3 +254,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Medium.
   - Validation: paste multiline wraps; `Enter` sends, `Shift+Enter` newline; SR name unchanged.
   - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 91/91; composer screenshot read back). Composer is now a multiline TextField (rows=1, auto-grow to 6, textarea resize none; container drops the 999px pill at ≥560px so growth reads as one rounded box): Enter submits the form (IME-composition guarded), Shift+Enter inserts a newline, sr-only label + send-hint + placeholder unchanged. Probe: TEXTAREA tag, Shift+Enter newline typed, 3-line paste intact via the real input path, Enter sends and clears, label text unchanged.
+
+- [ ] UX-036: Chat copy failures are silent — no feedback when the clipboard refuses
+  - Problem: `copyMessage` and `copyMessageMarkdown` in NanoChat do `const ok = await clipboard.writeText(...); if (!ok) return` — a denied clipboard (insecure context, headless, permission) gives no Check flash (correct) but also no error signal, unlike NoteBook/Summary copy (UX-032) which toast `couldn't copy — select it manually`. This is the same fire-and-forget class as the retired UX-034, still present in both copy paths.
+  - Solution: on `!ok`, `notify('error', 'couldn't copy — select the text manually')` in both handlers (message text stays selectable in the bubble); keep the success Check/toast exactly as-is.
+  - User impact: Low. Priority: Low.
+  - Validation: probe with a denying clipboard stub — click Copy and Copy-as-markdown, error toast appears and no Check flash; with a working stub the success path is unchanged (FEAT-034 block still green).
+  - Status: Identified.

@@ -251,3 +251,24 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   - User impact: High. Priority: High.
   - Validation: `bun test` 237/237 + typecheck + build; probe `.context/tmp/verify-getting-ready.mjs` 13/13 (silence auto-save with no Stop press — probe shrinks the 5-min timer page-side only — getting-ready visible with a slow stub, Save changes hidden→appears on edit→disappears on save, worker persists + clears); regression probes autosave 10/10, toasts 29/29, backoffice 19/19, legacy e2e 53/53; screenshot read back.
   - Status: Verified. Meeting end (Stop or silence) = saved + processing in background; humans only save when they actually edited something.
+
+- [ ] GLOBAL-039: Export downloads click unattached anchors — silently dead in Firefox
+  - Problem: NanoExport's three download sites (`downloadTextFile` helper, `downloadVideoFile`, `downloadPptx`) create an `<a>`, set href/download and click it without attaching it to the document. Per ENG-002 (pinned for the notebook in TEST-033) an unattached anchor silently does nothing in Firefox, so every Export-app download (video file, pptx, board JSON/markdown, scripts, subtitles) is dead there while working in Chrome. `BrowserChatShare.downloadText` and `useJournal.handleExport` already attach→click→remove; NanoExport is the odd one out.
+  - Solution: attach→click→remove in all three NanoExport sites (text downloads can share one local attached-anchor helper; video/pptx blob URLs stay owned by useVideos' cache/revoke lifecycle — do not revoke in presentation). Pin with a happy-dom test in the TEST-033 style asserting the anchor is in `document.body` at click time for the export detail downloads.
+  - User impact: Medium. Priority: Medium.
+  - Validation: happy-dom test records attached-at-click for video + pptx downloads; removing the append turns it red. Full suite + typecheck green.
+  - Status: Identified.
+
+- [ ] GLOBAL-040: contextRank and navPosition are the last untested pure domain modules
+  - Problem: `domain/services/contextRank.ts` (`rankNotesByRelevance` — relevance ranking shared by NanoAdapter.askMemory and ChatService context building) and `navPosition.ts` (`normalizeNavPosition`) have no tests, unlike every sibling pure module (dateRange, hostname, storageUsage, theme, summaryHelpers all have suites). Ranking regressions (wrong notes fed to the model) and nav-position parsing drift would land undetected.
+  - Solution: add `contextRank.test.ts` (keyword-hit ordering, limit respected, empty/no-hit fallback behaviour, tie stability) and `navPosition.test.ts` (left/right/bottom pass through, null/unknown/garbage → default left) mirroring the existing memory-repo/plain-object test patterns.
+  - User impact: Low. Priority: Low.
+  - Validation: new suites pass; mutations (invert comparator / accept any string) turn them red.
+  - Status: Identified.
+
+- [ ] GLOBAL-041: supportedDownloadFormatsFor re-probes encoder support on every card selection
+  - Problem: `VideoService.supportedDownloadFormatsFor(id)` probes the renderer (`supportedFormats({width, height})`) on every export-card selection via NanoExport's effect, though the answer depends only on the project's dimensions — flipping through cards of the same size re-probes identical dimensions repeatedly.
+  - Solution: memoize resolved format lists in VideoService keyed by `${width}x${height}` (cache successes; do not cache failures so a transient probe error can retry on next selection).
+  - User impact: Low. Priority: Low.
+  - Validation: unit pin — two same-size projects share one renderer probe (spy count 1), a different size probes again, a rejected probe is retried next call.
+  - Status: Identified.

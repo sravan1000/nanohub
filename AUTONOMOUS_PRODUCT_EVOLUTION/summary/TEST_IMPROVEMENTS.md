@@ -240,3 +240,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Both new tests pass; full suite green, no changes to `SummaryService.ts`.
   - Status: Verified-duplicate — body is word-for-word identical to TEST-033 (Problem/Solution/Validation compared programmatically), which was completed in `fda61db` with exactly those pins (dedupe-before-count storm test, mutation-verified; checkStatus-throws → status:'error' on short and chunked paths). No additional work; closing to keep one authority per contract.
 
+
+- [ ] TEST-036: recordingMarkdown title newline breaks the `#` heading — untested escaping
+  - Problem: `recordingMarkdown` interpolates `rec.title.trim()` raw into the `# Title` line. Titles are user-editable (detail rename) and importable (journal import carries summary notes), so a title containing a newline (e.g. `# Evil\ntitle` pasted/imported) splits the heading across lines and corrupts the digest structure — the same defect class TEST-033 fixed and pinned for the notebook digest, still open here. Existing CRIT-044 tests cover section omission but no hostile title.
+  - Solution: collapse title whitespace runs (newlines included) to single spaces in `recordingMarkdown`, mirroring `formatEntryMarkdown`; add a pin next to the CRIT-044 tests asserting the first line stays one `# …` heading.
+  - User impact: Low. Priority: Low.
+  - Validation: `recordingMarkdown({title: '# Evil\ntitle', …})` first line is `# # Evil title`; existing section-omission tests still pass.
+  - Status: Identified.
