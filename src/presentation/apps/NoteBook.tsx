@@ -671,6 +671,11 @@ export default function NoteBook({ onOpenApp }: Props) {
                           ] : [
                             { label: 'all notes (JSON)', title: 'Download every note as JSON', disabled: j.entries.length === 0, onClick: () => j.handleExport('json') },
                             { label: 'all notes (markdown)', title: 'Download a readable markdown digest of every note', disabled: j.entries.length === 0, onClick: () => j.handleExport('markdown') },
+                            // FEAT-035 — only while a filter/search/date range
+                            // actually narrows the list (visible != all).
+                            ...(visible.length > 0 && visible.length < j.entries.length ? [
+                              { label: `matches (${visible.length})`, title: 'Download only the notes matching the current filter', onClick: () => j.handleExport('json', { matches: visible }) },
+                            ] : []),
                           ]),
                           { label: `starred notes (${starredCount})`, title: 'Download only your starred notes', disabled: starredCount === 0, onClick: () => j.handleExport('json', { starredOnly: true }) },
                         ]}
