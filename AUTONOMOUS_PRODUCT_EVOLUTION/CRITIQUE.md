@@ -442,14 +442,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
 
 ### Performance
 
-- [ ] CRIT-037: Chat threads and the chats/recordings lists render unbounded DOM; only notebook lists paginate.
+- [x] CRIT-037: Chat threads and the chats/recordings lists render unbounded DOM; only notebook lists paginate.
   - Evidence: Fact — `ChatMessagesList` maps every message (`NanoChat.tsx:203`) with a `motion.div` per bubble (`:204-209`) and 5–6 action buttons per assistant bubble; chats list maps all sessions (`:803`), recordings list maps all recordings (`NanoSummary.tsx:1161`). Notebook alone caps mounted rows (reveal 100 at a time, `NoteBook.tsx:493,507`). Probe scale: a 200×40-message library is a 3.2 MB blob (CRIT-028); opening its longest thread mounts every bubble.
   - Question: At 1,000 messages in one thread, what does first paint + scroll cost — and why did the reveal pattern land in one app only?
   - Direction: Apply the notebook reveal pattern (or windowing) to chat threads + chats/recordings lists; drop per-row entrance motion beyond the first screenful.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Seeded 1,000-message thread probe: initial mounted bubbles bounded, "show more" reveals rest, scroll stays smooth; e2e chat flows pass.
-  - Status: Identified.
+  - Status: Verified. Chat thread mounts the latest 60 bubbles with a "show N earlier messages" reveal (list keyed by session); chats + recordings lists reveal 100 rows at a time with show-more buttons, resetting on filter changes (notebook parity). Verified: suite 298/298 + typecheck + build; probe `.context/tmp/verify-crit037.mjs` PASS (300-message thread: 60 bubbles → 160 after reveal; 151 chats / 150 recordings: exactly 100 rows mounted + show-more; screenshot `.context/critique-run2/44-bounded-lists.png`).
 
 ### Accessibility & trust
 

@@ -235,6 +235,10 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     list = list.filter((r) => withinDateRange(r.createdAt, { from: dateFrom, to: dateTo }))
     return sortItems(list, savedSort, (r) => r.createdAt, (r) => r.title, (r) => countWords(r.transcript))
   }, [recordings, savedQuery, savedSort, dateFrom, dateTo])
+  // CRIT-037 — bound mounted recording rows (reveal 100 at a time, notebook parity).
+  const [recReveal, setRecReveal] = useState(100)
+  useEffect(() => { setRecReveal(100) }, [savedQuery, dateFrom, dateTo])
+  const shownRecordings = visibleRecordings.slice(0, recReveal)
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
@@ -1184,7 +1188,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                   <span className="sr-only">actions</span>
                 </div>
               )}
-              {visibleRecordings.map((rec) => (
+              {shownRecordings.map((rec) => (
                 <article key={rec.id} className="g-row bo-row bo-row-recs">
                   {renamingRecordingId === rec.id ? (
                     <div style={{ gridColumn: '1 / -1' }}>
@@ -1227,6 +1231,11 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                   )}
                 </article>
               ))}
+              {visibleRecordings.length > shownRecordings.length && (
+                <div style={{ textAlign: 'center', marginTop: 10 }}>
+                  <Button variant="text" size="small" onClick={() => setRecReveal((n) => n + 100)}>show more recordings ({visibleRecordings.length - shownRecordings.length} more)</Button>
+                </div>
+              )}
               {recordings.length > 0 && (
                 <div className="bo-actions" style={{ marginTop: 14 }}>
                   <Button variant="text" className="g-btn g-btn-text g-btn-small" aria-pressed={clearAllArmed} onClick={clearAllRecordings}>

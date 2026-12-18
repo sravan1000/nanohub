@@ -182,6 +182,11 @@ const ChatMessagesList = memo(function ChatMessagesList({
   onEdit: (id: string, role: 'user' | 'assistant', content: string, trigger: HTMLButtonElement) => void
   onDelete: (id: string) => void
 }) {
+  // CRIT-037 — bound mounted bubbles like notebook lists: show the latest
+  // 60, reveal older ones upward. Parent keys this list by session id.
+  const [visibleCount, setVisibleCount] = useState(60)
+  const hiddenCount = Math.max(0, messages.length - visibleCount)
+  const shownMessages = hiddenCount > 0 ? messages.slice(-visibleCount) : messages
   return (
     <>
       {messages.length === 0 ? (
@@ -202,7 +207,13 @@ const ChatMessagesList = memo(function ChatMessagesList({
           </div>
         </div>
       ) : (
-        messages.map((m) => (
+        <>
+        {hiddenCount > 0 && (
+          <div style={{ textAlign: 'center', marginBottom: 8 }}>
+            <Button variant="text" size="small" onClick={() => setVisibleCount((n) => n + 100)}>show {hiddenCount} earlier messages</Button>
+          </div>
+        )}
+        {shownMessages.map((m) => (
           <motion.div
             key={m.id}
             className={`chat-row ${m.role}`}
@@ -254,7 +265,8 @@ const ChatMessagesList = memo(function ChatMessagesList({
               </div>
             </div>
           </motion.div>
-        ))
+        ))}
+        </>
       )}
       {loading && (
         <div className="chat-row assistant">
@@ -371,6 +383,10 @@ export default function NanoChat({ onBack }: Props) {
     }
     return sortItems(list, chatSort, (s) => s.updatedAt, (s) => s.title, (s) => s.messages.length)
   }, [sortedSessions, chatQuery, chatSort, chatDateFrom, chatDateTo])
+  // CRIT-037 — bound mounted chat rows (reveal 100 at a time, notebook parity).
+  const [chatReveal, setChatReveal] = useState(100)
+  useEffect(() => { setChatReveal(100) }, [chatQuery, chatDateFrom, chatDateTo])
+  const shownChats = visibleChats.slice(0, chatReveal)
   const pinned = useMemo(() => c.messages.filter((m) => m.pinned), [c.messages])
   // PERF-029 — totals rescan every session; memoize so typing (input state)
   // doesn't rescan on each keystroke.
@@ -639,6 +655,7 @@ export default function NanoChat({ onBack }: Props) {
             {pinned.length > 0 && <div className="g-summary" role="region" aria-label="Key points" style={{margin:"0 10px 8px"}}><strong>Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</Button>}</li> })}</ul></div>}
             <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
               <ChatMessagesList
+                key={c.activeId ?? 'draft'}
                 messages={c.messages}
                 loading={c.loading}
                 reduced={reduced ?? false}
@@ -813,9 +830,7 @@ export default function NanoChat({ onBack }: Props) {
                   <span className="sr-only">actions</span>
                 </div>
               )}
-              {visibleChats
-                
-                .map((s) => {
+              {shownChats.map((s) => {
                 const active = s.id === c.activeId
                 const preview = s.messages[s.messages.length - 1]?.content?.slice(0, 64) || s.title
                 return (
@@ -910,6 +925,11 @@ export default function NanoChat({ onBack }: Props) {
                   </div>
                 )
               })}
+              {visibleChats.length > shownChats.length && (
+                <div style={{ textAlign: 'center', marginTop: 10 }}>
+                  <Button variant="text" size="small" onClick={() => setChatReveal((n) => n + 100)}>show more chats ({visibleChats.length - shownChats.length} more)</Button>
+                </div>
+              )}
             </div>
             <div className="bo-actions" style={{ marginTop: 14 }}>
               {c.sessions.length > 0 && (
