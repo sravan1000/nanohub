@@ -663,14 +663,14 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
 
 ### Accessibility & trust
 
-- [ ] CRIT-055: Light-theme muted text fails WCAG AA — `--text-3` on `--bg` is 4.29:1, MUI `ink3` is 3.98:1.
+- [x] CRIT-055: Light-theme muted text fails WCAG AA — `--text-3` on `--bg` is 4.29:1, MUI `ink3` is 3.98:1.
   - Evidence: Fact (computed from `index.css:18,9` + `appTheme.ts:20` hexes) — `#6e6c63` on `#e9e8e1` = 4.29:1; `#73716a` on `#e9e8e1` = 3.98:1; both below the 4.5:1 AA threshold for small text. `--text-3`/`ink3` paints the ubiquitous `muted tiny` secondary labels (timestamps, hints, counts) across every app in light mode. Dark pair passes (6.82:1); `--text-2` passes (7.45:1).
   - Question: Was 4.29:1 chosen, or inherited from a palette picked by eye? The failing combination is specifically light-mode small text — the default first impression.
   - Direction: Darken light `--text-3`/ink3 one step (target ≥4.5:1 on `--bg` and surface), re-check `--warn-text` companions at the same time.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Ratio script over all text/background token pairs ≥4.5:1 for normal text; light screenshots read back.
-  - Status: Identified.
+  - Status: Verified.
 
 - [ ] CRIT-056: `CLAUDE.md` (the mirror agents trust) describes files/routes that no longer exist.
   - Evidence: Fact — `CLAUDE.md:16` documents the router as "`#/day1` notebook" (legacy alias still resolves, but it's no longer the route); `:24` places Day 1 at `apps/Day1Journal` (actual: `apps/NoteBook.tsx`); `:4` still says "One new app per day (Day 1 live)" for a three-app product. §3/AGENTS header requires both files updated together — the mirror has drifted while claiming sync.
