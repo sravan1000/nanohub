@@ -254,12 +254,20 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Extract key points, Save, notebook entry's summary contains the bullets; empty key points saves exactly as before.
   - Status: Verified-superseded — the surface this bug lived in no longer exists. Commit `52c4c9c` (UI unification) deleted `extractKeyPoints`/`keyPoints`/`saveAsNotebook`/`savedSnap` entirely (verified in git history; zero references in `src/` today). Extraction now happens in the insights worker on save (`generateRecordingInsights` fills `summary` + `actionItems` — the key-points equivalent — directly into the saved entry), so there is no ephemeral state left to drop: persisted by construction, shown in the detail summary/action-items tabs, and included in the FEAT-031 downloads. Verified through the public path: probe `.context/tmp/verify-pe-summary.mjs` 37/37 — typed listen → Save meeting → saved entry in `nano-hub:journal:v1` carries worker-filled summary + action items with the full transcript, no manual retyping; detail tabs render both. No code change.
 
-- [ ] FEAT-035: Translate target is hardcoded to English
+- [x] FEAT-035: Translate target is hardcoded to English
   - Problem: `translate` always resolves `'Translate to English: …'`. The language select (`lang`) only feeds `createRecognizer(lang)` for recognition. A Hindi speaker who dictated in Hindi can translate to English but never to, say, Hindi-to-French; FEAT-004 (recognition lang) and FEAT-009 (translate exists) leave the target dimension empty.
   - Solution: Derive the translate target from the existing `lang` selection (map `en-IN`→English (India) style display names, default English) and prefix accordingly; no new UI control.
   - User impact: Medium. Priority: Low.
   - Validation: Dictate Hindi with `hi-IN` selected, Translate → transcript re-renders in Hindi-targeted wording; switching select changes the prefix on next Translate.
-  - Status: Identified.
+  - Status: Closed superseded (2026-12-19) — the Translate surface this task targets no longer exists.
+  `grep -rn "Translate to English" src/` is empty and no translate button/method remains in
+  `NanoSummary`/`SummaryService`; `git log -S "Translate to English"` shows the string removed in
+  `52c4c9c` ("refresh shared UI components and unify NoteBook & Summary workflows") — the same refresh that
+  retired the Extract surface (FEAT-034 notebook) and the template picker (PROD-033 summary). The `lang`
+  select now feeds recognition and the insights prompts only; there is no translate call left to retarget,
+  and re-adding one would resurrect a surface the refresh deliberately dropped. Also fixed the stale
+  CRIT-035 comment in `SummaryService.ts` that still named "(translate/extract/preview)" windows — now
+  "(chunked resolve batches)", the only drill-down shape left. Suite 489 pass, typecheck clean.
 
 - [x] FEAT-036: Summary keeps only one draft slot — past listens cannot be reopened, renamed, or deleted inside Summary
   - Problem: persistence was the single-slot `ISummaryDraftRepository` plus "Save to NoteBook"; there was no saved-listens collection, so a recording could not be found again in Summary, renamed, edited after saving, or deleted except by wiping the current draft (Start/Clear).
