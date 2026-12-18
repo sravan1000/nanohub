@@ -310,7 +310,7 @@ export function useJournal() {
     const cleared = journalRepo.clearAll()
     if (!cleared.ok) {
       // ENG-035 — never clear the UI when storage rejected the wipe.
-      setSaveError(`Could not clear: ${cleared.error ?? 'storage rejected the change'}`)
+      setSaveError(`Could not clear: ${userFacingError(cleared.error ?? 'storage rejected the change')}`)
       return 0
     }
     // Belt-and-braces: verify the post-condition even on an ok result.
@@ -320,6 +320,11 @@ export function useJournal() {
     }
     setEntries([])
     // PROD-033 — a fresh add box must not rehydrate the pre-clear draft.
+    // Clear the persisted draft synchronously: the autosave effect only
+    // clears it after its 300ms debounce, so a reload inside that window
+    // would resurrect the stale draft. Also reset the mount-restore ref.
+    try { journalRepo.clearDraft() } catch { /* storage unavailable */ }
+    initialDraft.current = ''
     setContent('')
     setLinks([])
     setClearedSnapshot(snapshot)

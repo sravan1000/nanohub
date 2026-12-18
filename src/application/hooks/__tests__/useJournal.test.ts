@@ -121,6 +121,23 @@ describe('useJournal — draft autosave/restore + save-error routing (TEST-029)'
     expect(repo.entries.length).toBe(0) // nothing persisted
   })
 
+  test('PROD-033 — clear-all clears the persisted draft synchronously (no stale rehydrate)', async () => {
+    const repo = freshRepo()
+    repo.entries = [{ id: 'n1', title: 't', content: 'saved note', links: [], mood: 'neutral', summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z' }]
+    repo.draft = 'half-written note'
+    ;(globalThis as any).confirm = () => true
+    const { result } = renderHook(() => useJournal())
+    expect(result.current.content).toBe('half-written note') // restored draft on mount
+    let cleared = -1
+    act(() => { cleared = result.current.handleClearAll() })
+    expect(cleared).toBe(1)
+    expect(repo.entries).toEqual([])
+    // Synchronous: a reload inside the 300ms autosave debounce must not
+    // resurrect the pre-clear draft.
+    expect(repo.draft).toBe('')
+    expect(result.current.content).toBe('')
+  })
+
   test('a successful save clears saveError, content, and the draft', async () => {
     const repo = freshRepo()
     const { result } = renderHook(() => useJournal())
