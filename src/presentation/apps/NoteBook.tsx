@@ -180,6 +180,11 @@ export default function NoteBook({ onOpenApp }: Props) {
   const prevCount = useRef(j.entries.length)
   const saveArmedRef = useRef(false)
   const [clearArmed, setClearArmed] = useState(false)
+  const clearArmTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const disarmClear = () => {
+    setClearArmed(false)
+    if (clearArmTimer.current) { clearTimeout(clearArmTimer.current); clearArmTimer.current = null }
+  }
   const [countText, setCountText] = useState(j.content)
   const noteWords = useMemo(() => countWordsWithoutLinks(countText, j.links), [countText, j.links])
   const linkDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -528,17 +533,19 @@ export default function NoteBook({ onOpenApp }: Props) {
                     onClick={() => {
                       if (!clearArmed) {
                         setClearArmed(true)
-                        window.setTimeout(() => setClearArmed(false), 3000)
+                        if (clearArmTimer.current) clearTimeout(clearArmTimer.current)
+                        clearArmTimer.current = setTimeout(() => setClearArmed(false), 3000)
                         return
                       }
-                      setClearArmed(false)
+                      disarmClear()
                       j.setContent(''); j.setLinks([]); j.setSummary('')
                     }}
-                    onKeyDown={(e) => { if (e.key === 'Escape' && clearArmed) setClearArmed(false) }}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && clearArmed) disarmClear() }}
+                    onBlur={() => { if (clearArmed) disarmClear() }}
                   >
                     {clearArmed ? 'Tap again to clear' : 'Clear'}
                   </Button>
-                  {clearArmed && <span className="tiny muted" role="status" aria-live="polite">tap again to clear — Escape cancels</span>}
+                  {clearArmed && <span className="tiny muted" role="status" aria-live="polite">tap again to clear — Escape or moving away cancels</span>}
                 </ActionBar>
               </SurfaceCard>
             </div>

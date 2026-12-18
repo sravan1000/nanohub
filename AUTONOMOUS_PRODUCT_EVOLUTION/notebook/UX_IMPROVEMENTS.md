@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Filter to 3 notes, open middle, step prev/next to ends; assert disabled states and correct position label.
   - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 48/48; pager screenshot read back). Pager pages within the filtered `visible` set (filter `summary pe-` → total 5 of 6 notes), shows `N of M`, disables at both ends with no wrap. Probe: open middle (Gamma, `3 of 5`, both enabled) → step to last (Alpha trip, `5 of 5`, next disabled) → step to first (`1 of 5`, prev disabled). No code change.
 
-- [ ] UX-031: Two-tap Clear steals focus via direct DOM mutation
+- [x] UX-031: Two-tap Clear steals focus via direct DOM mutation
   - Problem: `NoteBook.tsx` add-tab Clear uses `document.querySelector('[data-clear-btn]')` + `setAttribute('data-clear-armed')` + `textContent` rewrite on a timer — breaks React ownership, loses focus/caret, and the aria state is invisible to assistive tech.
   - Solution: Keep an `armed` state in component state with an `aria-live` polite "tap again to clear" message and a proper cancel path.
   - User impact: Medium. Priority: Medium.
   - Validation: Keyboard-only: focus Clear, Enter (arms, announcement appears), Enter (clears), Esc/blur cancels — no `textContent` mutation in code.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; Clear arm is `clearArmed` React state with `aria-pressed`, `role="status" aria-live="polite"` announcement, Escape/3s cancel, zero `textContent` mutation), but the DOM probe asserting focus/announcement in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard-only: Enter arms + announces, Enter clears, Esc cancels) before flipping to Verified.
+  - Status: Verified — implemented gap closed + browser-verified 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 54/54; screenshot read back). React-state arming with `aria-pressed` + polite announcement survived, but blur did not cancel (only Escape/3s) and the arm timer was never cleared on disarm. Added `clearArmTimer` ref cleanup (`disarmClear`) wired to second-press, Escape, blur, and timeout; announcement now reads "Escape or moving away cancels". Probe keyboard-only: Enter arms+announces with focus retained, Enter clears, Escape cancels, blur cancels — text kept on both cancels. Suite 409/409 + typecheck + build.
 
 - [ ] UX-032: Copy-summary gives no confirmation the copy worked
   - Problem: `NoteBook.tsx` detail "copy summary" calls `navigator.clipboard.writeText(...).catch(()=>{})` and shows nothing on success or failure (denied permission, non-secure context).
