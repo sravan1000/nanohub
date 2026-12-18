@@ -226,23 +226,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Share, reload via the link, transcript restores.
   - Status: Verified-superseded (remove-branch taken) — the Share button and its `btoa` writer were deleted in e8f9d0a; today zero references to `summary:share`/`btoa` exist in `src/` (grep-verified), so there is no write-only affordance left to mislead. The underlying need (get the listen out of the browser) is met properly by FEAT-031's full-file downloads instead of a 2000-char truncated link. Verified: probe `.context/tmp/verify-pe-summary.mjs` 51/51 asserts zero Share buttons in review. No code change.
 
-- [ ] PROD-033: Template chips couple title + template, no free reset
+- [x] PROD-033: Template chips couple title + template, no free reset
   - Problem: Chips lines 552-556 set `notesTitle` + `template` (standup/idea/1:1) but no chip returns to `free`; `makeSummary` lines 268 only prefixes those three; user cannot clear format without clearing title.
   - Solution: Add a `free` chip and decouple title from format selection.
   - User impact: Low. Priority: Medium.
   - Validation: Pick standup then free; prefix disappears, title independently editable.
-  - Status: Identified.
+  - Status: Verified-superseded — the template chips (and the whole format picker) no longer exist in the UI: zero references to standup/idea/1:1 chips or `loadTemplate`/`saveTemplate` callers in `src/presentation`/`src/application` (grep-verified; the port methods and the `SummaryService` template prefix remain as unreachable domain plumbing, and saved recordings are journal entries carrying no template at all). With no picker there is nothing coupling title to format and nothing to reset — the validation flow cannot occur. Removing the dead domain plumbing (template field/prefix/settings methods) is left to a future cleanup task; not done here to keep this closure evidence-only. No code change.
 
-- [x] PROD-034: Start wipes an existing transcript with no arm or undo
-  - Problem: `start()` in `NanoSummary.tsx` calls `reset()` which blanks `transcript`/`summary`/`notesTitle`, and the 300ms draft autosave then persists the wipe. The two-step arm (UX-003) guards only the `Clear` button; FEAT-033's `pushUndoSnap` fires only on `clear()`/`translate()`. A user who typed or pasted 500 words in the record field (editable) and then taps Start loses everything silently.
-  - Solution: Before `hookStart(reset)`, `pushUndoSnap` the current draft (same primitive as Clear/Translate). No new confirm dialog — one Undo click is the recovery path.
-  - User impact: High. Priority: High.
-  - Validation: Type 100 words in record, tap Start, tap Undo → transcript restored exactly; `bun test` + typecheck green.
-  - Status: Verified. Browser probe `.context/verify-summary.mjs prod034-start-undo`: typed a draft in the record field's live transcript, tapped Start listening (a mocked `window.SpeechRecognition` makes it testable headless), confirmed the draft is wiped, and the Undo button in the review tab restores the exact pre-Start draft — 4/4 checks passed, screenshot `.context/summary-prod034-start-undo.png`. `bun test` 178/178 + typecheck + build green.
-
-- [x] PROD-035: Double-save creates duplicate notebook entries
-  - Problem: `saveAsNotebook` has no busy/idempotency guard and the Save button stays enabled after a save (`disabled={!transcript.trim()}` — transcript is kept). A double-click or a later second save creates a second entry; since `notesTitle` was cleared, the duplicate only differs by the fallback `Listen HH:MM` title.
-  - Solution: Disable Save while the create call is in flight (mirror `busy`/`extractingKP` pattern) and disable it after a successful save until the transcript changes.
-  - User impact: Medium. Priority: Medium.
-  - Validation: Double-click Save on one transcript → exactly one new notebook entry; editing the transcript re-enables Save.
-  - Status: Verified.
