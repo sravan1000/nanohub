@@ -226,12 +226,23 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Open note via keyboard, press `Escape`, assert `document.activeElement` is the "open" button for that title.
   - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 11/11 incl. suite 403/403 + typecheck + build; detail screenshot read back). The re-verify caught a live regression: `closeDetail` captured the pre-close opener node, which list remount replaces, so focus landed on BODY. Fixed by re-reading `openersRef` inside the timeout; Escape and `← all saved` now both return focus to the originating row's Open button.
 
-- [ ] A11Y-033: Ask chips and add-tab links announce no pending state
+- [x] A11Y-033: Ask chips and add-tab links announce no pending state
   - Problem: Home ask chips (`what links did I save?` etc.) fire `handleAsk` with only the Search button showing `asking` state, and add-tab "link kept" chips are `saved-flash` spans with no `aria-live` — screen-reader users get no acknowledgement that a search/summary started.
   - Solution: Move `asking`/`summarizing` status to an `aria-live=polite` region covering chips, and announce link-detection once per batch.
   - User impact: Low. Priority: Low.
   - Validation: With screen reader, activate a chip; assert "Searching…" is announced before the answer arrives.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, sr-only polite live region in the chip row, 507 tests + 66/66 notebook probe + screenshot).
+  Premise drift: the home ask chips half is moot — the ask surface was retired (CRIT-089; zero `handleAsk`/
+  ask-chip references remain in NoteBook) and there is no `asking` state to announce. The surviving half is
+  real: on the create surface (the old add tab's successor), detected-link chips rendered with no live
+  region, so screen-reader users got no acknowledgement that links were kept. Fix: an `sr-only`
+  `role=status` `aria-live=polite` span inside `.ui-chip-row` announcing the detected batch as one line
+  (`link kept: example.com`; `2 links kept: example.com, mozilla.org`) — it updates only when the detected
+  set changes (links land via the existing 120ms debounce), so partial URLs never announce. The
+  per-keystroke `your note kept: N words` chip deliberately stays visual-only to avoid chatter. Probe:
+  new A11Y-033 block types two URLs through the real textarea and asserts both announcement strings in
+  the live region; full notebook probe 66/66. Screenshot `.context/verify/pe-a11y033-notebook.png` read
+  back (chips visible; live region correctly invisible).
 
 - [x] A11Y-034: Notes search input has placeholder-only labeling
   - Problem: the `notes` toolbar search (`placeholder="Search saved"`, `NoteBook.tsx`) has neither `aria-label` nor a `<label>`, unlike the home askbar which sets `aria-label="Search your saved notes only"`; placeholder text disappears on type and is unreliable for screen readers.

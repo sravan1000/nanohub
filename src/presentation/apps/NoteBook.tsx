@@ -517,6 +517,12 @@ export default function NoteBook({ onOpenApp }: Props) {
 
                 {detected && (
                   <div className="ui-chip-row">
+                    {/* A11Y-033 — announce each detected link batch once, as
+                        the set changes; the per-keystroke word-count chip
+                        stays visual-only to avoid chatter. */}
+                    <span className="sr-only" role="status" aria-live="polite">
+                      {detected.length === 1 ? `link kept: ${detected[0]}` : `${detected.length} links kept: ${detected.join(', ')}`}
+                    </span>
                     {detected.map((site, i) => (
                       <Chip
                         key={j.links[i]}
