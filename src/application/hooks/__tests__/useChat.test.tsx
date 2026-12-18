@@ -133,3 +133,52 @@ describe('useChat per-session drafts — UX-031', () => {
     unmount()
   })
 })
+
+describe('useChat first-send contract — TEST-031', () => {
+  beforeEach(() => {
+    // Available-model stub so send takes the normal path (not the offline queue).
+    ;(window as any).LanguageModel = {
+      availability: async () => 'available',
+      create: async () => ({ prompt: async () => 'stub reply', destroy: () => {} }),
+    }
+  })
+
+  test('first send on empty creates exactly one session with both messages, persisted', async () => {
+    const { result, unmount } = renderHook(() => useChat())
+    expect(result.current.sessions).toHaveLength(0)
+    act(() => { result.current.setInput('hello nano') })
+    await act(async () => { await result.current.send() })
+    expect(result.current.sessions).toHaveLength(1)
+    expect(result.current.sessions[0]!.messages).toHaveLength(2)
+    expect(result.current.sessions[0]!.messages[0]!.content).toBe('hello nano')
+    expect(result.current.input).toBe('')
+    expect(getContainer().chatService.loadSessions()).toHaveLength(1)
+    unmount()
+  })
+
+  test('New chat persists nothing until the first send', async () => {
+    const { result, unmount } = renderHook(() => useChat())
+    act(() => { result.current.newChat() })
+    expect(result.current.isDraft).toBe(true)
+    expect(result.current.sessions).toHaveLength(0)
+    expect(getContainer().chatService.loadSessions()).toHaveLength(0)
+    act(() => { result.current.setInput('first real message') })
+    await act(async () => { await result.current.send() })
+    expect(result.current.sessions).toHaveLength(1)
+    expect(getContainer().chatService.loadSessions()).toHaveLength(1)
+    unmount()
+  })
+
+  test('second send reuses the same session (no duplicate create)', async () => {
+    const { result, unmount } = renderHook(() => useChat())
+    act(() => { result.current.setInput('one') })
+    await act(async () => { await result.current.send() })
+    const firstId = result.current.activeId
+    act(() => { result.current.setInput('two') })
+    await act(async () => { await result.current.send() })
+    expect(result.current.sessions).toHaveLength(1)
+    expect(result.current.activeId).toBe(firstId)
+    expect(result.current.sessions[0]!.messages).toHaveLength(4)
+    unmount()
+  })
+})

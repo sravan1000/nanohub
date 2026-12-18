@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: new `LocalStorageChatRepository.test.ts` green; sorting pinned.
   - Status: Verified. Extended LocalStorageChatRepository.test.ts with 7 TEST-030 pins (migration, sort, create, rename/delete, clearAll backup, legacy round-trip, pinned). bun test 117/117 + typecheck green.
 
-- [ ] TEST-031: Pin `useChat` contracts (first-send, no-starter, stale-active, clear)
+- [x] TEST-031: Pin `useChat` contracts (first-send, no-starter, stale-active, clear)
   - Problem: Hook has no tests; the AGENTS rule "no starter session — first message creates it" lives only in `send:91-96` and can regress via `newChat:49-56` or the `active:31` fallback.
-  - Solution: `renderHook`-style tests (or extracted pure reducers): first send on empty creates exactly one session, `New chat` doesn’t persist until send (after ENG-030), stale `activeId` heals, `clearActive`/`clearAll` are distinct.
+  - Solution: `renderHook`-style tests (or extracted pure reducers): first send on empty creates exactly one session, `New chat` doesn't persist until send (after ENG-030), stale `activeId` heals, `clearActive`/`clearAll` are distinct.
   - User impact: Low. Priority: Medium.
   - Validation: empty→send yields 1 session; empty→new→no-send yields 0.
-  - Status: Identified.
+  - Status: Verified — stale-active healing and clearActive/clearAll distinction were already pinned (CRIT-039/PROD-032 describes); added the missing first-send contract tests (stubbed available LanguageModel so send takes the normal path, not the offline queue): empty→send creates exactly 1 persisted session with both messages and clears the composer; `newChat()` persists nothing (0 stored) until send creates 1; second send reuses the same session (4 messages, no duplicate create). Mutation-verified: disabling the create-on-first-send block fails all 3 new tests (reverted after). No production change. Suite 458/458 + typecheck.
 
 - [ ] TEST-032: Test `NanoAdapter.askMemory`/`keywordSearch`/`checkStatus` directly
   - Problem: Only stubs exist (`ChatService.test:63-65` throws); the word-length `w.length>2` filter (drops "AI"), last-note "closest" fabrication, and 3-tier status mismatch have no pins.
