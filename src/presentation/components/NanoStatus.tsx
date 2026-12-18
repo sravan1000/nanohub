@@ -1,3 +1,4 @@
+import { Button } from '@mui/material'
 import { useNanoStatus } from '../../application/hooks/useNanoStatus'
 
 interface Props { compact?: boolean }
@@ -40,14 +41,14 @@ export default function NanoStatus({ compact = false }: Props) {
       {status.api && <p className="muted small">API: {status.api} • Detected at {new Date().toLocaleTimeString()}</p>}
       <div className="nano-actions">
         {status.state === 'downloadable' && (
-          <button className="btn btn-primary" onClick={activate} disabled={downloading}>
+          <Button variant="contained" onClick={activate} disabled={downloading}>
             {downloading ? 'Downloading Model...' : 'Download / Activate Nano'}
-          </button>
+          </Button>
         )}
         {status.state === 'available' && !sessionReady && (
-          <button className="btn btn-secondary" onClick={activate} disabled={downloading}>
+          <Button variant="outlined" onClick={activate} disabled={downloading}>
             {downloading ? 'Starting...' : 'Test Session'}
-          </button>
+          </Button>
         )}
         {(status.state === 'unsupported' || status.state === 'unavailable') && (
           <details className="help-details">

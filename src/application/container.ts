@@ -9,6 +9,9 @@ import { LocalStorageSummarySettings } from '../infrastructure/adapters/LocalSto
 import { LocalStorageTabRail } from '../infrastructure/adapters/LocalStorageTabRail'
 import { NanoAdapter } from '../infrastructure/adapters/NanoAdapter'
 import { LocalStorageChatPrefs } from '../infrastructure/adapters/LocalStorageChatPrefs'
+import { LocalStorageTheme } from '../infrastructure/adapters/LocalStorageTheme'
+import { LocalStorageModelPrefs } from '../infrastructure/adapters/LocalStorageModelPrefs'
+import { ModelService } from '../domain/services/ModelService'
 import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
 import { BrowserSpeech } from '../infrastructure/adapters/BrowserSpeech'
 import { BrowserChatShare } from '../infrastructure/adapters/BrowserChatShare'
@@ -29,6 +32,8 @@ import type { IClipboard } from '../domain/ports/IClipboard'
 import type { ISpeechInput } from '../domain/ports/ISpeechInput'
 import type { IChatShare } from '../domain/ports/IChatShare'
 import type { ILinkHealth } from '../domain/ports/ILinkHealth'
+import type { IThemePreferences } from '../domain/ports/IThemePreferences'
+import type { IModelPreferences } from '../domain/ports/IModelPreferences'
 
 export interface AppContainer {
   journalRepo: IJournalRepository
@@ -50,6 +55,9 @@ export interface AppContainer {
   chatShare: IChatShare
   // FEAT-031 — notebook link health behind a port.
   linkHealth: ILinkHealth
+  themePrefs: IThemePreferences
+  modelPrefs: IModelPreferences
+  modelService: ModelService
 }
 
 let _container: AppContainer | null = null
@@ -58,7 +66,8 @@ export function getContainer(): AppContainer {
   if (_container) return _container
   const journalRepo = new LocalStorageJournalRepository()
   const chatRepo = new LocalStorageChatRepository()
-  const nanoService = new NanoAdapter()
+  const modelPrefs = new LocalStorageModelPrefs()
+  const nanoService = new NanoAdapter(modelPrefs)
   const journalService = new JournalService(journalRepo, nanoService)
   const chatService = new ChatService(chatRepo, nanoService)
   const summaryDraftRepo = new LocalStorageSummaryDraftRepository()
@@ -73,7 +82,9 @@ export function getContainer(): AppContainer {
   const speechInput = new BrowserSpeech()
   const chatShare = new BrowserChatShare()
   const linkHealth = new LinkHealthAdapter()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth }
+  const themePrefs = new LocalStorageTheme()
+  const modelService = new ModelService(nanoService, modelPrefs)
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, modelPrefs, modelService }
   return _container
 }
 

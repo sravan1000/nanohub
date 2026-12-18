@@ -12,6 +12,9 @@
     "verify:e2e": "bun scripts/verify-e2e.mjs"
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^9.6.0",
     "framer-motion": "^15.0.2",
     "lucide-react": "^1.89.0",
     "react": "^19.3.1",

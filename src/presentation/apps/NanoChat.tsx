@@ -119,6 +119,7 @@
 // PROD-010 — scoped slice
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
+import SettingsButton from '../components/SettingsButton'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
@@ -153,10 +154,12 @@ function AssistantLinks({ content }: { content: string }) {
 }
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from '@mui/material'
 import { ArrowUp, Bookmark, BookmarkCheck, ChartColumn, Check, Copy, House, MessageSquare, MessagesSquare, Pencil, Plus, RotateCcw, Square, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
+  onOpenSettings: () => void
 }
 
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
@@ -223,27 +226,27 @@ const ChatMessagesList = memo(function ChatMessagesList({
   })()}
                 {m.role === 'user' && (
                   <>
-                    <button className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit and resend from here"><Pencil size={12} aria-hidden="true" /></button>
-                    <button className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={12} aria-hidden="true" /></button>
+                    <Button variant="outlined" className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit and resend from here"><Pencil size={12} aria-hidden="true" /></Button>
+                    <Button variant="outlined" className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={12} aria-hidden="true" /></Button>
                   </>
                 )}
                 {m.role === 'assistant' && (
                   <>
-                    <button className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
+                    <Button variant="outlined" className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
                       {copiedId === m.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                    </button>
-                    <button className="msg-copy" onClick={() => onSave(m.id, m.content)} aria-label="Save as note" title="Save as note">
+                    </Button>
+                    <Button variant="outlined" className="msg-copy" onClick={() => onSave(m.id, m.content)} aria-label="Save as note" title="Save as note">
                       {savedNoteId === m.id ? <Check size={12} aria-hidden="true" /> : <BookmarkCheck size={12} aria-hidden="true" />}
-                    </button>
-                    <button className="msg-copy" onClick={() => onTogglePin(m.id)} aria-label={m.pinned ? 'Unpin message' : 'Pin to key points'} aria-pressed={Boolean(m.pinned)} title={m.pinned ? 'Remove from key points' : 'Keep in key points'} style={m.pinned ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}>
+                    </Button>
+                    <Button variant="outlined" className="msg-copy" onClick={() => onTogglePin(m.id)} aria-label={m.pinned ? 'Unpin message' : 'Pin to key points'} aria-pressed={Boolean(m.pinned)} title={m.pinned ? 'Remove from key points' : 'Keep in key points'} style={m.pinned ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}>
                       <Bookmark size={12} aria-hidden="true" fill={m.pinned ? 'currentColor' : 'none'} />
-                    </button>
-                    <button className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit this answer"><Pencil size={12} aria-hidden="true" /></button>
-                    <button className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={12} aria-hidden="true" /></button>
+                    </Button>
+                    <Button variant="outlined" className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit this answer"><Pencil size={12} aria-hidden="true" /></Button>
+                    <Button variant="outlined" className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={12} aria-hidden="true" /></Button>
                     {m.id === lastId && (
-                      <button className="msg-copy" onClick={onRegen} aria-label="Regenerate answer" title="Regenerate answer" disabled={loading}>
+                      <Button variant="outlined" className="msg-copy" onClick={onRegen} aria-label="Regenerate answer" title="Regenerate answer" disabled={loading}>
                         <RotateCcw size={12} aria-hidden="true" />
-                      </button>
+                      </Button>
                     )}
                   </>
                 )}
@@ -267,7 +270,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
   )
 })
 
-export default function NanoChat({ onBack }: Props) {
+export default function NanoChat({ onBack, onOpenSettings }: Props) {
   const c = useChat()
   const { notify } = useToast()
   const reduced = useReducedMotion()
@@ -556,6 +559,7 @@ export default function NanoChat({ onBack }: Props) {
         <CreateButton label="New chat" shortLabel="New" onClick={handleNewChat} ariaLabel="Create a new chat" />
         <div className="g-title-center">{appInfo.title}</div>
         <div className="g-right g-right-tight">
+          <SettingsButton onClick={onOpenSettings} />
           <AppHelp app={appInfo} />
         </div>
       </div>
@@ -584,15 +588,15 @@ export default function NanoChat({ onBack }: Props) {
             </div>
           </div>
           <div className="bo-stat-chips" aria-label="Chat counts">
-            <button type="button" className="bo-stat-chip" onClick={() => setTab('chats')}><strong>{c.sessions.length}</strong> chats saved</button>
-            <button type="button" className="bo-stat-chip" onClick={() => setTab('chats')}><strong>{totalMessages}</strong> messages</button>
+            <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => setTab('chats')}><strong>{c.sessions.length}</strong> chats saved</Button>
+            <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => setTab('chats')}><strong>{totalMessages}</strong> messages</Button>
           </div>
           <div style={{ maxWidth: 480, margin: '20px auto 0' }}>
             {lastSession && lastSession.messages.length > 0 ? (
-              <button className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => { c.selectSession(lastSession.id); setTab('chat') }}>
+              <Button variant="outlined" className="g-chip" style={{ width: '100%', justifyContent: 'space-between', display: 'flex' }} onClick={() => { c.selectSession(lastSession.id); setTab('chat') }}>
                 <span><strong>continue:</strong> {lastSession.title}</span>
                 <span className="muted tiny">{lastSession.messages.length} messages</span>
-              </button>
+              </Button>
             ) : (
               <p className="muted tiny center">{c.sessions.length} chat{c.sessions.length === 1 ? '' : 's'} saved on this device</p>
             )}
@@ -608,7 +612,7 @@ export default function NanoChat({ onBack }: Props) {
               <span className="muted tiny">{c.messages.length} message{c.messages.length === 1 ? '' : 's'}</span>
               <CreateButton label="New chat" shortLabel="New" onClick={handleNewChat} />
             </div>
-            {pinned.length > 0 && <div className="g-summary" role="region" aria-label="Key points" style={{margin:"0 10px 8px"}}><strong>Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <button className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</button>}</li> })}</ul></div>}
+            {pinned.length > 0 && <div className="g-summary" role="region" aria-label="Key points" style={{margin:"0 10px 8px"}}><strong>Key points ({pinned.length})</strong><ul style={{margin:"6px 0 0",paddingLeft:16}}>{pinned.map((m)=>{ const expanded = expandedPinId === m.id; return <li key={m.id} className="tiny">{expanded ? m.content : m.content.slice(0,140)}{m.content.length > 140 && <Button variant="text" className="link" style={{ minHeight: 0, padding: 0 }} aria-expanded={expanded} aria-label={expanded ? 'Collapse key point' : 'Expand key point'} onClick={() => setExpandedPinId(expanded ? null : m.id)}>{expanded ? ' show less' : ' show more'}</Button>}</li> })}</ul></div>}
             <div className="chat-messages gpt-main-msgs" role="log" aria-label="chat messages" aria-relevant="additions">
               <ChatMessagesList
                 messages={c.messages}
@@ -628,64 +632,68 @@ export default function NanoChat({ onBack }: Props) {
               <div ref={c.bottomRef} />
             </div>
 
-            {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error} <button className="link" onClick={() => c.send()}>Retry</button> <button className="link" onClick={() => c.dismissError()}>Dismiss</button></div>}
-            {c.storageError && <div className="alert error" role="alert" style={{ margin: '0 16px 8px' }}><span>{c.storageError}</span> <button className="link" onClick={() => c.retrySave()}>Retry save</button> <button className="link" onClick={() => c.dismissStorageError()}>Dismiss</button></div>}
-            {c.recoveredNote && <div className="alert" role="status" style={{ margin: '0 16px 8px' }}><span>{c.recoveredNote}</span> <button className="link" onClick={() => c.dismissRecoveredNote()}>got it</button></div>}
+            {c.error && <div className="alert error" style={{ margin: '0 16px 8px' }}>{c.error} <Button variant="text" className="link" onClick={() => c.send()}>Retry</Button> <Button variant="text" className="link" onClick={() => c.dismissError()}>Dismiss</Button></div>}
+            {c.storageError && <div className="alert error" role="alert" style={{ margin: '0 16px 8px' }}><span>{c.storageError}</span> <Button variant="text" className="link" onClick={() => c.retrySave()}>Retry save</Button> <Button variant="text" className="link" onClick={() => c.dismissStorageError()}>Dismiss</Button></div>}
+            {c.recoveredNote && <div className="alert" role="status" style={{ margin: '0 16px 8px' }}><span>{c.recoveredNote}</span> <Button variant="text" className="link" onClick={() => c.dismissRecoveredNote()}>got it</Button></div>}
             {saveNoteError && <div className="alert error" style={{ margin: '0 16px 8px' }}>{saveNoteError}</div>}
             {c.fallbackNote && c.messages.length > 0 && (
-              <button
+              <Button variant="outlined"
                 className="chat-note fallback-toggle"
                 title={c.fallbackReasonText || undefined}
                 aria-expanded={showChatReason}
                 onClick={() => setShowChatReason((v) => !v)}
               >
                 {showChatReason && c.fallbackReasonText ? c.fallbackReasonText : c.fallbackUsedNotebook ? 'Nano isn’t ready yet — this answer is from your notebook so you can keep chatting.' : 'Nano isn’t ready yet — no matching note found, so this isn’t from your notebook.'}
-              </button>
+              </Button>
             )}
 
             {c.messages.length > 8 && <p className="tiny muted" role="status">⚠ long history — only last {6} messages are sent to keep answers sharp</p>}
             <span id="send-hint" className="sr-only">{!canSend && !c.loading ? 'Type a message to send' : 'Ready to send'}</span>
-            {voiceError && <div className="alert error" style={{ margin: '0 16px 8px' }} role="status"><span>{voiceError}</span> <button className="link" onClick={() => setVoiceError('')}>got it</button></div>}
+            {voiceError && <div className="alert error" style={{ margin: '0 16px 8px' }} role="status"><span>{voiceError}</span> <Button variant="text" className="link" onClick={() => setVoiceError('')}>got it</Button></div>}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 10px 0' }}>
-              <button className="g-btn g-btn-light g-btn-small" onClick={() => { const speech = getContainer().speechInput; if (!speech.isSupported()) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return } setVoiceError(''); speech.startListening((t) => c.setInput(t)) }} aria-label="Voice input">🎤</button>
+              <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => { const speech = getContainer().speechInput; if (!speech.isSupported()) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return } setVoiceError(''); speech.startListening((t) => c.setInput(t)) }} aria-label="Voice input">🎤</Button>
               <label className="tiny muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input type="checkbox" checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" /> use notebook
+                <Checkbox checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" size="small" /> use notebook
               </label>
               <span className="tiny muted">toggle off to brainstorm without notebook noise</span>
             </div>
             <form className="gpt-composer" onSubmit={(e) => { e.preventDefault(); void c.send() }}>
               <label htmlFor="chat-composer-input" className="sr-only">message nano chat</label>
-              <input
+              <TextField
                 id="chat-composer-input"
+                variant="standard"
+                fullWidth
                 value={c.input}
                 onChange={(e) => c.setInput(e.target.value)}
                 placeholder={c.messages.length ? 'Message Nano Chat…' : 'Message Nano Chat — pick a starter or type…'}
                 className="g-ask-input gpt-input"
                 disabled={c.loading}
                 autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
+                sx={{ flex: 1, '& .MuiInput-underline:before, & .MuiInput-underline:after, & .MuiInput-underline:hover:not(.Mui-disabled):before': { borderBottom: 'none' }, '& .MuiInputBase-input': { fontSize: 16, px: 1.5 } }}
               />
-              <button type="button" className="g-ask-btn gpt-stop" onClick={() => c.stopGeneration()} disabled={!c.loading} aria-label="Stop generation" title="Stop generation" style={{ display: c.loading ? 'inline-flex' : 'none' }}>
+              <Button variant="contained" type="button" className="g-ask-btn gpt-stop" onClick={() => c.stopGeneration()} disabled={!c.loading} aria-label="Stop generation" title="Stop generation" style={{ display: c.loading ? 'inline-flex' : 'none' }}>
                 <Square size={14} aria-hidden="true" />
-              </button>
-              <button type="submit" className="g-ask-btn gpt-send" disabled={!canSend} aria-label="Send" title={!canSend && !c.loading ? 'Type a message to send' : 'Send'} aria-describedby="send-hint">
+              </Button>
+              <Button variant="contained" type="submit" className="g-ask-btn gpt-send" disabled={!canSend} aria-label="Send" title={!canSend && !c.loading ? 'Type a message to send' : 'Send'} aria-describedby="send-hint">
                 {c.loading ? '…' : <ArrowUp size={18} aria-hidden="true" />}
-              </button>
+              </Button>
             </form>
             {(c.queued.length > 0 || c.queueNote) && (
               <div style={{ padding: '6px 10px', display: 'flex', gap: 8, alignItems: 'center' }} role="status" aria-live="polite">
                 <span className="tiny muted">queued ({c.queued.length}){c.queueNote ? ` — ${c.queueNote}` : ''}</span>
-                <button className="g-btn g-btn-small" onClick={() => void c.retryQueued()} disabled={c.queued.length === 0}>send queued</button>
-                <button className="link" onClick={() => c.clearQueued()}>clear</button>
+                <Button variant="outlined" className="g-btn g-btn-small" onClick={() => void c.retryQueued()} disabled={c.queued.length === 0}>send queued</Button>
+                <Button variant="text" className="link" onClick={() => c.clearQueued()}>clear</Button>
               </div>
             )}
             {editingMsg && (
               <div style={{ padding: '0 10px 8px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <label htmlFor="edit-msg-input" className="sr-only">edit message</label>
-                  <textarea
+                  <TextField
+                    multiline
+                    fullWidth
                     id="edit-msg-input"
-                    ref={editBoxRef}
-                    className="g-input"
+                    inputRef={editBoxRef}
                     value={editMsgDraft}
                     onChange={(e) => setEditMsgDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -696,33 +704,32 @@ export default function NanoChat({ onBack }: Props) {
                         saveMsgEdit()
                       }
                     }}
-                    style={{ minHeight: 44, width: '100%' }}
                     rows={3}
                   />
                   {editingMsg.role === 'user' && <p className="tiny muted" role="status">messages after this one are replaced by a fresh answer</p>}
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button
+                    <Button variant="outlined"
                       className="g-btn g-btn-small"
                       style={{ minHeight: 44 }}
                       onClick={saveMsgEdit}
                       disabled={!editMsgDraft.trim() || c.loading}
                     >
                       {editingMsg.role === 'user' ? 'save & resend from here' : 'save changes'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outlined"
                       className="g-btn g-btn-light g-btn-small"
                       style={{ minHeight: 44 }}
                       onClick={() => setEditingMsg(null)}
                     >
                       cancel
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
             )}
             {!editingMsg && c.messages.filter((m) => m.role === 'user').slice(-1)[0] && (
               <div style={{ padding: '0 10px 8px' }}>
-                <button
+                <Button variant="text"
                   ref={editTriggerRef}
                   className="g-btn g-btn-text g-btn-small"
                   onClick={(e) => {
@@ -734,17 +741,17 @@ export default function NanoChat({ onBack }: Props) {
                   title="Inline edit the latest user message and resend"
                 >
                   edit last question & resend
-                </button>
+                </Button>
               </div>
             )}
             {c.deletedMessageSnapshot && (
               <div style={{ padding: '0 10px 8px' }}>
-                <button className="link" role="status" aria-live="polite" onClick={() => undoDeleteMessageWithToast()} style={{ minHeight: 44 }}>deleted message — undo</button>
+                <Button variant="text" className="link" role="status" aria-live="polite" onClick={() => undoDeleteMessageWithToast()} style={{ minHeight: 44 }}>deleted message — undo</Button>
               </div>
             )}
-            {c.messages.find((m) => m.role === 'user') && <div style={{padding:'0 10px 6px'}}><button className="link" onClick={() => { const first = c.messages.find((m) => m.role === 'user'); if (first) void getContainer().clipboard.writeText(first.content) }}>copy first question</button></div>}
+            {c.messages.find((m) => m.role === 'user') && <div style={{padding:'0 10px 6px'}}><Button variant="text" className="link" onClick={() => { const first = c.messages.find((m) => m.role === 'user'); if (first) void getContainer().clipboard.writeText(first.content) }}>copy first question</Button></div>}
             <div style={{ display: 'flex', gap: 8, padding: '0 10px 8px' }}>
-              <button
+              <Button variant="outlined"
                 className="g-btn g-btn-light g-btn-small"
                 onClick={async () => {
                   if (!c.active || c.messages.length === 0) return
@@ -761,7 +768,7 @@ export default function NanoChat({ onBack }: Props) {
                 title="Save the whole thread as one notebook note"
               >
                 Save chat as note
-              </button>
+              </Button>
               {savedFlash && <span className="tiny muted" role="status">{savedFlash}</span>}
             </div>
             <div className="muted tiny center" style={{ padding: '8px 12px' }}>Free open model • No key • Saved per chat on this device</div>
@@ -774,34 +781,34 @@ export default function NanoChat({ onBack }: Props) {
           {/* A11Y-033 — one h1 per tab surface. */}
           <h1 className="sr-only">chats</h1>
           <aside className="gpt-sidebar" style={{ position: 'static', height: 'auto', maxHeight: 'none' }}>
-            <input
+            <TextField
+              size="small"
+              fullWidth
               value={chatQuery}
               onChange={(e) => setChatQuery(e.target.value)}
               placeholder="Search chats…"
-              aria-label="Search across all chats"
-              className="g-input g-input-sm"
-              style={{ width: '100%' }}
-            />
+             
+             slotProps={{ input: { 'aria-label': "Search across all chats" } }} />
             <div className="bo-list-tools" style={{ marginBottom: 0 }} aria-label="Filter chats by date">
-              <select value={chatSort} onChange={(e) => setChatSort(e.target.value as ListSort)} aria-label="Sort chats" className="g-input g-input-sm" style={{ width: 'auto' }}>
-                <option value="newest">newest first</option>
-                <option value="oldest">oldest first</option>
-                <option value="title">title A–Z</option>
-              </select>
-              <button type="button" className="bo-chip" aria-pressed={chatDateChip === 'all'} onClick={() => applyChatDatePreset('all')}>all dates</button>
-              <button type="button" className="bo-chip" aria-pressed={chatDateChip === 'today'} onClick={() => applyChatDatePreset('today')}>today</button>
-              <button type="button" className="bo-chip" aria-pressed={chatDateChip === 'last7'} onClick={() => applyChatDatePreset('last7')}>last 7 days</button>
+              <TextField select size="small" value={chatSort} onChange={(e) => setChatSort(e.target.value as ListSort)} style={{ width: 'auto' }} slotProps={{ select: { 'aria-label': "Sort chats" } }}>
+                <MenuItem value="newest">newest first</MenuItem>
+                <MenuItem value="oldest">oldest first</MenuItem>
+                <MenuItem value="title">title A–Z</MenuItem>
+              </TextField>
+              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={chatDateChip === 'all'} onClick={() => applyChatDatePreset('all')}>all dates</Button>
+              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={chatDateChip === 'today'} onClick={() => applyChatDatePreset('today')}>today</Button>
+              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={chatDateChip === 'last7'} onClick={() => applyChatDatePreset('last7')}>last 7 days</Button>
               <label className="tiny muted" htmlFor="chat-from">from</label>
-              <input id="chat-from" type="date" value={chatDateFrom} onChange={(e) => { setChatDateFrom(e.target.value); setChatDateChip('custom') }} className="g-input g-input-sm bo-date-input" aria-label="Chats from date" />
+              <TextField id="chat-from" type="date" size="small" value={chatDateFrom} onChange={(e) => { setChatDateFrom(e.target.value); setChatDateChip('custom') }} className="g-input-sm bo-date-input"  slotProps={{ input: { 'aria-label': "Chats from date" } }} />
               <label className="tiny muted" htmlFor="chat-to">to</label>
-              <input id="chat-to" type="date" value={chatDateTo} onChange={(e) => { setChatDateTo(e.target.value); setChatDateChip('custom') }} className="g-input g-input-sm bo-date-input" aria-label="Chats to date" />
-              {chatDateActive && <button type="button" className="g-btn g-btn-text g-btn-small" onClick={() => applyChatDatePreset('all')}>clear dates</button>}
+              <TextField id="chat-to" type="date" size="small" value={chatDateTo} onChange={(e) => { setChatDateTo(e.target.value); setChatDateChip('custom') }} className="g-input-sm bo-date-input"  slotProps={{ input: { 'aria-label': "Chats to date" } }} />
+              {chatDateActive && <Button variant="text" type="button" className="g-btn g-btn-text g-btn-small" onClick={() => applyChatDatePreset('all')}>clear dates</Button>}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button className="gpt-new bo-create-btn" onClick={handleNewChat} style={{ flex: 1 }}>
+              <Button variant="contained" className="gpt-new bo-create-btn" onClick={handleNewChat} style={{ flex: 1 }}>
                 <Plus size={16} aria-hidden="true" /> New chat
-              </button>
-              <button
+              </Button>
+              <Button variant="outlined"
                 className="gpt-del"
                 onClick={toggleDensity}
                 aria-pressed={density === 'compact'}
@@ -809,7 +816,7 @@ export default function NanoChat({ onBack }: Props) {
                 title={density === 'compact' ? 'Show full cards' : 'Show compact cards'}
               >
                 compact view
-              </button>
+              </Button>
             </div>
             <div className="gpt-sessions">
               {c.sessions.length === 0 && <p className="muted small" style={{ padding: 10 }}>No chats yet.</p>}
@@ -826,29 +833,29 @@ export default function NanoChat({ onBack }: Props) {
                   >
                     {renamingId === s.id ? (
                       <div>
-                        <input
+                        <TextField
+                          fullWidth
+                          size="small"
                           value={renameDraft}
                           onChange={(e) => setRenameDraft(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') renameWithToast(s.id, renameDraft)
                             if (e.key === 'Escape') setRenamingId(null)
                           }}
-                          className="g-input"
-                          style={{ minHeight: 44 }}
-                          aria-label="Chat title"
+                         
                           autoFocus
-                        />
+                         slotProps={{ input: { 'aria-label': "Chat title" } }} />
                         <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                          <button className="gpt-del" onClick={() => renameWithToast(s.id, renameDraft)}>Save</button>
-                          <button className="gpt-del" onClick={() => setRenamingId(null)}>Cancel</button>
+                          <Button variant="outlined" className="gpt-del" onClick={() => renameWithToast(s.id, renameDraft)}>Save</Button>
+                          <Button variant="outlined" className="gpt-del" onClick={() => setRenamingId(null)}>Cancel</Button>
                         </div>
                       </div>
                     ) : (
                       <>
                         <div className="gpt-session-title">
-                          <button className="link" style={{ padding: 0, minHeight: 0 }} onClick={() => { c.selectSession(s.id); setTab('chat') }}>
+                          <Button variant="text" className="link" style={{ padding: 0, minHeight: 0 }} onClick={() => { c.selectSession(s.id); setTab('chat') }}>
                             {s.title}
-                          </button>
+                          </Button>
                         </div>
                         <div className="gpt-session-preview muted">{preview || '—'}</div>
                         {chatQuery.trim() && (
@@ -860,13 +867,13 @@ export default function NanoChat({ onBack }: Props) {
                               const idx = found.content.toLowerCase().indexOf(q)
                               const snippet = found.content.slice(Math.max(0, idx - 30), idx + q.length + 30)
                               return (
-                                <button data-menu="copy"
+                                <Button variant="text" data-menu="copy"
                                   className="link"
                                   onClick={() => { c.selectSession(s.id); setTab('chat') }}
                                   aria-label={`Jump to chat ${s.title}`}
                                 >
                                   jump: …{snippet.slice(0, 60)}…
-                                </button>
+                                </Button>
                               )
                             })()}
                           </div>
@@ -875,13 +882,13 @@ export default function NanoChat({ onBack }: Props) {
                           {s.messages.length} messages • {new Date(s.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </div>
                         <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                          <button
+                          <Button variant="outlined"
                             className="gpt-del"
                             aria-label={`Open ${s.title}`}
                             onClick={() => { c.selectSession(s.id); setTab('chat') }}
                           >
                             Open
-                          </button>
+                          </Button>
                           <button
                             className="gpt-del"
                             aria-label={`Export ${s.title}`}
@@ -969,52 +976,42 @@ export default function NanoChat({ onBack }: Props) {
       </AppTabs>
 
       {confirmState && (
-        <motion.div
-          className="modal-overlay"
-          onClick={() => {
+        <Dialog
+          open
+          onClose={() => {
             setConfirmState(null)
             confirmTriggerRef.current?.focus()
           }}
-          initial={reduced ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.15 }}
-          role="dialog"
-          aria-modal="true"
           aria-label={confirmState.kind === 'delete' ? 'delete this chat?' : confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
+          fullWidth
+          maxWidth="xs"
         >
-          <motion.div
-            className="modal-card modal-card-simple"
-            onClick={(e) => e.stopPropagation()}
-            initial={reduced ? undefined : { y: 12 }}
-            animate={{ y: 0 }}
-            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
-          >
-            <div className="modal-body">
-              <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>
-                {confirmState.kind === 'delete' ? 'delete this chat?' : confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
-              </h3>
-              <p className="muted" style={{ margin: '0 0 16px' }}>
-                {confirmState.kind === 'delete'
-                  ? `“${confirmState.title}” and its messages will be gone.`
-                  : confirmState.kind === 'clearAll'
-                    ? `all ${c.sessions.length} chats and their messages will be gone.`
-                    : 'messages in this chat will be gone.'}
-              </p>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button
+          <DialogTitle>
+            {confirmState.kind === 'delete' ? 'delete this chat?' : confirmState.kind === 'clearAll' ? 'delete all chats?' : 'clear this chat history?'}
+          </DialogTitle>
+          <DialogContent>
+            <p className="muted" style={{ margin: '0 0 8px' }}>
+              {confirmState.kind === 'delete'
+                ? `“${confirmState.title}” and its messages will be gone.`
+                : confirmState.kind === 'clearAll'
+                  ? `all ${c.sessions.length} chats and their messages will be gone.`
+                  : 'messages in this chat will be gone.'}
+            </p>
+          </DialogContent>
+          <DialogActions>
+                <Button
                   ref={confirmCancelRef}
-                  className="g-btn g-btn-light g-btn-small"
-                  style={{ minHeight: 44 }}
+                  variant="outlined"
                   onClick={() => {
                     setConfirmState(null)
                     confirmTriggerRef.current?.focus()
                   }}
                 >
                   cancel
-                </button>
-                <button
-                  className="g-btn g-btn-small"
-                  style={{ minHeight: 44 }}
+                </Button>
+                <Button
+                  variant="contained"
+                  color="error"
                   onClick={() => {
                     if (confirmState.kind === 'delete') {
                       const targetId = confirmState.id
@@ -1049,11 +1046,9 @@ export default function NanoChat({ onBack }: Props) {
                   }}
                 >
                   {confirmState.kind === 'delete' ? 'delete' : confirmState.kind === 'clearAll' ? 'clear all' : 'clear'}
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        </motion.div>
+                </Button>
+          </DialogActions>
+        </Dialog>
       )}
     </motion.div>
   )

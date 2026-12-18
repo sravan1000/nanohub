@@ -24,6 +24,10 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage()
 await page.evaluateOnNewDocument(() => {
   localStorage.clear()
+  // Apps are gated on a tested model (settings page). Seed the always-available
+  // offline model so CRUD flows can run headless; the real pick→test→select
+  // UI flow is proven by .context/tmp/verify-theme.mjs.
+  localStorage.setItem('nano-hub:model:v1', 'offline-basics')
   // Stub Gemini Nano so sends create threads instead of queueing offline.
   window.LanguageModel = {
     availability: async () => 'available',

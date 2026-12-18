@@ -66,3 +66,47 @@ describe('NanoAdapter.askMemory — every NanoStatus branch (TEST-031)', () => {
     },
   )
 })
+
+describe('NanoAdapter model probe + offline selection', () => {
+  test('offline-basics probe runs the real keyword engine', async () => {
+    const res = await new NanoAdapter().probeModel('offline-basics')
+    expect(res.ok).toBe(true)
+  })
+
+  test('gemini-nano probe fails honestly without LanguageModel', async () => {
+    const res = await new NanoAdapter().probeModel('gemini-nano')
+    expect(res.ok).toBe(false)
+    expect(res.detail).toContain('not available in this browser')
+  })
+
+  test('unknown model probe fails closed', async () => {
+    const res = await new NanoAdapter().probeModel('mystery-model')
+    expect(res.ok).toBe(false)
+  })
+
+  test('availability: offline always available, unknown not-here', async () => {
+    const svc = new NanoAdapter()
+    expect(await svc.modelAvailability('offline-basics')).toBe('available')
+    expect(await svc.modelAvailability('mystery-model')).toBe('not-here')
+    expect(await svc.modelAvailability('gemini-nano')).toBe('not-here')
+  })
+
+  test('offline-basics selected → askMemory skips nano even when available', async () => {
+    class OfflineAdapter extends NanoAdapter {
+      constructor() {
+        super({ loadSelected: () => 'offline-basics', saveSelected: () => {} })
+      }
+      override async checkStatus(): Promise<NanoStatus> { return { state: 'available', message: 'x' } }
+      override async prompt(): Promise<string> { return 'NANO ANSWER' }
+    }
+    const res = await new OfflineAdapter().askMemory('banana flour recipe', memories)
+    expect(res.fallback).toBe(true)
+    expect(res.answer).not.toContain('NANO ANSWER')
+    expect(res.answer).toContain('"banana bread"')
+  })
+
+  test('offline-basics selected → prompt refuses', async () => {
+    const svc = new NanoAdapter({ loadSelected: () => 'offline-basics', saveSelected: () => {} })
+    await expect(svc.prompt('hi')).rejects.toThrow('offline basics selected')
+  })
+})

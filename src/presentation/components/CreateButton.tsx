@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion'
+import { Button } from '@mui/material'
 import { Plus } from 'lucide-react'
 
 interface Props {
@@ -16,18 +16,19 @@ interface Props {
  * is never more than one tap away, on every tab, in every app.
  */
 export default function CreateButton({ label, shortLabel, onClick, ariaLabel, className }: Props) {
-  const reduced = useReducedMotion()
   return (
-    <motion.button
+    <Button
       type="button"
-      className={`btn bo-create-btn${className ? ` ${className}` : ''}`}
+      variant="contained"
+      color="primary"
+      className={className}
       onClick={onClick}
       aria-label={ariaLabel ?? label}
-      whileTap={reduced ? undefined : { scale: 0.97 }}
+      startIcon={<Plus size={17} aria-hidden="true" />}
+      sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
     >
-      <Plus size={17} aria-hidden="true" />
       <span className="bo-create-full">{label}</span>
       <span className="bo-create-short">{shortLabel ?? label}</span>
-    </motion.button>
+    </Button>
   )
 }

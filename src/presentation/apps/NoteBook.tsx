@@ -136,6 +136,7 @@
 // PROD-010 — scoped slice
 import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
+import SettingsButton from '../components/SettingsButton'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
@@ -147,10 +148,12 @@ import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { NanoStatus } from '../../domain/entities/NanoTypes'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { Button, Checkbox, TextField } from '@mui/material'
 import { ChartColumn, House, Link2, NotebookPen, Plus, Star, StickyNote, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
+  onOpenSettings: () => void
 }
 
 type Tab = 'home' | 'add' | 'notes' | 'stats'
@@ -248,7 +251,7 @@ function highlightHostname(url: string, query: string): React.ReactNode {
   return highlight(host, query)
 }
 
-export default function NoteBook({ onBack }: Props) {
+export default function NoteBook({ onBack, onOpenSettings }: Props) {
   const j = useJournal()
   const { notify } = useToast()
   const reduced = useReducedMotion()
@@ -602,6 +605,7 @@ export default function NoteBook({ onBack }: Props) {
         <CreateButton label="New note" shortLabel="New" onClick={goCreateNote} ariaLabel="Create a new note" />
         <div className="g-title-center">{appInfo.title}</div>
         <div className="g-right">
+          <SettingsButton onClick={onOpenSettings} />
           <AppHelp app={appInfo} />
         </div>
       </div>
@@ -626,36 +630,39 @@ export default function NoteBook({ onBack }: Props) {
             <h1>what's on your mind?</h1>
             <p>search your saved notes only — nothing else.</p>
             <div className="g-askbar">
-              <input
+              <TextField
+                variant="standard"
+                fullWidth
                 value={j.question}
                 onChange={(e) => j.setQuestion(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
                 placeholder="search your saved notes — e.g. what links did I save?"
-                aria-label="Search your saved notes only"
+               
                 className="g-ask-input"
                 autoFocus={typeof window !== 'undefined' && window.innerWidth > 860}
-              />
-              <button className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
+                sx={{ flex: 1, '& .MuiInput-underline:before, & .MuiInput-underline:after': { borderBottom: 'none' }, '& .MuiInputBase-input': { fontSize: 16, px: 1.5 } }}
+               slotProps={{ input: { 'aria-label': "Search your saved notes only" } }} />
+              <Button variant="contained" className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
                 {j.asking ? 'Searching…' : 'Search'}
-              </button>
+              </Button>
             </div>
             <p className="muted tiny center" style={{ marginTop: 10 }}>answers come only from what you saved — not from the web.</p>
             <div className="g-chips">
-              <button className="g-chip" onClick={() => { j.setQuestion('what links did I save?'); setTimeout(() => void j.handleAsk(), 0) }}>what links did I save?</button>
-              <button className="g-chip" onClick={() => { j.setQuestion('summarize my notebook'); setTimeout(() => void j.handleAsk(), 0) }}>summarize my notebook</button>
-              <button className="g-chip" onClick={() => { j.setQuestion('what are the key ideas?'); setTimeout(() => void j.handleAsk(), 0) }}>key ideas?</button>
+              <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('what links did I save?'); setTimeout(() => void j.handleAsk(), 0) }}>what links did I save?</Button>
+              <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('summarize my notebook'); setTimeout(() => void j.handleAsk(), 0) }}>summarize my notebook</Button>
+              <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('what are the key ideas?'); setTimeout(() => void j.handleAsk(), 0) }}>key ideas?</Button>
             </div>
             {j.answer && (
               <div className="g-answer">
                 {j.answer.fallback ? (
-                  <button
+                  <Button variant="outlined"
                     className="g-answer-label fallback-toggle"
                     title={fallbackReason((j.answer.status as NanoStatus | undefined)?.state)}
                     aria-expanded={showReason}
                     onClick={() => setShowReason((v) => !v)}
                   >
                     {showReason ? fallbackReason((j.answer.status as NanoStatus | undefined)?.state) : 'From your notes'}
-                  </button>
+                  </Button>
                 ) : (
                   <div className="g-answer-label">From Nano</div>
                 )}
@@ -667,9 +674,9 @@ export default function NoteBook({ onBack }: Props) {
               <CreateButton label="Create note" shortLabel="New" onClick={goCreateNote} />
             </div>
             <div className="bo-stat-chips" aria-label="Notebook counts">
-              <button type="button" className="bo-stat-chip" onClick={() => setTab('notes')}><strong>{j.entries.length}</strong> notes saved</button>
-              <button type="button" className="bo-stat-chip" onClick={() => { setWithLinks(true); setTab('notes') }}><strong>{linkCount}</strong> with links</button>
-              <button type="button" className="bo-stat-chip" onClick={() => { setStarredOnly(true); setTab('notes') }}><strong>{starredCount}</strong> starred</button>
+              <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => setTab('notes')}><strong>{j.entries.length}</strong> notes saved</Button>
+              <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => { setWithLinks(true); setTab('notes') }}><strong>{linkCount}</strong> with links</Button>
+              <Button variant="outlined" type="button" className="bo-stat-chip" onClick={() => { setStarredOnly(true); setTab('notes') }}><strong>{starredCount}</strong> starred</Button>
             </div>
           </div>
         </div>
@@ -688,25 +695,26 @@ export default function NoteBook({ onBack }: Props) {
             {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
             {j.dupWarning && (
               <div className="alert" role="alert" style={{ marginBottom: 12 }}>
-                already saved as “{j.dupWarning.title.slice(0, 60)}” — <button className="link" onClick={() => { openNote(j.dupWarning!.id); setTab('notes') }} style={{ minHeight: 0, padding: 0 }}>jump to it</button>{' '} · <button className="link" onClick={() => j.setDupWarning(null)} style={{ minHeight: 0, padding: 0 }}>keep editing</button>
+                already saved as “{j.dupWarning.title.slice(0, 60)}” — <Button variant="text" className="link" onClick={() => { openNote(j.dupWarning!.id); setTab('notes') }} style={{ minHeight: 0, padding: 0 }}>jump to it</Button>{' '} · <Button variant="text" className="link" onClick={() => j.setDupWarning(null)} style={{ minHeight: 0, padding: 0 }}>keep editing</Button>
               </div>
             )}
             {savedFlash && (
-              <button className="saved-flash" onClick={() => setTab('notes')} style={{ marginBottom: 12 }} aria-live="polite">
+              <Button variant="outlined" className="saved-flash" onClick={() => setTab('notes')} style={{ marginBottom: 12 }} aria-live="polite">
                 ✓ {savedFlash} — see it in notes
-              </button>
+              </Button>
             )}
 
             <label className="g-label" htmlFor="notebook-unified">your note</label>
-            <textarea
+            <TextField
+              multiline
+              fullWidth
               id="notebook-unified"
-              ref={j.textareaRef}
+              inputRef={j.textareaRef}
               rows={6}
               value={j.content}
               onChange={(e) => onNoteChange(e.target.value)}
               placeholder="paste a link or write a few lines…"
-              className="g-input g-textarea"
-              style={{ fontSize: 16, minHeight: 140 }}
+              sx={{ '& textarea': { fontSize: 16 } }}
             />
 
             {detected && (
@@ -735,15 +743,15 @@ export default function NoteBook({ onBack }: Props) {
             )}
 
             <div className="g-actions">
-              <button className="g-btn g-btn-light" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && j.links.length === 0)}>
+              <Button variant="outlined" className="g-btn g-btn-light" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && j.links.length === 0)}>
                 {j.summarizing ? 'Summarizing…' : 'Summarize'}
-              </button>
-              <button className="g-btn g-btn-dark bo-save-btn" onClick={() => { saveArmedRef.current = true; void j.handleSave() }} disabled={!canSave}>
+              </Button>
+              <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={() => { saveArmedRef.current = true; void j.handleSave() }} disabled={!canSave}>
                 Create note <kbd>⌘S</kbd>
-              </button>
+              </Button>
               {/* UX-031 — armed state lives in React (no DOM mutation); Escape
                   or a 3s timeout cancels; the message is announced politely. */}
-              <button className="g-btn g-btn-text" aria-pressed={clearArmed} onClick={() => {
+              <Button variant="text" className="g-btn g-btn-text" aria-pressed={clearArmed} onClick={() => {
                 if (!clearArmed) {
                   setClearArmed(true)
                   window.setTimeout(() => setClearArmed(false), 3000)
@@ -753,7 +761,7 @@ export default function NoteBook({ onBack }: Props) {
                 j.setTitle(''); j.setContent(''); j.setLinks([]); j.setSummary('')
               }}
                 onKeyDown={(e) => { if (e.key === 'Escape' && clearArmed) setClearArmed(false) }}
-              >{clearArmed ? 'Tap again to clear' : 'Clear'}</button>
+              >{clearArmed ? 'Tap again to clear' : 'Clear'}</Button>
               {clearArmed && <span className="tiny" role="status" aria-live="polite">tap again to clear — Escape cancels</span>}
             </div>
           </div>
@@ -765,12 +773,12 @@ export default function NoteBook({ onBack }: Props) {
           {selected ? (
             <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
               <div style={{display:'flex',gap:6,marginBottom:8,alignItems:'center'}}>
-                <button className="g-btn g-btn-text" onClick={() => closeDetail(selectedId)}>← all saved</button>
+                <Button variant="text" className="g-btn g-btn-text" onClick={() => closeDetail(selectedId)}>← all saved</Button>
                 {/* UX-030 — page within the filtered `visible` set, disable at
                     the ends (no silent wrap to the other side), show 3 of 12. */}
-                <button className="g-btn g-btn-text" aria-label="previous note" disabled={(() => { const i = visible.findIndex((x) => x.id === selected!.id); return i <= 0 })()} onClick={() => { const i = visible.findIndex((x) => x.id === selected!.id); const prev = visible[i - 1]; if (prev) openNote(prev.id) }}>← prev</button>
+                <Button variant="text" className="g-btn g-btn-text" aria-label="previous note" disabled={(() => { const i = visible.findIndex((x) => x.id === selected!.id); return i <= 0 })()} onClick={() => { const i = visible.findIndex((x) => x.id === selected!.id); const prev = visible[i - 1]; if (prev) openNote(prev.id) }}>← prev</Button>
                 <span className="tiny muted" role="status" aria-label={`note ${visible.findIndex((x) => x.id === selected!.id) + 1} of ${visible.length}`}>{visible.findIndex((x) => x.id === selected!.id) + 1} of {visible.length}</span>
-                <button className="g-btn g-btn-text" aria-label="next note" disabled={(() => { const i = visible.findIndex((x) => x.id === selected!.id); return i < 0 || i >= visible.length - 1 })()} onClick={() => { const i = visible.findIndex((x) => x.id === selected!.id); const next = visible[i + 1]; if (next) openNote(next.id) }}>next →</button>
+                <Button variant="text" className="g-btn g-btn-text" aria-label="next note" disabled={(() => { const i = visible.findIndex((x) => x.id === selected!.id); return i < 0 || i >= visible.length - 1 })()} onClick={() => { const i = visible.findIndex((x) => x.id === selected!.id); const next = visible[i + 1]; if (next) openNote(next.id) }}>next →</Button>
               </div>
               <div className="g-panel-head">
                 <h2 ref={detailHeadingRef} tabIndex={-1} style={{ outline: 'none' }}>{selected.title}</h2>
@@ -782,50 +790,52 @@ export default function NoteBook({ onBack }: Props) {
                 <div key={url} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
                   <a className="g-link" href={url} target="_blank" rel="noreferrer" style={{ flex: 1 }}>{url}</a>
                   {/* FEAT-031 — explicit per-link check only, never on render. */}
-                  <button className="g-btn g-btn-text g-btn-small" disabled={checkingLink === url} onClick={() => void checkLink(url)} aria-label={`check ${hostnameOf(url)}`}>check</button>
+                  <Button variant="text" className="g-btn g-btn-text g-btn-small" disabled={checkingLink === url} onClick={() => void checkLink(url)} aria-label={`check ${hostnameOf(url)}`}>check</Button>
                   {linkStatus[url] && <span className="tiny" role="status" aria-label={`link status for ${hostnameOf(url)}`}>{linkStatus[url] === 'ok' ? 'ok' : linkStatus[url] === 'redirected' ? 'moved — opens elsewhere' : "couldn't reach"}</span>}
                 </div>
               ))}
               <label className="g-label" htmlFor="note-summary-edit">summary (editable)</label>
-              <textarea
+              <TextField
+                multiline
+                fullWidth
                 id="note-summary-edit"
                 rows={3}
                 value={draftSummary}
                 onChange={(e) => setDraftSummary(e.target.value)}
                 placeholder="no summary yet — write one, or save with a fresh summary"
-                className="g-input g-textarea summary-textarea"
                 style={{ marginBottom: 8 }}
               />
-              {selected.summary && <button className="g-btn g-btn-text g-btn-small" onClick={() => void j.copyText(selected.summary!)}>copy summary</button>}
+              {selected.summary && <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => void j.copyText(selected.summary!)}>copy summary</Button>}
               <label className="g-label" htmlFor="note-title-edit">title (editable)</label>
-              <input id="note-title-edit" value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="title" className="g-input" style={{marginBottom:8}} />
+              <TextField id="note-title-edit" fullWidth value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="title" style={{ marginBottom: 8 }} />
               <label className="g-label" htmlFor="note-detail">full note (editable)</label>
-              <textarea
+              <TextField
+                multiline
+                fullWidth
                 id="note-detail"
                 rows={8}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                className="g-input g-textarea"
               />
               <p className="muted tiny">links update from the note text when you save.</p>
               {updateFlash && <div className="saved-flash" style={{ marginTop: 10 }} role="status" aria-live="polite">✓ {updateFlash}</div>}
               <div className="g-actions">
-                <button className="g-btn g-btn-light" onClick={askAboutSelected}>
+                <Button variant="outlined" className="g-btn g-btn-light" onClick={askAboutSelected}>
                   ask about this
-                </button>
+                </Button>
                 {detailDirty && (<>
                   <span className="tiny muted" role="status">unsaved changes</span>
-                  <button className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
+                  <Button variant="contained" className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
                     {updating ? 'Saving…' : 'Save changes'}
-                  </button>
-                  <button className="g-btn g-btn-light" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
+                  </Button>
+                  <Button variant="outlined" className="g-btn g-btn-light" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
                     Save + new summary
-                  </button>
+                  </Button>
                 </>)}
-                <button className="g-btn g-btn-text" onClick={() => starWithToast(selected.id)}>
+                <Button variant="text" className="g-btn g-btn-text" onClick={() => starWithToast(selected.id)}>
                   {selected.starred ? '★ starred' : '☆ star'}
-                </button>
-                <button className="g-btn g-btn-text" onClick={() => { deleteWithUndo(selected); setSelectedId(null) }}>Delete</button>
+                </Button>
+                <Button variant="text" className="g-btn g-btn-text" onClick={() => { deleteWithUndo(selected); setSelectedId(null) }}>Delete</Button>
               </div>
             </div>
           ) : (
@@ -834,16 +844,16 @@ export default function NoteBook({ onBack }: Props) {
               <h2>saved notes ({visible.length})</h2>
               <div className="g-sources-tools">
                 <CreateButton label="New note" shortLabel="New" onClick={goCreateNote} />
-                <button
-                  className={starredOnly ? 'g-chip' : 'g-chip'}
-                  style={starredOnly ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
+                <Button
+                  variant={starredOnly ? 'contained' : 'outlined'}
+                  className="g-chip"
                   onClick={() => setStarredOnly((v) => !v)}
                   aria-pressed={starredOnly}
+                  startIcon={<Star size={13} aria-hidden="true" />}
                 >
-                  <Star size={13} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />
                   starred ({starredCount})
-                </button>
-                <button
+                </Button>
+                <Button variant="outlined"
                   className="g-chip"
                   style={withLinks ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
                   onClick={() => setWithLinks((v) => !v)}
@@ -851,9 +861,9 @@ export default function NoteBook({ onBack }: Props) {
                 >
                   <Link2 size={13} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />
                   with links ({linkCount})
-                </button>
+                </Button>
                 {hiddenCount > 0 && (
-                  <button
+                  <Button variant="outlined"
                     className="g-chip"
                     style={showHidden ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
                     onClick={() => setShowHidden((v) => !v)}
@@ -861,18 +871,18 @@ export default function NoteBook({ onBack }: Props) {
                     aria-label="Show hidden notes"
                   >
                     hidden ({hiddenCount})
-                  </button>
+                  </Button>
                 )}
-                <input
+                <TextField
+                  size="small"
                   value={j.filter}
                   onChange={(e) => j.setFilter(e.target.value)}
                   placeholder="Search saved"
-                  aria-label="Search saved notes"
-                  className="g-input g-input-sm"
+                 
                   style={{ width: 140 }}
-                />
+                 slotProps={{ input: { 'aria-label': "Search saved notes" } }} />
                 {(['newest', 'oldest', 'title'] as const).map((s) => (
-                  <button
+                  <Button variant="outlined"
                     key={s}
                     className="g-chip"
                     style={sort === s ? { background: 'var(--text)', color: 'var(--surface)' } : undefined}
@@ -880,27 +890,27 @@ export default function NoteBook({ onBack }: Props) {
                     aria-pressed={sort === s}
                   >
                     {s}
-                  </button>
+                  </Button>
                 ))}
                 {selectedForBulk.size > 0 && (
                   <>
-                    <button className="g-chip" onClick={() => { const n = selectedForBulk.size; const allOk = [...selectedForBulk].map((id) => j.toggleStar(id)).every(Boolean); if (!allOk) return; setSelectedForBulk(new Set()); notify('updated', crudToastText('updated', `${n} note${n === 1 ? '' : 's'}`)) }} aria-label="Star selected">star selected</button>
-                    <button className="g-chip" onClick={() => { const n = selectedForBulk.size; if (!j.setArchived([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', `${n} note${n === 1 ? '' : 's'} hidden`) }} aria-label="Hide selected">hide selected</button>
-                    <button className="g-chip" onClick={deleteSelectedWithUndo} aria-label="Delete selected">delete selected</button>
-                    <button className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</button>
+                    <Button variant="outlined" className="g-chip" onClick={() => { const n = selectedForBulk.size; const allOk = [...selectedForBulk].map((id) => j.toggleStar(id)).every(Boolean); if (!allOk) return; setSelectedForBulk(new Set()); notify('updated', crudToastText('updated', `${n} note${n === 1 ? '' : 's'}`)) }} aria-label="Star selected">star selected</Button>
+                    <Button variant="outlined" className="g-chip" onClick={() => { const n = selectedForBulk.size; if (!j.setArchived([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', `${n} note${n === 1 ? '' : 's'} hidden`) }} aria-label="Hide selected">hide selected</Button>
+                    <Button variant="outlined" className="g-chip" onClick={deleteSelectedWithUndo} aria-label="Delete selected">delete selected</Button>
+                    <Button variant="outlined" className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</Button>
                     <span className="tiny muted">{selectedForBulk.size} selected</span>
                   </>
                 )}
                 {hiddenCount > 0 && (
-                  <button className="g-chip" onClick={() => { if (!j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false)) return; setShowHidden(false); notify('updated', `${hiddenCount} hidden note${hiddenCount === 1 ? '' : 's'} shown`) }} aria-label="Show hidden">show hidden</button>
+                  <Button variant="outlined" className="g-chip" onClick={() => { if (!j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false)) return; setShowHidden(false); notify('updated', `${hiddenCount} hidden note${hiddenCount === 1 ? '' : 's'} shown`) }} aria-label="Show hidden">show hidden</Button>
                 )}
-                <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json')}>Export</button>
-                <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('markdown')} title="Download a readable markdown digest">MD</button>
-                <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json', { starredOnly: true })} title="Download only your starred notes">starred export</button>
-                <button className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json', { matches: visible })} title="Download only the notes shown now">export matches</button>
-                <label
-                  className="g-btn g-btn-light g-btn-small"
-                  style={{ cursor: 'pointer' }}
+                <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json')}>Export</Button>
+                <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('markdown')} title="Download a readable markdown digest">MD</Button>
+                <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json', { starredOnly: true })} title="Download only your starred notes">starred export</Button>
+                <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => j.handleExport('json', { matches: visible })} title="Download only the notes shown now">export matches</Button>
+                <Button
+                  variant="outlined"
+                  component="label"
                   title="Import a notebook-*.json backup"
                 >
                   Import
@@ -915,31 +925,31 @@ export default function NoteBook({ onBack }: Props) {
                       e.target.value = ''
                     }}
                   />
-                </label>
+                </Button>
               </div>
             </div>
 
             <span id="bulk-hint" className="sr-only">select notes to star or hide in bulk</span>
             <div className="bo-list-tools" aria-label="Filter notes by date">
               <span className="tiny muted">saved</span>
-              <button type="button" className="bo-chip" aria-pressed={dateChip === 'all'} onClick={() => applyDatePreset('all')}>all dates</button>
-              <button type="button" className="bo-chip" aria-pressed={dateChip === 'today'} onClick={() => applyDatePreset('today')}>today</button>
-              <button type="button" className="bo-chip" aria-pressed={dateChip === 'last7'} onClick={() => applyDatePreset('last7')}>last 7 days</button>
+              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'all'} onClick={() => applyDatePreset('all')}>all dates</Button>
+              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'today'} onClick={() => applyDatePreset('today')}>today</Button>
+              <Button variant="outlined" type="button" className="bo-chip" aria-pressed={dateChip === 'last7'} onClick={() => applyDatePreset('last7')}>last 7 days</Button>
               <label className="tiny muted" htmlFor="nb-from">from</label>
-              <input id="nb-from" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setDateChip('custom') }} className="g-input g-input-sm bo-date-input" aria-label="Notes from date" />
+              <TextField id="nb-from" type="date" size="small" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setDateChip('custom') }} className="g-input-sm bo-date-input"  slotProps={{ input: { 'aria-label': "Notes from date" } }} />
               <label className="tiny muted" htmlFor="nb-to">to</label>
-              <input id="nb-to" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateChip('custom') }} className="g-input g-input-sm bo-date-input" aria-label="Notes to date" />
-              {dateActive && <button type="button" className="g-btn g-btn-text g-btn-small" onClick={() => applyDatePreset('all')}>clear dates</button>}
+              <TextField id="nb-to" type="date" size="small" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateChip('custom') }} className="g-input-sm bo-date-input"  slotProps={{ input: { 'aria-label': "Notes to date" } }} />
+              {dateActive && <Button variant="text" type="button" className="g-btn g-btn-text g-btn-small" onClick={() => applyDatePreset('all')}>clear dates</Button>}
             </div>
             <div className="g-list" >
-              {visible.length > revealCount && <button className="link" onClick={() => setRevealCount((n) => n + 100)}>show more ({visible.length - revealCount} left, shows next 100)</button>}
+              {visible.length > revealCount && <Button variant="text" className="link" onClick={() => setRevealCount((n) => n + 100)}>show more ({visible.length - revealCount} left, shows next 100)</Button>}
               {displayNotes.length === 0 && (
                 <div className="empty-state">
                   <div className="empty-icon"><Star size={22} aria-hidden="true" /></div>
                   <p className="empty-title">{starredOnly ? 'no starred notes yet' : withLinks ? 'no notes with links yet' : dateActive ? 'no notes in this date range' : 'nothing saved yet'}</p>
                   <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : dateActive ? 'try Last 7 days or clear the dates.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
-                  {dateActive && <button className="g-btn g-btn-light" onClick={() => applyDatePreset('all')} style={{ marginRight: 8 }}>clear dates</button>}
-                  <button className="g-btn g-btn-dark bo-save-btn" onClick={goCreateNote}>Create note</button>
+                  {dateActive && <Button variant="outlined" className="g-btn g-btn-light" onClick={() => applyDatePreset('all')} style={{ marginRight: 8 }}>clear dates</Button>}
+                  <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={goCreateNote}>Create note</Button>
                 </div>
               )}
               {displayNotes.map((e, idx) => (
@@ -951,10 +961,10 @@ export default function NoteBook({ onBack }: Props) {
                   transition={{ duration: 0.15 }}
                 >
                   <div className="g-row-top">
-                    <input type="checkbox" aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`} />
+                    <Checkbox aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`} size="small" />
                     <strong>{filter.trim() ? (rowDecor.titleById.get(e.id) ?? e.title) : e.title}</strong>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      <button
+                      <Button variant="outlined"
                         className="g-x"
                         onClick={() => starWithToast(e.id)}
                         aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
@@ -962,8 +972,8 @@ export default function NoteBook({ onBack }: Props) {
                         style={e.starred ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
                       >
                         <Star size={14} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />
-                      </button>
-                      <button className="g-x" onClick={() => deleteWithUndo(e)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></button>
+                      </Button>
+                      <Button variant="outlined" className="g-x" onClick={() => deleteWithUndo(e)} aria-label={`Delete ${e.title}`}><Trash2 size={14} aria-hidden="true" /></Button>
                     </div>
                   </div>
                   {e.links.length > 0 && (
@@ -992,7 +1002,7 @@ export default function NoteBook({ onBack }: Props) {
                     )
                   })()}
                   <div className="g-row-meta">
-                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''}{e.archived ? ' • hidden' : ''} • <button className="link" ref={(el) => { if (el) openersRef.current.set(e.id, el) }} onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
+                    {e.date} • {e.links.length ? `${e.links.length > 1 ? `${e.links.length} links` : 'link'} + note` : 'note'}{e.starred ? ' • ★ starred' : ''}{e.archived ? ' • hidden' : ''} • <Button variant="text" className="link" ref={(el) => { if (el) openersRef.current.set(e.id, el) }} onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} style={{ minHeight: 0, padding: 0 }}>open</Button>
                   </div>
                 </motion.article>
               ))}
@@ -1009,15 +1019,15 @@ export default function NoteBook({ onBack }: Props) {
                   : `imported ${j.importResult.added} note${j.importResult.added === 1 ? '' : 's'}, skipped ${j.importResult.skipped} ${j.importResult.skipped === 1 ? 'duplicate' : 'duplicates'}`}
               </div>
             )}
-            {j.entries.length > 0 && <button className="link" onClick={clearAllWithUndo}>clear all sources</button>}
+            {j.entries.length > 0 && <Button variant="text" className="link" onClick={clearAllWithUndo}>clear all sources</Button>}
             {j.clearedSnapshot && j.clearedSnapshot.length > 0 && (
               <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
-                cleared {j.clearedSnapshot.length} notes — <button className="link" onClick={applyClearAllUndo} style={{ minHeight: 0, padding: 0 }}>undo</button>
+                cleared {j.clearedSnapshot.length} notes — <Button variant="text" className="link" onClick={applyClearAllUndo} style={{ minHeight: 0, padding: 0 }}>undo</Button>
               </div>
             )}
             {undoEntry && (
               <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
-                deleted “{undoEntry.title.slice(0, 40)}” — <button className="link" onClick={applyUndo} style={{ minHeight: 0, padding: 0 }}>undo</button>
+                deleted “{undoEntry.title.slice(0, 40)}” — <Button variant="text" className="link" onClick={applyUndo} style={{ minHeight: 0, padding: 0 }}>undo</Button>
               </div>
             )}
             <p className="muted tiny center">Stored locally — localStorage, private.</p>

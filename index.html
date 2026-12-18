@@ -2,10 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Pre-paint theme boot: read the saved appearance choice (same key
+      // LocalStorageTheme writes) so first paint already uses it. Any
+      // failure falls back to the CSS prefers-color-scheme tokens.
+      try {
+        var saved = localStorage.getItem('nano-hub:theme:v1');
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) { /* CSS media fallback takes over */ }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f8f9fa" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111112" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="your private memory that quietly grows with you. nano hub — private on-device apps in your browser." />
     <title>nano hub</title>
   </head>
