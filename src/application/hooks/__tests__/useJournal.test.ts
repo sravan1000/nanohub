@@ -200,3 +200,23 @@ describe('useJournal — restoreEntry id-collision and storage-failure paths (TE
 afterAll(() => {
   GlobalRegistrator.unregister()
 })
+
+describe('useJournal — duplicate guard canonicalization (TEST-035)', () => {
+  beforeEach(() => {
+    freshRepo()
+  })
+
+  test('trailing-slash variant trips the guard; a different path saves', async () => {
+    const repo = freshRepo()
+    repo.entries = [toJournalEntry({ title: 'Original', content: 'same text', links: ['https://a.com'], summary: '' })]
+    const { result } = renderHook(() => useJournal())
+    act(() => { result.current.setContent('same text'); result.current.setLinks(['https://a.com/']) })
+    await act(async () => { await result.current.handleSave() })
+    expect(result.current.dupWarning).not.toBeNull()
+    expect(repo.entries.length).toBe(1)
+    act(() => { result.current.setLinks(['https://a.com/other']) })
+    await act(async () => { await result.current.handleSave() })
+    expect(result.current.dupWarning).toBeNull()
+    expect(repo.entries.length).toBe(2)
+  })
+})

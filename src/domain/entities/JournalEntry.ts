@@ -77,6 +77,31 @@ export function firstUrlInText(text: string): string | null {
   return allUrlsInText(text)[0] ?? null
 }
 
+/**
+ * TEST-035 — canonical identity of one link for the duplicate-save guard:
+ * scheme + host (lowercase, `www.` stripped) + path (trailing slashes
+ * stripped) + query. Fragments are dropped (same page identity). Scheme
+ * stays significant: http vs https are different keys by choice — the
+ * guard warns and blocks, so it must not over-merge distinct saves.
+ * Unparseable input falls back to lowercase with trailing slashes cut.
+ */
+export function canonicalLinkKey(url: string): string {
+  const trimmed = url.trim()
+  try {
+    const u = new URL(trimmed)
+    const host = u.hostname.replace(/^www\./, '').toLowerCase()
+    const path = u.pathname.replace(/\/+$/, '')
+    return `${u.protocol}//${host}${path}${u.search}`
+  } catch {
+    return trimmed.toLowerCase().replace(/\/+$/, '')
+  }
+}
+
+/** TEST-035 — order-insensitive, canonical-deduped key for a link set. */
+export function linksKey(links: string[]): string {
+  return [...new Set(links.map(canonicalLinkKey))].sort().join('|')
+}
+
 // CRIT-046 — import boundary allowlist. Imported/exported files are
 // untrusted input: only parseable http(s) URLs (and bare `www.` hosts,
 // normalized like allUrlsInText) may enter `links`. Everything else —

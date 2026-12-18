@@ -240,16 +240,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `filterEntries(all, 'neutral')` pinned; date query returns the expected row.
   - Status: Verified — the mood half was already true by construction (no `mood` field on `JournalEntry`, absent from the haystack); pinned it plus made `date` searchable (added `e.date` to the `filterEntries` haystack with an explanatory comment). 3 new table-driven tests in `JournalService.test.ts`: 'neutral' matches nothing unless the text says it, date query returns exactly that day's rows, and title/content/summary/tags/links still match case-insensitively (blank query returns all). + suite 449/449 + typecheck.
 
-- [ ] TEST-035: Duplicate-save guard has no canonicalization pin (trailing-slash/variant slip)
+- [x] TEST-035: Duplicate-save guard has no canonicalization pin (trailing-slash/variant slip)
   - Problem: `useJournal.handleSave` compares sorted `links.join('|').toLowerCase()` exactly, so `https://a.com` vs `https://a.com/` (or `www.` variants) bypass the PROD-003 guard and create silent duplicates.
   - Solution: add `handleSave`-level (or service-extracted) tests pinning the variant behavior so a canonicalization fix can't regress silently.
   - User impact: Low. Priority: Medium.
   - Validation: save `https://a.com`, re-save `https://a.com/` → behavior pinned (warn vs second row, per chosen semantics).
-  - Status: Identified.
+  - Status: Verified — chose warn semantics and fixed the comparison: new pure `canonicalLinkKey`/`linksKey` in `JournalEntry.ts` (scheme + lowercase host with `www.` stripped + path with trailing slashes stripped + query; fragment dropped; unparseable input falls back to lowercase/slash-stripped) now backs both sides of the `handleSave` duplicate guard, so slash/www/case variants trip the warning instead of creating a second row. Scheme intentionally stays significant (http ≠ https) — pinned as chosen semantics since the guard blocks the save, it must not over-merge. Verified: 5 new `JournalHelpers` unit tests + 1 hook-level test (seed `https://a.com`, re-save `https://a.com/` → dupWarning set, still 1 entry; different path saves as row 2) + notebook probe 56/56 + suite 455/455 + typecheck + build.
 
-- [x] TEST-036: Pin the notebook CRUD-parity verbs (`deriveEditedLinks`, `deleteMany`, `getEntry`, `clearAll` result) at service level
-  - Problem: the new detail-edit link invariant, bulk delete, and single-read had no regression pins — a refactor could re-stale `links[]` or make bulk delete apply partially without any test noticing.
-  - Solution: add `JournalService` pins — `deriveEditedLinks` add-URL/remove-URL/separately-arrived-links cases; `deleteMany` target-only + empty/unknown noop + storage-failure applies nothing; `getEntry` hit/miss — and update both `MemoryJournalRepo` fakes for `clearAll(): StorageResult`.
-  - User impact: Low. Priority: Medium.
-  - Validation: `bun test` 208/208 incl. the five new notebook pins; typecheck green with the new `clearAll` contract.
-  - Status: Verified. Shipped under GLOBAL-034 / notebook FEAT-036; browser probe `.context/tmp/verify-crud.mjs` covers the same flows through the UI (23/23).

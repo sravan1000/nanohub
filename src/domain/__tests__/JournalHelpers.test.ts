@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { allUrlsInText, countWordsWithoutLinks, deriveAutoTitle, firstUrlInText } from '../entities/JournalEntry'
+import { allUrlsInText, canonicalLinkKey, countWordsWithoutLinks, deriveAutoTitle, firstUrlInText, linksKey } from '../entities/JournalEntry'
 
 describe('firstUrlInText', () => {
   test('finds https links inside text', () => {
@@ -223,5 +223,33 @@ describe('computeStats — edge cases (TEST-004)', () => {
     const { JournalService } = await import('../services/JournalService')
     const svc = new (JournalService as any)({ loadEntries: () => [], saveEntries: (_e:any)=>({ok:true}), addEntry: ()=>({}), deleteEntry: ()=>({}), updateEntry: ()=>({}), clearAll:()=>{}, seedSampleData:()=>[], loadMeta:()=>({}), saveMeta:()=>({ok:true}), loadDraft:()=>'', saveDraft:()=>({ok:true}), clearDraft:()=>{} }, { summarize: async (t:string)=>t, askMemory: async()=>({answer:'',fallback:true}), checkStatus: async()=>({state:'ready' as const}) } as any)
     expect(svc.computeStats([])).toEqual({ total:0, words:0, distinctDays:0 })
+  })
+})
+
+describe('canonicalLinkKey / linksKey — TEST-035 duplicate-guard semantics', () => {
+  test('trailing slash is the same link', () => {
+    expect(canonicalLinkKey('https://a.com')).toBe(canonicalLinkKey('https://a.com/'))
+    expect(canonicalLinkKey('https://a.com/x///')).toBe(canonicalLinkKey('https://a.com/x'))
+  })
+
+  test('www. prefix and host case are the same link', () => {
+    expect(canonicalLinkKey('https://www.a.com/x')).toBe(canonicalLinkKey('https://a.com/x'))
+    expect(canonicalLinkKey('https://A.COM/x')).toBe(canonicalLinkKey('https://a.com/x'))
+  })
+
+  test('scheme stays distinct (http vs https are different keys, chosen semantics)', () => {
+    expect(canonicalLinkKey('http://a.com/x')).not.toBe(canonicalLinkKey('https://a.com/x'))
+  })
+
+  test('query distinguishes links; fragment does not', () => {
+    expect(canonicalLinkKey('https://a.com/x?a=1')).not.toBe(canonicalLinkKey('https://a.com/x?a=2'))
+    expect(canonicalLinkKey('https://a.com/x#one')).toBe(canonicalLinkKey('https://a.com/x#two'))
+    expect(canonicalLinkKey('https://a.com/x#one')).toBe(canonicalLinkKey('https://a.com/x'))
+  })
+
+  test('linksKey is order-insensitive and dedupes canonical duplicates', () => {
+    expect(linksKey(['https://b.com', 'https://a.com'])).toBe(linksKey(['https://a.com/', 'https://www.b.com']))
+    expect(linksKey(['https://a.com', 'https://a.com/'])).toBe(linksKey(['https://a.com']))
+    expect(linksKey([])).toBe('')
   })
 })

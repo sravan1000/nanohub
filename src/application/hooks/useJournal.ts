@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { allUrlsInText, deriveAutoTitle, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
+import { allUrlsInText, deriveAutoTitle, linksKey, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { StorageResult } from '../../domain/ports/IJournalRepository'
 import { deriveEditedLinks } from '../../domain/services/JournalService'
 import { userFacingError } from '../../domain/entities/fallbackReason'
@@ -155,11 +155,13 @@ export function useJournal(options?: UseJournalOptions) {
       return
     }
     // Duplicate-link guard: warn instead of silently creating a second identical note.
-    const normLinks = [...new Set(links)].sort().join('|').toLowerCase()
+    // TEST-035 — links compare through canonicalLinkKey (trailing slash /
+    // www. / host-case variants count as the same link).
+    const normLinks = linksKey(links)
     const normContent = content.trim().toLowerCase()
     const normSummary = (summary ?? '').trim().toLowerCase()
     const dup = entries.find((e) => {
-      const eLinks = [...e.links].sort().join('|').toLowerCase()
+      const eLinks = linksKey(e.links)
       const eContent = e.content.trim().toLowerCase()
       return eLinks === normLinks && eContent === normContent && (e.summary.trim().toLowerCase() === normSummary || normSummary === '') ? (normLinks !== '' || normContent !== '') : false
     })
