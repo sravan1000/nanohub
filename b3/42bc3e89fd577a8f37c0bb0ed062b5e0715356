@@ -1,0 +1,22 @@
+AGENTS.md
+  h_09f63a8dabfb49 18
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1160
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/UX_IMPROVEMENTS.md
+  h_09f63a8dabfb49 229,234
+CLAUDE.md
+  h_09f63a8dabfb49 44
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 50-56,58-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b342bc3e89fd577a8f37c0bb0ed062b5e0715356",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
