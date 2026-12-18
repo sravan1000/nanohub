@@ -350,6 +350,28 @@ export default function NanoChat({ onBack }: Props) {
   // A11Y-031 — inline replacements for prompt/confirm/alert (keyboard-first,
   // Escape + focus return, AppHelp dialog pattern).
   const [voiceError, setVoiceError] = useState('')
+  const [voiceOn, setVoiceOn] = useState(false)
+  // UX-030 — voice toggles instead of firing once: tap again to stop,
+  // and dictated text APPENDS to whatever was typed (base captured at
+  // start) instead of wholesale replacing the draft. The recognizer's
+  // own end (silence) resets the state via onEnd.
+  const toggleVoice = () => {
+    const speech = getContainer().speechInput
+    if (voiceOn) {
+      speech.stopListening()
+      setVoiceOn(false)
+      return
+    }
+    if (!speech.isSupported()) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return }
+    setVoiceError('')
+    const base = c.input
+    let appended = ''
+    setVoiceOn(true)
+    speech.startListening((t) => {
+      appended = appended ? `${appended} ${t}` : t
+      c.setInput(base ? `${base} ${appended}` : appended)
+    }, () => setVoiceOn(false))
+  }
   // Any-message edit (CRUD parity): editingMsg targets one bubble — user
   // turns resend from there, assistant answers save in place.
   const [editingMsg, setEditingMsg] = useState<{ id: string; role: 'user' | 'assistant' } | null>(null)
@@ -721,7 +743,7 @@ export default function NanoChat({ onBack }: Props) {
             <span id="send-hint" className="sr-only">{!canSend && !c.loading ? 'Type a message to send' : 'Ready to send'}</span>
             {voiceError && <div className="alert error" style={{ margin: '0 16px 8px' }} role="status"><span>{voiceError}</span> <Button variant="text" className="link" onClick={() => setVoiceError('')}>got it</Button></div>}
             <div className="chat-tools-row">
-              <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={() => { const speech = getContainer().speechInput; if (!speech.isSupported()) { setVoiceError('mic isn’t supported here — try a browser with a mic'); return } setVoiceError(''); speech.startListening((t) => c.setInput(t)) }} aria-label="Voice input"><Mic size={15} aria-hidden="true" /></Button>
+              <Button variant="outlined" className="g-btn g-btn-light g-btn-small" onClick={toggleVoice} aria-label={voiceOn ? 'Stop voice input' : 'Voice input'} aria-pressed={voiceOn}>{voiceOn ? <Square size={15} aria-hidden="true" /> : <Mic size={15} aria-hidden="true" />}</Button>
               <label className="tiny muted chat-notebook-label">
                 <Checkbox checked={c.withNotebook} onChange={(e) => c.setWithNotebook(e.target.checked)} aria-label="Use notebook context" size="small" /> use notebook
               </label>

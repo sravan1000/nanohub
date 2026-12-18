@@ -629,6 +629,7 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
   - Bucket: Actionable.
   - Validation: Probe with fake SR: dictation appends to existing draft, second click stops (no throw), lang follows selection.
   - Status: Identified.
+  - Seen again 2026-12-18: append-not-replace, tap-to-stop, double-start safety, and onEnd state reset shipped under chat UX-030 (BrowserSpeech lifecycle tests). Remaining: `lang='en-US'` still hardcoded — chat has no language pref to follow; needs a prefs decision before that clause can verify.
 
 - [ ] CRIT-052: Every model call pays full session setup — `prompt()` creates+destroys a Nano session per message, `askMemory` re-checks availability first, `summarize()` builds a Summarizer per call.
   - Evidence: Fact — `NanoAdapter.prompt` calls `createSession()` then `session.destroy()` in `finally` on every invocation (`NanoAdapter.ts:87-121`); `summarize` creates a new `Summarizer` per call (`:125-138`); `askMemory` awaits `checkStatus()` (availability round-trip) before prompting (`:169`). Summary's live preview multiplies this every 8s while listening (CRIT-017's cost, now with session-setup overhead itemized).

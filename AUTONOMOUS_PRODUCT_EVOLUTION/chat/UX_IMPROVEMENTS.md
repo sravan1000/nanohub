@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: edit-save changes history tail; Esc cancels without resend; no `prompt(` remains in chat presentation.
   - Status: Verified. Already implemented by A11Y-031 (inline edit field, Escape-cancel verified there). Browser probe `.context/verify-chat.mjs ux029-edit-save` covers the save half: the edit box pre-fills the last user message, "save & resend" changes the history tail to the edited text, and the box closes after save — 3/3 checks passed, screenshot `.context/chat-ux029-editsave.png`. `grep` confirms no `prompt(` remains in `NanoChat.tsx`. `bun test` 183/183 + typecheck + build green.
 
-- [ ] UX-030: Voice input uses emoji + `alert` jargon, picks Chrome only
+- [x] UX-030: Voice input uses emoji + `alert` jargon, picks Chrome only
   - Problem: `NanoChat.tsx:399` renders `🎤` (AGENTS: no emoji as icons) and `alert('Mic not supported — try Chrome')` — Chrome-only copy violates user-perspective/plain-copy; recognition has no stop, no interim feedback, and overwrites `c.setInput` wholesale.
   - Solution: lucide icon (mic/stop) with `aria-label`, plain-language states (`voice input isn’t available here` / recording… / tap to stop), append-or-replace that preserves typed text, and move SpeechRecognition behind an adapter/port per domain purity.
   - User impact: Medium. Priority: Medium.
   - Validation: without SpeechRecognition → inline note, no `alert(`; during listen → visible recording state + stop.
-  - Status: Identified.
+  - Status: Verified.
 
 - [ ] UX-031: Switching chats silently discards the typed draft
   - Problem: `useChat.ts:58-61` `selectSession` does `setInput('')`, so typing in chat A then opening chat B loses A’s draft. AGENTS keeps sessions long-lived; losing drafts punishes the multi-session model.
