@@ -1,0 +1,104 @@
+.agents/skills/critique/SKILL.md
+  h_09f63a8dabfb49 3,24-41,47-51,53,57-63,107-112,121-159,164-191,197-234,264-267,294-301,306-328,338-348
+AGENTS.md
+  h_09f63a8dabfb49 16,18,67,96-97,99
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 456,463,645,652,719-1324
+AUTONOMOUS_PRODUCT_EVOLUTION/MASTER_INDEX.md
+  h_09f63a8dabfb49 62-80
+CLAUDE.md
+  h_09f63a8dabfb49 39,43-44
+scripts/verify-e2e.mjs
+  h_09f63a8dabfb49 136-138,205-206,212-220,222-223,227-229,237-238,240-243,246,248,254-255,276,282,313,318,353,362
+src/application/__tests__/router.test.ts
+  h_09f63a8dabfb49 62-66,68
+src/application/container.ts
+  h_09f63a8dabfb49 90
+src/application/hooks/__tests__/useJournal.test.ts
+  h_09f63a8dabfb49 126,158
+src/application/hooks/useChat.ts
+  h_09f63a8dabfb49 6,55-63,153,172,381,482,578,670,748-777
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 10-11,68-77,135,151,166-178,209-210,215,280-281,283-284,286,293,313-314,319,339-340,345,347,413,415-416
+src/application/router.ts
+  h_09f63a8dabfb49 1,8,20
+src/domain/__tests__/JournalHelpers.test.ts
+  h_09f63a8dabfb49 107,145
+src/domain/entities/undoWindow.ts
+  h_09f63a8dabfb49 1-5
+src/domain/ports/IChatPrefs.ts
+  h_09f63a8dabfb49 8-11
+src/domain/ports/ISpeechInput.ts
+  h_09f63a8dabfb49 7-9
+src/domain/ports/ISummarySettingsRepository.ts
+  h_09f63a8dabfb49 1,3,7-9
+src/domain/ports/IUiStatePreferences.ts
+  h_09f63a8dabfb49 11-12
+src/domain/services/ChatService.ts
+  h_09f63a8dabfb49 6,8-12,171,181,202,206,215,226,262,269,277,295,311,338,345,359-363,368-371,375,382,386-387
+src/domain/services/JournalService.ts
+  h_09f63a8dabfb49 3,49,135-172
+src/domain/services/SummaryService.ts
+  h_09f63a8dabfb49 10-21,81-94,157-158
+src/domain/services/__tests__/ChatService.test.ts
+  h_09f63a8dabfb49 169,195,208
+src/domain/services/__tests__/JournalService.test.ts
+  h_09f63a8dabfb49 283,349,452
+src/domain/services/contextRank.ts
+  h_09f63a8dabfb49 1-20
+src/index.css
+  h_09f63a8dabfb49 121-124,278,280-282,286,289-294,296-297,302-303,305,307-308,311,316,318,321-333,335,342,348,352-353,355,357-358,367,369,371,398-401,414-417,438-446,474-478,493-494,497-498,630-632,638-639,643,647-652,654-655,657,659,695-699,704,714-717,760,853-859
+src/infrastructure/adapters/BrowserSpeech.ts
+  h_09f63a8dabfb49 23,28
+src/infrastructure/adapters/LocalStorageChatPrefs.ts
+  h_09f63a8dabfb49 23-38
+src/infrastructure/adapters/LocalStorageChatQueue.ts
+  h_09f63a8dabfb49 2,4-5,7
+src/infrastructure/adapters/LocalStorageJournalRepository.ts
+  h_09f63a8dabfb49 13-17,146-147
+src/infrastructure/adapters/LocalStorageSummarySettings.ts
+  h_09f63a8dabfb49 4-5,31,33-34,36-44
+src/infrastructure/adapters/NanoAdapter.ts
+  h_09f63a8dabfb49 7,14-21,24-49,125,148-152,156-158,166-178,180-184,191-192,194,209-211,216,220,268-269,274,289-293,295-300
+src/infrastructure/adapters/__tests__/LocalStorageJournalRepository.test.ts
+  h_09f63a8dabfb49 23,28,60,68,128
+src/infrastructure/adapters/__tests__/NanoAdapter.test.ts
+  h_09f63a8dabfb49 9
+src/infrastructure/persistence/keys.ts
+  h_09f63a8dabfb49 8-9,15
+src/presentation/App.tsx
+  h_09f63a8dabfb49 4,16,29-31,224-227,262,308-317,374-383,439-448,476-477,480
+src/presentation/ReportsPage.tsx
+  h_09f63a8dabfb49 1-168
+src/presentation/SettingsPage.tsx
+  h_09f63a8dabfb49 1,4-5,54,105-117,139,195-200,202-203
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 120,128,159,161-165,167,198,272,276,308-312,321,323,378-379,383,389,598,662,671-672,684-685,692,695,826-827,841-845,955,996,1001,1005-1007,1025,1042
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 122-123,130,132,138-139,145-147,149,151,159,161,176-187,189-195,218-220,244-246,265-273,287,683,749-751,776-778,793-804,840,843,857-858,863-865,868,919,935-937,955,960-990,999,1009,1014,1029,1081,1087,1111-1112,1126,1137-1143,1154,1157-1158,1161-1162,1165,1247-1248,1257-1267
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 137,143,147,150-151,153-157,159,161-163,258,267,269,299-302,343,374,389,474,492,557-558,566,568,607,681,704,714-716,729-740,768-769,783-788,812,814,825-826,872,874,893,919-921,940-956
+src/presentation/components/AppHelp.tsx
+  h_09f63a8dabfb49 3,21,23,61
+src/presentation/components/AppTabs.tsx
+  h_09f63a8dabfb49 1,3-19,37,45-49,51,53-58,63-77,90-94,96,106-108,111,126-131,133-134
+src/presentation/components/CreateButton.tsx
+  h_09f63a8dabfb49 28
+src/presentation/components/ListTools.tsx
+  h_09f63a8dabfb49 1-3,32-33,36-47,49,51-52,73-175
+src/presentation/components/__tests__/AppTabs.test.tsx
+  h_09f63a8dabfb49 24,52,67,77,93-113,117
+src/presentation/components/toastStore.ts
+  h_09f63a8dabfb49 4,21-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e8f9d0a9086cfe25e1d0c50b0052bcba85630d7f",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
