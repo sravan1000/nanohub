@@ -226,12 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: AT reads bar value, date, and rail heading.
   - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 7/7; thread screenshot read back). All three text equivalents present in current UI: Reports `MeterBar` rows are `role="img"` with `"<label>, of <denominator>: N percent"` labels; chat thread + chats-list timestamps share the `hour 2-digit/minute 2-digit` format; key-points rail is `role="region" aria-label="Key points"` listing pinned messages. No code change.
 
-- [ ] A11Y-033: Heading order, row buttons, and unannounced search results
+- [x] A11Y-033: Heading order, row buttons, and unannounced search results
   - Problem: Home uses `h1` (`345`), chat-empty uses `h2` (`156`) with no `h1` on `chat`/`chats`/`stats` tabs; per-message 12px `msg-copy` buttons (`190-200`) are hover-adjacent (CSS not inspected — verify visible focus + ≥44px targets); chats search (`464-471`) returns no count/`role="status"`.
   - Solution: one `h1` per tab surface, visible focus + 44px targets for actions (no hover-only reveals), and `role="status"` ("3 chats found") + keep the existing jump snippet.
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard tab-order audit; search announces count; CSS confirms targets.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; chat-empty h2→h1, sr-only h1 on chats/stats tabs, `.msg-copy` raised to 44px targets (focus-visible global), chats search announces 'N chats found' via `role="status"` from one shared `visibleChats` memo), but the DOM probe (keyboard tab-order audit) could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (tab-order audit; search announces count) before flipping to Verified.
+  - Status: Verified — gap closed + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 14/14; zero-results screenshot read back). One h1 per surface held (AppTabs rail title; thread `H1 Nano Chat → H2 Probe chat`, chats tab likewise) and chats search announces `N chat(s) found` via `role="status"`, but `.msg-copy` had regressed to 32px in the MUI migration — raised back to 44px min targets. Probe: all 8 rendered message actions measure 44×44 and are focusable; search announces both `1 chat found` and `0 chats found`. Suite 409/409 + typecheck + build.
 
 - [x] A11Y-034: Density toggle label/`aria-pressed` mismatch
   - Problem: density toggle flips text `compact ↔ full` while `aria-pressed={density==='compact'}` tracks state. In compact, SR hears "full, pressed" (action + state clash); sighted sees action "show full."

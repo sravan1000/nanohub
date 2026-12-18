@@ -648,7 +648,7 @@ button:disabled { cursor: not-allowed; }
 .chat-bubble.user .chat-bubble-time { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
 .chat-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; align-items: center; }
 .chat-links .link { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; padding: 4px 11px; font-size: 12px; }
-.msg-copy { min-width: 32px !important; min-height: 32px !important; padding: 5px !important; border-radius: 9px !important; }
+.msg-copy { min-width: 44px !important; min-height: 44px !important; padding: 5px !important; border-radius: 9px !important; }
 .typing { opacity: .75; font-style: italic; }
 .typing-dots { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; }
 .typing-dots span { width: 6px; height: 6px; border-radius: 999px; background: var(--text-3); animation: dot-pulse 1.2s var(--ease) infinite; }
