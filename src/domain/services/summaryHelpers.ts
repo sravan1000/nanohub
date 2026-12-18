@@ -27,6 +27,23 @@ export function countWords(text: string): number {
   return trimmed.split(/\s+/).filter(Boolean).length
 }
 
+/**
+ * PERF-032 — one entry's word count, cached per entry object (WeakMap:
+ * edits replace the object, so a stale count can never be served — the
+ * same contract as the notebook search index). Saved-list rows, the
+ * detail subtitle, and the words-sort key all read through this instead
+ * of re-traversing every recording's content on each render/comparison.
+ */
+const wordCountCache = new WeakMap<object, number>()
+export function wordCountOf(entry: { content: string }): number {
+  let n = wordCountCache.get(entry)
+  if (n === undefined) {
+    n = countWords(entry.content)
+    wordCountCache.set(entry, n)
+  }
+  return n
+}
+
 const WORDS_PER_MINUTE = 130
 
 /** Estimated talk time in whole minutes (minimum 1 while a transcript exists). */

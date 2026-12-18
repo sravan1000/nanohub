@@ -219,12 +219,27 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Summarize a 2700-word transcript; session create count is 1.
   - Status: Verified (already implemented, now pinned) — the premise is stale: `NanoAdapter` caches one session (`getSession`, keyed by selected model) reused by every `prompt()` call until a call throws (CRIT-052 poisons + recreates), and `summarize()` caches the Chrome Summarizer per options key with prompt-fallback onto the same session. No production change needed; added 4 counting-stub tests in `NanoAdapter.test.ts` (sequential prompts → 1 create; summarize-via-prompt → 1 create; Summarizer cached per key, new key → new create; throwing prompt poisons cache → next call recreates). End-to-end: probe `.context/tmp/verify-pe-summary.mjs` 44/44 — ~2100-word listen saved through the UI with a counting LanguageModel stub: insights complete with creates=1. + suite 432/432 + typecheck + build.
 
-- [ ] PERF-032: Word count recomputed repeatedly per interim frame
+- [x] PERF-032: Word count recomputed repeatedly per interim frame
   - Problem: `words` memo (line 461) + `minutes` memo (462) + `stop()` announce count (line 217) + home conditional (516) each traverse up to 20000 chars per rAF-coalesced frame; `scheduleTranscript` already batches renders but memos rerun per keystroke.
   - Solution: Centralize one counted value per committed frame; reuse in stop/home/stats.
   - User impact: Low. Priority: Low.
   - Validation: Perf trace shows one `countWords` pass per committed transcript frame.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, `wordCountOf` WeakMap cache + counted-frame ref, 507 tests + 73/73 summary probe).
+  Note on premise drift: the per-frame duplication the task describes (words memo + minutes memo + home
+  conditional each traversing) no longer exists — `estimateMinutes` left NanoSummary and the live
+  transcript already has exactly one memoized `countWords(transcript)` pass per committed frame (which the
+  hint reads). The surviving repeated traversals were the saved side: every render re-counted every
+  visible row (`bo-cell-num` + phone meta), the detail subtitle re-counted, and the words sort key ran
+  `countWords` inside the comparator (sortItems calls countOf per comparison, O(n log n) traversals).
+  Fix: pure `wordCountOf(entry)` in `summaryHelpers.ts` caches the count per entry object in a WeakMap
+  (edits replace the object, so no stale counts — same contract as PERF-033's search index); the sort key,
+  both row cells, and the detail subtitle now read through it. Stop & save reuses the committed frame's
+  memoized count via `countedWordsRef` (mirrored in an effect after the memo) when the saved string is
+  byte-identical to the counted one, counting fresh only otherwise. Tests: 4 new in
+  `summaryHelpers.test.ts` (matches countWords, same-object reuse, edited-copy recompute, equal-content
+  equality). Probe: full summary probe re-run 73/73 (saved rows/subtitle/stop-save counts exercised).
+  Validation honesty: no profiler trace was captured — the win is structural (one pass per entry object +
+  one pass per committed live frame, by construction), not measured frame timing.
 
 - [x] PERF-033: Unbounded upload vs 20000-char review cap divergence
   - Problem: Review textarea truncates to 20000 (line 594 `slice(0,20000)`) but upload line 624 appends the full `await f.text()` without cap; a 200k `.txt`/`.srt` blows up draft storage and summarize chunking.

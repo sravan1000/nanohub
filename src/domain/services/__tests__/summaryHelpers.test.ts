@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { applySpeakerLabels, countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview, recordingTranscriptText } from '../summaryHelpers'
+import { applySpeakerLabels, countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview, recordingTranscriptText, wordCountOf } from '../summaryHelpers'
 import { chunkTextByWords, dedupeRepeatedWords } from '../SummaryService'
 
 describe('sampleBatches', () => {
@@ -306,5 +306,31 @@ describe('applySpeakerLabels — FEAT-032', () => {
   test('names are sanitized: colons/newlines stripped, blank falls back', () => {
     const out = applySpeakerLabels('Ready?\nGo.', ' Al:ex\n ', '')
     expect(out).toBe('Alex: Ready?\nOther: Go.')
+  })
+})
+
+describe('wordCountOf — PERF-032', () => {
+  test('matches countWords for the same content', () => {
+    expect(wordCountOf({ content: 'one two three' })).toBe(countWords('one two three'))
+    expect(wordCountOf({ content: '' })).toBe(0)
+  })
+
+  test('repeat calls on the same entry object reuse one count', () => {
+    const entry = { content: 'alpha beta gamma delta' }
+    const first = wordCountOf(entry)
+    expect(wordCountOf(entry)).toBe(first)
+    expect(wordCountOf(entry)).toBe(4)
+  })
+
+  test('an edited copy (new object) is counted from its own content', () => {
+    const before = { content: 'one two' }
+    const after = { content: 'one two three four' }
+    expect(wordCountOf(before)).toBe(2)
+    expect(wordCountOf(after)).toBe(4)
+    expect(wordCountOf(before)).toBe(2)
+  })
+
+  test('distinct objects with equal content count equally', () => {
+    expect(wordCountOf({ content: 'same words here' })).toBe(wordCountOf({ content: 'same words here' }))
   })
 })

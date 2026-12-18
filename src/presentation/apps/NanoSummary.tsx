@@ -7,7 +7,7 @@ import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { SummaryDraftEntry } from '../../domain/ports/ISummaryDraftRepository'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
-import { applySpeakerLabels, countWords, draftPreview, micRecoveryHint, recordingMarkdown, recordingTranscriptText, segmentTranscript, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { applySpeakerLabels, countWords, draftPreview, micRecoveryHint, recordingMarkdown, recordingTranscriptText, segmentTranscript, wordCountOf, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { getContainer } from '../../application/container'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
@@ -124,7 +124,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
     let list: JournalEntry[]
     try { list = getContainer().journalService.filterEntries(summaryNotes, savedQuery) } catch { list = summaryNotes }
     list = list.filter((r) => withinDateRange(r.createdAt, { from: dateFrom, to: dateTo }))
-    return sortItems(list, savedSort, (r) => r.createdAt, (r) => r.title, (r) => countWords(r.content))
+    return sortItems(list, savedSort, (r) => r.createdAt, (r) => r.title, (r) => wordCountOf(r))
   }, [summaryNotes, savedQuery, savedSort, dateFrom, dateTo])
 
   const [recReveal, setRecReveal] = useState(100)
@@ -150,6 +150,9 @@ export default function NanoSummary({ onOpenApp }: Props) {
   }, [])
   const [announce, setAnnounce] = useState('')
   const transcriptStateRef = useRef(transcript)
+  // PERF-032 — the committed frame's memoized word count, mirrored for
+  // Stop & save so the announce reuses it instead of recounting.
+  const countedWordsRef = useRef<{ text: string; n: number }>({ text: '', n: 0 })
   useEffect(() => { transcriptStateRef.current = transcript })
 
   const openNoteById = useCallback((id: string) => {
@@ -167,7 +170,9 @@ export default function NanoSummary({ onOpenApp }: Props) {
   const saveCurrentListen = useCallback(async (textOverride?: string) => {
     const raw = textOverride ?? transcriptStateRef.current
     const text = raw.trim()
-    const n = countWords(raw)
+    // PERF-032 — reuse the committed frame's count when the saved string
+    // is the one already counted; count fresh only for a different string.
+    const n = countedWordsRef.current.text === raw ? countedWordsRef.current.n : countWords(raw)
     if (!text) {
       setAnnounce(`stopped — ${n} words captured`)
       return false
@@ -518,6 +523,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
   }
 
   const words = React.useMemo(() => countWords(transcript), [transcript])
+  useEffect(() => { countedWordsRef.current = { text: transcript, n: words } }, [transcript, words])
   const selectedIndex = selectedNote ? visibleNotes.findIndex((x) => x.id === selectedNote.id) : -1
 
   return (
@@ -760,7 +766,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     onPrev: () => { const prev = visibleNotes[selectedIndex - 1]; if (prev) openNoteById(prev.id) },
                     onNext: () => { const next = visibleNotes[selectedIndex + 1]; if (next) openNoteById(next.id) },
                   }}
-                  subtitle={`${selectedNote.starred ? '★ starred • ' : ''}${selectedNote.date} • ${countWords(selectedNote.content)} words`}
+                  subtitle={`${selectedNote.starred ? '★ starred • ' : ''}${selectedNote.date} • ${wordCountOf(selectedNote)} words`}
                   generating={j.generatingIds.has(selectedNote.id)}
                   updating={updating}
                   updateFlash={updateFlash}
@@ -882,11 +888,11 @@ export default function NanoSummary({ onOpenApp }: Props) {
                               {j.generatingIds.has(rec.id)
                                 ? 'getting ready — title, summary & action items…'
                                 : rec.summary || rec.content}
-                              <span className="bo-only-sm"> · {rec.date} · {countWords(rec.content)} words</span>
+                              <span className="bo-only-sm"> · {rec.date} · {wordCountOf(rec)} words</span>
                             </p>
                             <NoteTagChips tags={rec.tags} />
                           </div>
-                          <span className="bo-cell-num bo-col-sm">{countWords(rec.content)}</span>
+                          <span className="bo-cell-num bo-col-sm">{wordCountOf(rec)}</span>
                           <span className="bo-cell-date bo-col-sm">{rec.date}</span>
                           <div className="bo-row-actions">
                             <RowIconAction
