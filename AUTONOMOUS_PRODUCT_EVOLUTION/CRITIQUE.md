@@ -311,14 +311,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: Greps empty; `bun test` + typecheck + build green; bundle unchanged or smaller.
   - Status: Identified.
 
-- [ ] CRIT-024: GLOBAL-005 is marked Verified but the code it claims to fix is unchanged — summary stats bar still saturates at 1,000 words and presents draft state as stats.
+- [x] CRIT-024: GLOBAL-005 is marked Verified but the code it claims to fix is unchanged — summary stats bar still saturates at 1,000 words and presents draft state as stats.
   - Evidence: Fact — `GLOBAL_DISCOVERY.md` GLOBAL-005 Status: "Shared StatsPanel bar contract from minutes-of-talk"; `NanoSummary.tsx:1242-1244` still computes `{ label: 'words', pct: Math.min(100, words / 10) }` (100% at 1,000 draft words) and the stats tab lists ephemeral draft fields (`status: live/idle`, `summary: ready/—` from the working draft, `:1235-1240`) beside saved-recording counts.
   - Question: If a Verified row can diverge from code this plainly, how many other Verified rows are aspirations? And is a tab called "stats" the place for "is the mic live right now"?
   - Direction: Reconcile: either land the minutes-of-talk bar + saved-only stats GLOBAL-005 describes, or correct its status; split draft status from collection stats.
   - User impact: Medium. Priority: High.
   - Bucket: Actionable.
   - Validation: Summary stats bar derived from saved recordings with a named denominator; probe with 0/50/2,000 saved words shows sane values; GLOBAL-005 status matches code.
-  - Status: Identified.
+  - Status: Verified. Stats tab now derives from saved recordings only via pure `savedRecordingStats` (count/minutes/words helper tests 22/22 incl. 3 new) with named-denominator bars (minutes of 60, saved words of 5,000); draft words/status/summary-ready cards removed and GLOBAL-005's status corrected in `GLOBAL_DISCOVERY.md`. Verified: full suite 295/295 + typecheck + build; probe `.context/tmp/verify-crit024.mjs` PASS (UI-saved 12-word recording → saved stats 1/1min/12w; 300-word unsaved draft leaves stats unchanged; screenshot `.context/critique-run2/40-summary-stats-saved.png`).
 
 ### Storage
 

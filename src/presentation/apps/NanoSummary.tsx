@@ -125,7 +125,7 @@ import StatsPanel from '../components/StatsPanel'
 import CreateButton from '../components/CreateButton'
 import { useToast, crudToastText } from '../components/Toast'
 import { getContainer } from '../../application/container'
-import { countWords, estimateMinutes, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { countWords, micRecoveryHint, savedRecordingStats, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
@@ -801,7 +801,11 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
   }
 
   const words = React.useMemo(() => countWords(transcript), [transcript])
-  const minutes = React.useMemo(() => estimateMinutes(words), [words])
+  // CRIT-024 — stats tab derives from saved recordings only, never the draft.
+  const savedStats = React.useMemo(
+    () => savedRecordingStats(recordings.map((r) => r.transcript)),
+    [recordings],
+  )
 
   // PERF-029 — latest transcript via ref so the 8s interval survives
   // continuous interim results instead of restarting on every keystroke.
@@ -1244,19 +1248,18 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
           <div className="bo-pagehead">
             <div>
               <h2>stats</h2>
-              <p>counts from your recordings and current draft.</p>
+              <p>counts from your saved recordings.</p>
             </div>
           </div>
           <StatsPanel
             stats={[
-              { label: 'words captured', value: words },
-              { label: 'est. talk time', value: `${minutes} min` },
-              { label: 'status', value: listening ? 'live' : 'idle' },
-              { label: 'summary', value: summary ? 'ready' : '—' },
-              { label: 'saved recordings', value: recordings.length },
+              { label: 'saved recordings', value: savedStats.count },
+              { label: 'minutes of talk', value: `${savedStats.minutes} min`, sub: 'across saved recordings' },
+              { label: 'saved words', value: savedStats.words, sub: 'across saved recordings' },
             ]}
-            bars={words ? [
-              { label: 'words', pct: Math.min(100, words / 10) },
+            bars={savedStats.count > 0 ? [
+              { label: 'minutes of talk (of 60)', pct: Math.min(100, (savedStats.minutes / 60) * 100) },
+              { label: 'saved words (of 5,000)', pct: Math.min(100, (savedStats.words / 5000) * 100) },
             ] : []}
             note="saved recordings live in the saved tab"
           />

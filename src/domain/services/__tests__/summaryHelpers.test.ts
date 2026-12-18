@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, micRecoveryHint } from '../summaryHelpers'
+import { countWords, estimateMinutes, extractActionItems, micRecoveryHint, savedRecordingStats } from '../summaryHelpers'
 
 describe('countWords', () => {
   test('empty and whitespace-only are zero', () => {
@@ -82,5 +82,20 @@ describe('extractActionItems — offline fallback extraction', () => {
   test('line-based transcript without sentence punctuation still extracts', () => {
     const out = extractActionItems('standup notes\nwe decided to delay launch\nrandom chatter here')
     expect(out).toContain('decided to delay launch')
+  })
+})
+
+describe('savedRecordingStats — CRIT-024 (saved-only stats)', () => {
+  test('no recordings → all zeros', () => {
+    expect(savedRecordingStats([])).toEqual({ count: 0, words: 0, minutes: 0 })
+  })
+
+  test('words and minutes derive from the given (saved) transcripts only', () => {
+    const long = Array.from({ length: 260 }, (_, i) => `w${i}`).join(' ')
+    expect(savedRecordingStats(['one two three', long])).toEqual({ count: 2, words: 263, minutes: 2 })
+  })
+
+  test('empty transcripts count as recordings with zero words', () => {
+    expect(savedRecordingStats(['', '  '])).toEqual({ count: 2, words: 0, minutes: 0 })
   })
 })
