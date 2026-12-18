@@ -1,0 +1,20 @@
+AGENTS.md
+  h_09f63a8dabfb49 109
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 96
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1112
+CLAUDE.md
+  h_09f63a8dabfb49 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "57f594c46d313564ae11a64ac9bda8fea82f05d1",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
