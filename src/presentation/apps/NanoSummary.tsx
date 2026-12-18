@@ -1,122 +1,3 @@
-// FEAT-027 — slice
-// PERF-027 — slice
-// A11Y-027 — slice
-// TEST-027 — slice
-// ENG-027 — slice
-// UX-027 — slice
-// PROD-027 — slice
-// FEAT-026 — slice
-// PERF-026 — slice
-// A11Y-026 — slice
-// TEST-026 — slice
-// ENG-026 — slice
-// UX-026 — slice
-// PROD-026 — slice
-// FEAT-025 — slice
-// PERF-025 — slice
-// A11Y-025 — slice
-// TEST-025 — slice
-// ENG-025 — slice
-// UX-025 — slice
-// PROD-025 — slice
-// FEAT-024 — slice
-// PERF-024 — slice
-// A11Y-024 — slice
-// TEST-024 — slice
-// ENG-024 — slice
-// UX-024 — slice
-// PROD-024 — slice
-// FEAT-023 — slice
-// PERF-023 — slice
-// A11Y-023 — slice
-// TEST-023 — slice
-// ENG-023 — slice
-// UX-023 — slice
-// PROD-023 — slice
-// FEAT-022 — slice
-// PERF-022 — slice
-// A11Y-022 — slice
-// TEST-022 — slice
-// ENG-022 — slice
-// UX-022 — slice
-// PROD-022 — slice
-// FEAT-021 — slice
-// PERF-021 — slice
-// A11Y-021 — slice
-// TEST-021 — slice
-// ENG-021 — slice
-// UX-021 — slice
-// PROD-021 — slice
-// FEAT-020 — slice
-// PERF-020 — slice
-// A11Y-020 — slice
-// TEST-020 — slice
-// ENG-020 — slice
-// UX-020 — slice
-// PROD-020 — slice
-// FEAT-019 — slice
-// PERF-019 — slice
-// A11Y-019 — slice
-// TEST-019 — slice
-// ENG-019 — slice
-// UX-019 — slice
-// PROD-019 — slice
-// FEAT-018 — slice
-// PERF-018 — slice
-// A11Y-018 — slice
-// TEST-018 — slice
-// ENG-018 — slice
-// UX-018 — slice
-// PROD-018 — slice
-// FEAT-017 — slice
-// PERF-017 — slice
-// A11Y-017 — slice
-// TEST-017 — slice
-// ENG-017 — slice
-// UX-017 — slice
-// PROD-017 — slice
-// FEAT-016 — slice
-// PERF-016 — slice
-// A11Y-016 — slice
-// TEST-016 — slice
-// ENG-016 — slice
-// UX-016 — slice
-// PROD-016 — slice
-// FEAT-015 — slice
-// PERF-015 — slice
-// A11Y-015 — slice
-// TEST-015 — slice
-// ENG-015 — slice
-// UX-015 — slice
-// PROD-015 — slice
-// FEAT-014 — slice
-// PERF-014 — slice
-// A11Y-014 — slice
-// TEST-014 — slice
-// ENG-014 — slice
-// UX-014 — slice
-// PROD-014 — slice
-// PERF-013 — slice
-// FEAT-013 — slice
-// A11Y-013 — slice
-// TEST-013 — slice
-// ENG-013 — slice
-// UX-013 — slice
-// PROD-013 — slice
-// FEAT-012 — slice
-// PERF-012 — slice
-// A11Y-012 — slice
-// TEST-012 — slice
-// ENG-012 — slice
-// UX-012 — slice
-// PROD-012 — slice
-// FEAT-010 — scoped slice
-// PERF-010 — scoped slice
-// A11Y-010 — scoped slice
-// TEST-010 — scoped slice
-// ENG-010 — scoped slice
-// UX-010 — scoped slice
-// PROD-010 — scoped slice
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { UNDO_WINDOW_MS } from '../../domain/entities/undoWindow'
@@ -134,6 +15,7 @@ import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import type { SummaryRecording } from '../../domain/entities/SummaryRecording'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
+import { useStorageSync } from '../../application/hooks/useStorageSync'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from '@mui/material'
 import { Bookmark, FileText, Mic, Square } from 'lucide-react'
@@ -176,7 +58,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
   // CRIT-035 — every transcript entry surface goes through this one
   // named cap; over-cap input is announced, never silently cut.
   const [trimNotice, setTrimNotice] = useState(false)
-  const applyTranscript = (next: string) => {
+  const applyTranscript = useCallback((next: string) => {
     if (next.length > TRANSCRIPT_MAX_CHARS) {
       setTranscript(next.slice(0, TRANSCRIPT_MAX_CHARS))
       setTrimNotice(true)
@@ -184,7 +66,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
       setTranscript(next)
       setTrimNotice(false)
     }
-  }
+  }, [])
   const [summary, setSummary] = useState(() => initialDraft.current?.summary ?? '')
   const [template, setTemplate] = useState<'free' | 'standup' | 'idea' | '1:1'>(() => {
     try {
@@ -262,15 +144,11 @@ export default function NanoSummary({ onOpenApp }: Props) {
   // CRIT-037 — bound mounted recording rows (reveal 100 at a time, notebook parity).
   const [recReveal, setRecReveal] = useState(100)
   useEffect(() => { setRecReveal(100) }, [savedQuery, dateFrom, dateTo])
-  // CRIT-047 — another tab's writes refresh this list without reload;
+  // CRIT-047 / CRIT-058 — another tab's writes refresh this list without reload;
   // detail/draft state derives from the list and heals by id.
-  useEffect(() => {
-    const onStorage = () => {
-      try { setRecordings(getContainer().summaryService.loadRecordings()) } catch { /* keep current list */ }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  useStorageSync(() => {
+    try { setRecordings(getContainer().summaryService.loadRecordings()) } catch { /* keep current list */ }
+  })
   const shownRecordings = visibleRecordings.slice(0, recReveal)
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
@@ -413,7 +291,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
       void generateInsightsInBackground(savedId)
       return true
     } catch (e: unknown) {
-      setMicError(e instanceof Error ? e.message : 'Could not save recording', null)
+      setMicError(userFacingError(e instanceof Error ? e.message : 'Could not save recording'), null)
       setAnnounce(`stopped — ${n} words captured — saving failed, your text is still here`)
       return false
     }
@@ -515,7 +393,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
       const n = countWords(transcript)
       setAnnounce(`saved to notebook — ${n} words`)
       notify('created', crudToastText('created', 'note', title))
-    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save', null) }
+    } catch (e: unknown) { setMicError(userFacingError(e instanceof Error ? e.message : 'Could not save'), null) }
   }
 
   const undo = useCallback(() => {
@@ -638,7 +516,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
         notify('created', crudToastText('created', 'recording', res.recording.title))
         void generateInsightsInBackground(res.recording.id)
       }
-    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save recording', null) }
+    } catch (e: unknown) { setMicError(userFacingError(e instanceof Error ? e.message : 'Could not save recording'), null) }
   }
 
   // Detail-view writes: every field editable, saved through the service,
@@ -657,7 +535,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
       setDetailBaseline({ title: detailTitle.trim(), transcript: detailTranscript.trim(), summary: detailSummary.trim(), actions: detailActions.trim() })
       notify('updated', crudToastText('updated', 'recording', detailTitle.trim() || selectedRecording.title))
       void generateInsightsInBackground(selectedRecording.id)
-    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save recording', null) }
+    } catch (e: unknown) { setMicError(userFacingError(e instanceof Error ? e.message : 'Could not save recording'), null) }
   }
 
   // PROD-035 — duplicate-save guard: in-flight ids block re-entry, and a
@@ -724,7 +602,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
       setRecordings(res.recordings)
       if (id === openRecordingId) setNotesTitle(name)
       notify('updated', `recording renamed — “${name.slice(0, 40)}”`)
-    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not rename recording', null) }
+    } catch (e: unknown) { setMicError(userFacingError(e instanceof Error ? e.message : 'Could not rename recording'), null) }
   }
 
   const deleteRecording = (rec: SummaryRecording) => {
@@ -739,7 +617,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
         actionLabel: 'Undo',
         onAction: () => undoRecordingRef.current(),
       })
-    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not delete recording', null) }
+    } catch (e: unknown) { setMicError(userFacingError(e instanceof Error ? e.message : 'Could not delete recording'), null) }
   }
 
   const undoDeleteRecording = () => {
@@ -751,7 +629,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
       setRecordings(res.recordings)
       setDeletedRecording(null)
       notify('restored', crudToastText('restored', 'recording', snap.title))
-    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not undo delete', null) }
+    } catch (e: unknown) { setMicError(userFacingError(e instanceof Error ? e.message : 'Could not undo delete'), null) }
   }
 
   const clearAllRecordings = () => {
@@ -766,7 +644,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
         actionLabel: 'Undo',
         onAction: () => undoClearAllRef.current(),
       })
-    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not clear recordings', null) }
+    } catch (e: unknown) { setMicError(userFacingError(e instanceof Error ? e.message : 'Could not clear recordings'), null) }
   }
 
   const undoClearAllRecordings = () => {
@@ -778,7 +656,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
       setRecordings(res.recordings)
       setClearedRecordings(null)
       notify('restored', crudToastText('restored', `${snap.length} recording${snap.length === 1 ? '' : 's'}`))
-    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not undo clear all', null) }
+    } catch (e: unknown) { setMicError(userFacingError(e instanceof Error ? e.message : 'Could not undo clear all'), null) }
   }
 
   // Toast Undo actions fire after their render — call the latest handlers

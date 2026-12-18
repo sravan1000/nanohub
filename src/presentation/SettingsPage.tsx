@@ -137,7 +137,9 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
       <section className="apps-section">
         <div className="settings-layout">
           <aside className={railCollapsed ? 'app-rail is-collapsed' : 'app-rail'} aria-label="Settings sections">
-            <div className="app-rail-title">settings</div>
+            <div className="app-rail-head">
+              <div className="app-rail-title">settings</div>
+            </div>
             <nav className="app-rail-nav" role="tablist" aria-label="Settings sections">
               <ButtonBase
                 ref={(el) => { tabBtnRefs.current[0] = el }}

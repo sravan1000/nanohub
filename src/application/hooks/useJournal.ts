@@ -4,6 +4,7 @@ import type { StorageResult } from '../../domain/ports/IJournalRepository'
 import { deriveEditedLinks } from '../../domain/services/JournalService'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { getContainer } from '../container'
+import { useStorageSync } from './useStorageSync'
 // STORAGE_KEYS access via container only (hexagonal)
 
 
@@ -65,15 +66,11 @@ export function useJournal() {
     const t = setTimeout(() => setDebouncedFilter(filter), 150)
     return () => clearTimeout(t)
   }, [filter])
-  // CRIT-047 — another tab's writes refresh this list without reload;
+  // CRIT-047 / CRIT-058 — another tab's writes refresh this list without reload;
   // the half-written draft and detail editing states are untouched.
-  useEffect(() => {
-    const onStorage = () => {
-      try { setEntries(getContainer().journalService.loadEntries()) } catch { /* keep current list */ }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  useStorageSync(() => {
+    try { setEntries(getContainer().journalService.loadEntries()) } catch { /* keep current list */ }
+  })
 
   const filtered = useMemo(() => {
     const { journalService } = getContainer()

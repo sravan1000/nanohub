@@ -5,6 +5,7 @@ import { fallbackNoMatchReason, fallbackReason, userFacingError } from '../../do
 import { GenerationGuard } from './generationGuard'
 import { UNDO_WINDOW_MS } from '../../domain/entities/undoWindow'
 import { getContainer } from '../container'
+import { useStorageSync } from './useStorageSync'
 
 export function useChat() {
   // ENG-032 — single parse on mount: load once and derive activeId from the
@@ -763,16 +764,11 @@ export function useChat() {
     return () => clearTimeout(t)
   }, [deletedMessageSnapshot])
 
-  // CRIT-047 — another tab's writes refresh this tab's list (reads only;
+  // CRIT-047 / CRIT-058 — another tab's writes refresh this tab's list (reads only;
   // the composer draft, active thread, and in-flight send are preserved).
-  useEffect(() => {
-    if (loading) return
-    const onStorage = () => {
-      try { setSessions(getContainer().chatService.loadSessions()) } catch { /* keep current list */ }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [loading])
+  useStorageSync(() => {
+    try { setSessions(getContainer().chatService.loadSessions()) } catch { /* keep current list */ }
+  }, !loading)
 
   return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, contextScope, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, dismissUndoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, editUserMessage, updateMessage, deleteMessage, deletedMessageSnapshot, undoDeleteMessage, dismissDeletedMessage, clearAllChats, clearedChatsSnapshot, undoClearAllChats, dismissClearedChats, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }

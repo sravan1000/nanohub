@@ -401,11 +401,6 @@ button:disabled { cursor: not-allowed; }
 .bo-panel-head h2 { font-family: var(--serif); font-size: 21px; font-weight: 550; letter-spacing: -0.01em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bo-panel-head strong { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bo-panel-head .muted { flex-shrink: 0; }
-.bo-list-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-/* Back-office list tools — the same three rows in every app:
-   search + sort, filters + dates, quiet actions. */
-.bo-tools { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-.bo-tools-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bo-search { flex: 1 1 180px; min-width: 0; }
 .bo-sort { flex: 0 0 auto; min-width: 148px; }
 .bo-date-group { flex-wrap: nowrap; }
@@ -489,7 +484,6 @@ button:disabled { cursor: not-allowed; }
 .bo-chip:hover { background: var(--surface-2); color: var(--text); }
 .bo-chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .bo-date-input { width: 158px !important; color-scheme: inherit; }
-.bo-subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 6px; }
 /* CRIT-084 — radius/height match the nav rows (12px/44px), no shadow:
    the one primary action, dressed like a nav row that is always on. */
 .bo-create-btn {
@@ -532,19 +526,10 @@ button:disabled { cursor: not-allowed; }
 .link { color: var(--accent); font-weight: 600; }
 .fallback-toggle { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: inherit; }
 
-/* — Notebook: ask bar, note rows — */
-.g-askbar {
-  display: flex; gap: 8px; align-items: center;
-  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px;
-  padding: 7px; box-shadow: var(--shadow-sm);
-  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
-}
-@media (min-width: 560px) { .g-askbar { border-radius: 999px; padding: 6px 6px 6px 10px; } }
-.g-askbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
-/* The bar owns the border — the field inside stays borderless. */
-.g-askbar .MuiOutlinedInput-root, .gpt-composer .MuiOutlinedInput-root { background: transparent; }
-.g-askbar .MuiOutlinedInput-notchedOutline, .gpt-composer .MuiOutlinedInput-notchedOutline { display: none; }
-.g-askbar .MuiInputBase-input, .gpt-composer .MuiInputBase-input { outline: none; }
+/* — Chat composer + notebook note rows — */
+.gpt-composer .MuiOutlinedInput-root { background: transparent; }
+.gpt-composer .MuiOutlinedInput-notchedOutline { display: none; }
+.gpt-composer .MuiInputBase-input { outline: none; }
 .g-ask-input { flex: 1; min-width: 0; }
 .bo-save-btn kbd { margin-left: 7px; font-family: var(--mono); font-size: 11px; opacity: .65; }
 .chat-tools-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px 0; }
@@ -611,13 +596,6 @@ button:disabled { cursor: not-allowed; }
 .g-x { min-width: 38px !important; min-height: 38px !important; padding: 7px !important; border-radius: 10px !important; }
 
 /* — Chat: thread + sessions + composer — */
-.gpt-body { display: grid; grid-template-columns: 1fr; gap: 14px; }
-@media (min-width: 861px) { .gpt-body { grid-template-columns: 272px 1fr; } }
-.gpt-sidebar {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 340px; box-shadow: var(--shadow-sm);
-}
-@media (min-width: 861px) { .gpt-sidebar { height: 640px; max-height: none; position: sticky; top: calc(var(--topbar-h) + 22px); } }
 .gpt-sessions { display: flex; flex-direction: column; gap: 6px; }
 .gpt-session {
   border: 1px solid transparent; border-radius: var(--radius-md); padding: 13px 14px; cursor: pointer;

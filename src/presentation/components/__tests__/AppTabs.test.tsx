@@ -117,4 +117,30 @@ describe('AppTabs rail contract — CRIT-005', () => {
     expect(back).toBeFalsy()
     await act(async () => { root.unmount() })
   })
+
+  test('value outside tabs renders plain nav buttons with no tablist/aria-selected (CRIT-096)', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(createElement(AppTabs, {
+        ariaLabel: 'notebook sections',
+        storageId: 'notebook',
+        title: 'Nano NoteBook',
+        createButton: createElement('button', { type: 'button' }, 'New note'),
+        helpButton: createElement('button', { type: 'button' }, 'i'),
+        value: 'add',
+        onChange: () => {},
+        tabs: [{ id: 'notes', label: 'notes (1)', icon: StickyNote }],
+        children: createElement('p', null, 'create panel'),
+      }))
+    })
+    expect(container.querySelector('[role="tablist"]')).toBeNull()
+    expect(container.querySelectorAll('[role="tab"]').length).toBe(0)
+    const navBtn = document.getElementById('notebook-tab-notes') as HTMLElement
+    expect(navBtn).toBeTruthy()
+    expect(navBtn.getAttribute('aria-selected')).toBeNull()
+    expect(navBtn.tabIndex).toBe(0)
+    await act(async () => { root.unmount() })
+  })
 })

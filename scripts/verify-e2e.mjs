@@ -197,7 +197,7 @@ try {
   await sleep(500)
   const rowsAfterDel = await page.evaluate(() => document.querySelectorAll('.g-row').length)
   check('delete removes the row (undo offered)', rowsAfterDel === rowsNow - 1 && (await waitText('deleted', 4000)), `${rowsNow} → ${rowsAfterDel}`)
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText?.trim() === 'undo')?.click())
+  await page.evaluate(() => [...document.querySelectorAll('.toast button')].filter((b) => b.innerText?.trim().toLowerCase() === 'undo').at(-1)?.click())
   await sleep(600)
   check('undo restores the row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === rowsNow)
   const cdp = await page.createCDPSession()
@@ -216,8 +216,7 @@ try {
   check('ask answers from saved note', (await waitText('Based on')) && (await bodyText()).includes('vercel.com'), 'chat keyword fallback cites the saved note')
   // cleanup: remove the ask session so section 7 still sees a first run
   await clickId('chat-tab-chats'); await sleep(500)
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => (b.innerText || '').trim() === 'Delete')?.click()); await sleep(700)
-  await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find((b) => (b.innerText || '').trim().toLowerCase() === 'delete')?.click()); await sleep(700)
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => (b.innerText || '').trim() === 'Delete')?.click()); await sleep(500)
 
   // ---- 5. Common reports (CRIT-076; per-app stats tabs retired) ----
   await page.evaluate(() => { location.hash = '#/reports' }); await sleep(700)
@@ -234,14 +233,13 @@ try {
   // ---- 6b. Notebook clear-all + undo (CRUD-D) ----
   await clickId('notebook-tab-notes').catch(() => {})
   await sleep(400)
-  await page.evaluate(() => document.querySelector('button[aria-label="Export options"]')?.click()); await sleep(400)
-  await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((b) => b.innerText?.trim() === 'clear all sources')?.click())
+  // CRIT-098 — clear all sources lives in the footer behind a confirm Dialog.
+  await clickByText('clear all sources')
+  await sleep(400)
+  await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.innerText?.trim().toLowerCase() === 'clear all notes')?.click())
   await sleep(500)
-  // No waitText poll here: the inline undo window is 5s (CRIT-042) and
-  // polling for the flash text can eat it under load — rows===0 right
-  // after the clear is the stronger evidence anyway.
   check('clear all removes every row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 0)
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText?.trim() === 'undo')?.click())
+  await page.evaluate(() => [...document.querySelectorAll('.toast button')].filter((b) => b.innerText?.trim().toLowerCase() === 'undo').at(-1)?.click())
   await sleep(800)
   check('clear-all undo restores rows', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 1) // seeds gone (CRIT-081): exactly the one saved note exists at this point
 
@@ -302,13 +300,8 @@ try {
       return true
     })
     await sleep(600)
-    // Delete opens a confirm dialog — confirm it
-    await page.evaluate(() => {
-      const b = [...document.querySelectorAll('[role="dialog"] button')].find((e) => (e.innerText || '').trim() === 'delete')
-      b?.click()
-    })
-    // The delete toast names the chat, so assert on rows, not body text.
-    check('delete removes the session', deleted && (await sleep(800), (await page.evaluate(() => document.querySelectorAll('.gpt-session').length)) === 0))
+    // Row delete is instant + undo (CRIT-067).
+    check('delete removes the session', deleted && (await page.evaluate(() => document.querySelectorAll('.gpt-session').length)) === 0)
   }
   await page.evaluate(() => { location.hash = '#/reports' }); await sleep(700)
   check('chat stats renders', await waitText('chats'))
