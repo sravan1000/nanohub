@@ -1,0 +1,18 @@
+.agents/skills/critique/SKILL.md
+  h_09f63a8dabfb49 1-165
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 1-234
+AUTONOMOUS_PRODUCT_EVOLUTION/MASTER_INDEX.md
+  h_09f63a8dabfb49 17,46-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90cff6531a3b234ba006e5baa88b7f979e2cd1ce",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
