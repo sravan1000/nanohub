@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: trigger fallback/error in A, switch to B → no banner; send in B → banner reflects B only.
   - Status: Verified. Browser probe `.context/verify-chat.mjs prod034-banner-leak` (mocked Nano: `availability() => 'available'` but `create()` throws, so `sendInSession` takes its `fallbackAnswer` path): triggered the fallback banner in session A, confirmed New chat shows no leaked banner, then confirmed a real send in the fresh session reproduces its own banner — 3/3 checks passed, screenshot `.context/chat-prod034-banner.png`. `bun test` 178/178 + typecheck + build green.
 
-- [ ] PROD-035: Repeat Save creates duplicate notes with no destination
+- [x] PROD-035: Repeat Save creates duplicate notes with no destination
   - Problem: `saveAsNote` and "Save chat as note" call `journalService.createEntry` per click with no in-flight guard; double-click = 2 identical entries. Flash check (2.5s) has no title/"open in notebook" path to verify.
   - Solution: disable save buttons while saving, then show plain `saved as <title>` + open-notebook action (port/hash), not another note.
   - User impact: Medium. Priority: Medium.
   - Validation: double-click Save → 1 note; saved flash links to the new entry.
-  - Status: Identified.
+  - Status: Verified.

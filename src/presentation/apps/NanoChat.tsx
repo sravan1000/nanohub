@@ -168,7 +168,7 @@ type Tab = 'home' | 'chat' | 'chats' | 'stats'
 const CHAT_TABS: Tab[] = ['home', 'chat', 'chats', 'stats']
 
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
+  messages, loading, reduced, copiedId, savedNoteId, savingNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
 }: {
   messages: ReturnType<typeof useChat>['messages']
   notebookEmpty: boolean
@@ -176,6 +176,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
   reduced: boolean
   copiedId: string | null
   savedNoteId: string | null
+  savingNoteId: string | null
   lastId: string | undefined
   onCopy: (id: string, text: string) => void
   onSave: (id: string, text: string) => void
@@ -269,7 +270,7 @@ const ChatMessagesList = memo(function ChatMessagesList({
                     <Button variant="text" size="small" className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
                       {copiedId === m.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                     </Button>
-                    <Button variant="text" size="small" className="msg-copy" onClick={() => onSave(m.id, m.content)} aria-label="Save as note" title="Save as note">
+                    <Button variant="text" size="small" className="msg-copy" onClick={() => onSave(m.id, m.content)} disabled={savingNoteId === m.id} aria-label="Save as note" title="Save as note">
                       {savedNoteId === m.id ? <Check size={13} aria-hidden="true" /> : <BookmarkCheck size={13} aria-hidden="true" />}
                     </Button>
                     <Button variant="text" size="small" className="msg-copy" onClick={() => onTogglePin(m.id)} aria-label={m.pinned ? 'Unpin message' : 'Pin to key points'} aria-pressed={Boolean(m.pinned)} title={m.pinned ? 'Remove from key points' : 'Keep in key points'} style={{ color: m.pinned ? 'var(--accent)' : undefined }}>
@@ -326,6 +327,10 @@ export default function NanoChat({ onBack }: Props) {
   const [renameDraft, setRenameDraft] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
+  // PROD-035 — in-flight save guards: a double-click must not create two notes.
+  const [savingNoteId, setSavingNoteId] = useState<string | null>(null)
+  const savingNoteRef = useRef<Set<string>>(new Set())
+  const [savingChat, setSavingChat] = useState(false)
   const [saveNoteError, setSaveNoteError] = useState('')
   const [showChatReason, setShowChatReason] = useState(false)
   // FEAT-029 — expanded key-point line (full text vs 140-char preview).
@@ -576,6 +581,9 @@ export default function NanoChat({ onBack }: Props) {
   // createEntry never throws on storage failure — it returns `ok: false` — so that
   // must be checked explicitly, or a failed save would still flash a "saved" check.
   const saveAsNote = useCallback(async (id: string, text: string) => {
+    if (savingNoteRef.current.has(id)) return
+    savingNoteRef.current.add(id)
+    setSavingNoteId(id)
     try {
       const { journalService } = getContainer()
       const { ok, error } = await journalService.createEntry({ content: text, summary: '' })
@@ -587,12 +595,16 @@ export default function NanoChat({ onBack }: Props) {
       setSaveNoteError('')
       try { setNotebookCount(getContainer().journalRepo.loadEntries().length) } catch { /* count stays stale-safe */ }
       setSavedNoteId(id)
-      notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)))
+      notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => setSavedNoteId(null), 2500)
     } catch (e) {
-      setSaveNoteError(`Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
-      notify('error', `Couldn't save note: ${e instanceof Error ? e.message : String(e)}`)
+      const msg = `Couldn't save note: ${userFacingError(e instanceof Error ? e.message : String(e))}`
+      setSaveNoteError(msg)
+      notify('error', msg)
+    } finally {
+      savingNoteRef.current.delete(id)
+      setSavingNoteId((cur) => (cur === id ? null : cur))
     }
   }, [notify])
   const handleEditMessage = useCallback((id: string, role: 'user' | 'assistant', content: string, trigger: HTMLButtonElement) => {
@@ -686,17 +698,20 @@ export default function NanoChat({ onBack }: Props) {
               <span className="muted tiny">{c.messages.length} message{c.messages.length === 1 ? '' : 's'}{savedFlash ? ` · ${savedFlash}` : ''}</span>
               <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small"
                 onClick={async () => {
-                  if (!c.active || c.messages.length === 0) return
+                  if (savingChat || !c.active || c.messages.length === 0) return
+                  setSavingChat(true)
+                  try {
                   const transcript = c.active.messages.map((m) => `${m.role === 'user' ? 'You' : 'Nano'}: ${m.content}`).join('\n\n')
                   const { journalService } = getContainer()
                   const { ok, error } = await journalService.createEntry({ content: `## ${c.active.title}\n\n${transcript}`, summary: '' })
                   if (!ok) { setSaveNoteError(error ? `Couldn't save chat: ${userFacingError(error)}` : "Couldn't save chat"); notify('error', error ? `Couldn't save chat: ${userFacingError(error)}` : "Couldn't save chat"); return }
                   setSaveNoteError('')
-                  notify('created', crudToastText('created', 'note', c.active.title))
+                  notify('created', crudToastText('created', 'note', c.active.title), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
                   setSavedFlash('saved whole chat as note')
                   window.setTimeout(() => setSavedFlash(null), 3500)
+                  } finally { setSavingChat(false) }
                 }}
-                disabled={!c.active || c.messages.length === 0}
+                disabled={!c.active || c.messages.length === 0 || savingChat}
                 title="Save the whole thread as one notebook note"
               >
                 Save chat as note
@@ -711,6 +726,7 @@ export default function NanoChat({ onBack }: Props) {
                 reduced={reduced ?? false}
                 copiedId={copiedId}
                 savedNoteId={savedNoteId}
+                savingNoteId={savingNoteId}
                 notebookEmpty={notebookCount === 0}
                 lastId={c.messages[c.messages.length - 1]?.id}
                 onCopy={copyMessage}
