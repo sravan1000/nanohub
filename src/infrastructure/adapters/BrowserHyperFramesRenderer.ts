@@ -33,7 +33,7 @@ export function escapeHtml(text: string): string {
 }
 
 export function slugifyTitle(title: string): string {
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
   return slug || 'video'
 }
 
@@ -200,7 +200,7 @@ function drawFrame(
     ctx.fillStyle = '#f4f1e8'
     ctx.font = `${Math.round(unit * 2.7)}px system-ui, -apple-system, 'Segoe UI', Arial, sans-serif`
     ctx.textAlign = 'center'
-    const caption = scene.title.length > 64 ? `${scene.title.slice(0, 63)}…` : scene.title
+    const caption = scene.title
     ctx.fillText(caption, captureW / 2, captureH - stripH / 2 + unit * 0.95)
     ctx.textAlign = 'left'
   }

@@ -1,4 +1,4 @@
-import { toVideoProject, type CreateVideoInput, type VideoProject } from '../../domain/entities/VideoProject'
+import { normalizeVideoProject, toVideoProject, type CreateVideoInput, type VideoProject } from '../../domain/entities/VideoProject'
 import type { IVideoRepository, VideoSaveResult, VideoStorageResult } from '../../domain/ports/IVideoRepository'
 import { STORAGE_KEYS } from '../persistence/keys'
 
@@ -27,7 +27,9 @@ export class LocalStorageVideoRepository implements IVideoRepository {
       const raw = localStorage.getItem(STORAGE_KEYS.VIDEO)
       const parsed = safeParse<unknown[]>(raw, [])
       if (!Array.isArray(parsed)) return []
-      return parsed.filter(isVideo)
+      // Pre-export saves (plain videos) normalize into export cards in
+      // memory — kind/stage/thoughts fill in without touching storage.
+      return parsed.filter(isVideo).map(normalizeVideoProject)
     } catch {
       return []
     }

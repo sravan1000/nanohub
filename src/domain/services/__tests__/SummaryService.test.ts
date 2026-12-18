@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { SUMMARY_FALLBACK_CHARS, SummaryService } from '../SummaryService'
+import { SummaryService } from '../SummaryService'
 import type { INanoService } from '../../ports/INanoService'
 import type { AskResult, NanoSessionLike } from '../../entities/NanoTypes'
 import type { ISummaryRecordingRepository, SummarySaveResult, SummaryStorageResult } from '../../ports/ISummaryRecordingRepository'
@@ -31,12 +31,11 @@ describe('SummaryService.resolve', () => {
     expect(r).toEqual({ summary: 'NANO SUMMARY', fallback: false })
   })
 
-  test('a Nano outage degrades to the head excerpt, never an error', async () => {
+  test('a Nano outage degrades to the whole text, never an error', async () => {
     const long = 'x'.repeat(1000)
     const r = await new SummaryService(stubNano(new Error('outage'))).resolve(long)
     expect(r.fallback).toBe(true)
-    expect(r.summary).toBe(long.slice(0, SUMMARY_FALLBACK_CHARS))
-    expect(r.summary.length).toBe(SUMMARY_FALLBACK_CHARS)
+    expect(r.summary).toBe(long)
     // The resolution carries the Nano state so the UI can explain the fallback.
     expect(r.status).toBe('unavailable')
   })
@@ -109,8 +108,8 @@ describe('SummaryService chunked path — TEST-029 (>2000 words)', () => {
     // to head+tail via the final excerpt path (covered in ENG-031)
   })
 
-  test('joined fallback path when final summarize throws keeps head+tail', async () => {
-    // Fully chunk-fail then final-fail => excerpt head+tail from joined parts
+  test('joined fallback path when final summarize throws keeps everything', async () => {
+    // Fully chunk-fail then final-fail => joined parts returned whole
     let chunkCalls = 0
     const nano: INanoService = {
       async checkStatus() { return { state: 'unavailable' as const, message: 'test', api: 'none' as const } },
@@ -127,8 +126,9 @@ describe('SummaryService chunked path — TEST-029 (>2000 words)', () => {
     // 1900 words would not chunk, use 2100 to trigger chunk path
     const r = await new SummaryService(nano).resolve(longText(2100))
     expect(r.fallback).toBe(true)
-    expect(r.summary.length).toBeLessThanOrEqual(1200 + 45) // head+tail join adds marker
-    expect(r.summary.length).toBeGreaterThan(0)
+    expect(r.summary).toContain('A'.repeat(200))
+    expect(r.summary).toContain('w2099')
+    expect(r.summary.length).toBeGreaterThan(1200)
   })
 })
 
@@ -154,7 +154,7 @@ describe('SummaryService chunked path — ENG-031', () => {
     expect(r.fallback).toBe(true)
     expect(r.status).toBe('unavailable')
   })
-  test('final failure keeps the tail (head+tail join, not head-only slice)', async () => {
+  test('final failure keeps the whole joined parts, tail included', async () => {
     let calls = 0
     const nano: INanoService = {
       async checkStatus() { return { state: 'unavailable' as const, message: 'test', api: 'none' as const } },
@@ -171,8 +171,8 @@ describe('SummaryService chunked path — ENG-031', () => {
     }
     const r = await new SummaryService(nano).resolve(longText(2701))
     expect(r.fallback).toBe(true)
-    // head+tail join: marker present, head opens the first part, tail keeps the end
-    expect(r.summary).toContain('…[middle omitted for length]…')
+    // Uncapped join: no omitted-middle marker, head opens the first part, tail keeps the end
+    expect(r.summary).not.toContain('middle omitted')
     expect(r.summary.startsWith('PART-1-')).toBe(true)
     expect(r.summary.endsWith('x'.repeat(100))).toBe(true)
     expect(r.summary.length).toBeGreaterThan(1200)

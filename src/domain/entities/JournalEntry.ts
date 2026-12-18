@@ -134,8 +134,6 @@ export function deriveAutoTitle(content: string, link?: string, dateStr?: string
     .map((l) => l.trim())
     .find((l) => l && !/^https?:\/\/\S+$/.test(l) && !/^www\.\S+$/.test(l))
   if (firstLine) {
-    const words = firstLine.split(/\s+/).filter(Boolean)
-    if (words.length && words.length > 8) return `${words.slice(0, 8).join(' ')}…`
     // a link-only line still names the site when the line IS the link
     return firstLine.startsWith('http') || firstLine.startsWith('www.') ? (site || fallback) : firstLine
   }

@@ -12,7 +12,8 @@ const GROUPS: Array<{ id: StorageUsageEntry['id']; label: string; match: (key: s
   { id: 'notebook', label: 'notebook', match: (k) => k.includes(':journal') },
   { id: 'chat', label: 'chat', match: (k) => k.includes(':chat') },
   { id: 'summary', label: 'summary', match: (k) => k.includes(':summary') },
-  { id: 'video', label: 'video', match: (k) => k.includes(':video') },
+  // The export board still stores under its birth name (`:video:v1`).
+  { id: 'export', label: 'export', match: (k) => k.includes(':video') || k.includes(':export') },
   { id: 'other', label: 'settings & other', match: () => true },
 ]
 

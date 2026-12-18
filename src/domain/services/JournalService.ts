@@ -117,7 +117,7 @@ export class JournalService {
       try {
         return await this.nano.summarize(trimmed)
       } catch {
-        return trimmed.slice(0, 180) + (trimmed.length > 180 ? '...' : '')
+        return trimmed
       }
     }
 
@@ -131,11 +131,11 @@ export class JournalService {
           anySuccess = true
         }
       } catch {
-        partSummaries.push(batch.slice(0, 360))
+        partSummaries.push(batch)
       }
     }
     if (!anySuccess) {
-      return trimmed.slice(0, 180) + (trimmed.length > 180 ? '...' : '')
+      return trimmed
     }
 
     let combined = partSummaries.join('\n\n')
@@ -150,7 +150,7 @@ export class JournalService {
           merged.push((await this.nano.summarize(mb)).trim())
           mergedAny = true
         } catch {
-          merged.push(mb.slice(0, 360))
+          merged.push(mb)
         }
       }
       if (!mergedAny) break
@@ -207,15 +207,13 @@ export class JournalService {
     let title = entry.title
 
     if (needTitle) {
-      const titleContext = context.length <= 2000
-        ? context
-        : `${context.slice(0, 1400)}\n\n…\n\n${context.slice(-600)}`
+      const titleContext = context
       try {
         const rawTitle = await this.nano.prompt(
           `Create a short, clear 3-7 word title for this note or meeting (auto-detect the topic or meeting style). Reply with ONLY the title, no quotes or trailing punctuation:\n\n${titleContext}`,
         )
         const cleaned = rawTitle.replace(/^["'#*:\-\s]+|["'.!?\s]+$/g, '').split('\n')[0]?.trim() ?? ''
-        if (cleaned && cleaned.length <= 80) title = cleaned
+        if (cleaned) title = cleaned
       } catch {
         title = entry.title || deriveAutoTitle(entry.content, entry.links?.[0])
       }
@@ -396,7 +394,7 @@ export class JournalService {
         createdAt: typeof (raw as any).createdAt === 'string' && (raw as any).createdAt ? ((raw as any).createdAt as string) : now,
       }
       const rawTags = Array.isArray((raw as any).tags)
-        ? (raw as any).tags.filter((t: unknown): t is string => typeof t === 'string').slice(0, 10).map((t: string) => t.slice(0, 40))
+        ? (raw as any).tags.filter((t: unknown): t is string => typeof t === 'string').slice(0, 10).map((t: string) => t)
         : []
       const tags = normalizeTags(rawTags)
       if (tags.length > 0) entry.tags = tags

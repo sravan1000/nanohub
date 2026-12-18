@@ -58,11 +58,9 @@ describe('allUrlsInText', () => {
 })
 
 describe('deriveAutoTitle', () => {
-  test('first line, capped at 5–8 words', () => {
+  test('first line used whole, uncapped', () => {
     const t = deriveAutoTitle('this is a very long first line that keeps going and going indeed', 'https://web.dev/x', 'Note 12/9')
-    expect(t.startsWith('this is a very long first line that')).toBe(true)
-    expect(t.endsWith('…')).toBe(true)
-    expect(t.slice(0, -1).split(/\s+/).length).toBeLessThanOrEqual(8)
+    expect(t).toBe('this is a very long first line that keeps going and going indeed')
   })
 
   test('short first line is used as-is', () => {

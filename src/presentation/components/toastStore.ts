@@ -26,9 +26,8 @@ export const TOAST_DURATIONS: Record<ToastKind, number> = {
   info: 4500,
 }
 
-export function truncateSubject(subject: string, max = 40): string {
-  const s = subject.trim().replace(/\s+/g, ' ')
-  return s.length > max ? `${s.slice(0, max - 1)}…` : s
+export function truncateSubject(subject: string): string {
+  return subject.trim().replace(/\s+/g, ' ')
 }
 
 /** One canonical sentence per CRUD verb, e.g. `note “Standup” created`. */

@@ -33,11 +33,10 @@ describe('crudToastText — one clear sentence per verb', () => {
     expect(crudToastText('created', 'recording')).toBe('recording created')
   })
 
-  test('long subjects truncate instead of blowing up the toast', () => {
+  test('long subjects pass through whole, uncapped', () => {
     const long = 'x'.repeat(80)
     const text = crudToastText('created', 'note', long)
-    expect(text.length).toBeLessThan(60)
-    expect(text.endsWith('created')).toBe(true)
+    expect(text).toBe(`note “${long}” created`)
   })
 
   test('error and info pass the noun through untouched', () => {

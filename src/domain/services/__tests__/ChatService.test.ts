@@ -294,10 +294,9 @@ describe('makeSessionTitle pins', () => {
     expect(makeSessionTitle(t)).toBe(t)
   })
 
-  test('43+ chars truncates to 42 plus ellipsis', () => {
+  test('long first text is used whole, uncapped', () => {
     const t = makeSessionTitle('a'.repeat(60))
-    expect(t).toBe('a'.repeat(42) + '…')
-    expect(t.length).toBe(43)
+    expect(t).toBe('a'.repeat(60))
   })
 })
 

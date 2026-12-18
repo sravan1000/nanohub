@@ -5,7 +5,6 @@ import type { CreateSummaryRecordingInput, SummaryRecording } from '../entities/
 import { extractActionItems } from './summaryHelpers'
 
 /** Characters of head excerpt a failed Nano summarize degrades to. */
-export const SUMMARY_FALLBACK_CHARS = 360
 
 /** CRIT-035 — the one transcript cap at the service boundary: every
  *  entry surface (record, review, paste, upload, dictation) applies
@@ -13,11 +12,9 @@ export const SUMMARY_FALLBACK_CHARS = 360
  *  Drill-down reads inside the model paths use smaller named windows
  *  (translate/extract/preview) — those never truncate the stored
  *  transcript, they only bound one model call. */
-export const TRANSCRIPT_MAX_CHARS = 20000
 
 /** What one model resolve may see: head+tail with an explicit
  *  `[middle omitted]` marker rather than a silent slice. */
-export const MODEL_INPUT_CAP = 12000
 
 export interface SummaryResolution {
   summary: string
@@ -133,13 +130,13 @@ export class SummaryService {
       // Offline fallback excerpts the prefixed prompt — swap the instruction
       // prefix back out so the saved summary starts at the transcript.
       summary = resolution.fallback && prefix && resolution.summary.startsWith(prefix)
-        ? transcript.slice(0, SUMMARY_FALLBACK_CHARS)
+        ? transcript
         : resolution.summary
     }
 
     let actionItems = rec.actionItems ?? ''
     if (needActions) {
-      const prompt = `From this transcript, list ONLY decisions and action items as short bullets. If none, say "no decisions found".\n\n${transcript.slice(0, 8000)}`
+      const prompt = `From this transcript, list ONLY decisions and action items as short bullets. If none, say "no decisions found".\n\n${transcript}`
       const resolution = await this.resolve(prompt, { type: 'key-points', format: 'bulleted' })
       actionItems = resolution.fallback ? extractActionItems(transcript) : resolution.summary.trim()
     }
@@ -154,19 +151,18 @@ export class SummaryService {
   async resolve(text: string, opts?: SummarizeOptions): Promise<SummaryResolution> {
     const trimmed = dedupeRepeatedWords(text.trim())
     if (!trimmed) return { summary: '', fallback: false }
-    const half = MODEL_INPUT_CAP / 2
-    const capped = trimmed.length > MODEL_INPUT_CAP ? `${trimmed.slice(0, half)}\n\n…[middle omitted for length]…\n\n${trimmed.slice(-half)}` : trimmed
-    const wordCount = capped.split(/\s+/).filter(Boolean).length
+    const fullText = trimmed
+    const wordCount = fullText.split(/\s+/).filter(Boolean).length
     try {
       if (wordCount > 2000) {
-        const chunks = chunkTextByWords(capped, 900)
+        const chunks = chunkTextByWords(fullText, 900)
         const partSummaries: string[] = []
         let sawChunkFallback = false
         let chunkStatus: NanoState | undefined
         for (const ch of chunks) {
           try { partSummaries.push(await this.nano.summarize(ch, opts)) } catch {
             sawChunkFallback = true
-            partSummaries.push(ch.slice(0, 500))
+            partSummaries.push(ch)
           }
         }
         if (sawChunkFallback) {
@@ -181,7 +177,7 @@ export class SummaryService {
           const final = await this.nano.summarize(joined, opts)
           return sawChunkFallback ? { summary: final, fallback: true, status: chunkStatus } : { summary: final, fallback: false }
         } catch {
-          const excerpt = joined.length > 1200 ? `${joined.slice(0, 600)}\n\n…[middle omitted for length]…\n\n${joined.slice(-600)}` : joined
+          const excerpt = joined
           let status = chunkStatus
           if (!status) {
             try {
@@ -193,7 +189,7 @@ export class SummaryService {
           return { summary: excerpt, fallback: true, status }
         }
       }
-      return { summary: await this.nano.summarize(capped, opts), fallback: false }
+      return { summary: await this.nano.summarize(fullText, opts), fallback: false }
     } catch {
       let status: NanoState | undefined
       try {
@@ -201,7 +197,7 @@ export class SummaryService {
       } catch {
         status = 'error'
       }
-      return { summary: trimmed.slice(0, SUMMARY_FALLBACK_CHARS), fallback: true, status }
+      return { summary: trimmed, fallback: true, status }
     }
   }
 }

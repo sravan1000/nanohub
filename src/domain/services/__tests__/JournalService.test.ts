@@ -293,13 +293,13 @@ describe('JournalService — PROD-030 bulk hide/show', () => {
 })
 
 describe("PROD-031 — summarize failure never leaks error text", () => {
-  test("summarizeContent slices plain text when nano.summarize throws", async () => {
+  test("summarizeContent returns plain text whole when nano.summarize throws", async () => {
     class ThrowNano extends EchoNano { override async summarize(_t: string): Promise<string> { throw new Error("TypeError: Nano build 42 exploded \u0026 boom") } }
     const repo = new MemoryJournalRepo()
     const svc = new JournalService(repo, new ThrowNano() as any)
     const content = "my note about the article ".repeat(10)
     const s = await svc.summarizeContent(content)
-    expect(s).toBe(content.slice(0, 180) + "...")
+    expect(s).toBe(content.trim())
     expect(s).not.toContain("Nano")
     expect(s).not.toContain("failed")
     expect(s).not.toContain("boom")

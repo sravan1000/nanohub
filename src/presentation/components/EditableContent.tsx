@@ -288,7 +288,7 @@ export function ActionItemsDisplay({ value }: { value: string }) {
   return (
     <ul className="ui-action-list">
       {lines.map((item, idx) => (
-        <li key={`${idx}-${item.slice(0, 24)}`}>{item}</li>
+        <li key={idx}>{item}</li>
       ))}
     </ul>
   )

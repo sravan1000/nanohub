@@ -266,7 +266,7 @@ export default function NoteBook({ onOpenApp }: Props) {
     if (j.entries.length > prevCount.current && saveArmedRef.current) {
       saveArmedRef.current = false
       const latest = [...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]
-      setSavedFlash(latest ? `saved “${latest.title.slice(0, 40)}”` : 'saved')
+      setSavedFlash(latest ? `saved “${latest.title}”` : 'saved')
     }
     prevCount.current = j.entries.length
   }, [j.entries])
@@ -468,7 +468,7 @@ export default function NoteBook({ onOpenApp }: Props) {
                     secondaryLabel="keep editing"
                     onSecondary={() => j.setDupWarning(null)}
                   >
-                    already saved as “{j.dupWarning.title.slice(0, 60)}”
+                    already saved as “{j.dupWarning.title}”
                   </StatusBanner>
                 )}
                 {savedFlash && (

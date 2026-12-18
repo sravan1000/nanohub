@@ -6,6 +6,9 @@ export interface UiState {
   notebookTab?: string
   chatTab?: string
   summaryTab?: string
+  /** Export board tab ('board' | 'create'); `videoTab` below is the
+   *  pre-rename slot, still read as a fallback on load. */
+  exportTab?: string
   videoTab?: string
   videoDownloadFormat?: string
   chatActiveId?: string

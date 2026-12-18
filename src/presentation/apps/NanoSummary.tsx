@@ -352,9 +352,9 @@ export default function NanoSummary({ onOpenApp }: Props) {
 
   const exportNote = (entry: JournalEntry) => {
     const date = new Date().toISOString().slice(0, 10)
-    const safe = entry.title.replace(/[\\/:*?"<>|]/g, '').slice(0, 50) || 'untitled'
-    getContainer().chatShare.downloadText(`recording-${date}-${safe.slice(0, 24)}.md`, noteAsMarkdown(entry), 'text/markdown')
-    notify('info', `note “${entry.title.slice(0, 40)}” exported`)
+    const safe = entry.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
+    getContainer().chatShare.downloadText(`recording-${date}-${safe || 'recording'}.md`, noteAsMarkdown(entry), 'text/markdown')
+    notify('info', `note “${entry.title}” exported`)
   }
 
   const exportAllSummaryNotes = () => {
@@ -616,9 +616,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
                             <p className="bo-preview">
                               {j.generatingIds.has(rec.id)
                                 ? 'getting ready — title, summary & action items…'
-                                : rec.summary
-                                  ? rec.summary.slice(0, 140)
-                                  : rec.content.slice(0, 140)}
+                                : rec.summary || rec.content}
                               <span className="bo-only-sm"> · {rec.date} · {countWords(rec.content)} words</span>
                             </p>
                             <NoteTagChips tags={rec.tags} />
