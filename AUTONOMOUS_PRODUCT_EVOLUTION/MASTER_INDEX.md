@@ -14,6 +14,7 @@ Permanent, append-only backlog for product/UX/engineering/test/accessibility/per
 
 ## Files
 
+- `CRITIQUE.md` — adversarial product + quality review log (written by the `critique` skill, drained by product-evolution like any other file here).
 - `GLOBAL_PROGRESS.md` — cycle log: date, what was added, what was implemented.
 - `GLOBAL_DISCOVERY.md` — cross-cutting findings that don't belong to one sub-app.
 - `APP_REGISTRY.md` — the three sub-apps, one line each, with source path.
@@ -42,3 +43,7 @@ Backlog is append-only forever: never delete, uncheck, regenerate, renumber, or 
 ## Status 2026-12-10 (research round 23)
 
 Paths verified against `src/presentation/apps/NoteBook.tsx` (notebook/), `src/presentation/apps/NanoChat.tsx` (chat/), `src/presentation/apps/NanoSummary.tsx` (summary/). Counts after append: notebook 35 new (PROD/UX/ENG/TEST/A11Y/PERF/FEAT-029-033, 5 each; 6 unchecked per category file incl. *-028), chat 35 new (same ranges), summary 35 new (same ranges), plus GLOBAL-033 cross-cutting (2 unchecked in GLOBAL_DISCOVERY incl. GLOBAL-032). Total unchecked tasks: 128 incl. prose line in this index (127 real; 126 per-app *-028-033 + 2 GLOBAL-032-033). Next free IDs: *-034 per app per prefix, GLOBAL-034.
+
+## Status 2026-12-18 (critique first run)
+
+First `critique`-skill run appended `CRITIQUE.md`: CRIT-001–019 (10 Actionable, 9 Owner decision) covering cross-cutting (no error boundary, 1.67 MB single chunk, slice-comment archaeology, dead tab-rail port, presentation test gap), storage (whole-collection single-key blobs, no storage meter in settings), hub/shell (home≡explore duplication, model-gate friction), settings (no e2e coverage after the broken-nav incident), and per-app doubts (notebook dual search + stats-bar honesty + link check, chat ⚠ truncation warning + empty-notebook starters + pin split, summary record/review overlap + 8s live-preview cost + insights baseline complexity). Next free critique ID: CRIT-020.
