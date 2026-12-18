@@ -788,13 +788,31 @@ export default function NanoChat({ onOpenApp }: Props) {
                   </>
                 ) : undefined}
               >
-                {shownChats.map((s) => {
+                {shownChats.map((s, rowIndex) => {
                   const active = s.id === c.activeId
                   const preview = s.messages[s.messages.length - 1]?.content || s.title
                   return (
                     <div
                       key={s.id}
                       className={`gpt-session bo-row bo-row-chats ${active ? 'is-active' : ''} ${density === 'compact' ? 'compact' : ''}`}
+                      // FEAT-033 — ↑/↓ roving across row Open buttons (mirrors
+                      // the AppTabs rail), clamped at the ends; Enter/Space
+                      // activate natively. Rows stay Tab-reachable too.
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
+                        const openBtn = (e.target as HTMLElement).closest('.bo-open')
+                        if (!openBtn) return
+                        const panel = e.currentTarget.closest('.bo-panel') ?? e.currentTarget.parentElement
+                        if (!panel) return
+                        const btns = [...panel.querySelectorAll<HTMLButtonElement>('.bo-open')]
+                        const idx = btns.indexOf(openBtn as HTMLButtonElement)
+                        if (idx < 0 || btns.length === 0) return
+                        e.preventDefault()
+                        const nextIdx = e.key === 'Home' ? 0
+                          : e.key === 'End' ? btns.length - 1
+                          : Math.min(btns.length - 1, Math.max(0, idx + (e.key === 'ArrowDown' ? 1 : -1)))
+                        btns[nextIdx]?.focus()
+                      }}
                     >
                       {renamingId === s.id ? (
                         <InlineRenameForm
@@ -807,7 +825,7 @@ export default function NanoChat({ onOpenApp }: Props) {
                       ) : (
                         <>
                           <div style={{ minWidth: 0 }}>
-                            <button type="button" className="bo-open" onClick={() => { c.selectSession(s.id); setTab('chat') }} aria-label={`Open ${s.title}`} title={s.title}>
+                            <button type="button" className="bo-open" onClick={() => { c.selectSession(s.id); setTab('chat') }} aria-label={`Open ${s.title}, ${rowIndex + 1} of ${shownChats.length}`} title={s.title}>
                               {s.title}
                             </button>
                             <p className="bo-preview gpt-session-preview">{preview || '—'}<span className="bo-only-sm"> · {s.messages.length} messages</span></p>

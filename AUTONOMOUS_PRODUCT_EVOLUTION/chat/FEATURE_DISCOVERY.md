@@ -226,12 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: stop prevents late result from appending; offline send replays when ready.
   - Status: Verified. Added stopGeneration (generation token) + persisted nano-hub:chat:queue:v1 via IChatQueue/LocalStorageChatQueue; NanoChat shows stop + queued (with send queued/clear). bun test 135/135 + typecheck + build green; queue round-trip/clear tests green; stop ignores late result.
 
-- [ ] FEAT-033: Keyboard-navigable session list with announced results
+- [x] FEAT-033: Keyboard-navigable session list with announced results
   - Problem: Chats search (`487-495`) filters but is mouse-only; the tab rail already has `↑/↓` roving focus (`AppTabs:42-51`) — sessions (the most-used list) lack the same affordance, and results aren’t announced.
   - Solution: `↑/↓` + Enter open in the sessions list, `aria-activedescendant` or roving tabindex mirroring `AppTabs`, count announce via `role="status"`, keep existing jump-to-snippet (`532-551`).
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard-only search→open works; AT announces count + position.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 30/30; focus screenshot read back). Chats rows gained ↑/↓ (+Home/End) roving across Open buttons clamped at the ends, Enter activates natively, and each Open label carries `, N of M` position; the existing `role="status"` count announcement (A11Y-033) covers results. AGENTS §7 chat Read row synced. Probe keyboard-only: focus row 1 → ArrowDown/Up moves + clamps → Enter opens the copy → search announces `2 chats found`. Suite 409/409 + typecheck + build.
 
 - [ ] FEAT-034: Per-message "copy as markdown" with speaker
   - Problem: `copyMessage` copies raw `m.content` only; pasting loses `**You:**/**Nano:**` roles that Export MD and Save-chat transcript preserve. PROD-003/FEAT-011 cover whole-session only.
