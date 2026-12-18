@@ -13,6 +13,7 @@ import StatusBanner from '../components/StatusBanner'
 import { PageContainer, PageHeader, SurfaceCard } from '../components/Surface'
 import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
+import { hostnameOf } from '../../domain/services/hostname'
 import { DateSeg, ExportMenu, SearchField, SortSelect, SortTh, type DateChip } from '../components/ListTools'
 import { useJournal } from '../../application/hooks/useJournal'
 import { getContainer } from '../../application/container'
@@ -29,15 +30,6 @@ const NOTEBOOK_TABS: Tab[] = ['add', 'notes']
 
 interface Props {
   onOpenApp: (id: AppId) => void
-}
-
-const hostnameCache = new Map<string, string>()
-function hostnameOf(url: string): string {
-  if (hostnameCache.has(url)) return hostnameCache.get(url)!
-  let r: string
-  try { r = new URL(url).hostname.replace(/^www\./, '') } catch { r = url }
-  hostnameCache.set(url, r)
-  return r
 }
 
 function snippetAround(haystack: string, query: string, window = 40): string | null {
