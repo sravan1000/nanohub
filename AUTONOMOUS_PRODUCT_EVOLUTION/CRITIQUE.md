@@ -284,14 +284,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: Build both ways; byte sizes + first-paint probe recorded; decision in `vercel.json`/build docs either way.
   - Status: Identified.
 
-- [ ] CRIT-021: Summary handoffs navigate by `pushState` + synthetic `hashchange`, bypassing the §2 router contract.
+- [x] CRIT-021: Summary handoffs navigate by `pushState` + synthetic `hashchange`, bypassing the §2 router contract.
   - Evidence: Fact — `sendToChat` (`NanoSummary.tsx:729`) and `openInNotebook` (`:761`) call `window.history.pushState(...); window.dispatchEvent(new HashChangeEvent('hashchange'))` instead of `App.tsx`'s atomic `setView` + `location.hash` (`goHome`/`openApp`, `App.tsx:176-191`). `goHome` itself uses `pushState` with no event — the two hacks are also inconsistent with each other.
   - Question: §2 exists because a stale-hash race made Explore look dead. How many more synthetic-event shortcuts before back-button/hash state desyncs again — and why does cross-app navigation not go through the shell that owns routing?
   - Direction: Route handoffs through `App.tsx` callbacks (pass an `onOpenApp`-style prop) so one code path owns `setView` + hash; delete both synthetic dispatches.
   - User impact: Medium. Priority: High.
   - Bucket: Actionable.
   - Validation: Probe: Summary save → Improve in Nano Chat → chat opens with handoff text, browser Back returns sensibly, hash and view agree; `grep pushState src/presentation/apps` empty.
-  - Status: Identified.
+  - Status: Verified. `AppViewProps` gained `onOpenApp` (shell `openApp`: atomic `setView` + hash) and both Summary handoffs (`sendToChat`, `openInNotebook`) now call it — `grep pushState|HashChangeEvent src/presentation/apps` empty (only the shell-owned `goHome` pushState remains in `App.tsx`, where `setView('home')` is applied synchronously first). Verified: suite 292/292 + typecheck + build; probe `.context/tmp/verify-crit021.mjs` PASS (Save to NoteBook → Improve in Nano Chat → `#/chat` with handoff text in composer → browser Back returns to Summary; screenshot `.context/critique-run2/39-handoff-chat.png` read back).
 
 - [ ] CRIT-022: The global nav markup is triplicated (left sidebar, right sidebar, bottom bar) in `App.tsx`.
   - Evidence: Fact — `App.tsx:238-293` (left), `:294-349` (right, near-verbatim copy), `:350-393` (bottom, unconditionally mounted). Probe at desktop 1280 with pos-left: 8 "Go to …" buttons in DOM (sidebar 4 + bottom 4 hidden only by CSS `display:none`, `index.css:771-778`), 1 sidebar + 1 bottom nav present. `SettingsButton` exists only in the bottom copy (`App.tsx:381`) — the three copies have already drifted.

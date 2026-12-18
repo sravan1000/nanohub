@@ -23,6 +23,9 @@ const fade = (reduced: boolean | null) =>
 
 export interface AppViewProps {
   onBack: () => void
+  /** CRIT-021 — cross-app navigation goes through the shell that owns
+   *  routing (atomic setView + hash), never pushState/synthetic events. */
+  onOpenApp: (id: AppId) => void
 }
 
 // Plug-and-play app registry: adding an app = APPS catalog entry (hub card)
@@ -405,7 +408,7 @@ export default function App() {
           {view === 'home' && <Home onExplore={goExplore} onOpenApp={openApp} />}
           {view === 'apps' && <ExploreApps onBack={goHome} onOpenApp={openApp} />}
           {view === 'settings' && <SettingsPage onBack={goHome} onOpenApps={goExplore} onModelSelected={handleModelSelected} navPosition={navPosition} onNavPositionChange={changeNavPosition} />}
-          {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : <ActiveApp onBack={goHome} />)}
+          {ActiveApp && (needsModel ? <ModelGate onChooseModel={goSettings} onBack={goHome} /> : <ActiveApp onBack={goHome} onOpenApp={openApp} />)}
           </ErrorBoundary>
         </motion.div>
       </AnimatePresence>

@@ -118,7 +118,7 @@
 // UX-010 — scoped slice
 // PROD-010 — scoped slice
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { APPS } from '../../domain/entities/AppConfig'
+import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
@@ -138,13 +138,14 @@ import { Bookmark, ChartColumn, FileText, House, Mic, Square } from 'lucide-reac
 
 interface Props {
   onBack: () => void
+  onOpenApp: (id: AppId) => void
 }
 
 type Tab = 'home' | 'record' | 'review' | 'saved' | 'stats'
 
 const SUMMARY_TABS: Tab[] = ['home', 'record', 'review', 'saved', 'stats']
 
-export default function NanoSummary({ onBack }: Props) {
+export default function NanoSummary({ onBack, onOpenApp }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'summary')!
@@ -739,7 +740,9 @@ export default function NanoSummary({ onBack }: Props) {
     } catch { /* storage unavailable — chat opens with an empty box */ }
     setHandoffSent(true); window.setTimeout(() => setHandoffSent(false), 4000)
     notify('info', 'note sent to Nano Chat — it is in the message box')
-    window.history.pushState(null, '', '#/chat'); window.dispatchEvent(new HashChangeEvent('hashchange'))
+    // CRIT-021 — navigate through the shell callback (atomic setView + hash),
+    // never pushState + a synthetic hashchange event.
+    onOpenApp('chat')
   }
   const summarizeNow = () => { void makeSummary(transcript) }
 
@@ -771,7 +774,7 @@ export default function NanoSummary({ onBack }: Props) {
   }
 
   const openInNotebook = () => {
-    window.history.pushState(null, '', '#/notebook'); window.dispatchEvent(new HashChangeEvent('hashchange'))
+    onOpenApp('notebook')
   }
 
   // ENG-033 — TextEncoder/base64 share token with one visible error path
