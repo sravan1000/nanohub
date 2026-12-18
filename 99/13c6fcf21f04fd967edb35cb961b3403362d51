@@ -1,0 +1,86 @@
+.claude/skills/product-evolution/SKILL.md
+  h_09f63a8dabfb49 60
+AGENTS.md
+  h_09f63a8dabfb49 18,65,76-77,83,86-105
+AUTONOMOUS_PRODUCT_EVOLUTION/APP_REGISTRY.md
+  h_09f63a8dabfb49 5-7
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_DISCOVERY.md
+  h_09f63a8dabfb49 219-225
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1084
+AUTONOMOUS_PRODUCT_EVOLUTION/MASTER_INDEX.md
+  h_09f63a8dabfb49 13
+AUTONOMOUS_PRODUCT_EVOLUTION/chat/APP_PROGRESS.md
+  h_09f63a8dabfb49 9
+AUTONOMOUS_PRODUCT_EVOLUTION/chat/FEATURE_DISCOVERY.md
+  h_09f63a8dabfb49 249-255
+AUTONOMOUS_PRODUCT_EVOLUTION/chat/TEST_IMPROVEMENTS.md
+  h_09f63a8dabfb49 249-255
+AUTONOMOUS_PRODUCT_EVOLUTION/notebook/APP_PROGRESS.md
+  h_09f63a8dabfb49 8
+AUTONOMOUS_PRODUCT_EVOLUTION/notebook/FEATURE_DISCOVERY.md
+  h_09f63a8dabfb49 249-255
+AUTONOMOUS_PRODUCT_EVOLUTION/notebook/TEST_IMPROVEMENTS.md
+  h_09f63a8dabfb49 249-255
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/APP_PROGRESS.md
+  h_09f63a8dabfb49 8
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/FEATURE_DISCOVERY.md
+  h_09f63a8dabfb49 249-255
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/TEST_IMPROVEMENTS.md
+  h_09f63a8dabfb49 249-255
+CLAUDE.md
+  h_09f63a8dabfb49 40,48-56,62,74
+README.md
+  h_09f63a8dabfb49 26-28,30,32,34,38-39,48-55
+src/application/container.ts
+  h_09f63a8dabfb49 7,22,41,65-66,76
+src/application/hooks/__tests__/useJournal.test.ts
+  h_09f63a8dabfb49 54
+src/application/hooks/useChat.ts
+  h_09f63a8dabfb49 446-596,688
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 4,285-286,288,291,355-373,376-377,379,387,395,398,400-401,418
+src/domain/entities/SummaryRecording.ts
+  h_09f63a8dabfb49 1-54
+src/domain/ports/IJournalRepository.ts
+  h_09f63a8dabfb49 20-22
+src/domain/ports/ISummaryRecordingRepository.ts
+  h_09f63a8dabfb49 1-25
+src/domain/services/ChatService.ts
+  h_09f63a8dabfb49 111-206,274-278,281,283-284
+src/domain/services/JournalService.ts
+  h_09f63a8dabfb49 3,8-19,36-39,97-108
+src/domain/services/SummaryService.ts
+  h_09f63a8dabfb49 2,4,33-80
+src/domain/services/__tests__/ChatService.test.ts
+  h_09f63a8dabfb49 480-544
+src/domain/services/__tests__/JournalService.test.ts
+  h_09f63a8dabfb49 3,39,374-430
+src/domain/services/__tests__/SummaryService.test.ts
+  h_09f63a8dabfb49 6-7,181-274
+src/infrastructure/adapters/LocalStorageJournalRepository.ts
+  h_09f63a8dabfb49 67,71-73
+src/infrastructure/adapters/LocalStorageSummaryRecordingRepository.ts
+  h_09f63a8dabfb49 1-78
+src/infrastructure/adapters/__tests__/LocalStorageSummaryRecordingRepository.test.ts
+  h_09f63a8dabfb49 1-90
+src/infrastructure/persistence/keys.ts
+  h_09f63a8dabfb49 13
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 162,175-176,221-226,238-239,288-292,372,374,376-377,380,385-386,389,419-433,510-511,566,568-582,584-627,805-807,812-814,851,862,867-869,897-899,907
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 120,129,132,138,166-183,278,350,354-475,586,605-609,778-780,785,807-897,906
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 262,326-337,445,472,493,694-704,715,790
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9913c6fcf21f04fd967edb35cb961b3403362d51",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
