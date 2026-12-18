@@ -1,0 +1,40 @@
+AGENTS.md
+  h_09f63a8dabfb49 112
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1179
+AUTONOMOUS_PRODUCT_EVOLUTION/notebook/FEATURE_DISCOVERY.md
+  h_09f63a8dabfb49 222,227
+CLAUDE.md
+  h_09f63a8dabfb49 58
+src/domain/__tests__/JournalHelpers.test.ts
+  h_09f63a8dabfb49 140-144,173-175
+src/domain/entities/JournalEntry.ts
+  h_09f63a8dabfb49 3-9,20-21
+src/domain/services/JournalService.ts
+  h_09f63a8dabfb49 312-324
+src/domain/services/__tests__/JournalService.test.ts
+  h_09f63a8dabfb49 712-759
+src/index.css
+  h_09f63a8dabfb49 583-588
+src/infrastructure/adapters/LocalStorageJournalRepository.ts
+  h_09f63a8dabfb49 13-29,31,34
+src/infrastructure/adapters/__tests__/LocalStorageJournalRepository.test.ts
+  h_09f63a8dabfb49 142-176
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 749-752
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 609-615
+src/presentation/components/NoteDetailView.tsx
+  h_09f63a8dabfb49 4,92-93,122,126,261-300
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1d21530c12c95059f9da35d285217f0096c125ab",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
