@@ -1,0 +1,28 @@
+AGENTS.md
+  h_09f63a8dabfb49 100
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1181
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/FEATURE_DISCOVERY.md
+  h_09f63a8dabfb49 222,227-241
+CLAUDE.md
+  h_09f63a8dabfb49 60
+src/domain/services/__tests__/summaryHelpers.test.ts
+  h_09f63a8dabfb49 3,270-310
+src/domain/services/summaryHelpers.ts
+  h_09f63a8dabfb49 215-278
+src/index.css
+  h_09f63a8dabfb49 582-584
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 10,506-519,666-688
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "187b3feed96fcf592600dbe185b507ad61617072",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
