@@ -268,12 +268,21 @@ Findings that affect more than one sub-app or the hub shell. Append-only.
   CLAUDE exports rows synced. No browser probe: the defect is Firefox-specific anchor semantics, which
   headless Chrome cannot demonstrate — the DOM pin is the honest layer, same as TEST-033.
 
-- [ ] GLOBAL-040: contextRank and navPosition are the last untested pure domain modules
+- [x] GLOBAL-040: contextRank and navPosition are the last untested pure domain modules
   - Problem: `domain/services/contextRank.ts` (`rankNotesByRelevance` — relevance ranking shared by NanoAdapter.askMemory and ChatService context building) and `navPosition.ts` (`normalizeNavPosition`) have no tests, unlike every sibling pure module (dateRange, hostname, storageUsage, theme, summaryHelpers all have suites). Ranking regressions (wrong notes fed to the model) and nav-position parsing drift would land undetected.
   - Solution: add `contextRank.test.ts` (keyword-hit ordering, limit respected, empty/no-hit fallback behaviour, tie stability) and `navPosition.test.ts` (left/right/bottom pass through, null/unknown/garbage → default left) mirroring the existing memory-repo/plain-object test patterns.
   - User impact: Low. Priority: Low.
   - Validation: new suites pass; mutations (invert comparator / accept any string) turn them red.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, two new suites, 518 tests; both mutation-checked).
+  `contextRank.test.ts` (6 tests) pins the CRIT-034 contract: at/under limit returns a copy in original
+  order; a relevant older note outranks newer irrelevant ones with ties breaking toward newer and the
+  output re-sorted chronologically (`[e1, e10, e11]` for limit 3 over 12); limit respected; ≤2-letter
+  question words are not terms (recency slice); case-insensitive substring matching across
+  title/content/summary/links (summary-only and link-only hits rank). `navPosition.test.ts` (4 tests) pins
+  left/right/bottom passthrough, retired `top` → left, and null/undefined/empty/garbage → default left
+  with `DEFAULT_NAV_POSITION === 'left'`. Mutations verified: flipping the tie-break and making
+  `normalizeNavPosition` return its input unchecked each turn the suites red (3 failures), reverted clean
+  (working tree back to the shipped implementations, `git diff` empty on both modules).
 
 - [ ] GLOBAL-041: supportedDownloadFormatsFor re-probes encoder support on every card selection
   - Problem: `VideoService.supportedDownloadFormatsFor(id)` probes the renderer (`supportedFormats({width, height})`) on every export-card selection via NanoExport's effect, though the answer depends only on the project's dimensions — flipping through cards of the same size re-probes identical dimensions repeatedly.
