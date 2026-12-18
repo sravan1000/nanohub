@@ -212,6 +212,70 @@ export function draftPreview(text: string): string {
   return `${(lastSpace > 24 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
 }
 
+function sanitizeSpeakerName(raw: string, fallback: string): string {
+  const name = raw.replace(/[:\n\r]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24)
+  return name || fallback
+}
+
+const SPEAKER_LABEL_RE = /^([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){0,3}):\s+(.+)$/
+
+/**
+ * FEAT-032 — cheapest honest diarization v1: label turns with speaker names
+ * (default You/Other) so a transcript reads as a conversation. Turn breaks
+ * come from the text itself, never from a model: lines already carrying a
+ * `Name:` label are renamed by order of first appearance (unlabeled
+ * continuation lines keep the previous speaker); otherwise each non-empty
+ * line is a turn; a single flowing line splits into turns only after
+ * questions. Text with no detectable turn breaks is returned unchanged —
+ * inventing speakers for a monologue would be worse than none. Pure and
+ * local; the labels become part of the editable transcript text.
+ */
+export function applySpeakerLabels(text: string, firstName = 'You', secondName = 'Other'): string {
+  if (!text.trim()) return text
+  const first = sanitizeSpeakerName(firstName, 'You')
+  const second = sanitizeSpeakerName(secondName, 'Other')
+  const names = [first, second]
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  if (lines.length === 0) return text
+
+  // Already-labeled form: rename by order of first appearance.
+  const labeled = lines.map((l) => SPEAKER_LABEL_RE.exec(l))
+  if (labeled.some(Boolean)) {
+    const order = new Map<string, number>()
+    let current = first
+    const out = lines.map((line, i) => {
+      const m = labeled[i]
+      if (!m) return line
+      const key = m[1]!.trim()
+      if (!order.has(key)) order.set(key, order.size)
+      current = names[order.get(key)! % 2]!
+      return `${current}: ${m[2]!.trim()}`
+    })
+    return out.join('\n')
+  }
+
+  // Unlabeled multi-line: each line is a turn.
+  if (lines.length >= 2) {
+    return lines.map((l, i) => `${names[i % 2]}: ${l}`).join('\n')
+  }
+
+  // Single flowing line: a new turn only after a question.
+  const sentences = (lines[0]!.match(/[^.!?]+(?:[.!?]+["')\]]*)?/g) ?? []).map((s) => s.trim()).filter(Boolean)
+  if (sentences.length < 2) return text
+  const turns: string[] = []
+  let currentTurn = ''
+  for (const s of sentences) {
+    currentTurn = currentTurn ? `${currentTurn} ${s}` : s
+    if (s.endsWith('?')) {
+      turns.push(currentTurn)
+      currentTurn = ''
+    }
+  }
+  if (currentTurn) turns.push(currentTurn)
+  if (turns.length < 2) return text
+  return turns.map((t, i) => `${names[i % 2]}: ${t}`).join('\n')
+}
+
 /** UX-029 — recovery hint keyed by the typed recorder code. */
 export function micRecoveryHint(code: MicErrorCode | null): string {
   switch (code) {

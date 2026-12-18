@@ -219,12 +219,26 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Download from review yields the full transcript and summary files.
   - Status: Verified — detail (review) actions now carry `Download transcript` (.txt, full verbatim transcript via new pure `recordingTranscriptText`, disabled when empty) and `Download summary` (.md via the existing CRIT-044 `recordingMarkdown` builder, disabled when no summary/action items); the duplicated local `noteAsMarkdown` is deleted and the saved-list row icon now downloads the same summary .md. Each download toasts (`transcript downloaded` / `summary downloaded`). AGENTS §7 recordings row + CLAUDE.md synced. Verified: 2 new domain tests (verbatim passthrough >2000 chars, empty) + probe `.context/tmp/verify-pe-summary.mjs` 31/31 (seeded 2639-char recording opened in review; captured blobs asserted byte-equal transcript and title/summary/full-transcript .md; toasts seen; screenshot read back) + suite 428/428 + typecheck + build.
 
-- [ ] FEAT-032: Speaker-label heuristic (You/Other diarization)
+- [x] FEAT-032: Speaker-label heuristic (You/Other diarization)
   - Problem: Copy promises labels (line 646) with no implementation; cheapest v1 is punctuation/turn-based labels users can correct.
   - Solution: Add local heuristic labeling + editable speaker names in review.
   - User impact: Medium. Priority: Low.
   - Validation: Two-speaker sample renders correct alternating labels; names are editable.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, `applySpeakerLabels` + record-surface controls, 489 tests + 73/73 summary probe + screenshot).
+  The promised-labels copy the task cited no longer exists (now the FEAT-029 chapter index), so v1 ships the
+  cheapest honest form: a pure `applySpeakerLabels(text, firstName='You', secondName='Other')` in
+  `summaryHelpers.ts` that labels turns from the text itself — existing `Name:` lines renamed by order of
+  first appearance (continuations keep the previous speaker, never doubled), otherwise each non-empty line
+  is a turn, and a single flowing line splits only after question sentences. A monologue with no turn breaks
+  returns unchanged (the UI says so in a toast) instead of inventing speakers. Names are sanitized
+  (colons/newlines stripped, ≤24 chars, blank falls back). UI: on the record surface, when the transcript is
+  non-empty and not listening, two small name fields (`first speaker`/`second speaker`, default You/Other)
+  plus a `label speakers` button write the labels into the editable transcript (autosave/dirty flows apply;
+  names live in the text and stay hand-editable). Tests: 8 new in `summaryHelpers.test.ts` (line alternation,
+  You/Other defaults, question-break turns, rename-not-double, continuation lines, monologue no-op,
+  whitespace passthrough, name sanitization). Probe: new FEAT-032 block in `verify-pe-summary.mjs` —
+  two-speaker sample labels to Alex/Sam, renaming the first name re-labels in place, monologue unchanged
+  with the guidance toast; full probe 73/73; screenshot `.context/verify/pe-feat032-summary.png` read back.
 
 - [x] FEAT-033: Undo for Clear + Translate (draft snapshot stack)
   - Problem: `clear()` lines 409-418 arms for 3s then wipes transcript/summary/title; Translate overwrites silently — neither has an undo, and gamification-free undo is the safe primitive.

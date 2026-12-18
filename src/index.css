@@ -579,6 +579,9 @@ button:disabled { cursor: not-allowed; }
 .segment-index .segment-index-label { font-size: 12.5px; color: var(--text-2); margin-right: 2px; }
 .segment-chip { max-width: 240px; overflow: hidden; }
 .segment-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.speaker-labels { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.speaker-labels .speaker-labels-label { font-size: 12.5px; color: var(--text-2); margin-right: 2px; padding-bottom: 8px; }
+.speaker-labels .ui-field { flex: 1 1 150px; max-width: 230px; }
 
 /* FEAT-032 — previous-versions disclosure in detail */
 .history-versions { margin-top: 14px; }

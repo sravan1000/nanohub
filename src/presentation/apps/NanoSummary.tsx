@@ -7,7 +7,7 @@ import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { SummaryDraftEntry } from '../../domain/ports/ISummaryDraftRepository'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
-import { countWords, draftPreview, micRecoveryHint, recordingMarkdown, recordingTranscriptText, segmentTranscript, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { applySpeakerLabels, countWords, draftPreview, micRecoveryHint, recordingMarkdown, recordingTranscriptText, segmentTranscript, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { getContainer } from '../../application/container'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
@@ -503,6 +503,20 @@ export default function NanoSummary({ onOpenApp }: Props) {
     clearError()
   }
 
+  // FEAT-032 — speaker names for the You/Other turn heuristic; kept as
+  // plain draft state (the names live in the transcript text once applied).
+  const [speakerFirst, setSpeakerFirst] = useState('You')
+  const [speakerSecond, setSpeakerSecond] = useState('Other')
+  const labelSpeakers = () => {
+    const next = applySpeakerLabels(transcript, speakerFirst, speakerSecond)
+    if (next === transcript) {
+      notify('info', 'no turn breaks found — put each speaker on their own line, then label again')
+      return
+    }
+    applyTranscript(next)
+    notify('info', 'speakers labeled — names live in the text, edit them anytime')
+  }
+
   const words = React.useMemo(() => countWords(transcript), [transcript])
   const selectedIndex = selectedNote ? visibleNotes.findIndex((x) => x.id === selectedNote.id) : -1
 
@@ -646,6 +660,29 @@ export default function NanoSummary({ onOpenApp }: Props) {
                         <span className="segment-chip-text">{seg.heading}</span>
                       </Button>
                     ))}
+                  </div>
+                )}
+
+                {transcript.trim() && !listening && (
+                  <div className="speaker-labels" role="group" aria-label="label speakers">
+                    <span className="speaker-labels-label tiny" aria-hidden="true">speakers</span>
+                    <LabeledField
+                      id="speaker-first-name"
+                      label="first speaker"
+                      size="small"
+                      value={speakerFirst}
+                      onChange={(e) => setSpeakerFirst(e.target.value)}
+                    />
+                    <LabeledField
+                      id="speaker-second-name"
+                      label="second speaker"
+                      size="small"
+                      value={speakerSecond}
+                      onChange={(e) => setSpeakerSecond(e.target.value)}
+                    />
+                    <Button variant="text" className="g-btn g-btn-text" onClick={labelSpeakers}>
+                      label speakers
+                    </Button>
                   </div>
                 )}
 

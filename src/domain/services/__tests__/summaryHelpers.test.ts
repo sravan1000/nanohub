@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview, recordingTranscriptText } from '../summaryHelpers'
+import { applySpeakerLabels, countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview, recordingTranscriptText } from '../summaryHelpers'
 import { chunkTextByWords, dedupeRepeatedWords } from '../SummaryService'
 
 describe('sampleBatches', () => {
@@ -265,5 +265,46 @@ describe('recordingTranscriptText — FEAT-031', () => {
   test('short and empty transcripts pass through unchanged', () => {
     expect(recordingTranscriptText('short listen')).toBe('short listen')
     expect(recordingTranscriptText('')).toBe('')
+  })
+})
+
+describe('applySpeakerLabels — FEAT-032', () => {
+  test('alternates custom names per line turn', () => {
+    const out = applySpeakerLabels('Did you ship it?\nYes, yesterday.\nGreat, thanks.', 'Alex', 'Sam')
+    expect(out).toBe('Alex: Did you ship it?\nSam: Yes, yesterday.\nAlex: Great, thanks.')
+  })
+
+  test('defaults to You/Other', () => {
+    expect(applySpeakerLabels('Hello there.\nHi back.')).toBe('You: Hello there.\nOther: Hi back.')
+  })
+
+  test('single flowing line splits into turns only after questions', () => {
+    const out = applySpeakerLabels('Did you ship it? Yes yesterday. Great, thanks?', 'Alex', 'Sam')
+    expect(out).toBe('Alex: Did you ship it?\nSam: Yes yesterday. Great, thanks?')
+  })
+
+  test('existing labels are renamed by order of appearance, never doubled', () => {
+    const out = applySpeakerLabels('Jordan: hi\nMaria: hey\nJordan: again', 'Alex', 'Sam')
+    expect(out).toBe('Alex: hi\nSam: hey\nAlex: again')
+  })
+
+  test('unlabeled continuation lines keep the previous speaker', () => {
+    const out = applySpeakerLabels('Jordan: first part\nsecond part\nMaria: reply', 'Alex', 'Sam')
+    expect(out).toBe('Alex: first part\nsecond part\nSam: reply')
+  })
+
+  test('a monologue with no turn breaks is returned unchanged', () => {
+    const text = 'I walked through the whole plan. Then I summarized it. Nothing else.'
+    expect(applySpeakerLabels(text)).toBe(text)
+  })
+
+  test('empty and whitespace text pass through unchanged', () => {
+    expect(applySpeakerLabels('')).toBe('')
+    expect(applySpeakerLabels('   \n  ')).toBe('   \n  ')
+  })
+
+  test('names are sanitized: colons/newlines stripped, blank falls back', () => {
+    const out = applySpeakerLabels('Ready?\nGo.', ' Al:ex\n ', '')
+    expect(out).toBe('Alex: Ready?\nOther: Go.')
   })
 })
