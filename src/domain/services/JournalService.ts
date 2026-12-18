@@ -309,7 +309,19 @@ export class JournalService {
   }
 
   updateEntry(id: string, patch: Partial<JournalEntry>): { entries: JournalEntry[]; ok: boolean; error?: string } {
-    const { entries, result } = this.repo.updateEntry(id, patch)
+    // FEAT-032 — a content-changing edit snapshots the PREVIOUS
+    // content+summary (newest first, cap 5) so detail can restore it.
+    // Insights-worker patches (title/summary/actionItems only, no content)
+    // never snapshot; an explicit patch.history always wins.
+    let nextPatch = patch
+    if (patch.content !== undefined && patch.history === undefined) {
+      const current = this.repo.loadEntries().find((e) => e.id === id)
+      if (current && patch.content !== current.content) {
+        const snapshot = { at: new Date().toISOString(), content: current.content, summary: current.summary }
+        nextPatch = { ...patch, history: [snapshot, ...(current.history ?? [])].slice(0, 5) }
+      }
+    }
+    const { entries, result } = this.repo.updateEntry(id, nextPatch)
     return { entries, ok: result.ok, error: result.error }
   }
 

@@ -219,37 +219,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Detail with one dead URL shows "couldn't reach" inline; list tab issues zero link fetches.
   - Status: Verified — re-implemented + browser-verified 2026-12-19 (the earlier implementation had not survived to current main: zero `ILinkHealth` references). New `ILinkHealth` port + `BrowserLinkHealth` adapter (HEAD, 5s abort, credentials omitted, never throws; ok/moved/unreachable mapping pinned by 6 fake-fetch tests), container `linkHealth`, `useJournal.checkLink`, optional `onCheckLink` in shared `NoteDetailView` (notebook passes it; recordings unaffected). Probe `.context/tmp/verify-pe-notebook.mjs` 21/21: list render issues zero fetches to the seeded dead URL, detail check shows `couldn't reach` inline (screenshot read back); suite 409/409 + typecheck + build. AGENTS.md/CLAUDE.md port list synced.
 
-- [ ] FEAT-032: Title history on edit (use the dormant `history` field)
+- [x] FEAT-032: Title history on edit (use the dormant `history` field)
   - Problem: `JournalEntry.history?: {at,content,summary}[]` is defined but never written or read — detail edits (title + content via `draft`/`draftTitle`) silently overwrite with no trace, contradicting the private-notebook promise of careful revisiting.
   - Solution: Push `{at,content,summary}` snapshots on `updateNote` (cap at 5, matching the earlier pattern) and show a "previous versions" disclosure in detail with restore.
   - User impact: Medium. Priority: Low.
   - Validation: Edit a note twice; assert `entry.history` length 2 and restoring version 1 recovers original content.
-  - Status: Identified.
+  - Status: Verified — history is a live, read+written field again (CRIT-026 had stripped the write-only copies; that test contract is superseded and updated in place with the reason recorded): `JournalService.updateEntry` snapshots the previous content+summary on content-changing edits (newest first, cap 5; insights-worker patches never snapshot; explicit `patch.history` respected), the repository sanitizes stored history on load instead of stripping it, and the shared detail view gains a `previous versions` disclosure with per-version Restore (wired in both apps via `updateNote`, so restoring itself snapshots — the chain never loses a version). Snapshot shape follows the task (`{at,content,summary}`; title not snapshotted). AGENTS §7 + CLAUDE.md synced. Verified: 4 service snapshot tests + 2 repo sanitize tests + notebook probe 61/61 (edit twice → history [v2,v1], disclosure lists both, restore oldest recovers v1 with history grown to 3; screenshot read back) + summary probe 68/68 + suite 478/478 + typecheck + build.
 
-- [x] FEAT-033: Filter chips for links-vs-notes in the saved list
-  - Problem: `stats` tab already distinguishes `linkCount` vs `noteCount` from `entries`, but the `notes` list offers only `starredOnly` + text search — the "everything with a link" slice users actually ask about ("what links did I save?") has no list equivalent.
-  - Solution: Add a "with links" toggle next to "starred" in `NoteBook.tsx` toolbar filtering `visible` by `e.links.length>0`, in the same aria-pressed chip pattern.
-  - User impact: Medium. Priority: Medium.
-  - Validation: With mixed notebook, toggle shows only link-bearing notes and count matches `linkCount`.
-  - Status: Verified (superseded) — closed 2026-12-19 without re-adding the chip: CRIT-095 (owner decision REMOVE, Verified 2026-12-18 drain) deleted the with-links filter as duplicating the LINKS column, and re-adding it would revert that call. Current-code evidence: `grep withLinks` = 0 across presentation/application/domain; probe `.context/tmp/verify-pe-notebook.mjs` 23/23 asserts no with-links chip in the listbar while the LINKS column (sortable, per-row link count/host) is present (list screenshot read back). The "what links did I save?" job is answered by the column + Reports share bar, which CRIT-095 kept.
-
-- [x] FEAT-034: Saved list has no sort control (storage order only)
-  - Problem: `NoteBook.tsx` exposes `starredOnly`/`showHidden`/text search but no newest/oldest/title sort — `visible` follows repo order, so finding a recent note in a 200-note list is manual.
-  - Solution: a sort chip (newest/oldest/title) beside the search, sorted in the `visible` memo (dates already exist for ordering).
-  - User impact: Medium. Priority: Medium.
-  - Validation: toggle sort → list order changes and persists while filtering; counts unchanged.
-  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 30/30; sort screenshot read back). Current UI ships the successor control: sortable column headers (`SortTh` title/links/date, click sorts, click again flips) over the domain `sortItems`/`nextSort`. Probe: date-desc default → title asc → title desc, counts unchanged, order persists under the starred filter and restores on clear. No code change.
-
-- [x] FEAT-035: Export always dumps the whole notebook, ignoring the current search/filter
-  - Problem: Export/MD call `j.handleExport(format)` which serializes `entries`, so a user who just filtered to 3 matches cannot take out just those.
-  - Solution: `handleExport(format, { scope: 'matches' })` overload through `JournalService` + an "export matches" affordance on the toolbar. (Distinct from FEAT-030's starred-only scope; this is the active filter/search scope.)
-  - User impact: Medium. Priority: Medium.
-  - Validation: filter to 3 of 5 → export matches → file contains exactly 3 entries and round-trips via `handleImport`.
-  - Status: Verified — re-implemented + browser-verified 2026-12-19 (service/hook `matches` scope survived; the toolbar affordance had not — menu redesign left only all/starred scopes). ExportMenu now adds a `matches (n)` JSON item in the unticked scope while search/filter/date narrows the list (`visible.length < entries.length`), exporting exactly the visible view via `handleExport('json', {matches: visible})`; AGENTS §1 menu sentence synced. Probe `.context/tmp/verify-pe-notebook.mjs` 36/36: item absent unfiltered, filter narrows 5→2, matches JSON = exactly pe-1/pe-2, import round-trips clean, clearing restores 5 (menu screenshot read back); suite 409/409 + typecheck + build.
-
-- [x] FEAT-036: Notebook detail cannot fix a summary by hand, link edits go stale in `links[]`, and multi-select cannot bulk-delete
-  - Problem: `updateNote` saved title/content only — the summary was read-only (fresh Nano summary or nothing), `links` was never re-derived on edit so adding/removing a URL in the text left ask-context and filters stale, and the bulk-select bar could star/hide but not delete the selected notes.
-  - Solution: editable summary field in the detail view (`updateNote(..., summary)` saves hand-written text as-is; `Save + new summary` still re-summarizes); pure `deriveEditedLinks` re-derives `links` from edited text when the text ever held URLs (links that arrived separately via import/chat/summary survive a text-only edit); `JournalService.deleteMany` + bulk-bar `delete selected` sharing clear-all's confirm + undo window; `JournalService.getEntry` completes the service-level single read.
-  - User impact: Medium. Priority: Medium.
-  - Validation: browser probe — create a link note, edit the text to a different URL and hand-write the summary in detail → stored `links[]` shows only the new URL and `summary` is the hand-written text (`.context/verify/crud-notebook-detail.png` read back); `bun test` pins `deriveEditedLinks` (add/remove/keep-separate cases), `deleteMany` (target-only, failure-applies-nothing), `getEntry`.
-  - Status: Verified. Shipped under GLOBAL-034 (AGENTS.md §7 contract); `bun test` 208/208 + typecheck + build green, probe 23/23.

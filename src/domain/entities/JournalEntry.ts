@@ -1,5 +1,12 @@
 export const SUMMARY_SOURCE_TAG = 'from Nano Summary'
 
+/** FEAT-032 — one previous version snapshot (content+summary before an edit). */
+export interface JournalHistoryEntry {
+  at: string // ISO timestamp of the edit that superseded this version
+  content: string
+  summary: string
+}
+
 export interface JournalEntry {
   id: string
   title: string
@@ -10,6 +17,8 @@ export interface JournalEntry {
   archived?: boolean
   summary: string
   actionItems?: string
+  /** FEAT-032 — newest-first previous versions (cap 5 in the service). */
+  history?: JournalHistoryEntry[]
   date: string // YYYY-MM-DD
   createdAt: string // ISO
   updatedAt?: string

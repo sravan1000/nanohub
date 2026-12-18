@@ -137,8 +137,11 @@ describe('PROD-034 — detail title edit persists through updateEntry patch', ()
   })
 })
 
-describe('CRIT-026 — edits no longer store write-only history copies', () => {
-  test('update applies content/summary, stores no history, updatedAt advances', async () => {
+// FEAT-032 supersedes CRIT-026: history was write-only waste then; it is
+// now written AND read (detail previous-versions restore), so edits store
+// one bounded snapshot of the previous content+summary instead of none.
+describe('FEAT-032 (supersedes CRIT-026) — edits snapshot previous versions', () => {
+  test('update applies content/summary, stores the previous version, updatedAt advances', async () => {
     const { JournalService } = await import('../services/JournalService')
     const seed = { id: 'n1', title: 't', content: 'before', links: ['https://example.com'], summary: 'old sum', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z', updatedAt: '2026-12-09T00:00:00Z' }
     const store = [seed]
@@ -167,7 +170,9 @@ describe('CRIT-026 — edits no longer store write-only history copies', () => {
     })
     expect(ok).toBe(true)
     expect(entries[0]!.content).toBe('after')
-    expect('history' in entries[0]!).toBe(false)
+    expect(entries[0]!.history).toEqual([
+      expect.objectContaining({ content: 'before', summary: 'old sum' }),
+    ])
     expect(entries[0]!.updatedAt).not.toBe('2026-12-09T00:00:00Z')
   })
 })

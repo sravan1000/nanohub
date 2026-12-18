@@ -746,6 +746,10 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     }
                     return ok
                   }}
+                  onRestoreVersion={async (snap) => {
+                    const ok = await j.updateNote(selectedNote.id, snap.content, false, undefined, snap.summary)
+                    if (ok) notify('restored', 'previous version restored')
+                  }}
                   actions={(
                     <>
                       <Button variant="text" className="g-btn g-btn-text" onClick={() => { try { getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes', notebookOpenId: selectedNote.id }) } catch {} onOpenApp('notebook') }}>

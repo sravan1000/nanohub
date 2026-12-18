@@ -580,6 +580,12 @@ button:disabled { cursor: not-allowed; }
 .segment-chip { max-width: 240px; overflow: hidden; }
 .segment-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* FEAT-032 — previous-versions disclosure in detail */
+.history-versions { margin-top: 14px; }
+.history-versions-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.history-version-row { display: flex; align-items: center; gap: 8px; }
+.history-version-meta { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-2); }
+
 /* UX-032 — restore note when the editor opens on an autosaved draft */
 .draft-restore-note { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--text-2); }
 

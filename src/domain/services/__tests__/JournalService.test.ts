@@ -709,3 +709,51 @@ describe('JournalService.filterEntries — TEST-034 haystack semantics', () => {
     expect(svc().filterEntries(rows, '  ')).toHaveLength(2)
   })
 })
+
+describe('JournalService.updateEntry history snapshots — FEAT-032', () => {
+  const seedOne = () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    svc.createEntry({ title: 'Versioned', content: 'version one', summary: 'sum one' })
+    return { svc, repo, id: svc.loadEntries()[0]!.id }
+  }
+
+  test('content edit snapshots the previous content+summary, newest first', () => {
+    const { svc, id } = seedOne()
+    svc.updateEntry(id, { content: 'version two', summary: 'sum two' })
+    let e = svc.loadEntries().find((x) => x.id === id)!
+    expect(e.history).toHaveLength(1)
+    expect(e.history![0]!.content).toBe('version one')
+    expect(e.history![0]!.summary).toBe('sum one')
+    expect(typeof e.history![0]!.at).toBe('string')
+    svc.updateEntry(id, { content: 'version three' })
+    e = svc.loadEntries().find((x) => x.id === id)!
+    expect(e.history).toHaveLength(2)
+    expect(e.history![0]!.content).toBe('version two')
+    expect(e.history![1]!.content).toBe('version one')
+  })
+
+  test('no snapshot when content is unchanged or absent from the patch', () => {
+    const { svc, id } = seedOne()
+    svc.updateEntry(id, { content: 'version one' })
+    svc.updateEntry(id, { summary: 'auto summary' })
+    svc.updateEntry(id, { starred: true })
+    expect(svc.loadEntries().find((x) => x.id === id)?.history).toBeUndefined()
+  })
+
+  test('history caps at 5, oldest dropped', () => {
+    const { svc, id } = seedOne()
+    for (let i = 2; i <= 8; i++) svc.updateEntry(id, { content: `version ${i}` })
+    const e = svc.loadEntries().find((x) => x.id === id)!
+    expect(e.history).toHaveLength(5)
+    expect(e.history![0]!.content).toBe('version 7')
+    expect(e.history![4]!.content).toBe('version 3')
+  })
+
+  test('an explicit patch.history is respected, not overwritten', () => {
+    const { svc, id } = seedOne()
+    const custom = [{ at: '2026-01-01T00:00:00.000Z', content: 'custom', summary: '' }]
+    svc.updateEntry(id, { content: 'version two', history: custom })
+    expect(svc.loadEntries().find((x) => x.id === id)?.history).toEqual(custom)
+  })
+})

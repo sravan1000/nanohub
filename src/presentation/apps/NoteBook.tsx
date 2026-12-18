@@ -606,6 +606,13 @@ export default function NoteBook({ onOpenApp }: Props) {
                     return ok
                   }}
                   onCheckLink={j.checkLink}
+                  onRestoreVersion={async (snap) => {
+                    // FEAT-032 — restoring writes the snapshot as a new edit
+                    // (the service snapshots the current text first, so the
+                    // chain is never lost).
+                    const ok = await j.updateNote(selected.id, snap.content, false, undefined, snap.summary)
+                    if (ok) notify('restored', 'previous version restored')
+                  }}
                   actions={(
                     <>
                       <Button variant="text" className="g-btn g-btn-text" onClick={askAboutSelected}>
