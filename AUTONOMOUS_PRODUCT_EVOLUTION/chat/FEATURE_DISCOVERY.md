@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: pin survives reload; rail counts correctly; `bun test` covers toggle.
   - Status: Verified. Added ChatService.togglePinned + useChat.togglePinned + bubble pin/unpin button; rail shows full lines with show more/less expand; bun test 101/101 incl. 3 toggle pins + typecheck + build green; grep confirms toggle + expand wiring.
 
-- [ ] FEAT-030: Duplicate chat + undo-delete + bulk export
+- [x] FEAT-030: Duplicate chat + undo-delete + bulk export
   - Problem: Only rename/delete exist (`IChatRepository`); delete is irreversible (`confirm` → gone, `LocalStorageChatRepository:69-72`); notebook exports JSON but chats have no all-chats path; users who retry a prompt want a fork, not a loss.
   - Solution: `Duplicate` (copies messages with new id + "copy of" title), undo-delete toast (session restore window), and `Export all chats` as `chats-YYYY-MM-DD.json` alongside per-session MD — all plain-language, no new routes.
   - User impact: Medium. Priority: Medium.
   - Validation: duplicate preserves messages; undo restores in window; export JSON contains all sessions.
-  - Status: Blocked — implemented + unit-verified (bun test 178/178 incl. new duplicate pin asserting fresh message ids + typecheck + build green; `ChatService.duplicateSession` with 'copy of' title, hook undo-delete snapshot toast + restore, 'export all chats' as chats-YYYY-MM-DD.json via the share port), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (duplicate preserves messages; undo restores in window; export JSON contains all sessions) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 24/24; chats-list screenshot read back). All three verbs present and exercised through the UI: Duplicate forks with `copy of` title + preserved messages under fresh session/message ids; `export all chats` JSON contains every session; row Delete removes with a deleted+Undo toast whose Undo restores the exact copy. No code change.
 
 - [x] FEAT-031: Clickable link chips inside assistant answers
   - Problem: Notebook harvests every URL (`allUrlsInText`, chips on detail view) but chat bubbles render `m.content` as plain `<p>` (`NanoChat:181`) even when Nano cites links — users must copy-paste.
