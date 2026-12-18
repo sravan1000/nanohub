@@ -239,7 +239,7 @@ describe('buildContext windowing pins (via capturing stub)', () => {
       summary: '', date: '2026-12-09', createdAt: '2026-12-09T00:00:00Z',
     }))
 
-  test('prompt contains only the last 8 notes and last 6 messages with role prefixes', async () => {
+  test('prompt contains only the last 10 notes and last 6 messages with role prefixes', async () => {
     const repo = new MemoryChatRepo()
     const nano = new CaptureNano()
     const svc = new ChatService(repo, nano)
@@ -250,7 +250,7 @@ describe('buildContext windowing pins (via capturing stub)', () => {
     }))
     await svc.sendInSession(s.id, 'big context question', notes(12))
     const p = nano.lastPrompt
-    // Notes: last 8 present (note 4..11), older ones absent.
+    // Notes: last 10 present (note 2..11), older ones absent.
     expect(p).toContain('- note 11')
     expect(p).toContain('- note 4')
     expect(p).not.toContain('- note 0')
@@ -262,6 +262,25 @@ describe('buildContext windowing pins (via capturing stub)', () => {
     // Role prefixes intact.
     expect(p).toMatch(/User: /)
     expect(p).toMatch(/Assistant: /)
+  })
+
+  // TEST-033 — budget counts in the scope line are exact: dropped turns
+  // and dropped notes derive from CONTEXT_MESSAGE_WINDOW / NOTE_WINDOW.
+  test('contextScope reports exact dropped-turn and dropped-note counts', async () => {
+    const repo = new MemoryChatRepo()
+    const nano = new CaptureNano()
+    const svc = new ChatService(repo, nano)
+    const s = svc.createSession('New chat')
+    repo.sessions[0]!.messages = Array.from({ length: 10 }, (_, i) => ({
+      id: `m${i}`, role: i % 2 === 0 ? 'user' : 'assistant', content: `turn ${i}`, createdAt: '2026-12-09T00:00:00Z',
+    }))
+    const result = await svc.sendInSession(s.id, 'big context question', notes(12))
+    // 11 turns in history at build time (10 seeded + the new user turn),
+    // window 6 → 5 dropped. Notes: 10 of 12 ranked in, 2 dropped.
+    expect(result.contextScope).toContain('5 earlier turns omitted')
+    expect(result.contextScope).toContain('10 of 12 notes in context')
+    expect(result.contextScope).toContain('2 not shown')
+    expect(nano.lastPrompt).toContain(`CONTEXT SCOPE: ${result.contextScope}`)
   })
 
   test('small context sends everything and adds no truncation line', async () => {

@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChatSession } from '../../domain/entities/Chat'
+import type { ChatMessage, ChatSession } from '../../domain/entities/Chat'
 import type { ChatLoadMeta } from '../../domain/ports/IChatRepository'
 import { fallbackNoMatchReason, fallbackReason, userFacingError } from '../../domain/entities/fallbackReason'
 import { GenerationGuard } from './generationGuard'
 import { UNDO_WINDOW_MS } from '../../domain/entities/undoWindow'
 import { getContainer } from '../container'
 import { useStorageSync } from './useStorageSync'
+
+// TEST-033 — stable empty array so the memoized message list isn't defeated
+// by a fresh `[]` on every draft render.
+const NO_MESSAGES: ChatMessage[] = []
 
 // FEAT-035 — the thread's scroll container: first ancestor of the bottom
 // marker that actually scrolls (never the window/body).
@@ -151,7 +155,7 @@ export function useChat() {
   // Pure derivation: active is exactly the activeId session (or null), so
   // a stale id shows empty until the heal above lands — never a wrong thread.
   const active = activeId ? sessions.find((s) => s.id === activeId) ?? null : null
-  const messages = active?.messages ?? []
+  const messages = active?.messages ?? NO_MESSAGES
 
   // Only yank the thread viewport when the user is already near the
   // bottom — scrolling up to read history must not be overridden by

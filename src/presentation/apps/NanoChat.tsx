@@ -508,7 +508,9 @@ export default function NanoChat({ onOpenApp }: Props) {
     if (msg) notify('updated', msg.pinned ? 'message unpinned' : 'message pinned to key points')
   }, [c.togglePinned, c.messages, notify])
 
-  const handleStarter = useCallback((prompt: string) => { c.setInput(prompt); setTab('chat') }, [c])
+  // TEST-033 — depend on the stable setInput, not the whole hook object
+  // (a fresh object per render defeated the ChatMessagesList memo).
+  const handleStarter = useCallback((prompt: string) => { c.setInput(prompt); setTab('chat') }, [c.setInput])
   const [notebookCount, setNotebookCount] = useState<number>(() => {
     try { return getContainer().journalRepo.loadEntries().length } catch { return 0 }
   })

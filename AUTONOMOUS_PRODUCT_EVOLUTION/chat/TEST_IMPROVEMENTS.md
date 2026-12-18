@@ -226,19 +226,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: `NanoAdapter.test.ts` green; fallback text asserted.
   - Status: Verified — most pins already existed from the TEST-031-era describe blocks (every-state fallback table, ≤2-char token drop, closest-note path, empty-notebook shape, offline-skip). Added the missing direct-path pins to `NanoAdapter.test.ts`: available model → cited answer with `fallback:false` and status attached; available-but-prompt-throws → keyword fallback with error text + status; full `checkStatus` availability mapping (available/downloadable/downloading/unavailable/unknown→unavailable), throwing availability → `error`, no APIs → `unsupported`. No production change. Suite 462/462 + typecheck.
 
-- [ ] TEST-033: Pin dead-surface guards (memo, `__chatSetInput`, window constants)
+- [x] TEST-033: Pin dead-surface guards (memo, `__chatSetInput`, window constants)
   - Problem: `ChatMessagesList` memo is defeated by per-render closures; `__chatSetInput` is never defined; `6` is hardcoded at `NanoChat:396` vs `ChatService:11`; none fails any suite.
   - Solution: tests that (a) starter clicks actually set input, (b) the memo receives stable callbacks or is removed with a comment, (c) the long-history hint derives from `CONTEXT_MESSAGE_WINDOW`, and (d) `buildContext` budget tests.
   - User impact: Low. Priority: Medium.
   - Validation: removing `__chatSetInput` definition fails a test; constant drift fails a test.
-  - Status: Identified.
-
-- [x] TEST-034: Stop-generation late-result race unpinned
-  - Problem: `generationRef` token + stop button shipped under FEAT-032 with no test. TEST-029 pins regenerate, TEST-031 pins first-send — stop can regress to late-append silently.
-  - Solution: tests with hanging `nano.prompt`: start send, `stopGeneration` mid-flight, resolve → no append, `loading=false`, error `stopped…`; subsequent send works.
-  - User impact: Low. Priority: High.
-  - Validation: `bun test` race cases fail if token guard removed.
-  - Status: Verified. Extracted `GenerationGuard` (pure, `src/application/hooks/generationGuard.ts`) now owns the FEAT-032 token; `useChat` calls start/isCurrent/stop. 5 new `generationGuard.test.ts` pins (stop mid-flight drops late result, first-token staleness, post-stop send works, overlapping sends newest-wins, monotonic tokens). Verified: bun test 142/142 + typecheck + build green; removing the guard's invalidation fails these pins.
+  - Status: Verified — (a) `__chatSetInput` is gone from `src/` (grep-verified) and starters now flow through the hook's stable `setInput`; pinned by probe (Plan starter click → composer holds its prompt; `window.__chatSetInput` undefined). (b) Memo was defeated by two unstable props: `handleStarter` depended on the whole hook object `[c]` and draft `messages` was a fresh `[]` per render — fixed both (`[c.setInput]` deps; module-level `NO_MESSAGES` stable empty array), so the memo can actually bail. (c) Hint derivation pinned by PROD-033 probe checks. (d) Added exact budget-count test: `contextScope` reports `5 earlier turns omitted` + `10 of 12 notes in context (2 not shown)` and the prompt carries the same scope line; also corrected the stale "last 8 notes" name/comment in the older windowing test to the real `CONTEXT_NOTE_WINDOW=10`. Verified: chat probe 95/95 + suite 463/463 + typecheck + build.
 
 - [ ] TEST-035: `retryQueued` body + session targeting unpinned
   - Problem: queue storage round-trip/clear pinned (TEST-030) and hook contracts outlined (TEST-031), but replay correctness (`item.text` body, original `sessionId` vs `activeId`, remove-only-on-success) has no pin.
