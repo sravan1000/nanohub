@@ -1,0 +1,26 @@
+AGENTS.md
+  h_09f63a8dabfb49 98
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1185
+AUTONOMOUS_PRODUCT_EVOLUTION/chat/FEATURE_DISCOVERY.md
+  h_09f63a8dabfb49 236,241-253
+CLAUDE.md
+  h_09f63a8dabfb49 59
+src/domain/services/ChatService.ts
+  h_09f63a8dabfb49 15-24
+src/domain/services/__tests__/ChatService.test.ts
+  h_09f63a8dabfb49 3,563-576
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 5,9,55,62,67,160-162,172-174,233-235,432,464-474,625,631,958
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3f6ca8d075d36bc801a33bf096d0c9105aa0c830",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
