@@ -568,14 +568,14 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
   - Validation: Either probe: copy token → open fresh profile with it → transcript restored; or button/storage gone and transcript cap honesty preserved elsewhere.
   - Status: Identified.
 
-- [ ] CRIT-046: Import accepts arbitrary link schemes and arbitrary entry fields — the only href guard is React's runtime block.
+- [x] CRIT-046: Import accepts arbitrary link schemes and arbitrary entry fields — the only href guard is React's runtime block.
   - Evidence: Fact (probe) — a stored entry with `links: ['javascript:alert(1)']` renders in detail as an `<a>` whose href React rewrites to `javascript:throw new Error('React has blocked…')` (probe `DETAIL_HREFS`); the app performed no scheme check. Code: `JournalService.selectImportCandidates` keeps any string link (`JournalService.ts:147-151`) and spreads the raw imported object into the entry (`:159` `...(raw as object)`), persisting unvalidated extra fields. Typed-entry paths are safe (`allUrlsInText` only extracts http/www/bare-domain), but the import boundary is not.
   - Question: Defense-in-depth by framework accident — if a future renderer (export MD, share token, handoff) emits these URLs elsewhere, what stops `data:`/`vbscript:`/`file:` links from becoming actions? Why does import trust raw objects at all?
   - Direction: Allowlist schemes at import (http/https only, normalized like `allUrlsInText`) and construct entries field-by-field instead of spreading raw input.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Probe imports crafted JSON (javascript:/data: links, extra fields, forged history) → only https links survive, unknown fields dropped, normal backup re-import still round-trips.
-  - Status: Identified.
+  - Status: Verified.
 
 - [ ] CRIT-047: Open tabs never learn about each other's data — lists stay stale until reload (and duplicate-checks read stale state).
   - Evidence: Fact (probe) — two pages on notebook: create note in page A; page B's list still doesn't show it without reload (`CROSS_TAB_B_SEES_WITHOUT_RELOAD false`). Code: hooks load once at mount and mutate local state; no `storage`-event refresh for journal/chat/recordings (handoff is the lone cross-tab listener, `LocalStorageChatPrefs.onHandoff`). `useJournal.handleSave` duplicate-guards against the mount-time `entries` snapshot (`useJournal.ts:100-111`).

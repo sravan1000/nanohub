@@ -70,6 +70,33 @@ export function firstUrlInText(text: string): string | null {
   return allUrlsInText(text)[0] ?? null
 }
 
+// CRIT-046 — import boundary allowlist. Imported/exported files are
+// untrusted input: only parseable http(s) URLs (and bare `www.` hosts,
+// normalized like allUrlsInText) may enter `links`. Everything else —
+// javascript:, data:, file:, protocol-relative — is dropped, never
+// rendered as an href. Order preserved, duplicates removed.
+export function safeImportLinks(links: string[]): string[] {
+  const out: string[] = []
+  for (const raw of links) {
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+    const candidate = /^www\./i.test(trimmed) ? `https://${trimmed}` : trimmed
+    let parsed: URL
+    try {
+      parsed = new URL(candidate)
+    } catch {
+      continue
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue
+    if (!parsed.hostname) continue
+    // Normalize scheme+host case (path case is significant), matching
+    // withLowerHost in allUrlsInText so dedupe stays case-insensitive there.
+    const normalized = candidate.replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^/?#]*)/, (_m, scheme: string, host: string) => `${scheme.toLowerCase()}${host.toLowerCase()}`)
+    if (!out.includes(normalized)) out.push(normalized)
+  }
+  return out
+}
+
 // PERF-031 — word count excluding link text, extracted from NoteBook so
 // it is memoized on (content, links) and debounced with link detection
 // instead of rebuilding a RegExp per URL on every keystroke.

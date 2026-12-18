@@ -317,6 +317,44 @@ describe('JournalService.selectImportCandidates — TEST-030', () => {
   })
 })
 
+describe('JournalService.selectImportCandidates — CRIT-046 import boundary', () => {
+  const svc = () => new JournalService(new MemoryJournalRepo(), new EchoNano())
+
+  test('non-http(s) link schemes are dropped, https survives', () => {
+    const { toAdd } = svc().selectImportCandidates(
+      [{
+        id: 'evil', title: 'T', content: 'body',
+        links: ['javascript:alert(1)', 'data:text/html;base64,PHNjcmlwdD4=', 'file:///etc/passwd', 'vbscript:msgbox', 'HTTPS://Example.com/Path', 'www.example.org/page', '//evil.com/x'],
+      }],
+      [],
+    )
+    expect(toAdd[0]?.links).toEqual(['https://example.com/Path', 'https://www.example.org/page'])
+  })
+
+  test('dangerous legacy link field is dropped', () => {
+    const { toAdd } = svc().selectImportCandidates([{ id: 'l2', title: '', content: 'x', link: 'javascript:alert(1)' }], [])
+    expect(toAdd[0]?.links).toEqual([])
+  })
+
+  test('entries are built field-by-field: forged/extra fields do not persist', () => {
+    const { toAdd } = svc().selectImportCandidates(
+      [{
+        id: 'f', title: 'T', content: 'body', links: [], mood: 'bogus', starred: 'yes',
+        history: [{ at: '2026-01-01T00:00:00Z', content: 'forged', summary: 'x' }],
+        evil: 'payload', link: 'https://a.com',
+      }],
+      [],
+    )
+    const entry = toAdd[0]!
+    expect(entry.mood).toBe('neutral')
+    expect(entry.starred).toBeUndefined()
+    expect((entry as unknown as Record<string, unknown>).evil).toBeUndefined()
+    expect((entry as unknown as Record<string, unknown>).link).toBeUndefined()
+    expect(entry.history).toBeUndefined()
+    expect(entry.links).toEqual(['https://a.com'])
+  })
+})
+
 describe('JournalService.setArchivedMany — ENG-029', () => {
   test('single-write bulk hide shows archived flag', async () => {
     const repo = new MemoryJournalRepo()

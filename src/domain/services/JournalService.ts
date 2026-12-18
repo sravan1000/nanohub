@@ -1,6 +1,6 @@
 import type { IJournalRepository } from '../ports/IJournalRepository'
 import type { INanoService } from '../ports/INanoService'
-import { allUrlsInText, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
+import { allUrlsInText, MOODS, safeImportLinks, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE, type Mood } from '../entities/JournalEntry'
 
 export type { JE }
 
@@ -153,24 +153,34 @@ export class JournalService {
       const stringLinks = linksRaw.filter((l): l is string => typeof l === 'string')
       // Fold the legacy single-link field the same way adapter migration does.
       const legacyLink = typeof (raw as any).link === 'string' && (raw as any).link ? ((raw as any).link as string) : ''
-      const links = stringLinks.length > 0 ? stringLinks : legacyLink ? [legacyLink] : []
+      // CRIT-046 — allowlist schemes at the import boundary; dangerous
+      // schemes never reach storage (and therefore never an href).
+      const links = safeImportLinks(stringLinks.length > 0 ? stringLinks : legacyLink ? [legacyLink] : [])
       if (!content && !title && links.length === 0) { skipped++; continue }
       const id = typeof (raw as any).id === 'string' && (raw as any).id ? ((raw as any).id as string) : ''
       if (id && existingIds.has(id)) { skipped++; continue }
       const dupKey = `${title.toLowerCase()}|${content.toLowerCase()}|${links.join('|').toLowerCase()}`
       if (existingKeys.has(dupKey)) { skipped++; continue }
       const now = new Date().toISOString()
-      toAdd.push({
-        ...(raw as object),
+      // CRIT-046 — construct field-by-field, never spread raw input:
+      // forged history, unknown fields, and non-boolean flags from an
+      // imported file must not persist into storage.
+      const moodRaw = (raw as any).mood
+      const entry: JournalEntry = {
         id: id || `imported-${toAdd.length}-${Date.now()}`,
         title,
         content,
         links,
-        mood: (typeof (raw as any).mood === 'string' ? (raw as any).mood : 'neutral') as JournalEntry['mood'],
+        mood: (MOODS as string[]).includes(moodRaw) ? (moodRaw as Mood) : 'neutral',
         summary: typeof (raw as any).summary === 'string' ? ((raw as any).summary as string) : '',
         date: typeof (raw as any).date === 'string' && (raw as any).date ? ((raw as any).date as string) : now.slice(0, 10),
         createdAt: typeof (raw as any).createdAt === 'string' && (raw as any).createdAt ? ((raw as any).createdAt as string) : now,
-      } as JournalEntry)
+      }
+      if (typeof (raw as any).starred === 'boolean') entry.starred = (raw as any).starred
+      if (typeof (raw as any).archived === 'boolean') entry.archived = (raw as any).archived
+      if (typeof (raw as any).collection === 'string' && (raw as any).collection) entry.collection = (raw as any).collection
+      if (typeof (raw as any).updatedAt === 'string' && (raw as any).updatedAt) entry.updatedAt = (raw as any).updatedAt
+      toAdd.push(entry)
       existingKeys.add(dupKey)
       existingIds.add(id || toAdd[toAdd.length - 1]!.id)
     }
