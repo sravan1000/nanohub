@@ -1,0 +1,18 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1193
+AUTONOMOUS_PRODUCT_EVOLUTION/notebook/TEST_IMPROVEMENTS.md
+  h_09f63a8dabfb49 266,271-280
+src/presentation/__tests__/useJournalExport.test.tsx
+  h_09f63a8dabfb49 37,48,51,85-86,150-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6c401fa242d48d7df8ce8c53e1b7aceb9bbeb5be",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
