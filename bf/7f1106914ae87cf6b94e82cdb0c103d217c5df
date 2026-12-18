@@ -1,0 +1,68 @@
+AGENTS.md
+  h_09f63a8dabfb49 52,56,58,66,105-106
+CLAUDE.md
+  h_09f63a8dabfb49 33,40-41,44,56,60
+bun.lock
+  h_09f63a8dabfb49 10,56-57,86-145,190-207,286-287,408-409,430-433,436-437,528-529,536-537,576-581,600-601,614-615,640-643,646-647,682-683,738-739
+package.json
+  h_09f63a8dabfb49 17
+public/sw.js
+  h_09f63a8dabfb49 4-6,19-21
+src/domain/entities/Models.ts
+  h_09f63a8dabfb49 15-19
+src/domain/entities/NanoTypes.ts
+  h_09f63a8dabfb49 6,27
+src/domain/ports/IModelProbe.ts
+  h_09f63a8dabfb49 8-9
+src/domain/ports/INanoService.ts
+  h_09f63a8dabfb49 7
+src/domain/services/JournalService.ts
+  h_09f63a8dabfb49 4,23-31,124,151-154,171,220-222,226,253,259-262
+src/domain/services/ModelService.ts
+  h_09f63a8dabfb49 35,40
+src/domain/services/SummaryService.ts
+  h_09f63a8dabfb49 5,32-34,142,150-179,189-193
+src/domain/services/__tests__/JournalService.test.ts
+  h_09f63a8dabfb49 192,194-196,218-220,228-230,250-251,558,562,566-568,571-574,592-598,601-603
+src/domain/services/__tests__/ModelService.test.ts
+  h_09f63a8dabfb49 87-88,90-121
+src/domain/services/__tests__/SummaryService.test.ts
+  h_09f63a8dabfb49 17-18,85-109,378-417
+src/domain/services/__tests__/summaryHelpers.test.ts
+  h_09f63a8dabfb49 3-36
+src/domain/services/summaryHelpers.ts
+  h_09f63a8dabfb49 73-108
+src/index.css
+  h_09f63a8dabfb49 845
+src/infrastructure/adapters/NanoAdapter.ts
+  h_09f63a8dabfb49 13-65,74-90,92-175,214-218,264-271,273-290,300-344,346-355,359,383-385,409-412,440-444,486-491,499-518,548-550
+src/infrastructure/adapters/__tests__/NanoAdapter.test.ts
+  h_09f63a8dabfb49 4,6,113-325
+src/main.tsx
+  h_09f63a8dabfb49 17
+src/presentation/SettingsPage.tsx
+  h_09f63a8dabfb49 4,38,77-80,85-87,202-209,220
+src/presentation/__tests__/NoteBook.test.tsx
+  h_09f63a8dabfb49 1-100
+src/presentation/__tests__/SettingsPage.test.tsx
+  h_09f63a8dabfb49 76-104
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 268-274,277
+src/presentation/components/__tests__/toastStore.test.ts
+  h_09f63a8dabfb49 73-100
+src/presentation/components/toastStore.ts
+  h_09f63a8dabfb49 56-62,65-75
+vite.config.ts
+  h_09f63a8dabfb49 19-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bf7f1106914ae87cf6b94e82cdb0c103d217c5df",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
