@@ -20,17 +20,20 @@ class FakeRecognizer implements SpeechRecognizerLike {
   onend: (() => void) | null = null
   started = false
   stopped = false
-  start() { this.started = true }
+  startCalls = 0
+  start() { this.started = true; this.startCalls += 1 }
   stop() { this.stopped = true }
 }
 
 class FakePort implements ISpeechRecognizer {
   supported = true
   lastCreated: FakeRecognizer | null = null
+  created: FakeRecognizer[] = []
   createRecognizer(lang: string): SpeechRecognizerLike | null {
     const r = new FakeRecognizer()
     r.lang = lang
     this.lastCreated = r
+    this.created.push(r)
     return r
   }
   isSupported() { return this.supported }
@@ -172,5 +175,115 @@ describe('useSpeechRecognizer hook lifecycle', () => {
     await act(async () => {
       root.unmount()
     })
+  })
+
+  // UX-030 — Pause/Resume keeps the recognizer instance and accumulator.
+  test('pause holds the session (onend does not restart); resume continues capture on the same instance', async () => {
+    const port = new FakePort()
+    let latestHook: ReturnType<typeof useSpeechRecognizer> | null = null
+    function Harness() {
+      latestHook = useSpeechRecognizer({
+        recognizer: port,
+        lang: 'en-US',
+        onTranscript: () => {},
+        onError: () => {},
+        tab: 'record',
+      })
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Harness)) })
+    await act(async () => { latestHook!.start(() => {}) })
+    const rec = port.lastCreated!
+    const final = (transcript: string) => ({ isFinal: true, 0: { transcript } })
+
+    // Two finals land before the pause.
+    await act(async () => { rec.onresult?.({ results: [final('hello world'), final('before pause')] }) })
+    expect(rec.startCalls).toBe(1)
+
+    await act(async () => { latestHook!.pause() })
+    expect(latestHook!.paused).toBe(true)
+    expect(latestHook!.listening).toBe(true) // session held, not stopped-for-save
+    expect(rec.stopped).toBe(true)
+
+    // Chrome fires onend after stop() — while paused it must NOT restart.
+    await act(async () => { rec.onend?.() })
+    expect(rec.startCalls).toBe(1)
+    expect(port.created).toHaveLength(1)
+
+    await act(async () => { latestHook!.resume() })
+    expect(latestHook!.paused).toBe(false)
+    expect(rec.startCalls).toBe(2) // same instance restarted
+    expect(port.created).toHaveLength(1)
+
+    // A new segment (shorter result list, like a real Chrome restart) folds
+    // onto the preserved accumulator — nothing before the pause is lost.
+    let stoppedText = ''
+    await act(async () => { rec.onresult?.({ results: [final('after resume')] }) })
+    await act(async () => { stoppedText = latestHook!.stop() })
+    expect(stoppedText).toContain('hello world')
+    expect(stoppedText).toContain('before pause')
+    expect(stoppedText).toContain('after resume')
+    expect(latestHook!.listening).toBe(false)
+    await act(async () => { root.unmount() })
+  })
+
+  test('stop while paused returns the accumulated transcript and clears paused', async () => {
+    const port = new FakePort()
+    let latestHook: ReturnType<typeof useSpeechRecognizer> | null = null
+    function Harness() {
+      latestHook = useSpeechRecognizer({
+        recognizer: port,
+        lang: 'en-US',
+        onTranscript: () => {},
+        onError: () => {},
+        tab: 'record',
+      })
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Harness)) })
+    await act(async () => { latestHook!.start(() => {}) })
+    const rec = port.lastCreated!
+    await act(async () => {
+      rec.onresult?.({ results: [{ isFinal: true, 0: { transcript: 'kept words' } }] })
+    })
+    await act(async () => { latestHook!.pause() })
+    expect(latestHook!.paused).toBe(true)
+    let stoppedText = ''
+    await act(async () => { stoppedText = latestHook!.stop() })
+    expect(stoppedText).toContain('kept words')
+    expect(latestHook!.paused).toBe(false)
+    expect(latestHook!.listening).toBe(false)
+    await act(async () => { root.unmount() })
+  })
+
+  test('pause/resume before start are harmless no-ops', async () => {
+    const port = new FakePort()
+    let latestHook: ReturnType<typeof useSpeechRecognizer> | null = null
+    function Harness() {
+      latestHook = useSpeechRecognizer({
+        recognizer: port,
+        lang: 'en-US',
+        onTranscript: () => {},
+        onError: () => {},
+        tab: 'record',
+      })
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Harness)) })
+    await act(async () => { latestHook!.pause() })
+    expect(latestHook!.paused).toBe(false)
+    await act(async () => { latestHook!.resume() })
+    expect(latestHook!.paused).toBe(false)
+    expect(port.created).toHaveLength(0)
+    await act(async () => { root.unmount() })
   })
 })

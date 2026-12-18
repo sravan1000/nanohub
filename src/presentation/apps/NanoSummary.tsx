@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, MenuItem, TextField } from '@mui/material'
-import { Bookmark, Download, Mic, Pencil, Square, Trash2 } from 'lucide-react'
+import { Bookmark, Download, Mic, Pause, Pencil, Play, Square, Trash2 } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
@@ -193,7 +193,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
     return true
   }, [clearError, j, notify, openNoteById, setMicError, tab])
 
-  const { listening, restarting, supported, start: hookStart, stop: hookStop, flushPending } = useSpeechRecognizer({
+  const { listening, restarting, paused, pause: hookPause, resume: hookResume, supported, start: hookStart, stop: hookStop, flushPending } = useSpeechRecognizer({
     recognizer: getContainer().speechRecognizer,
     lang,
     onTranscript: applyTranscript,
@@ -522,10 +522,10 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   subtitle="speak or paste your meeting notes below — saved straight to your notes with AI title, summary, and action items."
                   actions={(
                     <span className="pill pill-soft">
-                      <span className={listening && !restarting ? 'waveform waveform-live' : 'waveform'} aria-hidden="true">
+                      <span className={listening && !restarting && !paused ? 'waveform waveform-live' : 'waveform'} aria-hidden="true">
                         <span /><span /><span /><span /><span />
                       </span>
-                      {restarting ? 'restarting…' : listening ? 'live' : 'idle'}
+                      {restarting ? 'restarting…' : paused ? 'paused' : listening ? 'live' : 'idle'}
                       {listening ? <span aria-hidden="true">{words > 0 ? `${words}w` : '0w'}</span> : null}
                     </span>
                   )}
@@ -536,10 +536,24 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     <Button variant="contained" className="g-ask-btn" onClick={() => void start()} disabled={!supported} startIcon={<Mic size={16} aria-hidden="true" />}>
                       Start listening
                     </Button>
+                  ) : paused ? (
+                    <>
+                      <Button variant="contained" className="g-ask-btn" onClick={hookResume} aria-label="Resume listening" startIcon={<Play size={16} aria-hidden="true" />}>
+                        Resume
+                      </Button>
+                      <Button variant="contained" color="error" className="g-ask-btn g-ask-btn-danger" onClick={stop} startIcon={<Square size={14} aria-hidden="true" />}>
+                        Stop &amp; save
+                      </Button>
+                    </>
                   ) : (
-                    <Button variant="contained" color="error" className="g-ask-btn g-ask-btn-danger" onClick={stop} startIcon={<Square size={14} aria-hidden="true" />}>
-                      Stop &amp; save
-                    </Button>
+                    <>
+                      <Button variant="contained" className="g-ask-btn" onClick={hookPause} aria-label="Pause listening" startIcon={<Pause size={16} aria-hidden="true" />}>
+                        Pause
+                      </Button>
+                      <Button variant="contained" color="error" className="g-ask-btn g-ask-btn-danger" onClick={stop} startIcon={<Square size={14} aria-hidden="true" />}>
+                        Stop &amp; save
+                      </Button>
+                    </>
                   )}
                   <TextField
                     id="summary-lang-select"
@@ -574,11 +588,11 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   inputRef={liveRef}
                   value={transcript}
                   onChange={(e) => applyTranscript(e.target.value)}
-                  placeholder={listening ? 'listening…' : 'speak or paste a meeting transcript, summary, or notes here…'}
-                  aria-live={listening ? 'off' : 'polite'}
+                  placeholder={paused ? 'paused — tap Resume to keep going…' : listening ? 'listening…' : 'speak or paste a meeting transcript, summary, or notes here…'}
+                  aria-live={listening && !paused ? 'off' : 'polite'}
                   hint={words > 0 ? (
                     <>
-                      <span aria-hidden="true">{words} words captured{draftRestored ? ' (draft restored)' : ''}{listening ? ' …hearing' : ''}</span>
+                      <span aria-hidden="true">{words} words captured{draftRestored ? ' (draft restored)' : ''}{paused ? ' …paused' : listening ? ' …hearing' : ''}</span>
                       {!listening && <span className="sr-only"> — {words} words captured</span>}
                     </>
                   ) : undefined}

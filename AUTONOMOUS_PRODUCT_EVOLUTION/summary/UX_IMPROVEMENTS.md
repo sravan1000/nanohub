@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Block mic, deny permission, and use Firefox each show the correct next step.
   - Status: Verified. Added MicErrorCode (blocked/unsupported/speech) + micRecoveryHint helper; all mic sites set typed code, render uses code not substring; bun test 87/87 incl. 4 hint pins + typecheck + build green; grep confirms no toLowerCase().includes branching remains.
 
-- [ ] UX-030: No pause affordance; Stop discards restart state
+- [x] UX-030: No pause affordance; Stop discards restart state
   - Problem: Record controls only toggle Start/Stop; Stop clears `wantListeningRef` + restart timer + silence timer (lines 206-220) so a brief pause forces a full restart with new `SR` construction.
   - Solution: Add Pause/Resume that keeps the recognizer instance and accumulator.
   - User impact: Medium. Priority: Medium.
   - Validation: Pause mid-sentence, resume, and confirm capture continues.
-  - Status: Identified.
+  - Status: Verified — `useSpeechRecognizer` gains `paused` (+`pause`/`resume`): pause flushes pending transcript, clears silence/restart timers, stops the recognizer but keeps the instance, accumulator, and result-fold state; `onend` returns early while paused (no auto-restart, no listen-end); resume restarts the same instance (staying paused with an error note if Chrome refuses start while the old session is ending) and re-arms the silence timer; stop/start/errors clear paused. Record controls render Pause (live) / Resume (paused) beside Stop & save; status pill reads `paused`, waveform stops pulsing, hint reads `…paused`, placeholder invites Resume, transcript aria-live returns to polite while paused. AGENTS §7 + CLAUDE.md synced. Verified: 3 new hook lifecycle tests (pause holds session + accumulator across resume on one instance, stop-while-paused, pre-start no-ops) + probe `.context/tmp/verify-pe-summary.mjs` 56/56 (fake SpeechRecognition through the real buttons: Pause→Resume+pill, same instance, capture continues after resume, Stop & save persists; paused screenshot read back) + suite 435/435 + typecheck + build.
 
 - [ ] UX-031: Saved panel dumps long transcript, no copy-summary action
   - Problem: `savedSnap` block lines 688-702 scrolls full `content`; actions are Open/Improve only — no Copy summary / Download, though the summary is the save's payload.
