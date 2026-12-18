@@ -1,0 +1,20 @@
+AGENTS.md
+  h_09f63a8dabfb49 15
+src/application/hooks/useChat.ts
+  h_09f63a8dabfb49 767
+src/application/hooks/useJournal.ts
+  h_09f63a8dabfb49 452-453,458
+src/index.css
+  h_09f63a8dabfb49 122,460,714
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "838b63b2f4894aacfde1ec8a01776b0b23956ea6",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
