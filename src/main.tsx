@@ -14,6 +14,6 @@ createRoot(rootEl).render(
 
 if ('serviceWorker' in navigator && (import.meta as unknown as { env?: { PROD?: boolean } }).env?.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => { /* best-effort offline shell */ })
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => { /* best-effort offline shell */ })
   })
 }

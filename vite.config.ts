@@ -16,6 +16,11 @@ export default defineConfig({
       '@/presentation': path.resolve(__dirname, './src/presentation'),
     },
   },
+  // Transformers.js (Qwen) loads lazily in the browser; keep it out of
+  // dev prebundling so vite does not try to optimize its WASM runtime.
+  optimizeDeps: {
+    exclude: ['@huggingface/transformers'],
+  },
   server: {
     port: 5173,
     host: '127.0.0.1',

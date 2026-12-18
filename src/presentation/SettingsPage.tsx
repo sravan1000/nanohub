@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, CircularProgress } from '@mui/material'
-import { ArrowRight, Check, Cpu, Database, Feather, PanelBottom, PanelLeft, PanelRight, Settings, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Bot, Check, Cpu, Database, Feather, PanelBottom, PanelLeft, PanelRight, Settings, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
 import AppTabs from './components/AppTabs'
 import MeterBar from './components/MeterBar'
 import OptionSelector from './components/OptionSelector'
@@ -35,6 +35,7 @@ const THEME_OPTIONS: Array<{ id: AppearancePreference; label: string; desc: stri
 
 const MODEL_ICONS: Record<string, LucideIcon> = {
   'gemini-nano': Sparkles,
+  'qwen2.5-1.5b': Bot,
   'offline-basics': Feather,
 }
 
@@ -73,12 +74,17 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
   })()
 
   const handleTest = async (id: string) => {
-    if (testingId) return
+    // The selected model's button is a status marker, not a re-test
+    // trigger: re-probing it could only fail transiently and leave a red
+    // failure line under a tile that is still (correctly) selected.
+    if (testingId || id === selectedModelId) return
     setTestingId(id)
     notify('info', `testing ${modelTitle(id)}…`)
     try {
       const svc = getContainer().modelService
-      const res = await svc.testAndSelect(id)
+      const res = await svc.testAndSelect(id, (detail) => {
+        setResults((prev) => ({ ...prev, [id]: { ok: false, detail } }))
+      })
       setResults((prev) => ({ ...prev, [id]: { ok: res.ok, detail: res.detail } }))
       if (res.selectedModelId) {
         setSelectedModelId(res.selectedModelId)
@@ -193,8 +199,14 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
                           </div>
                           <p className="model-desc">{m.desc}</p>
                           {result && (
-                            <p className={result.ok ? 'model-result ok' : 'model-result fail'} role="status">
-                              {result.ok ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
+                            <p className={result.ok ? 'model-result ok' : isTesting ? 'model-result pending' : 'model-result fail'} role="status">
+                              {result.ok ? (
+                                <Check size={14} aria-hidden="true" />
+                              ) : isTesting ? (
+                                <CircularProgress size={14} color="inherit" aria-hidden="true" />
+                              ) : (
+                                <X size={14} aria-hidden="true" />
+                              )}
                               <span>{result.detail}</span>
                             </p>
                           )}
@@ -205,7 +217,7 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
                           color={isSelected ? 'success' : 'primary'}
                           className="model-test-btn"
                           onClick={() => void handleTest(m.id)}
-                          disabled={testingId !== null}
+                          disabled={testingId !== null || isSelected}
                           aria-label={isSelected ? `${m.title} selected` : `Select ${m.title}`}
                           sx={isSelected ? { '&.Mui-disabled': { bgcolor: 'success.main', color: 'success.contrastText', opacity: 1 } } : undefined}
                         >

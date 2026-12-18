@@ -10,6 +10,59 @@ function isBrowser(): boolean {
   return typeof window !== 'undefined'
 }
 
+// Qwen (open model, Transformers.js) — selected only after its probe passes;
+// the probe is what downloads the weights (cached by the browser afterwards).
+export const QWEN_MODEL_ID = 'qwen2.5-1.5b'
+const QWEN_HF_ID = 'onnx-community/Qwen2.5-1.5B-Instruct'
+const QWEN_SYSTEM_PROMPT =
+  'You are a helpful assistant for a personal daily journal and automation hub. Be concise, friendly, memory-aware. Use context provided by user. Keep answers under 120 words unless asked longer.'
+// Generation (not the first-time download) must always settle: callers keep
+// excerpt/keyword fallbacks, so a slow device degrades instead of hanging
+// the UI on "being prepared…" forever.
+const QWEN_DEFAULT_GENERATE_TIMEOUT_MS = 120000
+
+export interface QwenMessage {
+  role: string
+  content: string
+}
+
+/** One Transformers.js text-generation call, reduced to the shape we use. */
+export type QwenPipelineFn = (
+  messages: QwenMessage[],
+  opts: { max_new_tokens: number },
+) => Promise<unknown>
+
+/** Loads the Qwen pipeline (first call downloads the model). Injectable for tests. */
+export type QwenPipelineLoader = (onProgress?: (percent: number) => void) => Promise<QwenPipelineFn>
+
+export interface NanoAdapterDeps {
+  loadQwenPipeline?: QwenPipelineLoader
+}
+
+/** Transformers.js chat output → plain assistant text. Tolerates string output too. */
+export function extractQwenText(output: unknown): string {
+  if (!Array.isArray(output) || output.length === 0) return ''
+  const first = output[0] as { generated_text?: unknown } | undefined
+  const generated = first?.generated_text
+  if (typeof generated === 'string') return generated.trim()
+  if (Array.isArray(generated)) {
+    for (let i = generated.length - 1; i >= 0; i--) {
+      const msg = generated[i] as { role?: string; content?: unknown } | undefined
+      if (msg?.role !== 'assistant') continue
+      if (typeof msg.content === 'string') return msg.content.trim()
+      if (Array.isArray(msg.content)) {
+        const text = msg.content
+          .map((part) => (part as { text?: unknown } | undefined)?.text)
+          .filter((t): t is string => typeof t === 'string')
+          .join('')
+        return text.trim()
+      }
+      return ''
+    }
+  }
+  return ''
+}
+
 export class NanoAdapter implements INanoService, IModelProbe {
   // CRIT-052 — one cached session + summarizer per adapter, keyed by
   // the selected model / summarizer options. Per-call create+destroy
@@ -18,8 +71,108 @@ export class NanoAdapter implements INanoService, IModelProbe {
   private cachedSession: NanoSessionLike | null = null
   private cachedSessionModel: string | null = null
   private cachedSummarizer: { key: string; summarizer: { summarize(text: string): Promise<string>; destroy?: () => void } } | null = null
+  // Qwen pipeline is a process-wide singleton created on demand (probe or
+  // first prompt after selection); concurrent loads share one promise.
+  private qwenPipeline: QwenPipelineFn | null = null
+  private qwenLoading: Promise<QwenPipelineFn> | null = null
 
-  constructor(private readonly modelPrefs?: IModelPreferences) {}
+  constructor(
+    private readonly modelPrefs?: IModelPreferences,
+    private readonly deps: NanoAdapterDeps = {},
+  ) {}
+
+  private usesQwen(): boolean {
+    try {
+      return this.modelPrefs?.loadSelected() === QWEN_MODEL_ID
+    } catch {
+      return false
+    }
+  }
+
+  private async getQwenPipeline(onProgress?: (percent: number) => void): Promise<QwenPipelineFn> {
+    if (this.qwenPipeline) return this.qwenPipeline
+    if (!this.qwenLoading) {
+      const loader = this.deps.loadQwenPipeline ?? ((p?: (percent: number) => void) => this.defaultLoadQwenPipeline(p))
+      this.qwenLoading = loader(onProgress)
+        .then((fn) => {
+          this.qwenPipeline = fn
+          return fn
+        })
+        .finally(() => {
+          this.qwenLoading = null
+        })
+    }
+    return this.qwenLoading
+  }
+
+  private async qwenGenerateText(
+    prompt: string,
+    opts: { systemPrompt?: string; maxNewTokens?: number; timeoutMs?: number; onProgress?: (percent: number) => void } = {},
+  ): Promise<string> {
+    try {
+      const generate = await this.getQwenPipeline(opts.onProgress)
+      const messages: QwenMessage[] = [
+        { role: 'system', content: opts.systemPrompt ?? QWEN_SYSTEM_PROMPT },
+        { role: 'user', content: prompt },
+      ]
+      // Bound generation only — the pipeline load above may legitimately
+      // download for minutes on first use and stays outside this race.
+      const timeoutMs = opts.timeoutMs ?? QWEN_DEFAULT_GENERATE_TIMEOUT_MS
+      let timer: ReturnType<typeof setTimeout> | null = null
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('qwen generation timeout')), timeoutMs)
+      })
+      let output: unknown
+      try {
+        output = await Promise.race([
+          generate(messages, { max_new_tokens: opts.maxNewTokens ?? 512 }),
+          timeout,
+        ])
+      } finally {
+        if (timer) clearTimeout(timer)
+      }
+      const text = extractQwenText(output)
+      if (!text) throw new Error('qwen returned no text')
+      return text
+    } catch (e) {
+      // A failed load/generate poisons the singleton — next call retries clean.
+      this.qwenPipeline = null
+      throw e
+    }
+  }
+
+  // Lazy by design: the library (and its WASM runtime) stay out of the
+  // initial bundle until someone tests or uses Qwen.
+  private async defaultLoadQwenPipeline(onProgress?: (percent: number) => void): Promise<QwenPipelineFn> {
+    const { pipeline } = await import('@huggingface/transformers')
+    const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator
+    const progress_callback = (info: { status?: string; progress?: number }) => {
+      if (info?.status === 'progress' && typeof info.progress === 'number') {
+        onProgress?.(Math.round(info.progress))
+      }
+    }
+    const attempts: Array<{ device: 'webgpu' | 'wasm'; dtype: 'q4f16' | 'q4' }> = hasGpu
+      ? [
+          { device: 'webgpu', dtype: 'q4f16' },
+          { device: 'wasm', dtype: 'q4' },
+        ]
+      : [{ device: 'wasm', dtype: 'q4' }]
+    let lastError: unknown = null
+    for (const attempt of attempts) {
+      try {
+        const pipe = await pipeline('text-generation', QWEN_HF_ID, {
+          device: attempt.device,
+          dtype: attempt.dtype,
+          progress_callback,
+        })
+        return (async (messages: QwenMessage[], opts: { max_new_tokens: number }) =>
+          pipe(messages as never, { max_new_tokens: opts.max_new_tokens, do_sample: false })) as QwenPipelineFn
+      } catch (e) {
+        lastError = e
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('qwen could not start here')
+  }
 
   private selectedModelKey(): string {
     try {
@@ -58,6 +211,11 @@ export class NanoAdapter implements INanoService, IModelProbe {
   }
 
   async checkStatus(): Promise<NanoStatus> {
+    if (this.usesQwen()) {
+      if (this.qwenPipeline) return { state: 'available', message: 'qwen is answering on this device', api: 'transformers' }
+      if (!isBrowser() && !this.deps.loadQwenPipeline) return { state: 'unsupported', message: 'SSR', api: 'none' }
+      return { state: 'downloadable', message: 'qwen downloads once on its first test, then answers here', api: 'transformers' }
+    }
     if (!isBrowser()) return { state: 'unsupported', message: 'SSR', api: 'none' }
 
     if (window.LanguageModel) {
@@ -103,13 +261,33 @@ export class NanoAdapter implements INanoService, IModelProbe {
   }
 
   async createSession(): Promise<NanoSessionLike> {
+    if (this.usesQwen()) {
+      // The pipeline is a shared singleton — destroy() must not dispose it
+      // out from under later prompts, so it is intentionally a no-op.
+      return {
+        prompt: async (prompt: string) => this.qwenGenerateText(String(prompt ?? '')),
+        destroy: () => {},
+      }
+    }
     if (window.LanguageModel) {
-      return window.LanguageModel.create({
-        systemPrompt:
-          'You are Nano, a helpful on-device assistant for a personal daily journal and automation hub. Be concise, friendly, memory-aware. Use context provided by user. Keep answers under 120 words unless asked longer.',
-        expectedInputs: [{ type: 'text', languages: ['en'] }],
-        expectedOutputs: [{ type: 'text', languages: ['en'] }],
-      })
+      const systemPrompt =
+        'You are Nano, a helpful on-device assistant for a personal daily journal and automation hub. Be concise, friendly, memory-aware. Use context provided by user. Keep answers under 120 words unless asked longer.'
+      try {
+        return await window.LanguageModel.create({
+          systemPrompt,
+          expectedInputs: [{ type: 'text', languages: ['en'] }],
+          expectedOutputs: [{ type: 'text', languages: ['en'] }],
+        })
+      } catch {
+        // Chrome builds differ on create-option validation; a rejected
+        // full-options create must not sink every call when a plainer
+        // session works. Ladder: systemPrompt-only, then bare.
+        try {
+          return await window.LanguageModel.create({ systemPrompt })
+        } catch {
+          return window.LanguageModel.create({})
+        }
+      }
     }
     if (window.ai?.createTextSession) {
       return window.ai.createTextSession({
@@ -119,25 +297,66 @@ export class NanoAdapter implements INanoService, IModelProbe {
     throw new Error('No Nano session API found. Nano may not be enabled.')
   }
 
-  async prompt(prompt: string, _opts?: { systemPrompt?: string; timeoutMs?: number }): Promise<string> {
+  /**
+   * One session reply, tolerant of Chrome shape differences: streaming
+   * replies are consumed via getReader() when the stream offers one
+   * (Chrome versions without ReadableStream async iteration throw on
+   * `for await` before any reply — that failure sank every Nano call,
+   * probe included, into fallbacks), else via async iteration; a
+   * streaming failure falls back to the plain prompt() on the same
+   * session before giving up.
+   */
+  private async readSessionReply(session: NanoSessionLike, promptText: string): Promise<string> {
+    if (session.promptStreaming) {
+      try {
+        const stream = session.promptStreaming(promptText) as unknown as {
+          getReader?: () => {
+            read: () => Promise<{ done: boolean; value?: unknown }>
+            releaseLock?: () => void
+          }
+        } | null
+        const reader = typeof stream?.getReader === 'function' ? stream.getReader() : null
+        if (reader) {
+          let out = ''
+          try {
+            for (;;) {
+              const { done, value } = await reader.read()
+              if (done) break
+              if (value != null) out += String(value)
+            }
+            return out
+          } finally {
+            try { reader.releaseLock?.() } catch { /* noop */ }
+          }
+        }
+        let out = ''
+        for await (const chunk of stream as AsyncIterable<string>) out += chunk
+        return out
+      } catch (e) {
+        if (!session.prompt) throw e
+        // fall through to plain prompt() below
+      }
+    }
+    if (session.prompt) return String((await session.prompt(promptText)) || '')
+    throw new Error('Unknown session API shape')
+  }
+
+  async prompt(prompt: string, _opts?: { systemPrompt?: string; timeoutMs?: number; maxNewTokens?: number }): Promise<string> {
     if (this.forceOffline()) throw new Error('offline basics selected — answers come from simple matching over your notes')
+    if (this.usesQwen()) {
+      // Longer race than Nano's 15s (a small open model on a phone can
+      // legitimately take longer) — but a race all the same, so a hung
+      // generation settles into the caller's fallback instead of forever.
+      return this.qwenGenerateText(prompt, {
+        systemPrompt: _opts?.systemPrompt,
+        timeoutMs: _opts?.timeoutMs,
+        maxNewTokens: _opts?.maxNewTokens,
+      })
+    }
     const timeoutMs = _opts?.timeoutMs ?? 15000
     const session = await this.getSession()
     try {
-      let result = ''
-      const doPrompt = async () => {
-        if (session.promptStreaming) {
-          const stream = session.promptStreaming(prompt)
-          for await (const chunk of stream) {
-            result += chunk
-          }
-        } else if (session.prompt) {
-          result = String((await session.prompt(prompt)) || '')
-        } else {
-          throw new Error('Unknown session API shape')
-        }
-        return result.trim()
-      }
+      const doPrompt = async () => (await this.readSessionReply(session, prompt)).trim()
       // PERF-033 — hung prompt times out to fallback (caller handles via fallbackAnswer).
       let timer: ReturnType<typeof setTimeout> | null = null
       const timeout = new Promise<never>((_, reject) => {
@@ -161,7 +380,9 @@ export class NanoAdapter implements INanoService, IModelProbe {
 
   async summarize(text: string, opts: SummarizeOptions = {}): Promise<string> {
     if (this.forceOffline()) throw new Error('offline basics selected — summaries come from the built-in excerpt')
-    if (window.Summarizer?.create) {
+    // With Qwen selected, summaries come from Qwen (the prompt fallback
+    // below) — never silently from Chrome's Summarizer instead.
+    if (!this.usesQwen() && window.Summarizer?.create) {
       try {
         const key = `${opts.type || 'key-points'}|${opts.format || 'plain-text'}|${opts.length || 'short'}`
         if (this.cachedSummarizer?.key !== key) {
@@ -185,7 +406,10 @@ export class NanoAdapter implements INanoService, IModelProbe {
         console.warn('Summarizer failed, fallback to LanguageModel', e)
       }
     }
-    return this.prompt(`Summarize this note in 2-3 short bullet points, keeping key facts:\n\n${text}`)
+    // Bounded reply for Qwen (Nano ignores maxNewTokens): a summary does
+    // not need 512 tokens, and every token is seconds on a slow device.
+    const maxNewTokens = opts.length === 'long' ? 512 : opts.length === 'medium' ? 384 : 256
+    return this.prompt(`Summarize this note in 2-3 short bullet points, keeping key facts:\n\n${text}`, { maxNewTokens })
   }
 
   // PROD-032 — relevance-ranked context so older notes stay answerable.
@@ -213,7 +437,11 @@ export class NanoAdapter implements INanoService, IModelProbe {
       const prompt = `User asks: "${question}"\n\nAnswer ONLY using these notes/links below (do not invent). If not found, say "Not in your notebook" and give closest.\n\nNOTEBOOK:\n${context}\n\n${contextScope}\n\nAnswer concisely, friendly, and cite the note title or link when relevant. If the context scope was truncated, answer only from the shown notes and note that older notes exist beyond this context.`
       const answer = await this.prompt(prompt)
       // Grounded in the notebook whenever context was supplied.
-      const status: NanoStatus = { state: 'available', message: 'answered on this device', api: isBrowser() && (window as any).LanguageModel ? 'LanguageModel' : 'window.ai' }
+      const status: NanoStatus = {
+        state: 'available',
+        message: 'answered on this device',
+        api: this.usesQwen() ? 'transformers' : isBrowser() && (window as any).LanguageModel ? 'LanguageModel' : 'window.ai',
+      }
       return { answer, fallback: false, usedNotebook: ranked.length > 0, status, contextScope: memories.length > ranked.length ? contextScope : undefined }
     } catch (e: unknown) {
       const fallback = this.keywordSearch(question, memories)
@@ -255,6 +483,12 @@ export class NanoAdapter implements INanoService, IModelProbe {
 
   async modelAvailability(id: string): Promise<ModelAvailability> {
     if (id === 'offline-basics') return 'available'
+    if (id === QWEN_MODEL_ID) {
+      if (this.qwenPipeline) return 'available'
+      if (this.deps.loadQwenPipeline) return 'downloadable'
+      if (!isBrowser() || typeof WebAssembly === 'undefined') return 'not-here'
+      return 'downloadable'
+    }
     if (id !== 'gemini-nano') return 'not-here'
     const state = (await this.checkStatus()).state
     if (state === 'available') return 'available'
@@ -262,7 +496,26 @@ export class NanoAdapter implements INanoService, IModelProbe {
     return 'not-here'
   }
 
-  async probeModel(id: string): Promise<ModelProbeResult> {
+  async probeModel(id: string, onProgress?: (detail: string) => void): Promise<ModelProbeResult> {
+    if (id === QWEN_MODEL_ID) {
+      // The probe IS the download: weights fetch + cache on first test,
+      // and ModelService only persists the selection when this passes.
+      if (!this.deps.loadQwenPipeline && (!isBrowser() || typeof WebAssembly === 'undefined')) {
+        return { ok: false, detail: 'qwen needs a browser window — open this page in chrome, safari, or firefox.' }
+      }
+      onProgress?.('downloading qwen… the first time takes a few minutes on a normal connection.')
+      try {
+        const reply = await this.qwenGenerateText('Reply with the word: ok', {
+          maxNewTokens: 16,
+          onProgress: (percent) => onProgress?.(`downloading qwen… ${percent}% — keep this tab open.`),
+        })
+        return reply.trim().length > 0
+          ? { ok: true, detail: 'works — qwen downloaded and answered on this device.' }
+          : { ok: false, detail: 'qwen downloaded but did not answer. try again.' }
+      } catch {
+        return { ok: false, detail: 'qwen could not download or start here. check your connection and try again, or pick offline basics.' }
+      }
+    }
     if (id === 'offline-basics') {
       const sample: JournalEntry[] = [
         { id: 'probe-1', title: 'banana bread', content: 'flour sugar banana oven', links: [], summary: '', date: '2026-01-01', createdAt: '2026-01-01T00:00:00.000Z' },
@@ -292,12 +545,9 @@ export class NanoAdapter implements INanoService, IModelProbe {
       // proved nothing about the real calls.
       const session = await this.createSession()
       try {
-        let reply = ''
-        if (session.promptStreaming) {
-          for await (const chunk of session.promptStreaming('Reply with the word: ok')) reply += chunk
-        } else {
-          reply = String((await session.prompt?.('Reply with the word: ok')) ?? '')
-        }
+        const reply = (session.promptStreaming || session.prompt)
+          ? await this.readSessionReply(session, 'Reply with the word: ok')
+          : ''
         const ok = reply.trim().length > 0
         return ok
           ? { ok: true, detail: 'works — gemini nano answered on this device.' }

@@ -32,12 +32,12 @@ export class ModelService {
     return this.probe.modelAvailability(id)
   }
 
-  async testAndSelect(id: string): Promise<TestAndSelectResult> {
+  async testAndSelect(id: string, onProgress?: (detail: string) => void): Promise<TestAndSelectResult> {
     const valid = normalizeModelId(id)
     if (!valid) {
       return { ok: false, detail: 'that model is not here.', selectedModelId: this.getSelectedModelId() }
     }
-    const result = await this.probe.probeModel(valid)
+    const result = await this.probe.probeModel(valid, onProgress)
     if (result.ok) this.prefs.saveSelected(valid)
     return { ok: result.ok, detail: result.detail, selectedModelId: this.getSelectedModelId() }
   }

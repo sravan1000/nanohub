@@ -1,9 +1,9 @@
 // TEST-031 — keywordSearch/askMemory fallback pins (no browser needed).
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { NanoAdapter } from '../NanoAdapter'
+import { NanoAdapter, extractQwenText, type NanoAdapterDeps, type QwenMessage } from '../NanoAdapter'
 import type { JournalEntry } from '../../../domain/entities/JournalEntry'
-import type { NanoState, NanoStatus } from '../../../domain/entities/NanoTypes'
+import type { NanoSessionLike, NanoState, NanoStatus } from '../../../domain/entities/NanoTypes'
 
 const entry = (id: string, title: string, content: string, links: string[] = []): JournalEntry => ({
   id, title, content, links, summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z',
@@ -108,5 +108,218 @@ describe('NanoAdapter model probe + offline selection', () => {
   test('offline-basics selected → prompt refuses', async () => {
     const svc = new NanoAdapter({ loadSelected: () => 'offline-basics', saveSelected: () => {} })
     await expect(svc.prompt('hi')).rejects.toThrow('offline basics selected')
+  })
+})
+
+describe('NanoAdapter gemini session shapes (Chrome version tolerance)', () => {
+  const geminiPrefs = { loadSelected: () => 'gemini-nano', saveSelected: () => {} }
+
+  // Chrome's promptStreaming returns a ReadableStream; older Chromes have
+  // no Symbol.asyncIterator on it, so `for await` throws before any reply.
+  function fakeReadableStreamLike(chunks: string[]) {
+    let i = 0
+    return {
+      getReader: () => ({
+        read: async () => (i < chunks.length
+          ? { done: false, value: chunks[i++] }
+          : { done: true, value: undefined }),
+        releaseLock: () => {},
+      }),
+    }
+  }
+
+  class SessionStubAdapter extends NanoAdapter {
+    constructor(private readonly session: NanoSessionLike) {
+      super(geminiPrefs)
+    }
+    override async createSession(): Promise<NanoSessionLike> {
+      return this.session
+    }
+  }
+
+  test('prompt reads a ReadableStream reply via getReader', async () => {
+    const svc = new SessionStubAdapter({
+      promptStreaming: () => fakeReadableStreamLike(['Hel', 'lo']) as never,
+      prompt: async () => 'WRONG PLAIN',
+    })
+    await expect(svc.prompt('hi')).resolves.toBe('Hello')
+  })
+
+  test('prompt falls back to session.prompt when streaming fails', async () => {
+    const svc = new SessionStubAdapter({
+      promptStreaming: () => { throw new TypeError('stream is not async iterable') },
+      prompt: async () => 'plain reply',
+    })
+    await expect(svc.prompt('hi')).resolves.toBe('plain reply')
+  })
+
+  test('gemini probe reads a ReadableStream reply', async () => {
+    const g = globalThis as any
+    const previousWindow = g.window
+    g.window = {
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => ({ prompt: async () => 'unused' }),
+      },
+    }
+    try {
+      const svc = new SessionStubAdapter({
+        promptStreaming: () => fakeReadableStreamLike(['ok']) as never,
+      })
+      const res = await svc.probeModel('gemini-nano')
+      expect(res.ok).toBe(true)
+    } finally {
+      if (previousWindow === undefined) delete g.window
+      else g.window = previousWindow
+    }
+  })
+
+  test('createSession retries with bare options when full options are rejected', async () => {
+    const fakeSession: NanoSessionLike = { prompt: async () => 'bare ok' }
+    const g = globalThis as any
+    const previousWindow = g.window
+    g.window = {
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async (opts: Record<string, unknown>) => {
+          if (opts?.expectedInputs) throw new Error('unsupported option')
+          return fakeSession
+        },
+      },
+    }
+    try {
+      const svc = new NanoAdapter(geminiPrefs)
+      const session = await svc.createSession()
+      expect(session).toBe(fakeSession)
+    } finally {
+      if (previousWindow === undefined) delete g.window
+      else g.window = previousWindow
+    }
+  })
+})
+
+describe('NanoAdapter qwen (Transformers.js, fake pipeline — no network)', () => {
+  const qwenPrefs = { loadSelected: () => 'qwen2.5-1.5b', saveSelected: () => {} }
+
+  function fakeQwen(answer: string) {
+    const prompts: string[] = []
+    const deps: NanoAdapterDeps = {
+      loadQwenPipeline: async (onProgress) => {
+        onProgress?.(42)
+        return async (messages: QwenMessage[]) => {
+          prompts.push(messages.map((m) => m.content).join('\n'))
+          return [{ generated_text: [...messages, { role: 'assistant', content: answer }] }]
+        }
+      },
+    }
+    return { deps, prompts }
+  }
+
+  test('extractQwenText reads chat and plain-string outputs', () => {
+    expect(extractQwenText([{ generated_text: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: ' hello ' }] }])).toBe('hello')
+    expect(extractQwenText([{ generated_text: ' plain ' }])).toBe('plain')
+    expect(extractQwenText([])).toBe('')
+    expect(extractQwenText(null)).toBe('')
+  })
+
+  test('probe passes after (fake) download and forwards progress', async () => {
+    const { deps } = fakeQwen('ok')
+    const progress: string[] = []
+    const svc = new NanoAdapter(qwenPrefs, deps)
+    const res = await svc.probeModel('qwen2.5-1.5b', (d) => progress.push(d))
+    expect(res.ok).toBe(true)
+    expect(res.detail).toContain('works')
+    expect(progress.some((d) => d.includes('downloading qwen') && d.includes('42%'))).toBe(true)
+  })
+
+  test('probe fails honestly when the download cannot start', async () => {
+    const svc = new NanoAdapter(qwenPrefs, {
+      loadQwenPipeline: async () => { throw new Error('network down') },
+    })
+    const res = await svc.probeModel('qwen2.5-1.5b')
+    expect(res.ok).toBe(false)
+    expect(res.detail).toContain('could not download')
+  })
+
+  test('probe fails honestly with no browser and no injected loader', async () => {
+    const svc = new NanoAdapter()
+    const res = await svc.probeModel('qwen2.5-1.5b')
+    // In a real browser this attempts the download; in the bun test env
+    // (no window) it must refuse fast instead of fetching ~1 GB.
+    if (typeof window === 'undefined') {
+      expect(res.ok).toBe(false)
+      expect(res.detail).toContain('needs a browser window')
+    }
+  })
+
+  test('qwen selected → prompt answers through the pipeline', async () => {
+    const { deps, prompts } = fakeQwen('qwen says hi')
+    const svc = new NanoAdapter(qwenPrefs, deps)
+    await expect(svc.prompt('say hi')).resolves.toBe('qwen says hi')
+    expect(prompts.join('\n')).toContain('say hi')
+  })
+
+  test('qwen selected → summarize answers through qwen, not Chrome Summarizer', async () => {
+    const { deps } = fakeQwen('a short summary')
+    const svc = new NanoAdapter(qwenPrefs, deps)
+    await expect(svc.summarize('some long note text')).resolves.toBe('a short summary')
+  })
+
+  test('qwen selected → askMemory is grounded via qwen', async () => {
+    const { deps } = fakeQwen('qwen answer from the notebook')
+    const svc = new NanoAdapter(qwenPrefs, deps)
+    const res = await svc.askMemory('banana flour recipe', memories)
+    expect(res.fallback).toBe(false)
+    expect(res.answer).toBe('qwen answer from the notebook')
+    expect(res.status?.api).toBe('transformers')
+  })
+
+  test('qwen selected but pipeline fails → askMemory falls back to keyword search', async () => {
+    const svc = new NanoAdapter(qwenPrefs, {
+      loadQwenPipeline: async () => { throw new Error('download failed') },
+    })
+    const res = await svc.askMemory('banana flour recipe', memories)
+    expect(res.fallback).toBe(true)
+    expect(res.answer).toContain('"banana bread"')
+  })
+
+  test('availability: downloadable before first load, available after probe', async () => {
+    const { deps } = fakeQwen('ok')
+    const svc = new NanoAdapter(qwenPrefs, deps)
+    expect(await svc.modelAvailability('qwen2.5-1.5b')).toBe('downloadable')
+    await svc.probeModel('qwen2.5-1.5b')
+    expect(await svc.modelAvailability('qwen2.5-1.5b')).toBe('available')
+  })
+
+  test('qwen prompt times out instead of hanging forever', async () => {
+    const svc = new NanoAdapter(qwenPrefs, {
+      loadQwenPipeline: async () => (async () => new Promise(() => {})) as never,
+    })
+    await expect(svc.prompt('hello', { timeoutMs: 50 })).rejects.toThrow('timeout')
+  })
+
+  test('qwen prompt honours the maxNewTokens opt (title stays tiny)', async () => {
+    const tokenCounts: number[] = []
+    const svc = new NanoAdapter(qwenPrefs, {
+      loadQwenPipeline: async () => async (_messages: QwenMessage[], opts: { max_new_tokens: number }) => {
+        tokenCounts.push(opts.max_new_tokens)
+        return [{ generated_text: [{ role: 'assistant', content: 'A Short Title' }] }]
+      },
+    })
+    await expect(svc.prompt('title please', { maxNewTokens: 32 })).resolves.toBe('A Short Title')
+    expect(tokenCounts).toEqual([32])
+  })
+
+  test('qwen summarize asks for a bounded reply by default', async () => {
+    const tokenCounts: number[] = []
+    const svc = new NanoAdapter(qwenPrefs, {
+      loadQwenPipeline: async () => async (_messages: QwenMessage[], opts: { max_new_tokens: number }) => {
+        tokenCounts.push(opts.max_new_tokens)
+        return [{ generated_text: [{ role: 'assistant', content: 'brief summary' }] }]
+      },
+    })
+    await expect(svc.summarize('some note text')).resolves.toBe('brief summary')
+    expect(tokenCounts).toHaveLength(1)
+    expect(tokenCounts[0]).toBeLessThanOrEqual(256)
   })
 })

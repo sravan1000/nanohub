@@ -842,6 +842,7 @@ button:disabled { cursor: not-allowed; }
 .model-result svg { flex-shrink: 0; margin-top: 2px; }
 .model-result.ok { color: var(--ok); }
 .model-result.fail { color: var(--danger); }
+.model-result.pending { color: var(--text-2); }
 .model-test-btn { flex-shrink: 0; align-self: center; }
 @media (max-width: 559px) {
   .model-card { flex-wrap: wrap; }

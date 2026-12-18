@@ -70,6 +70,34 @@ describe('toastsReducer — bounded stack', () => {
   })
 })
 
+describe('toastsReducer — duplicate suppression', () => {
+  const err = (id: number, message: string): ToastItem => ({
+    id, kind: 'error', message, durationMs: TOAST_DURATIONS.error,
+  })
+
+  test('an identical error already showing is not stacked twice', () => {
+    let state = toastsReducer([], { type: 'push', toast: err(1, 'gemini nano could not start here.') })
+    state = toastsReducer(state, { type: 'push', toast: err(2, 'gemini nano could not start here.') })
+    expect(state).toHaveLength(1)
+    expect(state[0]!.id).toBe(1)
+  })
+
+  test('different errors both show', () => {
+    let state = toastsReducer([], { type: 'push', toast: err(1, 'first failure') })
+    state = toastsReducer(state, { type: 'push', toast: err(2, 'second failure') })
+    expect(state.map((t) => t.id)).toEqual([1, 2])
+  })
+
+  test('action toasts are never deduped (each Undo stays live)', () => {
+    const del = (id: number): ToastItem => ({
+      id, kind: 'deleted', message: 'note deleted', actionLabel: 'Undo', durationMs: TOAST_DURATIONS.deleted,
+    })
+    let state = toastsReducer([], { type: 'push', toast: del(1) })
+    state = toastsReducer(state, { type: 'push', toast: del(2) })
+    expect(state.map((t) => t.id)).toEqual([1, 2])
+  })
+})
+
 describe('TOAST_DURATIONS — errors linger longest, deletes outlive the undo window', () => {
   test('ordering', () => {
     expect(TOAST_DURATIONS.error).toBeGreaterThan(TOAST_DURATIONS.deleted)

@@ -73,6 +73,35 @@ describe('SettingsPage contract — CRIT-005', () => {
     await act(async () => { root.unmount() })
   })
 
+  test('qwen is listed but never preselected; no model is marked selected', async () => {
+    const { container, root } = await renderSettings(() => {})
+    // No stored selection → lands on model section, qwen tile visible,
+    // and nothing carries the Selected marker until a test passes.
+    expect(container.textContent).toMatch(/qwen/i)
+    expect(container.textContent).toMatch(/downloads once/i)
+    expect(container.textContent).not.toMatch(/Selected/)
+    expect(window.localStorage.getItem('nano-hub:model:v1')).toBeNull()
+    await act(async () => { root.unmount() })
+  })
+
+  test('clicking the already-selected model does not re-test it', async () => {
+    window.localStorage.setItem('nano-hub:model:v1', 'qwen2.5-1.5b')
+    const { container, root } = await renderSettings(() => {})
+    await click(byText(container, 'model'))
+    const btn = [...container.querySelectorAll('button')].find(
+      (b) => b.getAttribute('aria-label') === 'qwen selected',
+    ) as HTMLButtonElement | undefined
+    expect(btn).toBeTruthy()
+    expect(btn!.disabled).toBe(true)
+    await click(btn)
+    // No re-probe: no download progress, no failure line under the
+    // still-selected tile, selection untouched.
+    expect(container.textContent).not.toMatch(/downloading qwen/i)
+    expect(container.textContent).not.toMatch(/could not download or start/i)
+    expect(window.localStorage.getItem('nano-hub:model:v1')).toBe('qwen2.5-1.5b')
+    await act(async () => { root.unmount() })
+  })
+
   test('theme radio applies immediately and persists', async () => {
     window.localStorage.setItem('nano-hub:model:v1', 'offline-basics')
     const { container, root } = await renderSettings(() => {})

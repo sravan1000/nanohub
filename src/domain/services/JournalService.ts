@@ -1,7 +1,7 @@
 import type { IJournalRepository } from '../ports/IJournalRepository'
 import type { INanoService } from '../ports/INanoService'
 import { allUrlsInText, deriveAutoTitle, normalizeTags, safeImportLinks, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
-import { extractActionItems } from './summaryHelpers'
+import { extractActionItems, headTailWindow, sampleBatches } from './summaryHelpers'
 
 export type { JE }
 
@@ -19,6 +19,15 @@ export function deriveEditedLinks(previous: JournalEntry, newContent: string): s
 }
 
 export const AI_BATCH_MAX_CHARS = 3500
+
+/** Sequential model-call bounds for save-time insights: huge inputs sample
+ *  an even spread of batches (first/last included) instead of one call per
+ *  batch — a 78k-char transcript is 23 batches, and 23+ sequential calls
+ *  read as a hang on Nano and worse on a small open model. */
+export const MAX_SUMMARY_BATCHES = 4
+export const MAX_ACTION_BATCHES = 3
+const TITLE_CONTEXT_CHARS = 8000
+const FINAL_SUMMARY_CHARS = 12000
 
 /**
  * Splits long text into batches at paragraph/line/word boundaries so every
@@ -112,7 +121,7 @@ export class JournalService {
   async summarizeContent(content: string): Promise<string> {
     const trimmed = content.trim()
     if (!trimmed) return ''
-    const batches = splitIntoBatches(trimmed)
+    const batches = sampleBatches(splitIntoBatches(trimmed), MAX_SUMMARY_BATCHES)
     if (batches.length <= 1) {
       try {
         return await this.nano.summarize(trimmed)
@@ -139,9 +148,10 @@ export class JournalService {
     }
 
     let combined = partSummaries.join('\n\n')
-    // If combined batch summaries still exceed model budget, reduce recursively in batches.
-    for (let round = 0; round < 3 && combined.length > AI_BATCH_MAX_CHARS; round++) {
-      const mergeBatches = splitIntoBatches(combined)
+    // If combined batch summaries still exceed model budget, reduce in
+    // sampled merge batches (bounded rounds — never an unbounded fan-out).
+    for (let round = 0; round < 2 && combined.length > AI_BATCH_MAX_CHARS; round++) {
+      const mergeBatches = sampleBatches(splitIntoBatches(combined), MAX_SUMMARY_BATCHES)
       if (mergeBatches.length <= 1) break
       const merged: string[] = []
       let mergedAny = false
@@ -158,7 +168,7 @@ export class JournalService {
     }
 
     try {
-      const final = await this.nano.summarize(combined)
+      const final = await this.nano.summarize(headTailWindow(combined, FINAL_SUMMARY_CHARS))
       return final.trim() || combined
     } catch {
       return combined
@@ -207,10 +217,13 @@ export class JournalService {
     let title = entry.title
 
     if (needTitle) {
-      const titleContext = context
+      // A title needs the gist, not the whole note: window huge contexts
+      // (head+tail) so this one prompt can never hang the whole worker.
+      const titleContext = headTailWindow(context, TITLE_CONTEXT_CHARS)
       try {
         const rawTitle = await this.nano.prompt(
           `Create a short, clear 3-7 word title for this note or meeting (auto-detect the topic or meeting style). Reply with ONLY the title, no quotes or trailing punctuation:\n\n${titleContext}`,
+          { maxNewTokens: 32 },
         )
         const cleaned = rawTitle.replace(/^["'#*:\-\s]+|["'.!?\s]+$/g, '').split('\n')[0]?.trim() ?? ''
         if (cleaned) title = cleaned
@@ -237,13 +250,16 @@ export class JournalService {
     let actionItems = latestEntry?.actionItems ?? ''
     if (needActions) {
       opts?.onProgress?.({ stage: 'actions', entry: latestEntry, entries: latestEntries })
-      const batches = splitIntoBatches(context)
+      const batches = sampleBatches(splitIntoBatches(context), MAX_ACTION_BATCHES)
       const collected: string[] = []
       let anyBatchOk = false
       for (const batch of batches) {
         try {
           const prompt = `From this section, auto-detect any decisions, follow-ups, or concrete todo action items and list ONLY those as short bullets. If none exist, reply "NONE".\n\n${batch}`
-          const aiActions = await this.nano.summarize(prompt, { type: 'key-points', format: 'bulleted' })
+          // Extraction is a prompt task, not summarization: routing it
+          // through summarize() relabeled summary bullets (or the Chrome
+          // Summarizer's key points) as action items.
+          const aiActions = await this.nano.prompt(prompt, { maxNewTokens: 256 })
           anyBatchOk = true
           const cleaned = aiActions.trim()
           if (cleaned && !/^none\.?$|^no (decisions|action items) found\.?$/i.test(cleaned)) {

@@ -84,9 +84,40 @@ describe('ModelService — test once, then selected', () => {
     expect(await svc.availability('mystery-model')).toBe('not-here')
   })
 
-  test('catalog lists both models with stable ids', () => {
-    const { prefs } = fakePrefs()
+  test('catalog lists all models with stable ids, qwen included but never preselected', () => {
+    const { prefs, read } = fakePrefs()
     const { probe } = fakeProbe({})
-    expect(new ModelService(probe, prefs).listModels().map((m) => m.id)).toEqual(['gemini-nano', 'offline-basics'])
+    const svc = new ModelService(probe, prefs)
+    expect(svc.listModels().map((m) => m.id)).toEqual(['gemini-nano', 'qwen2.5-1.5b', 'offline-basics'])
+    expect(read()).toBeNull()
+    expect(svc.getSelectedModelId()).toBeNull()
+  })
+
+  test('qwen passing probe (after download) selects it; progress is forwarded', async () => {
+    const { prefs, read } = fakePrefs()
+    const seen: string[] = []
+    const probe: IModelProbe = {
+      probeModel: async (_id, onProgress) => {
+        onProgress?.('downloading qwen… 42% — keep this tab open.')
+        return { ok: true, detail: 'works — qwen downloaded and answered on this device.' }
+      },
+      modelAvailability: async () => 'downloadable',
+    }
+    const svc = new ModelService(probe, prefs)
+    const res = await svc.testAndSelect('qwen2.5-1.5b', (d) => seen.push(d))
+    expect(res.ok).toBe(true)
+    expect(res.selectedModelId).toBe('qwen2.5-1.5b')
+    expect(read()).toBe('qwen2.5-1.5b')
+    expect(seen).toEqual(['downloading qwen… 42% — keep this tab open.'])
+  })
+
+  test('failed qwen download selects nothing and keeps any previous model', async () => {
+    const { prefs, read } = fakePrefs('offline-basics')
+    const { probe } = fakeProbe({ 'qwen2.5-1.5b': { ok: false, detail: 'qwen could not download or start here.' } })
+    const svc = new ModelService(probe, prefs)
+    const res = await svc.testAndSelect('qwen2.5-1.5b')
+    expect(res.ok).toBe(false)
+    expect(res.selectedModelId).toBe('offline-basics')
+    expect(read()).toBe('offline-basics')
   })
 })

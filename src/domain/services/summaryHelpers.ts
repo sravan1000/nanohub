@@ -70,6 +70,42 @@ export function recordingMarkdown(rec: RecordingExportInput): string {
   return parts.join('\n')
 }
 
+/**
+ * Evenly-spaced sample of a batch list (first and last always included),
+ * bounding sequential model calls on huge inputs: a 78k-char transcript
+ * samples 4 of its 23 batches instead of calling the model 23 times.
+ */
+export function sampleBatches<T>(items: T[], maxItems: number): T[] {
+  if (items.length <= maxItems) return [...items]
+  if (maxItems <= 0) return []
+  if (maxItems === 1) return [items[0]!]
+  const picked: T[] = []
+  let lastIndex = -1
+  for (let i = 0; i < maxItems; i++) {
+    const index = Math.round((i * (items.length - 1)) / (maxItems - 1))
+    if (index !== lastIndex) {
+      picked.push(items[index]!)
+      lastIndex = index
+    }
+  }
+  return picked
+}
+
+/**
+ * Head+tail window for one-shot prompts (e.g. auto-title): keeps both ends
+ * of a long text within a character budget and marks the omission plainly
+ * instead of silently slicing.
+ */
+export function headTailWindow(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text
+  const marker = '\n\n[... middle omitted ...]\n\n'
+  if (maxChars <= marker.length) return text.slice(0, Math.max(0, maxChars))
+  const budget = maxChars - marker.length
+  const headChars = Math.round(budget * 0.6)
+  const tailChars = budget - headChars
+  return `${text.slice(0, headChars)}${marker}${text.slice(text.length - tailChars)}`
+}
+
 /** Typed mic error codes — never derive recovery copy from error strings. */
 export type MicErrorCode = 'blocked' | 'unsupported' | 'speech'
 
