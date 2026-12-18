@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: axe/keyboard walkthrough — search reaches a named control; placeholder no longer the sole label.
   - Status: Verified. DOM probe in a real headless Chrome confirms `input[placeholder="Search saved"]` carries `aria-label="Search saved notes"`. `bun test` 178/178 + typecheck + build green.
 
-- [ ] A11Y-035: Bulk checkbox accessible names collide on duplicate titles
+- [x] A11Y-035: Bulk checkbox accessible names collide on duplicate titles
   - Problem: `aria-label={`Select ${e.title} for bulk`}` is identical for every auto-titled `Note` (or same-hostname link note), so screen-reader users cannot distinguish checkboxes in a long list.
   - Solution: include list position and/or date (`Select note 3 of 12, 2026-12-09`).
   - User impact: Medium. Priority: Medium.
   - Validation: two `Note` rows announce distinct labels; zero duplicate labels in list.
-  - Status: Blocked — implemented + unit-verified (bun test 152/152 + typecheck + build green; bulk checkboxes now read `Select note N of M, <date> for bulk` from the row's `displayNotes` position, so duplicate `Note` titles are distinct), but the DOM probe asserting the attribute in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (two `Note` rows announce distinct labels; zero duplicate labels) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs`: three rows incl. two titled `Note` announce `Select note N of 3, <date> for bulk`, zero duplicates; suite 403/403 + typecheck). No code change needed — the position+date label survived the MUI ListTools migration intact.
