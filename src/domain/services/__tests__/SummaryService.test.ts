@@ -272,3 +272,81 @@ describe('SummaryService recordings CRUD — parity', () => {
     expect(() => svc.createRecording({ transcript: 'x' })).toThrow('Summary recordings are not configured')
   })
 })
+
+describe('SummaryService recordings — action items + insights worker', () => {
+  function svcWithRepo(nanoResult: string | Error = 'x') {
+    const repo = new MemoryRecordingRepo()
+    return { repo, svc: new SummaryService(stubNano(nanoResult), repo) }
+  }
+
+  test('create persists actionItems; default is empty string', () => {
+    const { svc } = svcWithRepo()
+    const withItems = svc.createRecording({ transcript: 'decisions today', actionItems: '• ship it' }).recording
+    const plain = svc.createRecording({ transcript: 'plain listen' }).recording
+    expect(withItems.actionItems).toBe('• ship it')
+    expect(svc.getRecording(withItems.id)?.actionItems).toBe('• ship it')
+    expect(plain.actionItems).toBe('')
+  })
+
+  test('insights fill missing summary + action items and persist them', async () => {
+    const { svc } = svcWithRepo('NANO INSIGHT')
+    const rec = svc.createRecording({ transcript: 'we will ship onboarding next week and approve budget' }).recording
+    const res = await svc.generateRecordingInsights(rec.id)
+    expect(res.ok).toBe(true)
+    expect(res.recording?.summary).toBe('NANO INSIGHT')
+    expect(res.recording?.actionItems).toBe('NANO INSIGHT')
+    expect(svc.getRecording(rec.id)?.summary).toBe('NANO INSIGHT')
+    expect(svc.getRecording(rec.id)?.actionItems).toBe('NANO INSIGHT')
+  })
+
+  test('existing summary/action items are kept unless forced', async () => {
+    const { svc } = svcWithRepo('NANO NEW')
+    const rec = svc.createRecording({ transcript: 'we will ship it', summary: 'hand written', actionItems: '• mine' }).recording
+    const kept = await svc.generateRecordingInsights(rec.id)
+    expect(kept.recording?.summary).toBe('hand written')
+    expect(kept.recording?.actionItems).toBe('• mine')
+    const forced = await svc.generateRecordingInsights(rec.id, { force: true })
+    expect(forced.recording?.summary).toBe('NANO NEW')
+    expect(forced.recording?.actionItems).toBe('NANO NEW')
+  })
+
+  test('Nano outage: summary falls back to excerpt, action items to keyword extraction', async () => {
+    const { svc } = svcWithRepo(new Error('outage'))
+    const rec = svc.createRecording({ transcript: 'Priya will ship onboarding next week. Budget approved.' }).recording
+    const res = await svc.generateRecordingInsights(rec.id)
+    expect(res.ok).toBe(true)
+    expect(res.recording?.summary).toContain('Priya will ship onboarding')
+    expect(res.recording?.actionItems).toContain('Priya will ship onboarding')
+  })
+
+  test('unknown recording and empty transcript are handled without writes', async () => {
+    const { svc } = svcWithRepo()
+    const missing = await svc.generateRecordingInsights('missing-id')
+    expect(missing.ok).toBe(false)
+    expect(missing.generated).toBe(false)
+    const rec = svc.createRecording({ transcript: '   ' }).recording
+    const res = await svc.generateRecordingInsights(rec.id)
+    expect(res.ok).toBe(true)
+    expect(res.generated).toBe(false)
+    expect(res.recording?.summary).toBe('')
+  })
+
+  test('generated reports whether the worker actually wrote', async () => {
+    const { svc } = svcWithRepo('NANO INSIGHT')
+    const filled = svc.createRecording({ transcript: 'we will ship it', summary: 'hand written', actionItems: '• mine' }).recording
+    const noop = await svc.generateRecordingInsights(filled.id)
+    expect(noop.generated).toBe(false)
+    const bare = svc.createRecording({ transcript: 'we will ship it' }).recording
+    const wrote = await svc.generateRecordingInsights(bare.id)
+    expect(wrote.generated).toBe(true)
+  })
+
+  test('offline standup fallback summary never leaks the instruction prefix', async () => {
+    const { svc } = svcWithRepo(new Error('outage'))
+    const rec = svc.createRecording({ transcript: 'Priya shipped onboarding. Blocked on budget.', template: 'standup' }).recording
+    const res = await svc.generateRecordingInsights(rec.id)
+    expect(res.ok).toBe(true)
+    expect(res.recording?.summary.startsWith('Priya shipped onboarding')).toBe(true)
+    expect(res.recording?.summary).not.toContain('Format as a standup')
+  })
+})

@@ -24,6 +24,18 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage()
 await page.evaluateOnNewDocument(() => {
   localStorage.clear()
+  // Stub Gemini Nano so sends create threads instead of queueing offline.
+  window.LanguageModel = {
+    availability: async () => 'available',
+    create: async () => ({
+      prompt: async (p) => {
+        const text = String(p || '')
+        const url = (text.match(/https?:\/\/[^\s"']+/) || [''])[0]
+        return `Stub reply ${url} ${text.slice(-160)}`.trim()
+      },
+      destroy: () => {},
+    }),
+  }
   // Fake SpeechRecognition so the Summary record flow is testable headless.
   // Each start() speaks exactly one canned final result.
   let n = 0
@@ -118,9 +130,9 @@ try {
   const sumOk = await waitText('Summary', 6000)
   const sum = sumOk ? await page.evaluate(() => document.querySelector('.g-summary p')?.innerText || '') : ''
   check('summarize produces a summary', sumOk && sum.trim().length > 0, `summary="${sum.slice(0, 80)}"`)
-  // Save button (exclude the saved-flash jump button, which also contains "Save")
+  // Create button (back-office primary; exclude the saved-flash jump button)
   const saved = await page.evaluate(() => {
-    const b = [...document.querySelectorAll('button')].find((e) => e.classList.contains('g-btn-dark') && e.innerText?.trim().startsWith('Save'))
+    const b = [...document.querySelectorAll('button')].find((e) => e.classList.contains('bo-save-btn') && e.innerText?.includes('Create note'))
     if (!b || b.disabled) return false
     b.click()
     return true
@@ -155,7 +167,8 @@ try {
     return true
   })
   check('open control found', opened)
-  check('detail view shows note body', (await waitText('Hooks make stateful logic')))
+  // The detail body lives in the editor textarea (value, not innerText).
+  check('detail view shows note body', await page.waitForFunction(() => document.getElementById('note-detail')?.value.includes('Hooks make stateful logic'), { timeout: 8000 }).then(() => true).catch(() => false))
   check('detail view shows a link', (await bodyText()).includes('vercel.com') || (await bodyText()).includes('react.dev'))
   await page.screenshot({ path: OUT + 'e2e-notebook-detail.png' })
 
@@ -186,7 +199,7 @@ try {
   await clickId('notebook-tab-home')
   await typeInto('input[aria-label="Search your saved notes only"]', 'vercel link?')
   await clickByText('Search')
-  check('ask answers from saved note', await waitText('FROM YOUR NOTES') && (await bodyText()).includes('vercel.com'), 'fallback keyword search')
+  check('ask answers from saved note', ((await waitText('FROM YOUR NOTES')) || (await waitText('FROM NANO'))) && (await bodyText()).includes('vercel.com'), 'nano stub or fallback keyword search')
 
   // ---- 5. Notebook stats ----
   await clickId('notebook-tab-stats')
@@ -217,7 +230,7 @@ try {
   // ---- 7. Chat: start → send → rename → delete ----
   await goto('/#/chat')
   check('chat home loads', await waitText('talk to nano'))
-  await clickByText('start chatting')
+  await clickByText('New chat')
   await page.waitForSelector('#chat-composer-input', { timeout: 5000 }).catch(() => {})
   check('chat composer opens without crash', await page.evaluate(() => !!document.getElementById('chat-composer-input')))
   if (!(await page.evaluate(() => !!document.getElementById('chat-composer-input')))) throw new Error('composer never appeared')
@@ -271,7 +284,8 @@ try {
       const b = [...document.querySelectorAll('[role="dialog"] button')].find((e) => (e.innerText || '').trim() === 'delete')
       b?.click()
     })
-    check('delete removes the session', deleted && (await sleep(800), !(await bodyText()).includes('my renamed chat')))
+    // The delete toast names the chat, so assert on rows, not body text.
+    check('delete removes the session', deleted && (await sleep(800), (await page.evaluate(() => document.querySelectorAll('.gpt-session').length)) === 0))
   }
   await clickId('chat-tab-stats')
   check('chat stats renders', await waitText('chats'))
@@ -287,22 +301,30 @@ try {
   await sleep(900)
   const live1 = await page.evaluate(() => document.querySelector('textarea')?.value || '')
   check('new listen starts fresh (no old notes)', !live1.includes('OLDNOTE') && live1.includes('fresh speak 1'), live1.slice(0, 80))
-  await clickByText('Stop')
-  await sleep(400)
+  await clickByText('Stop & save')
+  await sleep(500)
+  // Stop auto-saves: toast confirms, surface is blank again, library grew.
+  check('stop auto-saves with meeting-recorded toast', await waitText('meeting recorded', 4000))
+  check('stop leaves a fresh blank surface', (await page.evaluate(() => document.getElementById('live-transcript')?.value ?? null)) === '')
+  check('auto-saved listen lands in saved library', (await bodyText()).includes('saved (1)'))
   await clickByText('Start listening')
   await sleep(900)
   const live2 = await page.evaluate(() => document.querySelector('textarea')?.value || '')
   check('second listen starts fresh again', live2.includes('fresh speak 2') && !live2.includes('fresh speak 1'), live2.slice(0, 80))
-  await clickByText('Stop')
-  await sleep(400)
+  await clickByText('Stop & save')
+  await sleep(500)
+  check('second stop auto-saves too', (await bodyText()).includes('saved (2)') && (await page.evaluate(() => document.getElementById('live-transcript')?.value ?? null)) === '')
   await clickId('summary-tab-review')
   await sleep(400)
-  const sumPanel0 = await page.evaluate(() => document.querySelector('textarea')?.value.includes('fresh speak 2'))
-  check('review holds only the newest listen', sumPanel0)
+  const sumPanel0 = await page.evaluate(() => !(document.querySelector('textarea')?.value || '').includes('fresh speak 2'))
+  check('review starts blank after auto-save', sumPanel0)
   await typeInto('textarea[placeholder*="Speak here"]', 'We decided to ship the new onboarding flow next week. Budget is approved. Next step: write the checklist.')
   await clickByText('Summarize')
-  // summary may need nano; fallback slices head — wait for the summary panel
-  const sumPanel = await waitText('from your transcript', 8000)
+  // Summary lands in the editable summary box (Nano stub or plain fallback).
+  const sumPanel = await page.waitForFunction(() => {
+    const el = document.getElementById('summary-edit')
+    return el && el.value.trim().length > 0
+  }, { timeout: 8000 }).then(() => true).catch(() => false)
   const kept = await page.evaluate(() => document.querySelector('textarea')?.value.includes('onboarding flow'))
   check('summary review has content', sumPanel && kept)
   await clickByText('Save to NoteBook')

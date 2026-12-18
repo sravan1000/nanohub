@@ -154,33 +154,35 @@ export function useJournal() {
     }
   }, [question, entries])
 
-  const toggleStar = useCallback((id: string) => {
+  const toggleStar = useCallback((id: string): boolean => {
     const current = entries.find((e) => e.id === id)
-    if (!current) return
+    if (!current) return false
     const { journalService } = getContainer()
     const { entries: updated, ok, error } = journalService.updateEntry(id, { starred: !current.starred })
     if (!ok) {
       setSaveError(`Couldn't star: ${error}`)
-      return
+      return false
     }
     setEntries(updated)
+    return true
   }, [entries])
 
   // Bulk hide/show (PROD-030): every id goes through
   // JournalService.updateEntry so presentation never touches the repo
   // directly. A failed write surfaces via saveError; earlier ids in the
   // batch stay applied.
-  const setArchived = useCallback((ids: string[], archived: boolean) => {
-    if (ids.length === 0) return
+  const setArchived = useCallback((ids: string[], archived: boolean): boolean => {
+    if (ids.length === 0) return false
     const { journalService } = getContainer()
     const res = journalService.setArchivedMany(ids, archived)
     if (!res.ok) {
       // ENG-035 — never apply a write storage rejected; keep memory in
       // sync with disk and surface the failure.
       setSaveError(`Couldn't ${archived ? 'hide' : 'show'}: ${res.error}`)
-      return
+      return false
     }
     setEntries(res.entries)
+    return true
   }, [])
 
   const handleDelete = useCallback((id: string) => {

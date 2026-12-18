@@ -2,6 +2,7 @@ import type { INanoService } from '../ports/INanoService'
 import type { ISummaryRecordingRepository } from '../ports/ISummaryRecordingRepository'
 import type { NanoState, SummarizeOptions } from '../entities/NanoTypes'
 import type { CreateSummaryRecordingInput, SummaryRecording } from '../entities/SummaryRecording'
+import { extractActionItems } from './summaryHelpers'
 
 /** Characters of head excerpt a failed Nano summarize degrades to. */
 export const SUMMARY_FALLBACK_CHARS = 360
@@ -75,8 +76,51 @@ export class SummaryService {
     if (!query.trim()) return recordings
     const q = query.toLowerCase()
     return recordings.filter((r) =>
-      `${r.title} ${r.transcript} ${r.summary}`.toLowerCase().includes(q),
+      `${r.title} ${r.transcript} ${r.summary} ${r.actionItems ?? ''}`.toLowerCase().includes(q),
     )
+  }
+
+  /**
+   * The save-time worker: fill a recording's missing summary + action
+   * items from its transcript and persist them in the same write set.
+   * Existing values are kept unless `force` (the Regenerate action).
+   * Nano supplies both when available; summary degrades to the head
+   * excerpt (resolve contract) and action items to the offline keyword
+   * extractor on fallback — never a throw, never an empty mystery.
+   */
+  async generateRecordingInsights(id: string, opts?: { force?: boolean }): Promise<{ recording?: SummaryRecording; ok: boolean; error?: string; generated: boolean }> {
+    const repo = this.requireRecordingsRepo()
+    const rec = repo.getRecording(id)
+    if (!rec) return { ok: false, error: 'Recording not found', generated: false }
+    const transcript = rec.transcript.trim()
+    if (!transcript) return { recording: rec, ok: true, generated: false }
+
+    const needSummary = opts?.force || !rec.summary?.trim()
+    const needActions = opts?.force || !rec.actionItems?.trim()
+    if (!needSummary && !needActions) return { recording: rec, ok: true, generated: false }
+
+    let summary = rec.summary ?? ''
+    if (needSummary) {
+      const prefix = rec.template === 'standup' ? 'Format as a standup update: Done / Doing / Blocked.\n\n' : rec.template === 'idea' ? 'Format as idea capture: capture open loops and hunches, not tasks.\n\n' : rec.template === '1:1' ? 'Format as a 1:1 recap: goals, updates, asks.\n\n' : ''
+      const resolveOpts = rec.template === 'standup' ? { format: 'bulleted' as const, type: 'key-points' as const } : undefined
+      const resolution = await this.resolve(prefix + transcript, resolveOpts)
+      // Offline fallback excerpts the prefixed prompt — swap the instruction
+      // prefix back out so the saved summary starts at the transcript.
+      summary = resolution.fallback && prefix && resolution.summary.startsWith(prefix)
+        ? transcript.slice(0, SUMMARY_FALLBACK_CHARS)
+        : resolution.summary
+    }
+
+    let actionItems = rec.actionItems ?? ''
+    if (needActions) {
+      const prompt = `From this transcript, list ONLY decisions and action items as short bullets. If none, say "no decisions found".\n\n${transcript.slice(0, 8000)}`
+      const resolution = await this.resolve(prompt, { type: 'key-points', format: 'bulleted' })
+      actionItems = resolution.fallback ? extractActionItems(transcript) : resolution.summary.trim()
+    }
+
+    const { recordings, result } = repo.updateRecording(id, { summary, actionItems })
+    if (!result.ok) return { ok: false, error: result.error, generated: false }
+    return { recording: recordings.find((r) => r.id === id), ok: true, generated: true }
   }
 
   // ENG-032 — SummarizeOptions thread through to Nano (bulleted standup,

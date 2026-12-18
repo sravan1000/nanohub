@@ -187,21 +187,23 @@ export function useChat() {
     }
   }, [])
 
-  const undoDelete = useCallback(() => {
+  const undoDelete = useCallback((): boolean => {
     const snap = deletedSnapshot
-    if (!snap) return
+    if (!snap) return false
     try {
       const { chatService } = getContainer()
       const r = chatService.saveSessions([snap, ...sessions])
       if (!r.ok) {
         if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — restore is kept in memory, tap Retry when storage is free')
         else setError(userFacingError(r.error || 'Could not restore'))
-        return
+        return false
       }
       setSessions((prev) => (prev.some((p) => p.id === snap.id) ? prev : [snap, ...prev]))
       setDeletedSnapshot(null)
+      return true
     } catch (e: unknown) {
       setError(userFacingError(e instanceof Error ? e.message : String(e)))
+      return false
     }
   }, [deletedSnapshot, sessions])
 
@@ -477,9 +479,9 @@ export function useChat() {
     }
   }, [activeId, sessions])
 
-  const undoDeleteMessage = useCallback(() => {
+  const undoDeleteMessage = useCallback((): boolean => {
     const snap = deletedMessageSnapshot
-    if (!snap) return
+    if (!snap) return false
     try {
       const { chatService } = getContainer()
       const current = chatService.loadSessions()
@@ -494,12 +496,14 @@ export function useChat() {
       if (!r.ok) {
         if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — restore is kept in memory, tap Retry when storage is free')
         else setError(userFacingError(r.error || 'Could not restore message'))
-        return
+        return false
       }
       setSessions(restored)
       setDeletedMessageSnapshot(null)
+      return true
     } catch (e: unknown) {
       setError(userFacingError(e instanceof Error ? e.message : String(e)))
+      return false
     }
   }, [deletedMessageSnapshot])
 
@@ -567,9 +571,9 @@ export function useChat() {
     }
   }, [sessions])
 
-  const undoClearAllChats = useCallback(() => {
+  const undoClearAllChats = useCallback((): boolean => {
     const snap = clearedChatsSnapshot
-    if (!snap) return
+    if (!snap) return false
     try {
       const { chatService } = getContainer()
       const current = chatService.loadSessions()
@@ -579,7 +583,7 @@ export function useChat() {
       if (!r.ok) {
         if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — restore is kept in memory, tap Retry when storage is free')
         else setError(userFacingError(r.error || 'Could not restore chats'))
-        return
+        return false
       }
       setSessions(merged)
       setClearedChatsSnapshot(null)
@@ -587,8 +591,10 @@ export function useChat() {
         setActiveId(merged[0].id)
         activeIdRef.current = merged[0].id
       }
+      return true
     } catch (e: unknown) {
       setError(userFacingError(e instanceof Error ? e.message : String(e)))
+      return false
     }
   }, [clearedChatsSnapshot])
 

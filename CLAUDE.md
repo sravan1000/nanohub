@@ -29,14 +29,14 @@ src/presentation/    App.tsx, components/AppHelp, apps/Day1Journal
 3. `vite.config.ts` owns `@/` aliases (uses `fileURLToPath`, not `__dirname`).
 4. Day N = separate file under `presentation/apps/DayN.tsx`. Don't cram.
 
-Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (now has `links: string[]`, `allUrlsInText`), `NanoAdapter.ts` (link-aware context + fallback), `LocalStorageJournalRepository.ts` (forces `StorageResult`, migrates old single-`link` saves to `links`), `application/router.ts` (pure hash helpers).
+Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (now has `links: string[]`, `allUrlsInText`), `NanoAdapter.ts` (link-aware context + fallback), `LocalStorageJournalRepository.ts` (forces `StorageResult`, migrates old single-`link` saves to `links`), `application/router.ts` (pure hash helpers), `presentation/components/Toast.tsx` + `toastStore.ts` + `CreateButton.tsx` (back-office CREATE + per-verb toasts).
 
 ## Product — User Perspective Only
 
 - Home is one minimal card: `◈ / nano hub / your private memory that quietly grows with you.` + `explore apps` pill. No dev jargon, no stats, no benefit cards, no `NanoStatus` on hub.
 - Explore (`#/apps`) is `your apps` grid only.
-- App view (`#/day1`) is standalone: hub header hidden, only `← | ▣ Local Notebook LLM | i`. Same pattern for every future day.
-- Every app: `AppTabs` vertical rail (never horizontal), collapsible to icons-only (persisted per app), `home` always first (minimal landing + one action), one job per tab, every app has a `stats` tab. No gamification.
+- App view (`#/day1`) is standalone back-office: hub header hidden; sticky app bar (solid surface) with **CREATE pinned left, always visible** (`New note`/`New chat`/`New recording`), centered title, `i` right. Same pattern for every future day.
+- Every app: `AppTabs` vertical rail (never horizontal), **expanded with labels by default ≥880px** (icons-only on phones, toggle persisted per app), `home` always first (minimal landing + CREATE primary + count chips), one job per tab, every app has a `stats` tab. No gamification.
 - Tabs: NoteBook `home(ask)/add/notes/stats` (unified link+note box, every URL auto-detects, starred filter), Chat `home/chat/chats/stats` (multi-session, rename/delete any session, every message editable/deletable), Summary `home/record/review/saved/stats` (saved recordings: save/open/rename/delete).
 
 ## Navigation — Never Regress
@@ -49,9 +49,11 @@ Fix: single source in `router.ts`, single `hashchange` listener, actions do `set
 
 Full contract: `AGENTS.md` §7. Short version — every user-owned collection ships create/read/update/delete at port, service, hook, and UI layers, with the same verb names; every write returns `{ ok, error }` (a failure shows `.alert.error`, never a fake success); every delete (single, bulk, clear-all) snapshots first and offers undo.
 
+**Back-office visibility (never regress):** the app-bar CREATE button is visible on every tab and lands on the fully-visible create form; **every verb announces itself with a global toast** (`src/presentation/components/Toast.tsx` + `toastStore.ts`, `useToast().notify` + `crudToastText`) — created/updated/deleted(+Undo)/restored/error/info. Tab-local flashes are context only, never the sole signal. Toast Undo must call the latest handler via ref, not a stale closure.
+
 - Notebook notes: `add`/`import`/cross-app save → `notes` list + detail → detail edits title/note/summary (links re-derive from edited text) → row/detail delete, bulk `delete selected`, `clear all` (all undoable).
 - Chat sessions + messages: first send creates the session → `chats` list + thread → rename, any-message edit (user = resend from there, assistant = in place), pin/regenerate → session delete, per-message delete, `clear all chats` (confirm + undo everywhere).
-- Summary recordings: `Save recording` → `saved` list (search) → open + edit transcript/summary/title/template/lang, rename → delete, `clear all` (undoable).
+- Summary recordings: `Stop & save` on record auto-saves the listen (`meeting recorded` toast + View, fresh blank surface) — the 5-minute silence auto-stop saves identically in the background, and a `Save meeting` button rescues tab-switch stops; while the worker runs the UI shows `getting ready…`, and detail `Save changes` appears only when edits are actually dirty; every save triggers `generateRecordingInsights` filling summary + action items into the recording (offline keyword fallback). `Save recording` in review covers paste/upload → `saved` list (search, sort, date range) → detail sub-tabs (transcript/summary/action items, all editable, `Save to notes`, regenerate) → rename → delete, `clear all` (undoable).
 - Drafts (notebook draft, summary working draft, chat offline queue) are working slots, not collections — the documented exception.
 
 ## Notebook (Day 1) — Local Notebook LLM
@@ -59,7 +61,7 @@ Full contract: `AGENTS.md` §7. Short version — every user-owned collection sh
 - `clip` card: `title? / links: https://… (any number, auto-detected) / note` — either works, `summarize` merges all links + note.
 - `save note` / `⌘S` shows `.alert.error` on storage failure (never swallow), `clear` empties, `export` downloads `notebook-*.json`.
 - `ask your notebook` → `ask Nano` — Nano prompt is `Answer ONLY using these notes/links … "Not in your notebook"` with `[links: …]` context (every link, comma-joined). Fallback keyword search when Nano `unsupported/service not running` is expected.
-- `notes` list: searchable, clickable hostname per link, per-row `×`, bulk `delete selected`, `clear all` (undoable). Detail view edits title + note + summary by hand; links re-derive from the edited text on save. `ⓘ` opens `AppHelp` modal from `AppConfig`.
+- `notes` list: searchable, sortable, inclusive date-range filter, clickable hostname per link, per-row `×`, bulk `delete selected`, `clear all` (undoable). Chats list carries the same sort + date-range controls. Detail view edits title + note + summary by hand; links re-derive from the edited text on save. `ⓘ` opens `AppHelp` modal from `AppConfig`.
 
 ## Deploy — Vercel Auto on Push
 
@@ -71,7 +73,7 @@ Full contract: `AGENTS.md` §7. Short version — every user-owned collection sh
 - [ ] `bun test && bun run typecheck && bun run build` green
 - [ ] `grep -r "Memory Journal\|On-device\|Bun + TS\|NanoStatus" src/presentation src/domain/entities/AppConfig.ts` empty for user copy
 - [ ] No `domain/` imports `infrastructure/`/`presentation/`
-- [ ] CRUD verbs present for any touched collection (create/read/update/delete + undo) and probed create→edit→delete→undo through the UI
+- [ ] CRUD verbs present for any touched collection (create/read/update/delete + undo), CREATE visible in the app bar, and create→edit→delete→undo **plus the toast per verb** probed through the UI (`.context/tmp/verify-crud-toasts.mjs`)
 - [ ] Headless Chrome screenshots (`.context/*.png`) read back and crisp
 - [ ] `AGENTS.md` + this file updated in same commit
 

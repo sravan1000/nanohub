@@ -47,7 +47,7 @@ Rules:
 
 ## CRUD in every app
 
-Every user-owned collection supports create, read, update, and delete the same way — same verb names at the port, service, and hook layers, every write reporting `{ ok, error }`, and every delete (single, bulk, or clear-all) undoable. The full contract with the per-app verb map lives in [AGENTS.md](./AGENTS.md) §7.
+Every user-owned collection supports create, read, update, and delete the same way — same verb names at the port, service, and hook layers, every write reporting `{ ok, error }`, and every delete (single, bulk, or clear-all) undoable. Each app is a back-office surface: a labelled **CREATE button in the sticky app bar** (visible on every tab, opening the full create form) and a **toast notification for every outcome** — created, updated, deleted (with Undo), restored, or a visible error. The full contract with the per-app verb map lives in [AGENTS.md](./AGENTS.md) §7.
 
 - **Notebook notes** — create in `add` (or import / save from chat or summary), read/search in `notes` + detail, edit title/note/summary in detail (links re-derive from the edited text), delete per row, bulk-selected, or all — each with undo.
 - **Chat sessions & messages** — first send creates the session; rename or delete any session (confirm + undo, plus clear-all); edit any message (user turns resend from there, assistant turns edit in place) and delete any bubble with undo.

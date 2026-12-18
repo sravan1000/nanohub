@@ -122,14 +122,17 @@ import { APPS } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
 import AppTabs from '../components/AppTabs'
 import StatsPanel from '../components/StatsPanel'
+import CreateButton from '../components/CreateButton'
+import { useToast, crudToastText } from '../components/Toast'
 import { getContainer } from '../../application/container'
 import { countWords, estimateMinutes, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { dateRangePreset, sortByTimestamp, withinDateRange, type ListSort } from '../../domain/services/dateRange'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import type { SummaryRecording } from '../../domain/entities/SummaryRecording'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Bookmark, ChartColumn, FileText, House, Mic, Pencil, Square, Trash2 } from 'lucide-react'
+import { Bookmark, ChartColumn, FileText, House, Mic, Pencil, Square, Trash2 } from 'lucide-react'
 
 interface Props {
   onBack: () => void
@@ -138,6 +141,7 @@ interface Props {
 type Tab = 'home' | 'record' | 'review' | 'saved' | 'stats'
 
 export default function NanoSummary({ onBack }: Props) {
+  const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'summary')!
   const [tab, setTab] = useState<Tab>('home')
@@ -178,16 +182,50 @@ export default function NanoSummary({ onBack }: Props) {
   const [recordingFlash, setRecordingFlash] = useState<string | null>(null)
   const clearAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const recordingFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Back-office list controls: sort + inclusive date range over createdAt.
+  const [savedSort, setSavedSort] = useState<ListSort>('newest')
+  const [dateChip, setDateChip] = useState<'all' | 'today' | 'last7' | 'custom'>('all')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const applyDatePreset = (preset: 'all' | 'today' | 'last7') => {
+    const range = dateRangePreset(preset)
+    setDateFrom(range.from ?? '')
+    setDateTo(range.to ?? '')
+    setDateChip(preset)
+  }
+  // Recording detail (opened from the saved list): transcript / summary /
+  // action items in separate tabs, each editable, saved via the service.
+  const [selectedRecordingId, setSelectedRecordingId] = useState<string | null>(null)
+  const [detailTab, setDetailTab] = useState<'transcript' | 'summary' | 'actions'>('transcript')
+  const [detailTitle, setDetailTitle] = useState('')
+  const [detailTranscript, setDetailTranscript] = useState('')
+  const [detailSummary, setDetailSummary] = useState('')
+  const [detailActions, setDetailActions] = useState('')
+  const [regenerating, setRegenerating] = useState(false)
+  // Dirty tracking: baseline = last saved/opened values. Save changes only
+  // appears when a field actually differs — clean details ask for nothing.
+  const [detailBaseline, setDetailBaseline] = useState({ title: '', transcript: '', summary: '', actions: '' })
+  const isDetailDirty =
+    detailTitle.trim() !== detailBaseline.title.trim() ||
+    detailTranscript.trim() !== detailBaseline.transcript.trim() ||
+    detailSummary.trim() !== detailBaseline.summary.trim() ||
+    detailActions.trim() !== detailBaseline.actions.trim()
+  // Recordings currently being processed by the insights worker.
+  const [generatingIds, setGeneratingIds] = useState<ReadonlySet<string>>(new Set())
+  const selectedRecording = selectedRecordingId ? recordings.find((r) => r.id === selectedRecordingId) ?? null : null
   const visibleRecordings = useMemo(() => {
-    try { return getContainer().summaryService.filterRecordings(recordings, savedQuery) } catch { return recordings }
-  }, [recordings, savedQuery])
+    let list: SummaryRecording[]
+    try { list = getContainer().summaryService.filterRecordings(recordings, savedQuery) } catch { list = recordings }
+    list = list.filter((r) => withinDateRange(r.createdAt, { from: dateFrom, to: dateTo }))
+    return sortByTimestamp(list, savedSort, (r) => r.createdAt, (r) => r.title)
+  }, [recordings, savedQuery, savedSort, dateFrom, dateTo])
   const [keyPoints, setKeyPoints] = useState('')
   const [extractingKP, setExtractingKP] = useState(false)
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
   const savedHeadingRef = useRef<HTMLParagraphElement | null>(null)
   const [announce, setAnnounce] = useState('')
   const transcriptStateRef = useRef(transcript)
-  transcriptStateRef.current = transcript
+  useEffect(() => { transcriptStateRef.current = transcript })
 
   // ENG-030 — recorder lives in the hook; component only renders state.
   const { listening, restarting, supported, start: hookStart, stop: hookStop, flushPending } = useSpeechRecognizer({
@@ -196,19 +234,150 @@ export default function NanoSummary({ onBack }: Props) {
     onTranscript: setTranscript,
     onError: setMicError,
     tab,
+    // Silence auto-stop ends the listen like a meeting ending: save it in
+    // the background exactly like pressing Stop & save.
+    onSilenceStop: (finalText) => {
+      const text = finalText.trim() ? finalText : transcriptStateRef.current
+      transcriptStateRef.current = text
+      saveCurrentListen(text)
+    },
   })
 
+  // Open a saved recording into the detail view (saved tab, sub-tabs).
+  // Loads fresh from the service so toasts/background writes are reflected.
+  const openRecordingById = (id: string) => {
+    if (listening) hookStop(transcriptStateRef.current)
+    let rec: SummaryRecording | undefined
+    try { rec = getContainer().summaryService.getRecording(id) } catch { rec = undefined }
+    if (!rec) {
+      notify('error', 'Recording not found — it may have been deleted')
+      return
+    }
+    clearError()
+    setSavedSnap(null)
+    setKeyPoints('')
+    setSelectedRecordingId(rec.id)
+    setDetailTitle(rec.title)
+    setDetailTranscript(rec.transcript)
+    setDetailSummary(rec.summary)
+    setDetailActions(rec.actionItems ?? '')
+    setDetailBaseline({ title: rec.title, transcript: rec.transcript, summary: rec.summary, actions: rec.actionItems ?? '' })
+    setDetailTab('transcript')
+    setTab('saved')
+    setAnnounce(`opened “${rec.title.slice(0, 40)}”`)
+  }
+
+  // Save-time worker: after a recording lands, fill any missing summary +
+  // action items from its transcript (service), persist, announce once.
+  const generateInsightsInBackground = async (savedId: string, force = false) => {
+    setGeneratingIds((prev) => new Set(prev).add(savedId))
+    try {
+      const svc = getContainer().summaryService
+      const res = await svc.generateRecordingInsights(savedId, { force })
+      if (!res.ok || !res.recording) return
+      setRecordings(svc.loadRecordings())
+      if (savedId === selectedRecordingId) {
+        const rec = res.recording
+        // Refresh only fields untouched since generation started — never
+        // overwrite something the user typed while the worker ran.
+        setDetailTitle((cur) => (cur === detailTitle ? rec.title : cur))
+        setDetailTranscript((cur) => (cur === detailTranscript ? rec.transcript : cur))
+        setDetailSummary((cur) => (cur === detailSummary ? rec.summary : cur))
+        setDetailActions((cur) => (cur === detailActions ? (rec.actionItems ?? '') : cur))
+        setDetailBaseline((prev) => ({
+          title: detailTitle === prev.title ? rec.title : prev.title,
+          transcript: detailTranscript === prev.transcript ? rec.transcript : prev.transcript,
+          summary: detailSummary === prev.summary ? rec.summary : prev.summary,
+          actions: detailActions === prev.actions ? (rec.actionItems ?? '') : prev.actions,
+        }))
+      }
+      if (res.generated) notify('updated', 'recording updated — summary & action items ready')
+    } catch { /* background generation is best-effort; the recording itself is saved */ }
+    finally {
+      setGeneratingIds((prev) => { const next = new Set(prev); next.delete(savedId); return next })
+    }
+  }
+
   const [liveSummary, setLiveSummary] = useState('')
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [clearArmed, setClearArmed] = useState(false)
+  // FEAT-033 — single-level undo snapshot for Clear + Translate + Start.
+  // Restored via one Undo button or ⌘Z / Ctrl+Z. Only one level is kept so
+  // the next destructive action replaces it. Declared before `stop`/`start`
+  // so both can snapshot the draft before wiping it for a fresh surface.
+  const [undoSnap, setUndoSnap] = useState<{ transcript: string; summary: string; notesTitle: string } | null>(null)
+  const undoSnapRef = useRef<{ transcript: string; summary: string; notesTitle: string } | null>(null)
+  const pushUndoSnap = useCallback((snap: { transcript: string; summary: string; notesTitle: string }) => {
+    undoSnapRef.current = snap
+    setUndoSnap(snap)
+  }, [])
+
+  // Save the current listen as a recording, then hand back a blank surface.
+  // Shared by Stop & save and the record tab's Save meeting button (the
+  // latter rescues listens the mic already stopped on its own — silence
+  // auto-stop or a tab switch — where no Stop button exists anymore).
+  // A failed save keeps the transcript in place (never wiped, announced).
+  const saveCurrentListen = useCallback((textOverride?: string) => {
+    const raw = textOverride ?? transcriptStateRef.current
+    const text = raw.trim()
+    const n = countWords(raw)
+    if (!text) {
+      setAnnounce(`stopped — ${n} words captured`)
+      return false
+    }
+    pushUndoSnap({ transcript: raw, summary, notesTitle })
+    clearError()
+    try {
+      const svc = getContainer().summaryService
+      const title = notesTitle.trim()
+      let savedId = ''
+      if (openRecordingId) {
+        const res = svc.updateRecording(openRecordingId, { transcript: text, summary: summary.trim(), ...(title ? { title } : {}), template, lang })
+        if (!res.ok) {
+          setMicError(`Couldn't save recording: ${res.error}`, null)
+          setAnnounce(`stopped — ${n} words captured — saving failed, your text is still here`)
+          return false
+        }
+        setRecordings(res.recordings)
+        savedId = openRecordingId
+      } else {
+        const res = svc.createRecording({ transcript: text, summary: summary.trim(), title: title || undefined, template, lang })
+        if (!res.ok) {
+          setMicError(`Couldn't save recording: ${res.error}`, null)
+          setAnnounce(`stopped — ${n} words captured — saving failed, your text is still here`)
+          return false
+        }
+        setRecordings(res.recordings)
+        savedId = res.recording.id
+      }
+      notify('created', 'meeting recorded', {
+        actionLabel: 'View',
+        onAction: () => openRecordingById(savedId),
+      })
+      setAnnounce(`meeting recorded — ${n} words`)
+      setTranscript(''); setSummary(''); setNotesTitle(''); setKeyPoints(''); setLiveSummary('')
+      setSavedSnap(null); setDraftRestored(false); setOpenRecordingId(null)
+      if (tab === 'record') window.setTimeout(() => liveRef.current?.focus(), 0)
+      void generateInsightsInBackground(savedId)
+      return true
+    } catch (e: unknown) {
+      setMicError(e instanceof Error ? e.message : 'Could not save recording', null)
+      setAnnounce(`stopped — ${n} words captured — saving failed, your text is still here`)
+      return false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summary, notesTitle, template, lang, openRecordingId, tab, notify, pushUndoSnap, clearError, setMicError])
+
+  // Stop = save + fresh surface. hookStop returns the flushed final
+  // transcript so the last interim words are saved too, not lost to a
+  // stale ref. Only an explicit Stop saves — tab-leave/unmount stop the
+  // mic in the hook without saving.
   const stop = useCallback(() => {
     const was = listening
-    hookStop(transcriptStateRef.current)
-    if (was) {
-      const n = countWords(transcriptStateRef.current)
-      // A11Y-035 — Stop is also the moment the silent preview becomes
-      // hearable, once, as a word count (no timer spam while listening).
-      setAnnounce(liveSummary.trim() ? `stopped — ${n} words captured — live preview — ${countWords(liveSummary)} words` : `stopped — ${n} words captured`)
-    }
-  }, [hookStop, listening, liveSummary])
+    const finalText = hookStop(transcriptStateRef.current)
+    transcriptStateRef.current = finalText
+    if (was) saveCurrentListen(finalText)
+  }, [hookStop, listening, saveCurrentListen])
 
   // Persist an in-progress listen through the container draft repository so
   // switching tabs or reloading never destroys the captured transcript.
@@ -251,19 +420,6 @@ export default function NanoSummary({ onBack }: Props) {
     } finally { setBusy(false) }
   }
 
-  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [clearArmed, setClearArmed] = useState(false)
-  // FEAT-033 — single-level undo snapshot for Clear + Translate + Start.
-  // Restored via one Undo button or ⌘Z / Ctrl+Z. Only one level is kept so
-  // the next destructive action replaces it. Declared before `start` so
-  // Start can snapshot the current draft before it wipes the transcript.
-  const [undoSnap, setUndoSnap] = useState<{ transcript: string; summary: string; notesTitle: string } | null>(null)
-  const undoSnapRef = useRef<{ transcript: string; summary: string; notesTitle: string } | null>(null)
-  const pushUndoSnap = useCallback((snap: { transcript: string; summary: string; notesTitle: string }) => {
-    undoSnapRef.current = snap
-    setUndoSnap(snap)
-  }, [])
-
   const start = useCallback(() => {
     // Every Start begins a fresh note — never append to the previous listen.
     // PROD-034 — Start wipes the draft via reset, so snapshot first: one
@@ -301,6 +457,7 @@ export default function NanoSummary({ onBack }: Props) {
       requestAnimationFrame(() => savedHeadingRef.current?.focus())
       const n = countWords(transcript)
       setAnnounce(`saved to notebook — ${n} words`)
+      notify('created', crudToastText('created', 'note', title))
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save', null) }
   }
 
@@ -313,7 +470,37 @@ export default function NanoSummary({ onBack }: Props) {
     setSummary(snap.summary)
     setNotesTitle(snap.notesTitle)
     setAnnounce('restored — undo applied')
-  }, [])
+    notify('restored', 'draft restored')
+  }, [notify])
+
+  // CREATE entry point (app bar + page heads): a blank recording surface,
+  // with the previous draft kept one Undo away.
+  const startNewRecording = () => {
+    if (listening) stop()
+    const hadDraft = Boolean(transcript.trim() || summary.trim() || notesTitle.trim())
+    if (hadDraft) pushUndoSnap({ transcript, summary, notesTitle })
+    clearError()
+    setTranscript(''); setSummary(''); setNotesTitle(''); setKeyPoints(''); setLiveSummary('')
+    setSavedSnap(null); setDraftRestored(false); setOpenRecordingId(null)
+    setTab('record')
+    setAnnounce('new recording')
+    if (hadDraft) {
+      notify('info', 'new recording started — previous draft cleared', { actionLabel: 'Undo', onAction: () => undo() })
+    } else {
+      notify('info', 'new recording — press Start listening, or paste text in review')
+    }
+    window.setTimeout(() => liveRef.current?.focus(), 0)
+  }
+
+  // Every mic/write failure also announces as a toast (inline alert keeps
+  // the recovery hint); deduped so repeated identical errors don't stack.
+  const summaryErrorToastRef = useRef('')
+  useEffect(() => {
+    if (error && error !== summaryErrorToastRef.current) {
+      summaryErrorToastRef.current = error
+      notify('error', error)
+    } else if (!error) summaryErrorToastRef.current = ''
+  }, [error, notify])
   // ⌘Z / Ctrl+Z triggers the same undo outside of text entry (inside a
   // textarea/input the browser's native text undo wins).
   useEffect(() => {
@@ -336,6 +523,7 @@ export default function NanoSummary({ onBack }: Props) {
       pushUndoSnap({ transcript: before, summary, notesTitle })
       setTranscript(summary)
       setAnnounce('translated — undo available')
+      notify('updated', 'transcript translated to English', { actionLabel: 'Undo', onAction: () => undo() })
     } catch { setMicError('Translate failed', null) }
   }, [transcript, summary, notesTitle, pushUndoSnap])
   const clear = () => {
@@ -349,6 +537,7 @@ export default function NanoSummary({ onBack }: Props) {
     pushUndoSnap({ transcript, summary, notesTitle })
     setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); setOpenRecordingId(null)
     setAnnounce('cleared — undo available')
+    notify('deleted', 'draft cleared', { actionLabel: 'Undo', onAction: () => undo() })
   }
 
   // CRUD for saved recordings, through SummaryService (never the repo
@@ -369,6 +558,7 @@ export default function NanoSummary({ onBack }: Props) {
         const res = svc.updateRecording(openRecordingId, {
           transcript: transcript.trim(),
           summary: summary.trim(),
+          ...(keyPoints.trim() ? { actionItems: keyPoints.trim() } : {}),
           ...(title ? { title } : {}),
           template,
           lang,
@@ -377,31 +567,62 @@ export default function NanoSummary({ onBack }: Props) {
         setRecordings(res.recordings)
         flashRecording('recording updated')
         setAnnounce('recording updated')
+        notify('updated', crudToastText('updated', 'recording', title || undefined))
+        void generateInsightsInBackground(openRecordingId)
       } else {
-        const res = svc.createRecording({ transcript: transcript.trim(), summary: summary.trim(), title: title || undefined, template, lang })
+        const res = svc.createRecording({ transcript: transcript.trim(), summary: summary.trim(), title: title || undefined, actionItems: keyPoints.trim() || undefined, template, lang })
         if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
         setRecordings(res.recordings)
         setOpenRecordingId(res.recording.id)
         flashRecording('recording saved')
         setAnnounce('recording saved')
+        notify('created', crudToastText('created', 'recording', res.recording.title))
+        void generateInsightsInBackground(res.recording.id)
       }
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save recording', null) }
   }
 
-  const openRecording = (rec: SummaryRecording) => {
-    if (listening) stop()
-    clearError()
-    setTranscript(rec.transcript)
-    setSummary(rec.summary)
-    setNotesTitle(rec.title)
-    setTemplate(rec.template)
-    setLang(rec.lang)
-    setOpenRecordingId(rec.id)
-    setSavedSnap(null)
-    setKeyPoints('')
-    setDraftRestored(false)
-    setTab('review')
-    setAnnounce(`opened “${rec.title.slice(0, 40)}”`)
+  // Detail-view writes: every field editable, saved through the service,
+  // then the background worker fills any summary/action gaps.
+  const saveDetailChanges = () => {
+    if (!selectedRecording) return
+    try {
+      const res = getContainer().summaryService.updateRecording(selectedRecording.id, {
+        transcript: detailTranscript.trim(),
+        summary: detailSummary.trim(),
+        actionItems: detailActions.trim(),
+        ...(detailTitle.trim() ? { title: detailTitle.trim() } : {}),
+      })
+      if (!res.ok) { setMicError(`Couldn't save recording: ${res.error}`, null); return }
+      setRecordings(res.recordings)
+      setDetailBaseline({ title: detailTitle.trim(), transcript: detailTranscript.trim(), summary: detailSummary.trim(), actions: detailActions.trim() })
+      notify('updated', crudToastText('updated', 'recording', detailTitle.trim() || selectedRecording.title))
+      void generateInsightsInBackground(selectedRecording.id)
+    } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save recording', null) }
+  }
+
+  const saveRecordingToNotes = async (rec: SummaryRecording) => {
+    try {
+      const { journalService } = getContainer()
+      const { ok, error } = await journalService.createEntry({ title: rec.title, content: rec.transcript, summary: rec.summary ?? '' })
+      if (!ok) {
+        notify('error', `Couldn't save to notes${error ? `: ${error}` : ''}`)
+        return
+      }
+      notify('created', crudToastText('created', 'note', rec.title))
+    } catch (e: unknown) {
+      notify('error', `Couldn't save to notes: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  const regenerateDetail = async () => {
+    if (!selectedRecording || regenerating) return
+    setRegenerating(true)
+    try {
+      await generateInsightsInBackground(selectedRecording.id, true)
+    } finally {
+      setRegenerating(false)
+    }
   }
 
   const renameRecording = (id: string) => {
@@ -413,6 +634,7 @@ export default function NanoSummary({ onBack }: Props) {
       if (!res.ok) { setMicError(`Couldn't rename recording: ${res.error}`, null); return }
       setRecordings(res.recordings)
       if (id === openRecordingId) setNotesTitle(name)
+      notify('updated', `recording renamed — “${name.slice(0, 40)}”`)
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not rename recording', null) }
   }
 
@@ -422,7 +644,12 @@ export default function NanoSummary({ onBack }: Props) {
       if (!res.ok) { setMicError(`Couldn't delete recording: ${res.error}`, null); return }
       setRecordings(res.recordings)
       if (openRecordingId === rec.id) setOpenRecordingId(null)
+      if (selectedRecordingId === rec.id) setSelectedRecordingId(null)
       setDeletedRecording(rec)
+      notify('deleted', crudToastText('deleted', 'recording', rec.title), {
+        actionLabel: 'Undo',
+        onAction: () => undoRecordingRef.current(),
+      })
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not delete recording', null) }
   }
 
@@ -437,6 +664,7 @@ export default function NanoSummary({ onBack }: Props) {
       if (!r.ok) { setMicError(`Couldn't undo delete: ${r.error}`, null); return }
       setRecordings(repo.loadRecordings())
       setDeletedRecording(null)
+      notify('restored', crudToastText('restored', 'recording', snap.title))
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not undo delete', null) }
   }
 
@@ -455,6 +683,10 @@ export default function NanoSummary({ onBack }: Props) {
       setRecordings(res.recordings)
       setOpenRecordingId(null)
       setClearedRecordings(snapshot)
+      notify('deleted', crudToastText('deleted', `${snapshot.length} recording${snapshot.length === 1 ? '' : 's'}`), {
+        actionLabel: 'Undo',
+        onAction: () => undoClearAllRef.current(),
+      })
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not clear recordings', null) }
   }
 
@@ -470,8 +702,18 @@ export default function NanoSummary({ onBack }: Props) {
       if (!r.ok) { setMicError(`Couldn't undo clear all: ${r.error}`, null); return }
       setRecordings(merged)
       setClearedRecordings(null)
+      notify('restored', crudToastText('restored', `${snap.length} recording${snap.length === 1 ? '' : 's'}`))
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not undo clear all', null) }
   }
+
+  // Toast Undo actions fire after their render — call the latest handlers
+  // (they read the post-delete snapshots), never a stale closure.
+  const undoRecordingRef = useRef(undoDeleteRecording)
+  const undoClearAllRef = useRef(undoClearAllRecordings)
+  useEffect(() => {
+    undoRecordingRef.current = undoDeleteRecording
+    undoClearAllRef.current = undoClearAllRecordings
+  })
 
   // Hand the saved note to Nano Chat to improve it there.
   const [handoffSent, setHandoffSent] = useState(false)
@@ -480,7 +722,9 @@ export default function NanoSummary({ onBack }: Props) {
     try {
       getContainer().summarySettingsRepo.saveHandoff({ text: `Improve this note: ${savedSnap.content}\n\nsummary: ${savedSnap.summary}`, from: 'summary' })
     } catch { /* storage unavailable — chat opens with an empty box */ }
-    setHandoffSent(true); window.setTimeout(() => setHandoffSent(false), 4000); window.history.pushState(null, '', '#/chat'); window.dispatchEvent(new HashChangeEvent('hashchange'))
+    setHandoffSent(true); window.setTimeout(() => setHandoffSent(false), 4000)
+    notify('info', 'note sent to Nano Chat — it is in the message box')
+    window.history.pushState(null, '', '#/chat'); window.dispatchEvent(new HashChangeEvent('hashchange'))
   }
   const summarizeNow = () => { void makeSummary(transcript) }
 
@@ -532,6 +776,7 @@ export default function NanoSummary({ onBack }: Props) {
         return
       }
       setAnnounce('share link copied')
+      notify('info', 'share link copied to clipboard')
     } catch (e: unknown) {
       setMicError(e instanceof Error ? e.message : 'Could not create share link', null)
     }
@@ -543,7 +788,7 @@ export default function NanoSummary({ onBack }: Props) {
   // PERF-029 — latest transcript via ref so the 8s interval survives
   // continuous interim results instead of restarting on every keystroke.
   const transcriptRef = useRef(transcript)
-  transcriptRef.current = transcript
+  useEffect(() => { transcriptRef.current = transcript })
   const enoughWords = words >= 100
   useEffect(() => {
     if (!listening || !enoughWords) return
@@ -567,7 +812,7 @@ export default function NanoSummary({ onBack }: Props) {
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
     >
       <div className="g-appbar g-appbar-centered">
-        <span aria-hidden="true" />
+        <CreateButton label="New recording" shortLabel="New" onClick={startNewRecording} ariaLabel="Create a new recording" />
         <div className="g-title-center">{appInfo.title}</div>
         <div className="g-right"><AppHelp app={appInfo} /></div>
       </div>
@@ -593,9 +838,13 @@ export default function NanoSummary({ onBack }: Props) {
           <div className="g-hero">
             <h1>talk. it becomes notes.</h1>
             <p>press start, speak, then save once to notebook.</p>
-            <button className="btn btn-primary btn-xl btn-pill" onClick={() => setTab('record')} style={{ marginTop: 8 }}>
-              start recording <ArrowRight size={16} aria-hidden="true" />
-            </button>
+            <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center' }}>
+              <CreateButton label="New recording" shortLabel="New" onClick={startNewRecording} className="btn-xl" />
+            </div>
+            <div className="bo-stat-chips" aria-label="Summary counts">
+              <button type="button" className="bo-stat-chip" onClick={() => setTab('saved')}><strong>{recordings.length}</strong> recordings saved</button>
+              <button type="button" className="bo-stat-chip" onClick={() => setTab('review')}><strong>{words}</strong> words in draft</button>
+            </div>
           </div>
           {words > 0 && (
             <p className="muted tiny center" style={{ marginTop: 16 }}>
@@ -613,18 +862,23 @@ export default function NanoSummary({ onBack }: Props) {
       {tab === 'record' && (
         <div className="tab-panel" id="summary-panel-record" role="tabpanel" aria-labelledby="summary-tab-record">
           <div className="g-panel" style={{ maxWidth: 640, margin: '0 auto' }}>
-            <div className="g-panel-head">
-              <h2>Record</h2>
-              <span>speak or paste later</span>
+            <div className="bo-pagehead">
+              <div>
+                <h2>new recording</h2>
+                <p>press Start listening, talk, then Stop &amp; save — your meeting records itself.</p>
+              </div>
             </div>
             <div className="summary-controls">
               {!listening ? (
                 <button className="g-ask-btn" onClick={() => void start()} disabled={!supported}><Mic size={16} aria-hidden="true" style={{ verticalAlign: -3, marginRight: 6 }} /> Start listening</button>
               ) : (
-                <button className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop</button>
+                <button className="g-ask-btn g-ask-btn-danger" onClick={stop}><Square size={14} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 6 }} /> Stop &amp; save</button>
               )}
               <span className="pill pill-soft"><span aria-hidden="true">{restarting ? '◌' : listening ? '●' : '○'}</span> {restarting ? 'restarting…' : listening ? 'live' : 'idle'} {listening ? <span aria-hidden="true">{words>0 ? `${words}w` : '0w'}</span> : ''}</span>
               {!supported && <span className="muted tiny">Web Speech not here — paste below + Summarize still works.</span>}
+              {!listening && transcript.trim() && (
+                <button className="g-btn bo-save-btn" onClick={() => saveCurrentListen()}>Save meeting</button>
+              )}
             </div>
 
             <div style={{display:'flex',gap:8,alignItems:'center',marginTop:8}}>
@@ -775,7 +1029,7 @@ export default function NanoSummary({ onBack }: Props) {
 
               <div className="g-actions">
                 <button className="g-btn g-btn-light" onClick={() => void handleShareLink()}>Share link</button>
-                <button className="g-btn g-btn-light" onClick={saveRecording} disabled={!transcript.trim()}>
+                <button className="g-btn g-btn-light bo-save-btn" onClick={saveRecording} disabled={!transcript.trim()}>
                   {openRecordingId ? 'Update recording' : 'Save recording'}
                 </button>
                 <button className="g-btn g-btn-dark" onClick={() => void saveAsNotebook()} disabled={!transcript.trim()}>
@@ -807,9 +1061,16 @@ export default function NanoSummary({ onBack }: Props) {
       {tab === 'saved' && (
         <div className="tab-panel" id="summary-panel-saved" role="tabpanel" aria-labelledby="summary-tab-saved">
           <div className="g-panel" style={{ maxWidth: 760, margin: '0 auto' }}>
-            <div className="g-panel-head spread">
-              <h2>Saved recordings ({visibleRecordings.length})</h2>
+            {!selectedRecording && (<>
+            <div className="g-panel-head spread bo-pagehead">
+              <h2>saved recordings ({visibleRecordings.length})</h2>
               <div className="g-sources-tools">
+                <CreateButton label="New recording" shortLabel="New" onClick={startNewRecording} />
+                <select value={savedSort} onChange={(e) => setSavedSort(e.target.value as ListSort)} aria-label="Sort recordings" className="g-input g-input-sm" style={{ width: 'auto' }}>
+                  <option value="newest">newest first</option>
+                  <option value="oldest">oldest first</option>
+                  <option value="title">title A–Z</option>
+                </select>
                 <input
                   value={savedQuery}
                   onChange={(e) => setSavedQuery(e.target.value)}
@@ -825,19 +1086,80 @@ export default function NanoSummary({ onBack }: Props) {
                 )}
               </div>
             </div>
+            <div className="bo-list-tools" aria-label="Filter recordings by date">
+              <span className="tiny muted">recorded</span>
+              <button type="button" className="bo-chip" aria-pressed={dateChip === 'all'} onClick={() => applyDatePreset('all')}>all dates</button>
+              <button type="button" className="bo-chip" aria-pressed={dateChip === 'today'} onClick={() => applyDatePreset('today')}>today</button>
+              <button type="button" className="bo-chip" aria-pressed={dateChip === 'last7'} onClick={() => applyDatePreset('last7')}>last 7 days</button>
+              <label className="tiny muted" htmlFor="rec-from">from</label>
+              <input id="rec-from" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setDateChip('custom') }} className="g-input g-input-sm bo-date-input" aria-label="Recordings from date" />
+              <label className="tiny muted" htmlFor="rec-to">to</label>
+              <input id="rec-to" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setDateChip('custom') }} className="g-input g-input-sm bo-date-input" aria-label="Recordings to date" />
+              {(dateFrom || dateTo) && <button type="button" className="g-btn g-btn-text g-btn-small" onClick={() => applyDatePreset('all')}>clear dates</button>}
+            </div>
+            </>)}
             {error && (
               <div className="alert error" role="alert" style={{ marginBottom: 12 }}>
                 <div>{error}</div>
                 <div className="tiny" style={{ marginTop: 6 }}>{micRecoveryHint(errorCode)}</div>
               </div>
             )}
-            <div className="g-list">
+            {selectedRecording && (
+              <div className="recording-detail">
+                <button className="g-btn g-btn-text g-btn-small" onClick={() => setSelectedRecordingId(null)}>← all recordings</button>
+                <label className="g-label" htmlFor="rec-detail-title">title</label>
+                <input id="rec-detail-title" value={detailTitle} onChange={(e) => setDetailTitle(e.target.value)} className="g-input" placeholder="recording title" />
+                <p className="muted tiny" style={{ marginTop: 6 }}>
+                  {new Date(selectedRecording.createdAt).toLocaleString()} • {countWords(selectedRecording.transcript)} words • {selectedRecording.template}
+                </p>
+                {generatingIds.has(selectedRecording.id) && (
+                  <p className="tiny muted" role="status" style={{ marginTop: 4 }}>
+                    <span className="typing-dots" aria-hidden="true"><span /><span /><span /></span> getting ready — summary &amp; action items are being prepared…
+                  </p>
+                )}
+                <div className="bo-subtabs" role="tablist" aria-label="Recording sections">
+                  <button type="button" role="tab" aria-selected={detailTab === 'transcript'} className={detailTab === 'transcript' ? 'bo-subtab is-active' : 'bo-subtab'} onClick={() => setDetailTab('transcript')}>transcript</button>
+                  <button type="button" role="tab" aria-selected={detailTab === 'summary'} className={detailTab === 'summary' ? 'bo-subtab is-active' : 'bo-subtab'} onClick={() => setDetailTab('summary')}>summary</button>
+                  <button type="button" role="tab" aria-selected={detailTab === 'actions'} className={detailTab === 'actions' ? 'bo-subtab is-active' : 'bo-subtab'} onClick={() => setDetailTab('actions')}>action items</button>
+                </div>
+                {detailTab === 'transcript' && (
+                  <>
+                    <label className="g-label" htmlFor="rec-detail-transcript">transcript (editable)</label>
+                    <textarea id="rec-detail-transcript" value={detailTranscript} onChange={(e) => setDetailTranscript(e.target.value)} rows={10} className="g-input g-textarea summary-textarea" placeholder="nothing captured yet" />
+                  </>
+                )}
+                {detailTab === 'summary' && (
+                  <>
+                    <label className="g-label" htmlFor="rec-detail-summary">summary (editable)</label>
+                    <textarea id="rec-detail-summary" value={detailSummary} onChange={(e) => setDetailSummary(e.target.value)} rows={8} className="g-input g-textarea summary-textarea" placeholder={generatingIds.has(selectedRecording.id) ? 'getting ready — summary is being prepared…' : 'no summary yet — press Regenerate, or write one here'} />
+                  </>
+                )}
+                {detailTab === 'actions' && (
+                  <>
+                    <label className="g-label" htmlFor="rec-detail-actions">action items (editable, one per line)</label>
+                    <textarea id="rec-detail-actions" value={detailActions} onChange={(e) => setDetailActions(e.target.value)} rows={8} className="g-input g-textarea summary-textarea" placeholder={generatingIds.has(selectedRecording.id) ? 'getting ready — action items are being prepared…' : 'no action items yet — press Regenerate, or write them here'} />
+                  </>
+                )}
+                <p className="muted tiny">summary &amp; action items are made from this transcript when a recording saves — regenerate after big transcript edits.</p>
+                <div className="g-actions">
+                  {isDetailDirty && (<>
+                    <span className="tiny muted" role="status">unsaved changes</span>
+                    <button className="g-btn g-btn-dark bo-save-btn" onClick={saveDetailChanges}>Save changes</button>
+                  </>)}
+                  <button className="g-btn g-btn-light" onClick={() => void saveRecordingToNotes(selectedRecording)}>Save to notes</button>
+                  <button className="g-btn g-btn-light" onClick={() => void regenerateDetail()} disabled={regenerating}>{regenerating ? 'Working…' : 'Regenerate summary & action items'}</button>
+                  <button className="g-btn g-btn-text" onClick={() => deleteRecording(selectedRecording)}>Delete</button>
+                </div>
+              </div>
+            )}
+            {!selectedRecording && (<div className="g-list">
               {visibleRecordings.length === 0 && (
                 <div className="empty-state">
                   <div className="empty-icon"><Bookmark size={22} aria-hidden="true" /></div>
-                  <p className="empty-title">{savedQuery.trim() ? 'no recordings match' : 'no saved recordings yet'}</p>
-                  <p className="empty-sub">{savedQuery.trim() ? 'try a different search.' : 'record something, then save it here to find it again.'}</p>
-                  {!savedQuery.trim() && <button className="g-btn g-btn-dark" onClick={() => setTab('record')}>start recording</button>}
+                  <p className="empty-title">{savedQuery.trim() ? 'no recordings match' : (dateFrom || dateTo) ? 'no recordings in this date range' : 'no saved recordings yet'}</p>
+                  <p className="empty-sub">{savedQuery.trim() ? 'try a different search.' : (dateFrom || dateTo) ? 'try Last 7 days or clear the dates.' : 'record something, then save it here to find it again.'}</p>
+                  {(dateFrom || dateTo) && <button className="g-btn g-btn-light" onClick={() => applyDatePreset('all')}>clear dates</button>}
+                  {!savedQuery.trim() && !dateFrom && !dateTo && <button className="g-btn g-btn-dark bo-save-btn" onClick={startNewRecording}>New recording</button>}
                 </div>
               )}
               {visibleRecordings.map((rec) => (
@@ -865,21 +1187,23 @@ export default function NanoSummary({ onBack }: Props) {
                     <>
                       <div className="g-row-top">
                         <strong>{rec.title}</strong>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button className="g-x" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}><Pencil size={14} aria-hidden="true" /></button>
-                          <button className="g-x" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}><Trash2 size={14} aria-hidden="true" /></button>
-                        </div>
                       </div>
                       {rec.summary && <p className="g-row-summary">{rec.summary.slice(0, 200)}</p>}
                       <p className="g-row-body">{rec.transcript.slice(0, 240)}</p>
                       <div className="g-row-meta">
-                        {new Date(rec.createdAt).toLocaleDateString()} • {countWords(rec.transcript)} words • {rec.template}{rec.id === openRecordingId ? ' • open now' : ''} • <button className="link" onClick={() => openRecording(rec)} aria-label={`Open ${rec.title}`} style={{ minHeight: 0, padding: 0 }}>open</button>
+                        {new Date(rec.createdAt).toLocaleString()} • {countWords(rec.transcript)} words • {rec.template}{generatingIds.has(rec.id) ? ' • getting ready…' : rec.actionItems?.trim() ? ' • action items ready' : ''}
+                      </div>
+                      <div className="g-actions" style={{ marginTop: 8 }}>
+                        <button className="g-btn g-btn-dark g-btn-small" onClick={() => openRecordingById(rec.id)} aria-label={`Open ${rec.title}`}>Open</button>
+                        <button className="g-btn g-btn-light g-btn-small" onClick={() => void saveRecordingToNotes(rec)} aria-label={`Save ${rec.title} to notes`}>Save to notes</button>
+                        <button className="g-btn g-btn-light g-btn-small" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}><Pencil size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />Rename</button>
+                        <button className="g-btn g-btn-text g-btn-small" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}><Trash2 size={12} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }} />Delete</button>
                       </div>
                     </>
                   )}
                 </article>
               ))}
-            </div>
+            </div>)}
             {deletedRecording && (
               <div className="saved-flash" role="status" aria-live="polite" style={{ marginTop: 12 }}>
                 deleted “{deletedRecording.title.slice(0, 40)}” — <button className="link" onClick={undoDeleteRecording} style={{ minHeight: 0, padding: 0 }}>undo</button>

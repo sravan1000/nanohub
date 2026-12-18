@@ -58,6 +58,7 @@ Before a new idea goes into any checklist, check it against `CLAUDE.md`/`AGENTS.
 - Product-facing copy stays user-perspective only — no dev jargon (`On-device`, `Bun + TS`, `Hexagonal`, model/API names) in anything a user reads. That rule does not apply to code comments, docs, or internal error logs.
 - `domain/` never imports `application/`, `infrastructure/`, `presentation/`, or `react`; adapters are the only place touching `localStorage`/`window.LanguageModel`.
 - Every user-owned collection ships full CRUD (create/read/update/delete, delete always undoable, AGENTS.md §7) — a backlog task that adds a collection, screen, or entity without all four verbs in scope fails the filter; reframe it until they are. Drafts/working slots (notebook draft, summary draft, chat queue) are the documented exception, not a loophole for collections.
+- **Back-office visibility is part of every CRUD verb** (AGENTS.md §7): a labelled CREATE button in the sticky app bar, visible on every tab and landing on the fully-visible create form, plus a global toast per outcome (`created`/`updated`/`deleted`+Undo/`restored`/`error` via `components/Toast.tsx`). A task that confirms a save with only a tab-local flash (invisible from other tabs), buries create inside a single tab/rail icon, or adds a verb without its toast fails the filter; reframe it until both are in scope and the Validation line probes them through the UI.
 - Day N apps are separate files under `presentation/apps/DayN.tsx` — don't cram new sub-apps into existing ones.
 - Whatever behavior change you make, keep `AGENTS.md` + `CLAUDE.md` in sync in the same commit.
 
@@ -172,6 +173,7 @@ Any sentence shaped like those, written while `[ ]` tasks remain, is the failure
 | Leaving a verified task uncommitted, or batching several tasks into one commit | Every single task gets its own commit and push immediately, before picking the next one — don't let work pile up unpushed. |
 | Deleting, unchecking, or rewriting a completed task once marked `[x]` | Completed tasks are permanent history — never touch them again, even across many research rounds. |
 | Adding "add a stats card to the home screen" or any streak/badge idea | Hard CLAUDE.md violation — filter it out before it reaches a checklist. |
+| Burying CREATE inside one tab (or behind the collapsed rail) and confirming writes with a tab-local flash | The user can't find create and can't tell a write landed from other tabs — app-bar `CreateButton` + global toast per verb is the standard (AGENTS.md §7); a toast Undo must call the latest handler via ref, never a stale closure. |
 | Checking a box because the code was written | Status must reach Verified (tests + manual UX check) first. |
 | Rewriting a checklist file to "clean it up" | Destroys history — always append, never regenerate. |
 | Declaring the backlog permanently "done" when it empties | Empty just means it's time for the next research round, not that the sub-app is finished. |
