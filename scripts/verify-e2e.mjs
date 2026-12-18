@@ -139,10 +139,8 @@ try {
   check('no false save flash on fresh load', !(await bodyText()).includes('✓ saved'))
   await typeInto('#notebook-unified', 'https://vercel.com https://react.dev\nHooks make stateful logic reusable in React components.')
   check('both links detected as chips', await waitText('link kept'))
-  await clickByText('Summarize')
-  const sumOk = await waitText('Summary', 6000)
-  const sum = sumOk ? await page.evaluate(() => document.querySelector('.g-summary p')?.innerText || '') : ''
-  check('summarize produces a summary', sumOk && sum.trim().length > 0, `summary="${sum.slice(0, 80)}"`)
+  const hasSummarizeOnAdd = await page.evaluate(() => [...document.querySelectorAll('button')].some((e) => e.innerText?.trim().toLowerCase() === 'summarize'))
+  check('create note stays simple without summarize button', !hasSummarizeOnAdd)
   // Create button (back-office primary; exclude the saved-flash jump button)
   const saved = await page.evaluate(() => {
     const b = [...document.querySelectorAll('button')].find((e) => e.classList.contains('bo-save-btn') && e.innerText?.includes('Create note'))
@@ -152,6 +150,7 @@ try {
   })
   check('save button enabled and clicked', saved)
   check('save shows confirmation flash', await waitText('see it in notes'))
+  check('background note job emits staged and ready notifications', await waitText('is ready', 4000))
   await page.screenshot({ path: OUT + 'e2e-notebook-add.png' })
 
   // ---- 3. Notes list: star / search / open ----
@@ -180,15 +179,24 @@ try {
     return true
   })
   check('open control found', opened)
-  // The detail body lives in the editor textarea (value, not innerText).
-  check('detail view shows note body', await page.waitForFunction(() => document.getElementById('note-detail')?.value.includes('Hooks make stateful logic'), { timeout: 8000 }).then(() => true).catch(() => false))
+  // Detail renders cleanly in read mode (no exposed textareas) with 3 tabs: note / summary / action items.
+  check('detail view shows note body', await waitText('Hooks make stateful logic'))
   check('detail view shows a link', (await bodyText()).includes('vercel.com') || (await bodyText()).includes('react.dev'))
+  check('detail view hides textarea until Edit is clicked', (await page.evaluate(() => document.querySelectorAll('#note-detail, #note-summary-edit, #note-actions-edit').length)) === 0)
+  await page.evaluate(() => [...document.querySelectorAll('[aria-label="Note sections"] [role="tab"]')].find((e) => e.innerText?.trim().toLowerCase() === 'summary')?.click()); await sleep(300)
+  check('detail summary tab renders readable summary', await waitText('summary'))
+  check('detail summary is view-only with copy icon button', await page.evaluate(() => !document.querySelector('button[aria-label="Edit summary"]') && !!document.querySelector('button[aria-label="Copy summary"] svg')))
+  await page.evaluate(() => [...document.querySelectorAll('[aria-label="Note sections"] [role="tab"]')].find((e) => e.innerText?.trim().toLowerCase() === 'action items')?.click()); await sleep(300)
+  check('detail action items tab renders readable tasks', await waitText('todo & action items'))
+  check('detail action items is view-only with copy icon button', await page.evaluate(() => !document.querySelector('button[aria-label="Edit action items"]') && !!document.querySelector('button[aria-label="Copy action items"] svg')))
+  await page.evaluate(() => [...document.querySelectorAll('[aria-label="Note sections"] [role="tab"]')].find((e) => e.innerText?.trim().toLowerCase() === 'note')?.click()); await sleep(300)
   await page.screenshot({ path: OUT + 'e2e-notebook-detail.png' })
 
-  // ---- 3b. Notebook update (CRUD-U) ----
-  await typeInto('#note-detail', 'https://vercel.com https://react.dev\nHooks make stateful logic reusable in React components. Edited line for update check.')
+  // ---- 3b. Notebook update (CRUD-U): click Edit → Save changes → triggers background refresh ----
+  await page.evaluate(() => document.querySelector('button[aria-label="Edit note"]')?.click()); await sleep(250)
+  await typeInto('#note-detail', 'https://vercel.com https://react.dev\nHooks make stateful logic reusable in React components. Need to deploy updated checklist.')
   await clickByText('Save changes')
-  check('update confirms', await waitText('updated', 6000) || await waitText('saved', 6000), 'update flash')
+  check('update confirms', await waitText('saved', 6000) || await waitText('is ready', 6000), 'update + background refresh')
   await clickByText('all saved')
 
   // ---- 3c. Notebook delete + undo (CRUD-D), export ----
@@ -216,7 +224,7 @@ try {
   check('ask answers from saved note', (await waitText('Based on')) && (await bodyText()).includes('vercel.com'), 'chat keyword fallback cites the saved note')
   // cleanup: remove the ask session so section 7 still sees a first run
   await clickId('chat-tab-chats'); await sleep(500)
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => (b.innerText || '').trim() === 'Delete')?.click()); await sleep(500)
+  await page.evaluate(() => document.querySelector('button[aria-label^="Delete "]')?.click()); await sleep(500)
 
   // ---- 5. Common reports (CRIT-076; per-app stats tabs retired) ----
   await page.evaluate(() => { location.hash = '#/reports' }); await sleep(700)
@@ -230,18 +238,21 @@ try {
   await page.evaluate(() => document.querySelector('[aria-label="Close"]')?.click())
   await sleep(300)
 
-  // ---- 6b. Notebook clear-all + undo (CRUD-D) ----
+  // ---- 6b. Notebook select all + delete selected + undo (no clear all sources) ----
   await clickId('notebook-tab-notes').catch(() => {})
   await sleep(400)
-  // CRIT-098 — clear all sources lives in the footer behind a confirm Dialog.
-  await clickByText('clear all sources')
+  const hasClearAllSources = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.innerText?.trim().toLowerCase() === 'clear all sources'))
+  check('clear all sources removed from notes', !hasClearAllSources)
+  await page.evaluate(() => document.querySelector('input[aria-label="Select all notes"]')?.click())
+  await sleep(300)
+  await clickByText('delete selected')
   await sleep(400)
-  await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.innerText?.trim().toLowerCase() === 'clear all notes')?.click())
+  await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.innerText?.trim().toLowerCase() === 'delete selected')?.click())
   await sleep(500)
-  check('clear all removes every row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 0)
+  check('select all + delete selected removes every row', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 0)
   await page.evaluate(() => [...document.querySelectorAll('.toast button')].filter((b) => b.innerText?.trim().toLowerCase() === 'undo').at(-1)?.click())
   await sleep(800)
-  check('clear-all undo restores rows', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 1) // seeds gone (CRIT-081): exactly the one saved note exists at this point
+  check('delete-selected undo restores rows', (await page.evaluate(() => document.querySelectorAll('.g-row').length)) === 1) // seeds gone (CRIT-081): exactly the one saved note exists at this point
 
   await page.evaluate(() => document.querySelector('[aria-label="Go to home"]')?.click())
   await sleep(500)
@@ -306,52 +317,66 @@ try {
   await page.evaluate(() => { location.hash = '#/reports' }); await sleep(700)
   check('chat stats renders', await waitText('chats'))
 
-  // ---- 8. Summary: fresh start per listen → summarize → save ----
+  // ---- 8. Summary: fresh start per listen → save as tagged note (no review/upload/template, unlimited batch save) ----
   await goto('/#/summary')
   check('summary record loads (home tab retired, CRIT-075)', await waitText('new recording'))
-  // Seed an old note via paste, then prove Start listening begins fresh.
-  await clickId('summary-tab-review')
-  await typeInto('textarea[placeholder*="Speak here"]', 'OLDNOTE old onboarding flow decision to check freshness.')
-  await clickId('summary-tab-record')
+  check('summary review tab removed', (await page.evaluate(() => !!document.getElementById('summary-tab-review'))) === false)
+  check('summary upload file removed', (await page.evaluate(() => !document.querySelector('input[aria-label="Upload transcript file"]'))))
+  check('summary template pills removed', (await page.evaluate(() => !document.getElementById('summary-template-label'))))
+  check('summary save button visible below transcript box', (await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.innerText?.includes('Save meeting')))))
+  // Seed an old note in the live box, then prove Start listening begins fresh.
+  await typeInto('#live-transcript', 'OLDNOTE old onboarding flow decision to check freshness.')
   await clickByText('Start listening')
   await sleep(900)
   const live1 = await page.evaluate(() => document.querySelector('textarea')?.value || '')
   check('new listen starts fresh (no old notes)', !live1.includes('OLDNOTE') && live1.includes('fresh speak 1'), live1.slice(0, 80))
   await clickByText('Stop & save')
   await sleep(500)
-  // Stop auto-saves: toast confirms, surface is blank again, library grew.
+  // Stop auto-saves into notes with Summary tag: toast confirms, surface is blank again, library grew.
   check('stop auto-saves with meeting-recorded toast', await waitText('meeting recorded', 4000))
   check('stop leaves a fresh blank surface', (await page.evaluate(() => document.getElementById('live-transcript')?.value ?? null)) === '')
   check('auto-saved listen lands in saved library', (await bodyText()).includes('saved (1)'))
+  // Paste a >25k char meeting transcript manually and save without truncation.
+  const longPasted = 'Quarterly planning decision item and follow-up checklist. '.repeat(450)
+  await typeInto('#live-transcript', longPasted)
+  await clickByText('Save meeting')
+  await sleep(500)
+  const savedLenOk = await page.evaluate(() => {
+    const raw = localStorage.getItem('nano-hub:journal:v1') || '[]'
+    const items = JSON.parse(raw)
+    return Array.isArray(items) && items.some((n) => typeof n.content === 'string' && n.content.length > 25000)
+  })
+  check('long pasted meeting saves completely without 20k limit', savedLenOk && (await bodyText()).includes('saved (2)'))
   await clickByText('Start listening')
   await sleep(900)
   const live2 = await page.evaluate(() => document.querySelector('textarea')?.value || '')
   check('second listen starts fresh again', live2.includes('fresh speak 2') && !live2.includes('fresh speak 1'), live2.slice(0, 80))
   await clickByText('Stop & save')
   await sleep(500)
-  check('second stop auto-saves too', (await bodyText()).includes('saved (2)') && (await page.evaluate(() => document.getElementById('live-transcript')?.value ?? null)) === '')
-  await clickId('summary-tab-review')
-  await sleep(400)
-  const sumPanel0 = await page.evaluate(() => !(document.querySelector('textarea')?.value || '').includes('fresh speak 2'))
-  check('review starts blank after auto-save', sumPanel0)
-  await typeInto('textarea[placeholder*="Speak here"]', 'We decided to ship the new onboarding flow next week. Budget is approved. Next step: write the checklist.')
-  await clickByText('Summarize')
-  // Summary lands in the editable summary box (Nano stub or plain fallback).
-  const sumPanel = await page.waitForFunction(() => {
-    const el = document.getElementById('summary-edit')
-    return el && el.value.trim().length > 0
-  }, { timeout: 8000 }).then(() => true).catch(() => false)
-  const kept = await page.evaluate(() => document.querySelector('textarea')?.value.includes('onboarding flow'))
-  check('summary review has content', sumPanel && kept)
-  await clickByText('Save to notes')
-  check('summary save confirms', await waitText('Saved to notebook'))
+  check('second stop auto-saves too', (await bodyText()).includes('saved (3)') && (await page.evaluate(() => document.getElementById('live-transcript')?.value ?? null)) === '')
+  await clickId('summary-tab-saved'); await sleep(400)
+  check('summary saved shows tag chip', await waitText('from Nano Summary'))
+  check('summary clear all removed', (await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.innerText?.trim().toLowerCase() === 'clear all'))) === false)
+  check('summary row actions are compact icon buttons', await page.evaluate(() => {
+    const acts = document.querySelector('.bo-row-recs .bo-row-actions')
+    if (!acts) return false
+    const btns = [...acts.querySelectorAll('button')]
+    return btns.length === 3 && btns.every((b) => b.querySelector('svg') && !(b.innerText || '').trim())
+  }))
   await page.screenshot({ path: OUT + 'e2e-summary.png' })
-  // Clear empties the note (two-tap arm)
+  // Recorded meetings also appear in NoteBook with the Summary tag.
+  await page.evaluate(() => { location.hash = '#/notebook' }); await sleep(700)
+  await clickId('notebook-tab-notes'); await sleep(400)
+  check('summary recordings appear in notebook with Summary tag', (await waitText('from Nano Summary')) && (await bodyText()).includes('fresh speak 1'))
+  // Clear empties a typed/pasted draft on record tab (two-tap arm)
+  await page.evaluate(() => { location.hash = '#/summary' }); await sleep(700)
+  await clickId('summary-tab-record'); await sleep(300)
+  await typeInto('#live-transcript', 'Draft to clear via two-tap Clear.')
   await clickByText('Clear')
   await sleep(300)
   await clickByText('Clear')
   await sleep(400)
-  check('clear empties the note', (await page.evaluate(() => (document.querySelector('textarea')?.value || '').trim().length)) === 0)
+  check('clear empties the note', (await page.evaluate(() => (document.getElementById('live-transcript')?.value || '').trim().length)) === 0)
   await page.evaluate(() => { location.hash = '#/reports' }); await sleep(700)
   check('summary stats renders', await waitText('words'))
 

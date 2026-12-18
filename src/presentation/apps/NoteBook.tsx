@@ -1,7 +1,16 @@
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import AppHelp from '../components/AppHelp'
+import AppIcon from '../components/AppIcon'
 import AppTabs from '../components/AppTabs'
+import ActionBar, { RowIconAction } from '../components/ActionBar'
+import CollectionView from '../components/CollectionTable'
+import ConfirmDialog from '../components/ConfirmDialog'
 import CreateButton from '../components/CreateButton'
+import NoteDetailView, { NoteTagChips, notifyNoteInsightProgress } from '../components/NoteDetailView'
+import EmptyState from '../components/EmptyState'
+import { LabeledField } from '../components/LabeledField'
+import StatusBanner from '../components/StatusBanner'
+import { PageContainer, PageHeader, SurfaceCard } from '../components/Surface'
 import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { DateSeg, ExportMenu, SearchField, SortSelect, SortTh, type DateChip } from '../components/ListTools'
@@ -11,13 +20,9 @@ import { allUrlsInText, countWordsWithoutLinks } from '../../domain/entities/Jou
 import { UNDO_WINDOW_MS } from '../../domain/entities/undoWindow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
-import { Link2, NotebookPen, Star, StickyNote, Trash2 } from 'lucide-react'
+import { Button, Checkbox, Chip, IconButton, Tooltip } from '@mui/material'
+import { Link2, NotebookPen, Star, StickyNote, Trash2, Upload } from 'lucide-react'
 
-// CRIT-089/090 — ask tab retired (Chat is the single ask surface;
-// detail "ask about this" hands off there) and the add TAB retired
-// (the rail Create button is the sole create entry; the add panel
-// stays as a region). Stats tab retired earlier (reports page).
 type Tab = 'add' | 'notes'
 
 const NOTEBOOK_TABS: Tab[] = ['add', 'notes']
@@ -26,7 +31,7 @@ interface Props {
   onOpenApp: (id: AppId) => void
 }
 
-const hostnameCache = new Map<string,string>()
+const hostnameCache = new Map<string, string>()
 function hostnameOf(url: string): string {
   if (hostnameCache.has(url)) return hostnameCache.get(url)!
   let r: string
@@ -63,20 +68,18 @@ function countOccurrences(haystack: string, needle: string): number {
   return count
 }
 
-function findSnippet(entry: { title: string; content: string; summary: string; links: string[] }, query: string): { text: string; hits: string[]; field?: string } | null {
+function findSnippet(entry: { title: string; content: string; summary: string; actionItems?: string; links: string[] }, query: string): { text: string; hits: string[]; field?: string } | null {
   const q = query.trim()
   if (!q) return null
-  // UX-033 — pick the field with the most hits so multi-field matches
-  // surface the content location distinctly instead of a blended blob.
   const candidates: { name: string; haystack: string; count: number }[] = [
     { name: 'note', haystack: entry.content, count: countOccurrences(entry.content, q) },
     { name: 'summary', haystack: entry.summary, count: countOccurrences(entry.summary, q) },
+    { name: 'todo', haystack: entry.actionItems ?? '', count: countOccurrences(entry.actionItems ?? '', q) },
     { name: 'title', haystack: entry.title, count: countOccurrences(entry.title, q) },
     { name: 'link', haystack: entry.links.join(' '), count: countOccurrences(entry.links.join(' '), q) },
   ].filter((c) => c.count > 0)
   if (candidates.length === 0) {
-    // Fallback to combined snippet for legacy where query spans fields
-    const combined = [entry.content, entry.summary, entry.title, ...entry.links].join('\n')
+    const combined = [entry.content, entry.summary, entry.actionItems ?? '', entry.title, ...entry.links].join('\n')
     const hit = snippetAround(combined, q)
     if (!hit) return null
     const lower = hit.toLowerCase()
@@ -115,16 +118,23 @@ function highlight(text: string, query: string): React.ReactNode {
 }
 
 function highlightHostname(url: string, query: string): React.ReactNode {
-  const host = hostnameOf(url)
-  return highlight(host, query)
+  return highlight(hostnameOf(url), query)
 }
 
 export default function NoteBook({ onOpenApp }: Props) {
-  const j = useJournal()
   const { notify } = useToast()
+  const openNoteRef = useRef<(id: string) => void>(() => {})
+  const j = useJournal({
+    onInsightProgress: ({ stage, entry }) => {
+      notifyNoteInsightProgress(notify, stage, entry, (target) => {
+        setTab('notes')
+        openNoteRef.current(target.id)
+      })
+    },
+  })
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'notebook')!
-  // CRIT-039 — reopen on the tab you left (validated against this app's ids).
+
   const [tab, setTab] = useState<Tab>(() => {
     try {
       const saved = getContainer().uiStatePrefs.loadUiState().notebookTab
@@ -136,12 +146,10 @@ export default function NoteBook({ onOpenApp }: Props) {
   useEffect(() => {
     try { getContainer().uiStatePrefs.saveUiState({ notebookTab: tab }) } catch { /* place-keeping is best-effort */ }
   }, [tab])
+
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
-  // Table-header sorting: newest first by default; click a column to
-  // sort by it, click again to flip direction.
   const [sort, setSort] = useState<SortSpec>({ key: 'date', dir: 'desc' })
-  // Back-office date range over createdAt (local day, inclusive bounds).
   const [dateChip, setDateChip] = useState<DateChip>('all')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -154,42 +162,28 @@ export default function NoteBook({ onOpenApp }: Props) {
   const dateActive = Boolean(dateFrom || dateTo)
   const [showHidden, setShowHidden] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
-  const [draftTitle, setDraftTitle] = useState('')
-  const [draftSummary, setDraftSummary] = useState('')
   const [updating, setUpdating] = useState(false)
+  const [regenerating, setRegenerating] = useState(false)
   const [updateFlash, setUpdateFlash] = useState<string | null>(null)
   const [selectedForBulk, setSelectedForBulk] = useState<Set<string>>(new Set())
-  // CRIT-032/067 — mass-destructive confirms live in presentation as
-  // one MUI Dialog (same pattern as chat); single deletes stay
-  // instant+undo. The hook verbs assume confirmation already happened.
-  const [confirmAction, setConfirmAction] = useState<'clearAll' | 'deleteSelected' | null>(null)
+  const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false)
+  const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.matchMedia('(max-width: 759px)').matches : false))
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(max-width: 759px)')
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches)
+    setIsMobile(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const clearUndoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevCount = useRef(j.entries.length)
   const saveArmedRef = useRef(false)
-  // UX-034 — the unified textarea binds to `j.textareaRef` (one owner), so
-  // handleSave's focus() actually lands after every save.
-  // UX-031 — Clear arm lives in React state (was direct DOM mutation).
   const [clearArmed, setClearArmed] = useState(false)
-  // PERF-031 — debounced snapshot for the word count so the link-stripping
-  // regex does not run per keystroke.
   const [countText, setCountText] = useState(j.content)
   const noteWords = useMemo(() => countWordsWithoutLinks(countText, j.links), [countText, j.links])
-  const lastSummarizedRef = useRef('')
-  // ENG-034 — the ref was read but never written, so the stale-summary guard
-  // could never fire. Snapshot the content whenever a summary lands.
-  useEffect(() => {
-    if (j.summary) lastSummarizedRef.current = j.content
-    // j.summary only — snapshotting on content change would follow the
-    // keystroke and disarm the guard it is meant to keep armed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [j.summary])
   const linkDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  // CREATE entry point (app bar + page heads): land on the unified form
-  // with everything visible and the cursor in the box.
-  // Focus the ask box without scrolling the page under the sticky app bar
 
   const goCreateNote = () => {
     setSelectedId(null)
@@ -197,14 +191,13 @@ export default function NoteBook({ onOpenApp }: Props) {
     window.setTimeout(() => j.textareaRef.current?.focus(), 0)
   }
 
-  // Single-row delete gets a 5-second undo window; clear-all keeps its confirm.
   const deleteWithUndo = (entry: typeof j.entries[number]) => {
     j.handleDelete(entry.id)
     notify('deleted', crudToastText('deleted', 'note', entry.title), {
       actionLabel: 'Undo',
       onAction: () => {
         if (!j.restoreEntry(entry).ok) return
-            if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
+        if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
         notify('restored', crudToastText('restored', 'note', entry.title))
       },
     })
@@ -223,27 +216,9 @@ export default function NoteBook({ onOpenApp }: Props) {
     if (clearUndoTimer.current) { clearTimeout(clearUndoTimer.current); clearUndoTimer.current = null }
     notify('restored', crudToastText('restored', `${restoredCount} note${restoredCount === 1 ? '' : 's'}`))
   }
-  // Toast Undo actions fire long after their render — always call the
-  // latest handler (which reads the post-delete snapshot), never a stale one.
   const applyClearAllUndoRef = useRef(applyClearAllUndo)
   useEffect(() => { applyClearAllUndoRef.current = applyClearAllUndo })
 
-  // Clear-all gets the same 5s undo window as a single delete. The hook
-  // snapshots first and reports the count; only a real clear starts the timer.
-  const clearAllWithUndo = () => {
-    const cleared = j.handleClearAll()
-    if (cleared === 0) return
-    if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
-    if (clearUndoTimer.current) clearTimeout(clearUndoTimer.current)
-    clearUndoTimer.current = setTimeout(() => j.dismissClearedSnapshot(), UNDO_WINDOW_MS)
-    notify('deleted', crudToastText('deleted', `${cleared} note${cleared === 1 ? '' : 's'}`), {
-      actionLabel: 'Undo',
-      onAction: () => applyClearAllUndoRef.current(),
-    })
-  }
-
-  // Bulk delete of the multi-selected notes shares clear-all's undo
-  // window (hook confirm + snapshot); start the same 5s dismiss timer.
   const deleteSelectedWithUndo = () => {
     const deleted = j.handleDeleteMany([...selectedForBulk])
     if (deleted === 0) return
@@ -274,10 +249,6 @@ export default function NoteBook({ onOpenApp }: Props) {
     return () => window.removeEventListener('keydown', handler)
   }, [j.handleSave])
 
-  // The save-failure alert only renders on the `add` tab — jump there so a storage
-  // failure triggered from any other tab (e.g. ⌘S pressed while on `notes`/`stats`)
-  // is never swallowed silently. The toast mirrors it everywhere (back-office
-  // rule: a failed write is announced, never silent, never dressed as success).
   const saveErrorToastRef = useRef('')
   useEffect(() => {
     if (j.saveError) {
@@ -291,20 +262,15 @@ export default function NoteBook({ onOpenApp }: Props) {
     }
   }, [j.saveError, notify])
 
-  // Confirm a landed save with a jump line; stays quiet on delete/clear.
-  // The flash is armed only by a user save (Save button / ⌘S) so the
-  // post-mount seed arrival never reads as a save that just happened.
   useEffect(() => {
     if (j.entries.length > prevCount.current && saveArmedRef.current) {
       saveArmedRef.current = false
       const latest = [...j.entries].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]
       setSavedFlash(latest ? `saved “${latest.title.slice(0, 40)}”` : 'saved')
-      notify('created', crudToastText('created', 'note', latest?.title))
     }
     prevCount.current = j.entries.length
-  }, [j.entries, notify])
+  }, [j.entries])
 
-  // Import outcome is a create (or a failure) — announce it like any save.
   const importToastRef = useRef<typeof j.importResult>(null)
   useEffect(() => {
     if (!j.importResult || j.importResult === importToastRef.current) return
@@ -316,48 +282,41 @@ export default function NoteBook({ onOpenApp }: Props) {
     }
   }, [j.importResult, notify])
 
-  // One field for notes + links: typing any URLs detects all of them and keeps them as the entry's links.
-  // Editing after a summarize drops the stale summary so saving re-summarizes the fresh text.
-  // debounce ref defined above = useRef<ReturnType<typeof setTimeout> | null>(null)
   const onNoteChange = (text: string) => {
     j.setContent(text)
     if (linkDebounceRef.current) clearTimeout(linkDebounceRef.current)
-    // ENG-034 — clearing the summary per-keystroke meant a single char typed
-    // then immediately backspaced (text ends up identical) still wiped it,
-    // since the intermediate mismatched keystroke already fired the clear
-    // and nothing restores it once gone. Defer the stale check to the same
-    // debounce as link detection (120ms), so only the settled final text is
-    // compared — a type+backspace within that window never diverges.
     linkDebounceRef.current = setTimeout(() => {
       j.setLinks(allUrlsInText(text))
       setCountText(text)
-      if (lastSummarizedRef.current && text !== lastSummarizedRef.current) j.setSummary('')
     }, 120)
   }
 
   const canSave = j.content.trim() || j.links.length > 0
   const detected = j.links.length ? j.links.map(hostnameOf) : null
-
-  // Hidden (archived) notes stay out of the list by default; the
-  // hidden filter brings them back so they stay searchable (PROD-030).
   const hiddenCount = j.entries.filter((e) => e.archived).length
-  // PERF-034 — incremental reveal: each click mounts at most 100 more rows.
   const [revealCount, setRevealCount] = useState(100)
-  // PERF-029 — stabilize the rendered set so snippet/highlight memoization
-  // keyed by (entries, filter) survives unrelated parent renders.
+
   const visible = useMemo(() => {
     let baseVisible = starredOnly ? j.filtered.filter((e) => e.starred) : j.filtered
     if (dateFrom || dateTo) {
       baseVisible = baseVisible.filter((e) => withinDateRange(e.createdAt || `${e.date}T12:00:00`, { from: dateFrom, to: dateTo }))
     }
     const kept = showHidden ? baseVisible : baseVisible.filter((e) => !e.archived)
-    // Table-header sort (copy, never mutate storage order).
     return sortItems(kept, sort, (e) => e.createdAt || `${e.date}T12:00:00`, (e) => e.title, (e) => e.links.length)
   }, [j.filtered, starredOnly, showHidden, sort, dateFrom, dateTo])
   const displayNotes = useMemo(() => visible.slice(0, revealCount), [visible, revealCount])
-  // PERF-029 — findSnippet + highlight do full toLowerCase scans per row.
-  // Memoize them per (display set, filter) in id-keyed maps and skip all
-  // work when the filter is empty, so selection/armed renders don't rescan.
+
+  // Select-all toggle over the currently filtered `visible` notes.
+  const allVisibleSelected = visible.length > 0 && visible.every((e) => selectedForBulk.has(e.id))
+  const someVisibleSelected = visible.some((e) => selectedForBulk.has(e.id)) && !allVisibleSelected
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedForBulk(new Set())
+    } else {
+      setSelectedForBulk(new Set(visible.map((e) => e.id)))
+    }
+  }
+
   const filter = j.filter
   const rowDecor = useMemo(() => {
     const snippetById = new Map<string, ReturnType<typeof findSnippet>>()
@@ -377,21 +336,15 @@ export default function NoteBook({ onOpenApp }: Props) {
     }
     return { snippetById, titleById, summaryById, bodyById, hostByUrl }
   }, [displayNotes, filter])
+
   const starredCount = j.entries.filter((e) => e.starred).length
   const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
-  // Save affordances appear only when the drafts actually differ.
-  const detailDirty = !!selected && (
-    draft.trim() !== selected.content.trim() ||
-    draftTitle.trim() !== selected.title.trim() ||
-    draftSummary.trim() !== (selected.summary ?? '').trim()
-  )
-  useEffect(() => { if (selected) { setDraftTitle(selected.title); setDraftSummary(selected.summary ?? '') } }, [selected?.id, selected?.title])
+
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null)
   useEffect(() => {
     if (selected) detailHeadingRef.current?.focus()
   }, [selected?.id])
 
-  // A11Y-032 — closing the detail returns focus to the row's Open button.
   const openersRef = useRef(new Map<string, HTMLButtonElement>())
   const closeDetail = (id: string | null) => {
     setSelectedId(null)
@@ -407,19 +360,13 @@ export default function NoteBook({ onOpenApp }: Props) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [selectedId])
+
   const openNote = (id: string) => {
-    const e = j.entries.find((x) => x.id === id)
     setSelectedId(id)
-    setDraft(e?.content ?? '')
-    setDraftTitle(e?.title ?? '')
-    setDraftSummary(e?.summary ?? '')
     setUpdateFlash(null)
   }
+  useEffect(() => { openNoteRef.current = openNote })
 
-  // FEAT-029 — one-tap hand-off: prefill the home ask box with this note's
-  // content + links and switch to the home tab so the user can search it.
-  // CRIT-089 — asking lives in Chat now (one ask surface). Hand the
-  // note over via the shared handoff slot Chat already consumes.
   const askAboutSelected = () => {
     if (!selected) return
     const q = [`about "${selected.title}":`, selected.content.trim(), ...selected.links]
@@ -432,20 +379,49 @@ export default function NoteBook({ onOpenApp }: Props) {
     onOpenApp('chat')
   }
 
-  const saveEdit = async (resummarize: boolean) => {
-    if (!selected) return
+  const saveTitleEdit = async (nextTitle: string) => {
+    if (!selected) return false
     setUpdating(true)
-    const ok = await j.updateNote(selected.id, draft, resummarize, draftTitle, resummarize ? undefined : draftSummary)
+    const ok = await j.updateNote(selected.id, selected.content, false, nextTitle)
     setUpdating(false)
     if (ok) {
-      setUpdateFlash(resummarize ? 'saved with a fresh summary' : 'saved')
-      notify('updated', `${crudToastText('updated', 'note', draftTitle.trim() || selected.title)}${resummarize ? ' — fresh summary saved' : ''}`)
+      setUpdateFlash('title saved')
+      notify('updated', crudToastText('updated', 'note', nextTitle))
       window.setTimeout(() => setUpdateFlash(null), 4000)
-    } else {
-      notify('error', "Couldn't save changes — see the alert above")
+      return true
+    }
+    notify('error', "Couldn't save changes — see the alert above")
+    return false
+  }
+
+  const saveContentEdit = async (nextContent: string) => {
+    if (!selected) return false
+    setUpdating(true)
+    const ok = await j.updateNote(selected.id, nextContent, false)
+    setUpdating(false)
+    if (ok) {
+      setUpdateFlash('saved — updating summary & action items')
+      notify('updated', crudToastText('updated', 'note', selected.title))
+      window.setTimeout(() => setUpdateFlash(null), 4000)
+      void j.runEntryInsights(selected.id, { forceInsights: true, generateTitle: false })
+      return true
+    }
+    notify('error', "Couldn't save changes — see the alert above")
+    return false
+  }
+
+  const regenerateInsights = async () => {
+    if (!selected || regenerating) return
+    setRegenerating(true)
+    try {
+      await j.runEntryInsights(selected.id, { force: true, generateTitle: true })
+    } finally {
+      setRegenerating(false)
     }
   }
 
+  const selectedIndex = selected ? visible.findIndex((x) => x.id === selected.id) : -1
+  const isGeneratingSelected = selected ? j.generatingIds.has(selected.id) : false
 
   return (
     <motion.div
@@ -454,253 +430,317 @@ export default function NoteBook({ onOpenApp }: Props) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
     >
-      <AppTabs
-        ariaLabel="notebook sections"
-        storageId="notebook"
-        title={appInfo.title}
-        createButton={<CreateButton label="New note" shortLabel="New" onClick={goCreateNote} ariaLabel="Create a new note" />}
-        helpButton={<AppHelp app={appInfo} />}
-        value={tab}
-        onChange={(id) => setTab(id as Tab)}
-        tabs={[
-          { id: 'notes', label: `notes (${j.entries.length})`, icon: StickyNote },
-        ]}
-      >
-
-      {tab === 'add' && (
-        <div className="tab-panel" id="notebook-panel-add" role="region" aria-label="Add a note">
-          <div className="g-panel bo-panel">
-            <div className="bo-pagehead">
-              <div>
-                <h2>create a note</h2>
-                <p>paste a link or a few lines — every link is kept, and the title is made for you on save.</p>
-              </div>
-            </div>
-
-            {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
-            {j.draftError && <div className="alert error" role="alert" style={{ marginBottom: 12 }}>{j.draftError}</div>}
-            {j.dupWarning && (
-              <div className="alert" role="alert" style={{ marginBottom: 12 }}>
-                already saved as “{j.dupWarning.title.slice(0, 60)}” — <Button variant="text" className="link" onClick={() => { openNote(j.dupWarning!.id); setTab('notes') }} style={{ minHeight: 0, padding: 0 }}>jump to it</Button>{' '} · <Button variant="text" className="link" onClick={() => j.setDupWarning(null)} style={{ minHeight: 0, padding: 0 }}>keep editing</Button>
-              </div>
-            )}
-            {savedFlash && (
-              <Button variant="outlined" className="saved-flash" onClick={() => setTab('notes')} style={{ marginBottom: 12 }} aria-live="polite">
-                ✓ {savedFlash} — see it in notes
-              </Button>
-            )}
-
-            <label className="g-label" htmlFor="notebook-unified">your note</label>
-            <TextField
-              multiline
-              fullWidth
-              id="notebook-unified"
-              inputRef={j.textareaRef}
-              rows={6}
-              value={j.content}
-              onChange={(e) => onNoteChange(e.target.value)}
-              placeholder="paste a link or write a few lines…"
-              sx={{ '& textarea': { fontSize: 16 } }}
-            />
-
-            {detected && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                {detected.map((site, i) => (
-                  <span key={j.links[i]} className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
-                    <Link2 size={13} aria-hidden="true" /> link kept: {site}
-                  </span>
-                ))}
-                {(() => {
-                  return noteWords > 0 ? (
-                    <span className="saved-flash" style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 0 }}>
-                      <NotebookPen size={13} aria-hidden="true" /> your note kept: {noteWords} words
-                    </span>
-                  ) : null
-                })()}
-              </div>
-            )}
-            {j.summary && (
-              <div className="g-summary">
-                <strong>Summary</strong>
-                <p>{j.summary}</p>
-              </div>
-            )}
-
-            <div className="g-actions">
-              <Button variant="outlined" className="g-btn g-btn-light" onClick={() => void j.handleSummarize()} disabled={j.summarizing || (!j.content.trim() && j.links.length === 0)}>
-                {j.summarizing ? 'Summarizing…' : 'Summarize'}
-              </Button>
-              <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={() => { saveArmedRef.current = true; void j.handleSave() }} disabled={!canSave}>
-                Create note <kbd>⌘S</kbd>
-              </Button>
-              {/* UX-031 — armed state lives in React (no DOM mutation); Escape
-                  or a 3s timeout cancels; the message is announced politely. */}
-              <Button variant="text" className="g-btn g-btn-text" aria-pressed={clearArmed} onClick={() => {
-                if (!clearArmed) {
-                  setClearArmed(true)
-                  window.setTimeout(() => setClearArmed(false), 3000)
-                  return
-                }
-                setClearArmed(false)
-                j.setContent(''); j.setLinks([]); j.setSummary('')
-              }}
-                onKeyDown={(e) => { if (e.key === 'Escape' && clearArmed) setClearArmed(false) }}
-              >{clearArmed ? 'Tap again to clear' : 'Clear'}</Button>
-              {clearArmed && <span className="tiny" role="status" aria-live="polite">tap again to clear — Escape cancels</span>}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === 'notes' && (
-        <div className="tab-panel" id="notebook-panel-notes" role="tabpanel" aria-labelledby="notebook-tab-notes">
-          {selected ? (
-            <div className="g-panel bo-panel">
-              <div style={{display:'flex',gap:6,marginBottom:8,alignItems:'center'}}>
-                <Button variant="text" className="g-btn g-btn-text" onClick={() => closeDetail(selectedId)}>← all saved</Button>
-                {/* UX-030 — page within the filtered `visible` set, disable at
-                    the ends (no silent wrap to the other side), show 3 of 12. */}
-                <Button variant="text" className="g-btn g-btn-text" aria-label="previous note" disabled={(() => { const i = visible.findIndex((x) => x.id === selected!.id); return i <= 0 })()} onClick={() => { const i = visible.findIndex((x) => x.id === selected!.id); const prev = visible[i - 1]; if (prev) openNote(prev.id) }}>← prev</Button>
-                <span className="tiny muted" role="status" aria-label={`note ${visible.findIndex((x) => x.id === selected!.id) + 1} of ${visible.length}`}>{visible.findIndex((x) => x.id === selected!.id) + 1} of {visible.length}</span>
-                <Button variant="text" className="g-btn g-btn-text" aria-label="next note" disabled={(() => { const i = visible.findIndex((x) => x.id === selected!.id); return i < 0 || i >= visible.length - 1 })()} onClick={() => { const i = visible.findIndex((x) => x.id === selected!.id); const next = visible[i + 1]; if (next) openNote(next.id) }}>next →</Button>
-              </div>
-              <div className="g-panel-head">
-                <h2 ref={detailHeadingRef} tabIndex={-1}>{selected.title}</h2>
-                <span>
-                  {selected.starred ? '★ starred • ' : ''}{selected.date}{selected.links.length ? ` • ${selected.links.map(hostnameOf).join(', ')}` : ''}
-                </span>
-              </div>
-              {selected.links.map((url) => (
-                <div key={url} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-                  <a className="g-link" href={url} target="_blank" rel="noreferrer" style={{ flex: 1 }}>{url}</a>
-                </div>
-              ))}
-              {/* Field order matches the recording detail: title, body,
-                  summary last (was summary first — the editable summary
-                  sat above the note it describes). */}
-              <label className="g-label" htmlFor="note-title-edit">title (editable)</label>
-              <TextField id="note-title-edit" fullWidth value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="title" style={{ marginBottom: 8 }} />
-              <label className="g-label" htmlFor="note-detail">full note (editable)</label>
-              <TextField
-                multiline
-                fullWidth
-                id="note-detail"
-                rows={8}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-              />
-              <p className="muted tiny">links update from the note text when you save.</p>
-              <label className="g-label" htmlFor="note-summary-edit">summary (editable)</label>
-              <TextField
-                multiline
-                fullWidth
-                id="note-summary-edit"
-                rows={3}
-                value={draftSummary}
-                onChange={(e) => setDraftSummary(e.target.value)}
-                placeholder="no summary yet — write one, or save with a fresh summary"
-                style={{ marginBottom: 8 }}
-              />
-              {selected.summary && <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => void j.copyText(selected.summary!)}>copy summary</Button>}
-              {updateFlash && <div className="saved-flash" style={{ marginTop: 10 }} role="status" aria-live="polite">✓ {updateFlash}</div>}
-              <div className="g-actions">
-                <Button variant="text" className="g-btn g-btn-text" onClick={askAboutSelected}>
-                  ask about this
-                </Button>
-                {detailDirty && (<>
-                  <span className="tiny muted" role="status">unsaved changes</span>
-                  <Button variant="contained" className="g-btn g-btn-dark" onClick={() => void saveEdit(false)} disabled={updating || !draft.trim()}>
-                    {updating ? 'Saving…' : 'save changes'}
-                  </Button>
-                  <Button variant="text" className="g-btn g-btn-text" onClick={() => void saveEdit(true)} disabled={updating || !draft.trim()}>
-                    save + new summary
-                  </Button>
-                </>)}
-                <Button variant="text" className="g-btn g-btn-text" onClick={() => starWithToast(selected.id)}>
-                  {selected.starred ? '★ starred' : '☆ star'}
-                </Button>
-                <Button variant="text" className="g-btn g-btn-text" onClick={() => { deleteWithUndo(selected); setSelectedId(null) }}>delete</Button>
-              </div>
-            </div>
-          ) : (
-          <div className="g-panel bo-panel">
-            <div className="bo-pagehead">
-              <h2>saved notes ({visible.length})</h2>
-            </div>
-            {j.recoveredNote && <div className="alert" role="status" style={{ marginBottom: 12 }}><span>{j.recoveredNote}</span> <Button variant="text" className="link" onClick={() => j.dismissRecoveredNote()}>got it</Button></div>}
-            <div className="bo-listbar">
-                <SearchField value={j.filter} onChange={j.setFilter} placeholder="filter saved notes…" ariaLabel="Filter saved notes" />
-                <SortSelect spec={sort} onSortKey={(k) => setSort(nextSort(sort, k))} ariaLabel="Sort notes" options={[{ key: 'title', label: 'title' }, { key: 'date', label: 'date' }, { key: 'count', label: 'links' }]} />
-                <DateSeg
-                  chip={dateChip}
-                  onPreset={applyDatePreset}
-                  onCustom={() => setDateChip('custom')}
-                  from={dateFrom}
-                  to={dateTo}
-                  onFrom={(v) => { setDateFrom(v); setDateChip('custom') }}
-                  onTo={(v) => { setDateTo(v); setDateChip('custom') }}
-                  idPrefix="nb"
-                  fromLabel="Notes from date"
-                  toLabel="Notes to date"
-                  groupLabel="Filter notes by date"
+      <PageContainer>
+        <AppTabs
+          ariaLabel="notebook sections"
+          storageId="notebook"
+          title={appInfo.title}
+          subtitle={appInfo.why}
+          icon={<AppIcon id="notebook" fallback={appInfo.icon} />}
+          createButton={<CreateButton label="New note" shortLabel="New" onClick={goCreateNote} ariaLabel="Create a new note" />}
+          helpButton={<AppHelp app={appInfo} />}
+          value={tab}
+          onChange={(id) => { setSelectedId(null); setTab(id as Tab) }}
+          tabs={[
+            { id: 'notes', label: `notes (${j.entries.length})`, icon: StickyNote },
+          ]}
+        >
+          {tab === 'add' && (
+            <div className="tab-panel" id="notebook-panel-add" role="region" aria-label="Add a note">
+              <SurfaceCard className="bo-panel">
+                <PageHeader
+                  title="create a note"
+                  subtitle="paste a link or a few lines — title, summary, and action items prepare in the background when you save."
+                  actions={j.entries.length > 0 ? (
+                    <Button variant="text" size="small" onClick={() => setTab('notes')}>
+                      view notes ({j.entries.length})
+                    </Button>
+                  ) : undefined}
                 />
-                <ExportMenu items={[
-                  { label: 'Export', onClick: () => j.handleExport('json') },
-                  { label: 'MD', title: 'Download a readable markdown digest', onClick: () => j.handleExport('markdown') },
-                  { label: 'starred export', title: 'Download only your starred notes', onClick: () => j.handleExport('json', { starredOnly: true }) },
-                  { label: 'export matches', title: 'Download only the notes shown now', onClick: () => j.handleExport('json', { matches: visible }) },
-                ]} />
-                <span style={{ display: 'contents' }}>
-                <Button
-                  variant="outlined"
-                  type="button"
-                  className="bo-chip"
-                  onClick={() => setStarredOnly((v) => !v)}
-                  aria-pressed={starredOnly}
-                >
-                  starred ({starredCount})
-                </Button>
-                {hiddenCount > 0 && (
-                  <Button variant="outlined"
-                    type="button"
-                    className="bo-chip"
-                    onClick={() => setShowHidden((v) => !v)}
-                    aria-pressed={showHidden}
-                    aria-label="Show hidden notes"
+
+                {j.saveError && <StatusBanner tone="error">{j.saveError}</StatusBanner>}
+                {j.draftError && <StatusBanner tone="error">{j.draftError}</StatusBanner>}
+                {j.dupWarning && (
+                  <StatusBanner
+                    tone="warning"
+                    actionLabel="jump to it"
+                    onAction={() => { openNote(j.dupWarning!.id); setTab('notes') }}
+                    secondaryLabel="keep editing"
+                    onSecondary={() => j.setDupWarning(null)}
                   >
-                    hidden ({hiddenCount})
+                    already saved as “{j.dupWarning.title.slice(0, 60)}”
+                  </StatusBanner>
+                )}
+                {savedFlash && (
+                  <Button
+                    variant="outlined"
+                    className="saved-flash"
+                    onClick={() => setTab('notes')}
+                    style={{ marginBottom: 14 }}
+                    aria-live="polite"
+                  >
+                    ✓ {savedFlash} — see it in notes
                   </Button>
                 )}
-                {selectedForBulk.size > 0 && (
-                  <>
-                    <Button variant="outlined" type="button" className="bo-chip" onClick={() => { const n = selectedForBulk.size; if (!j.starMany([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', crudToastText('updated', `${n} note${n === 1 ? '' : 's'}`)) }} aria-label="Star selected">star selected</Button>
-                    <Button variant="outlined" type="button" className="bo-chip" onClick={() => { const n = selectedForBulk.size; if (!j.setArchived([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', `${n} note${n === 1 ? '' : 's'} hidden`) }} aria-label="Hide selected">hide selected</Button>
-                    <Button variant="outlined" type="button" className="bo-chip" onClick={() => setConfirmAction('deleteSelected')} aria-label="Delete selected">delete selected</Button>
-                    <Button variant="outlined" type="button" className="bo-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</Button>
-                    <span className="tiny muted">{selectedForBulk.size} selected</span>
-                  </>
-                )}
-              </span>
-            </div>
 
-            <span id="bulk-hint" className="sr-only">select notes to star or hide in bulk</span>
-              {displayNotes.length === 0 && (
-                <div className="empty-state">
-                  <div className="empty-icon"><StickyNote size={22} aria-hidden="true" /></div>
-                  <p className="empty-title">{starredOnly ? 'no starred notes yet' : dateActive ? 'no notes in this date range' : 'nothing saved yet'}</p>
-                  <p className="empty-sub">{starredOnly ? 'tap the star on any note to pin it here.' : dateActive ? 'try last week, or pick all dates.' : 'drop a link or a few lines — you’ll find everything here.'}</p>
-                  {dateActive && <Button variant="outlined" className="g-btn g-btn-light" onClick={() => applyDatePreset('all')}>clear dates</Button>}
-                </div>
-              )}
-              {displayNotes.length > 0 && (
-                <>
-                  <div className="bo-thead bo-row-notes">
-                    <span />
-                    <SortTh label="title" sortKey="title" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} />
-                    <SortTh label="links" sortKey="count" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} className="bo-col-sm" />
-                    <SortTh label="date" sortKey="date" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} className="bo-col-sm" />
-                    <span className="sr-only">actions</span>
+                <LabeledField
+                  id="notebook-unified"
+                  label="your note"
+                  multiline
+                  inputRef={j.textareaRef}
+                  rows={6}
+                  value={j.content}
+                  onChange={(e) => onNoteChange(e.target.value)}
+                  placeholder="paste a link or write a few lines…"
+                  sx={{ '& textarea': { fontSize: 16 } }}
+                />
+
+                {detected && (
+                  <div className="ui-chip-row">
+                    {detected.map((site, i) => (
+                      <Chip
+                        key={j.links[i]}
+                        size="small"
+                        variant="outlined"
+                        icon={<Link2 size={13} aria-hidden="true" />}
+                        label={`link kept: ${site}`}
+                      />
+                    ))}
+                    {noteWords > 0 && (
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        icon={<NotebookPen size={13} aria-hidden="true" />}
+                        label={`your note kept: ${noteWords} words`}
+                      />
+                    )}
                   </div>
+                )}
+
+                <ActionBar>
+                  <Button
+                    variant="contained"
+                    className="g-btn g-btn-dark bo-save-btn"
+                    onClick={() => { saveArmedRef.current = true; void j.handleSave() }}
+                    disabled={!canSave}
+                  >
+                    Create note <kbd>⌘S</kbd>
+                  </Button>
+                  <Button
+                    variant="text"
+                    className="g-btn g-btn-text"
+                    aria-pressed={clearArmed}
+                    onClick={() => {
+                      if (!clearArmed) {
+                        setClearArmed(true)
+                        window.setTimeout(() => setClearArmed(false), 3000)
+                        return
+                      }
+                      setClearArmed(false)
+                      j.setContent(''); j.setLinks([]); j.setSummary('')
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && clearArmed) setClearArmed(false) }}
+                  >
+                    {clearArmed ? 'Tap again to clear' : 'Clear'}
+                  </Button>
+                  {clearArmed && <span className="tiny muted" role="status" aria-live="polite">tap again to clear — Escape cancels</span>}
+                </ActionBar>
+              </SurfaceCard>
+            </div>
+          )}
+
+          {tab === 'notes' && (
+            <div className="tab-panel" id="notebook-panel-notes" role="tabpanel" aria-labelledby="notebook-tab-notes">
+              {selected ? (
+                <NoteDetailView
+                  entry={selected}
+                  backLabel="all saved"
+                  onBack={() => closeDetail(selectedId)}
+                  pager={{
+                    index: selectedIndex,
+                    total: visible.length,
+                    itemLabel: 'note',
+                    onPrev: () => { const prev = visible[selectedIndex - 1]; if (prev) openNote(prev.id) },
+                    onNext: () => { const next = visible[selectedIndex + 1]; if (next) openNote(next.id) },
+                  }}
+                  headingRef={detailHeadingRef}
+                  headingTabIndex={-1}
+                  subtitle={`${selected.starred ? '★ starred • ' : ''}${selected.date}${selected.links.length ? ` • ${selected.links.map(hostnameOf).join(', ')}` : ''}`}
+                  generating={isGeneratingSelected}
+                  updating={updating}
+                  updateFlash={updateFlash}
+                  onSaveTitle={saveTitleEdit}
+                  onSaveNote={saveContentEdit}
+                  onCopy={(txt) => void j.copyText(txt)}
+                  actions={(
+                    <>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={askAboutSelected}>
+                        ask about this
+                      </Button>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => void regenerateInsights()} disabled={regenerating}>
+                        {regenerating ? 'Working…' : 'Regenerate'}
+                      </Button>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => starWithToast(selected.id)}>
+                        {selected.starred ? '★ starred' : '☆ star'}
+                      </Button>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => { deleteWithUndo(selected); setSelectedId(null) }}>
+                        delete
+                      </Button>
+                    </>
+                  )}
+                />
+              ) : (
+                <CollectionView
+                  title={`saved notes (${visible.length})`}
+                  alerts={j.recoveredNote ? (
+                    <StatusBanner tone="info" actionLabel="got it" onAction={() => j.dismissRecoveredNote()}>
+                      {j.recoveredNote}
+                    </StatusBanner>
+                  ) : undefined}
+                  toolbar={(
+                    <>
+                      <SearchField value={j.filter} onChange={j.setFilter} placeholder="filter saved notes…" ariaLabel="Filter saved notes" />
+                      <Tooltip title="Import notebook JSON">
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          component="label"
+                          className="bo-toolbar-btn"
+                          startIcon={<Upload size={15} aria-hidden="true" />}
+                          aria-label="Import"
+                        >
+                          Import
+                          <input
+                            type="file"
+                            accept=".json,application/json"
+                            aria-label="Import notebook JSON"
+                            className="sr-only"
+                            onChange={(ev) => {
+                              const f = ev.target.files?.[0]
+                              if (f) void j.handleImport(f)
+                              ev.target.value = ''
+                            }}
+                          />
+                        </Button>
+                      </Tooltip>
+                      <SortSelect spec={sort} onSortKey={(k) => setSort(nextSort(sort, k))} ariaLabel="Sort notes" options={[{ key: 'title', label: 'title' }, { key: 'date', label: 'date' }, { key: 'count', label: 'links' }]} />
+                      <DateSeg
+                        chip={dateChip}
+                        onPreset={applyDatePreset}
+                        onCustom={() => setDateChip('custom')}
+                        from={dateFrom}
+                        to={dateTo}
+                        onFrom={(v) => { setDateFrom(v); setDateChip('custom') }}
+                        onTo={(v) => { setDateTo(v); setDateChip('custom') }}
+                        idPrefix="nb"
+                        fromLabel="Notes from date"
+                        toLabel="Notes to date"
+                        groupLabel="Filter notes by date"
+                      />
+                      <ExportMenu items={[
+                        { label: 'Export', onClick: () => j.handleExport('json') },
+                        { label: 'MD', title: 'Download a readable markdown digest', onClick: () => j.handleExport('markdown') },
+                        { label: 'starred export', title: 'Download only your starred notes', onClick: () => j.handleExport('json', { starredOnly: true }) },
+                        { label: 'export matches', title: 'Download only the notes shown now', onClick: () => j.handleExport('json', { matches: visible }) },
+                      ]} />
+                      <Tooltip title={starredOnly ? 'Showing starred notes' : `Show starred notes (${starredCount})`}>
+                        <IconButton
+                          size="small"
+                          className={starredOnly ? 'bo-icon-filter is-active' : 'bo-icon-filter'}
+                          onClick={() => setStarredOnly((v) => !v)}
+                          aria-pressed={starredOnly}
+                          aria-label={`Starred notes (${starredCount})`}
+                        >
+                          <Star size={17} aria-hidden="true" fill={starredOnly ? 'currentColor' : 'none'} />
+                          {starredCount > 0 && <span className="bo-icon-badge">{starredCount}</span>}
+                        </IconButton>
+                      </Tooltip>
+                      {hiddenCount > 0 && (
+                        <Button
+                          variant="outlined"
+                          type="button"
+                          className="bo-chip"
+                          onClick={() => setShowHidden((v) => !v)}
+                          aria-pressed={showHidden}
+                          aria-label="Show hidden notes"
+                        >
+                          hidden ({hiddenCount})
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  subToolbar={(visible.length > 0 && (isMobile || selectedForBulk.size > 0)) ? (
+                    <>
+                      {isMobile && visible.length > 0 && (
+                        <div className="bo-phone-selectall">
+                          <Checkbox
+                            size="small"
+                            checked={allVisibleSelected}
+                            indeterminate={someVisibleSelected}
+                            onChange={toggleSelectAll}
+                            slotProps={{ input: { 'aria-label': 'Select all notes' } }}
+                          />
+                          <span className="tiny muted">select all ({visible.length})</span>
+                        </div>
+                      )}
+                      {selectedForBulk.size > 0 && (
+                        <div className="ui-bulk-bar">
+                          <span className="tiny muted">{selectedForBulk.size} selected</span>
+                          <Button variant="outlined" size="small" className="bo-chip" onClick={() => { const n = selectedForBulk.size; if (!j.starMany([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', crudToastText('updated', `${n} note${n === 1 ? '' : 's'}`)) }} aria-label="Star selected">star selected</Button>
+                          <Button variant="outlined" size="small" className="bo-chip" onClick={() => { const n = selectedForBulk.size; if (!j.setArchived([...selectedForBulk], true)) return; setSelectedForBulk(new Set()); notify('updated', `${n} note${n === 1 ? '' : 's'} hidden`) }} aria-label="Hide selected">hide selected</Button>
+                          <Button variant="outlined" size="small" className="bo-chip" onClick={() => setConfirmDeleteSelected(true)} aria-label="Delete selected">delete selected</Button>
+                          <Button variant="text" size="small" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</Button>
+                        </div>
+                      )}
+                    </>
+                  ) : undefined}
+                  isEmpty={displayNotes.length === 0}
+                  emptyState={(
+                    <EmptyState
+                      icon={StickyNote}
+                      title={starredOnly ? 'no starred notes yet' : dateActive ? 'no notes in this date range' : 'nothing saved yet'}
+                      description={starredOnly ? 'tap the star on any note to pin it here.' : dateActive ? 'try last week, or pick all dates.' : 'drop a link or a few lines — you’ll find everything here.'}
+                      action={dateActive ? (
+                        <Button variant="outlined" className="g-btn g-btn-light" onClick={() => applyDatePreset('all')}>
+                          clear dates
+                        </Button>
+                      ) : undefined}
+                    />
+                  )}
+                  tableHeader={(
+                    <div className="bo-thead bo-row-notes">
+                      {!isMobile ? (
+                        <Checkbox
+                          size="small"
+                          checked={allVisibleSelected}
+                          indeterminate={someVisibleSelected}
+                          onChange={toggleSelectAll}
+                          slotProps={{ input: { 'aria-label': 'Select all notes' } }}
+                        />
+                      ) : <span />}
+                      <SortTh label="title" sortKey="title" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} />
+                      <SortTh label="links" sortKey="count" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} className="bo-col-sm" />
+                      <SortTh label="date" sortKey="date" spec={sort} onSort={(k) => setSort(nextSort(sort, k))} className="bo-col-sm" />
+                      <span className="sr-only">actions</span>
+                    </div>
+                  )}
+                  hasMore={visible.length > revealCount}
+                  moreLabel={`show more notes (${visible.length - revealCount} more)`}
+                  onShowMore={() => setRevealCount((n) => n + 100)}
+                  footerActions={hiddenCount > 0 ? (
+                    <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => { if (!j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false)) return; setShowHidden(false); notify('updated', `${hiddenCount} hidden note${hiddenCount === 1 ? '' : 's'} shown`) }} aria-label="Show hidden">
+                      show hidden
+                    </Button>
+                  ) : undefined}
+                  footerAlerts={j.importResult ? (
+                    <StatusBanner tone={j.importResult.error ? 'error' : 'success'} aria-live="polite">
+                      {j.importResult.error
+                        ? `Couldn't import: ${j.importResult.error}`
+                        : `imported ${j.importResult.added} note${j.importResult.added === 1 ? '' : 's'}, skipped ${j.importResult.skipped} ${j.importResult.skipped === 1 ? 'duplicate' : 'duplicates'}`}
+                    </StatusBanner>
+                  ) : undefined}
+                >
+                  <span id="bulk-hint" className="sr-only">select notes to star or hide in bulk</span>
                   {displayNotes.map((e, idx) => (
                     <motion.article
                       key={e.id}
@@ -709,15 +749,33 @@ export default function NoteBook({ onOpenApp }: Props) {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.15 }}
                     >
-                      <Checkbox aria-describedby="bulk-hint" checked={selectedForBulk.has(e.id)} onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} aria-label={`Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`} size="small" />
+                      <Checkbox
+                        aria-describedby="bulk-hint"
+                        checked={selectedForBulk.has(e.id)}
+                        onChange={() => setSelectedForBulk((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })}
+                        aria-label={`Select note ${idx + 1} of ${displayNotes.length}, ${e.date} for bulk`}
+                        size="small"
+                      />
                       <div style={{ minWidth: 0 }}>
-                        <button type="button" className="bo-open" ref={(el) => { if (el) openersRef.current.set(e.id, el) }} onClick={() => openNote(e.id)} aria-label={`Open ${e.title}`} title={e.title}>
+                        <button
+                          type="button"
+                          className="bo-open"
+                          ref={(el) => { if (el) openersRef.current.set(e.id, el) }}
+                          onClick={() => openNote(e.id)}
+                          aria-label={`Open ${e.title}`}
+                          title={e.title}
+                        >
                           {filter.trim() ? (rowDecor.titleById.get(e.id) ?? e.title) : e.title}
                         </button>
                         <p className="bo-preview">
-                          {e.summary ? (filter.trim() ? (rowDecor.summaryById.get(e.id) ?? e.summary) : e.summary) : (filter.trim() ? (rowDecor.bodyById.get(e.id) ?? e.content) : e.content)}
+                          {j.generatingIds.has(e.id)
+                            ? 'getting ready — title, summary & action items…'
+                            : e.summary
+                              ? (filter.trim() ? (rowDecor.summaryById.get(e.id) ?? e.summary) : e.summary)
+                              : (filter.trim() ? (rowDecor.bodyById.get(e.id) ?? e.content) : e.content)}
                           <span className="bo-only-sm"> · {e.date}{e.starred ? ' · ★' : ''}{e.archived ? ' · hidden' : ''}</span>
                         </p>
+                        <NoteTagChips tags={e.tags} />
                       </div>
                       <span className="bo-cell-num bo-col-sm">
                         {e.links.length > 0 ? (
@@ -726,16 +784,22 @@ export default function NoteBook({ onOpenApp }: Props) {
                       </span>
                       <span className="bo-cell-date bo-col-sm">{e.date}</span>
                       <div className="bo-row-actions">
-                        <Button variant="text" size="small"
-                          className="g-x"
+                        <RowIconAction
+                          label={e.starred ? 'Unstar' : 'Star'}
+                          tooltip={e.starred ? 'Remove star' : 'Star note'}
+                          ariaLabel={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
+                          active={Boolean(e.starred)}
+                          pressed={Boolean(e.starred)}
                           onClick={() => starWithToast(e.id)}
-                          aria-label={e.starred ? `Unstar ${e.title}` : `Star ${e.title}`}
-                          aria-pressed={Boolean(e.starred)}
-                          style={{ color: e.starred ? 'var(--accent)' : undefined }}
-                        >
-                          <Star size={16} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} /> <span>{e.starred ? 'starred' : 'star'}</span>
-                        </Button>
-                        <Button variant="text" size="small" className="g-x" onClick={() => deleteWithUndo(e)} aria-label={`Delete ${e.title}`}><Trash2 size={16} aria-hidden="true" /> <span>delete</span></Button>
+                          icon={<Star size={16} aria-hidden="true" fill={e.starred ? 'currentColor' : 'none'} />}
+                        />
+                        <RowIconAction
+                          label="Delete"
+                          tooltip="Delete note"
+                          ariaLabel={`Delete ${e.title}`}
+                          onClick={() => deleteWithUndo(e)}
+                          icon={<Trash2 size={16} aria-hidden="true" />}
+                        />
                       </div>
                       {filter.trim() && (() => {
                         const s = rowDecor.snippetById.get(e.id)
@@ -746,79 +810,31 @@ export default function NoteBook({ onOpenApp }: Props) {
                             <span className="muted tiny">…{fieldLabel.slice(1) || ''} …</span>{' '}
                             {s.hits.length === 3 ? (
                               <>{s.hits[0]}<mark>{s.hits[1]}</mark>{s.hits[2]}</>
-                            ) : (
-                              s.text
-                            )}
+                            ) : s.text}
                           </p>
                         )
                       })()}
                     </motion.article>
                   ))}
-                  {visible.length > revealCount && <Button variant="text" className="link" onClick={() => setRevealCount((n) => n + 100)}>show more notes ({visible.length - revealCount} more)</Button>}
-                </>
-              )}
-            <div className="bo-actions" style={{ marginTop: 14 }}>
-              <Button
-                variant="text"
-                className="g-btn g-btn-text g-btn-small"
-                component="label"
-                title="Import a notebook-*.json backup"
-              >
-                Import
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  aria-label="Import notebook JSON"
-                  className="sr-only"
-                  onChange={(ev) => {
-                    const f = ev.target.files?.[0]
-                    if (f) void j.handleImport(f)
-                    ev.target.value = ''
-                  }}
-                />
-              </Button>
-              {hiddenCount > 0 && (
-                <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => { if (!j.setArchived(j.entries.filter((e) => e.archived).map((e) => e.id), false)) return; setShowHidden(false); notify('updated', `${hiddenCount} hidden note${hiddenCount === 1 ? '' : 's'} shown`) }} aria-label="Show hidden">show hidden</Button>
-              )}
-              {j.entries.length > 0 && (
-                <Button variant="text" className="g-btn g-btn-text g-btn-small" onClick={() => setConfirmAction('clearAll')}>clear all sources</Button>
+                </CollectionView>
               )}
             </div>
-            {j.importResult && (
-              <div
-                className={j.importResult.error ? 'alert error' : 'saved-flash'}
-                role={j.importResult.error ? 'alert' : 'status'}
-                aria-live="polite"
-                style={{ marginTop: 8 }}
-              >
-                {j.importResult.error
-                  ? `Couldn't import: ${j.importResult.error}`
-                  : `imported ${j.importResult.added} note${j.importResult.added === 1 ? '' : 's'}, skipped ${j.importResult.skipped} ${j.importResult.skipped === 1 ? 'duplicate' : 'duplicates'}`}
-              </div>
-            )}
-          </div>
           )}
-        </div>
-      )}
 
-      <Dialog open={confirmAction !== null} onClose={() => setConfirmAction(null)} aria-labelledby="notebook-confirm-title">
-        <DialogTitle id="notebook-confirm-title">{confirmAction === 'clearAll' ? 'clear all notes?' : `delete ${selectedForBulk.size} selected notes?`}</DialogTitle>
-        <DialogContent>
-          {confirmAction === 'clearAll'
-            ? 'every saved note will be removed from this device. you can undo right after.'
-            : 'the selected notes will be removed from this device. you can undo right after.'}
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setConfirmAction(null)} autoFocus>cancel</Button>
-          <Button variant="contained" color="error" onClick={() => {
-            const action = confirmAction
-            setConfirmAction(null)
-            if (action === 'clearAll') clearAllWithUndo()
-            else if (action === 'deleteSelected') deleteSelectedWithUndo()
-          }}>{confirmAction === 'clearAll' ? 'clear all notes' : 'delete selected'}</Button>
-        </DialogActions>
-      </Dialog>
-      </AppTabs>
+          <ConfirmDialog
+            open={confirmDeleteSelected}
+            titleId="notebook-confirm-title"
+            title={`delete ${selectedForBulk.size} selected notes?`}
+            description="the selected notes will be removed from this device. you can undo right after."
+            confirmLabel="delete selected"
+            onCancel={() => setConfirmDeleteSelected(false)}
+            onConfirm={() => {
+              setConfirmDeleteSelected(false)
+              deleteSelectedWithUndo()
+            }}
+          />
+        </AppTabs>
+      </PageContainer>
     </motion.div>
   )
 }

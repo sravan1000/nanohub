@@ -1,4 +1,4 @@
-import { IconButton } from '@mui/material'
+import { ButtonBase, IconButton } from '@mui/material'
 import { Settings } from 'lucide-react'
 
 interface Props {
@@ -12,16 +12,17 @@ interface Props {
 export default function SettingsButton({ onClick, active = false, variant = 'icon', showLabel = true }: Props) {
   if (variant === 'side') {
     return (
-      <button
+      <ButtonBase
         type="button"
         className={active ? 'hub-side-btn is-active' : 'hub-side-btn'}
         onClick={onClick}
         aria-label="Settings"
         aria-current={active ? 'page' : undefined}
+        sx={{ borderRadius: '12px' }}
       >
         <Settings size={19} aria-hidden="true" />
         {showLabel && <span>settings</span>}
-      </button>
+      </ButtonBase>
     )
   }
   return (

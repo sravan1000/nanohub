@@ -1,6 +1,7 @@
 import type { IJournalRepository } from '../ports/IJournalRepository'
 import type { INanoService } from '../ports/INanoService'
-import { allUrlsInText, safeImportLinks, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
+import { allUrlsInText, deriveAutoTitle, normalizeTags, safeImportLinks, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
+import { extractActionItems } from './summaryHelpers'
 
 export type { JE }
 
@@ -15,6 +16,38 @@ export type { JE }
 export function deriveEditedLinks(previous: JournalEntry, newContent: string): string[] {
   if (allUrlsInText(previous.content).length > 0) return allUrlsInText(newContent)
   return [...(previous.links ?? [])]
+}
+
+export const AI_BATCH_MAX_CHARS = 3500
+
+/**
+ * Splits long text into batches at paragraph/line/word boundaries so every
+ * part of a long note or meeting fits comfortably within on-device AI limits.
+ */
+export function splitIntoBatches(text: string, maxChars = AI_BATCH_MAX_CHARS): string[] {
+  const clean = text.trim()
+  if (!clean) return []
+  if (clean.length <= maxChars) return [clean]
+
+  const batches: string[] = []
+  let start = 0
+  while (start < clean.length) {
+    let end = Math.min(clean.length, start + maxChars)
+    if (end < clean.length) {
+      const para = clean.lastIndexOf('\n\n', end)
+      const line = clean.lastIndexOf('\n', end)
+      const space = clean.lastIndexOf(' ', end)
+      const minFloor = start + Math.floor(maxChars * 0.5)
+      if (para >= minFloor) end = para
+      else if (line >= minFloor) end = line
+      else if (space >= minFloor) end = space
+    }
+    const piece = clean.slice(start, end).trim()
+    if (piece) batches.push(piece)
+    start = end
+    while (start < clean.length && /\s/.test(clean[start]!)) start++
+  }
+  return batches
 }
 
 export interface JournalStats {
@@ -46,7 +79,7 @@ export class JournalService {
     if (!query.trim()) return entries
     const q = query.toLowerCase()
     return entries.filter((e) =>
-      `${e.title} ${e.content} ${e.summary} ${e.links.join(' ')}`.toLowerCase().includes(q),
+      `${e.title} ${e.content} ${e.summary} ${e.actionItems ?? ''} ${(e.tags ?? []).join(' ')} ${e.links.join(' ')}`.toLowerCase().includes(q),
     )
   }
 
@@ -70,23 +103,165 @@ export class JournalService {
   }
 
   async summarizeContent(content: string): Promise<string> {
-    if (!content.trim()) return ''
+    const trimmed = content.trim()
+    if (!trimmed) return ''
+    const batches = splitIntoBatches(trimmed)
+    if (batches.length <= 1) {
+      try {
+        return await this.nano.summarize(trimmed)
+      } catch {
+        return trimmed.slice(0, 180) + (trimmed.length > 180 ? '...' : '')
+      }
+    }
+
+    let anySuccess = false
+    const partSummaries: string[] = []
+    for (const batch of batches) {
+      try {
+        const s = await this.nano.summarize(batch)
+        if (s.trim()) {
+          partSummaries.push(s.trim())
+          anySuccess = true
+        }
+      } catch {
+        partSummaries.push(batch.slice(0, 360))
+      }
+    }
+    if (!anySuccess) {
+      return trimmed.slice(0, 180) + (trimmed.length > 180 ? '...' : '')
+    }
+
+    let combined = partSummaries.join('\n\n')
+    // If combined batch summaries still exceed model budget, reduce recursively in batches.
+    for (let round = 0; round < 3 && combined.length > AI_BATCH_MAX_CHARS; round++) {
+      const mergeBatches = splitIntoBatches(combined)
+      if (mergeBatches.length <= 1) break
+      const merged: string[] = []
+      let mergedAny = false
+      for (const mb of mergeBatches) {
+        try {
+          merged.push((await this.nano.summarize(mb)).trim())
+          mergedAny = true
+        } catch {
+          merged.push(mb.slice(0, 360))
+        }
+      }
+      if (!mergedAny) break
+      combined = merged.join('\n\n')
+    }
+
     try {
-      return await this.nano.summarize(content)
+      const final = await this.nano.summarize(combined)
+      return final.trim() || combined
     } catch {
-      return content.slice(0, 180) + (content.length > 180 ? '...' : '')
+      return combined
     }
   }
 
   async createEntry(input: CreateJournalEntryInput): Promise<{ entry: JournalEntry; entries: JournalEntry[]; ok: boolean; error?: string }> {
-    let summary = input.summary || ''
-    // Summarize the whole context — every link plus the user's note — never one alone.
-    const context = [...(input.links ?? []).map((l) => l.trim()), input.content.trim()].filter(Boolean).join('\n\n')
-    if (!summary && context.length > 80) {
-      summary = await this.summarizeContent(context)
-    }
-    const { data, entries, result } = this.repo.addEntry({ ...input, summary })
+    const summary = input.summary || ''
+    const actionItems = input.actionItems || ''
+    const { data, entries, result } = this.repo.addEntry({ ...input, summary, actionItems })
     return { entry: data!, entries, ok: result.ok, error: result.error }
+  }
+
+  /**
+   * Background save-time worker: generates an AI title, summary, and todo/action
+   * items from the saved note content + links, emitting staged progress so
+   * the UI can notify at each step. Existing values are preserved unless `force`.
+   */
+  async generateEntryInsights(
+    id: string,
+    opts?: {
+      force?: boolean
+      forceInsights?: boolean
+      generateTitle?: boolean
+      onProgress?: (event: {
+        stage: 'title' | 'summary' | 'actions' | 'done'
+        entry?: JournalEntry
+        entries: JournalEntry[]
+      }) => void
+    },
+  ): Promise<{ entry?: JournalEntry; entries: JournalEntry[]; ok: boolean; error?: string; generated: boolean }> {
+    const entry = this.getEntry(id)
+    if (!entry) return { entries: this.loadEntries(), ok: false, error: 'Note not found', generated: false }
+    const context = [...(entry.links ?? []).map((l) => l.trim()), entry.content.trim()].filter(Boolean).join('\n\n')
+    if (!context) return { entry, entries: this.loadEntries(), ok: true, generated: false }
+
+    const needTitle = opts?.force || (opts?.generateTitle ?? true)
+    const needSummary = opts?.force || opts?.forceInsights || !entry.summary?.trim()
+    const needActions = opts?.force || opts?.forceInsights || !entry.actionItems?.trim()
+    if (!needTitle && !needSummary && !needActions) {
+      return { entry, entries: this.loadEntries(), ok: true, generated: false }
+    }
+
+    let latestEntries = this.loadEntries()
+    let latestEntry: JournalEntry | undefined = entry
+    let title = entry.title
+
+    if (needTitle) {
+      const titleContext = context.length <= 2000
+        ? context
+        : `${context.slice(0, 1400)}\n\n…\n\n${context.slice(-600)}`
+      try {
+        const rawTitle = await this.nano.prompt(
+          `Create a short, clear 3-7 word title for this note or meeting (auto-detect the topic or meeting style). Reply with ONLY the title, no quotes or trailing punctuation:\n\n${titleContext}`,
+        )
+        const cleaned = rawTitle.replace(/^["'#*:\-\s]+|["'.!?\s]+$/g, '').split('\n')[0]?.trim() ?? ''
+        if (cleaned && cleaned.length <= 80) title = cleaned
+      } catch {
+        title = entry.title || deriveAutoTitle(entry.content, entry.links?.[0])
+      }
+      const res = this.updateEntry(id, { title })
+      if (!res.ok) return { entries: res.entries, ok: false, error: res.error, generated: false }
+      latestEntries = res.entries
+      latestEntry = latestEntries.find((e) => e.id === id)
+      opts?.onProgress?.({ stage: 'title', entry: latestEntry, entries: latestEntries })
+    }
+
+    let summary = latestEntry?.summary ?? ''
+    if (needSummary) {
+      opts?.onProgress?.({ stage: 'summary', entry: latestEntry, entries: latestEntries })
+      summary = await this.summarizeContent(context)
+      const res = this.updateEntry(id, { summary })
+      if (!res.ok) return { entries: res.entries, ok: false, error: res.error, generated: false }
+      latestEntries = res.entries
+      latestEntry = latestEntries.find((e) => e.id === id)
+    }
+
+    let actionItems = latestEntry?.actionItems ?? ''
+    if (needActions) {
+      opts?.onProgress?.({ stage: 'actions', entry: latestEntry, entries: latestEntries })
+      const batches = splitIntoBatches(context)
+      const collected: string[] = []
+      let anyBatchOk = false
+      for (const batch of batches) {
+        try {
+          const prompt = `From this section, auto-detect any decisions, follow-ups, or concrete todo action items and list ONLY those as short bullets. If none exist, reply "NONE".\n\n${batch}`
+          const aiActions = await this.nano.summarize(prompt, { type: 'key-points', format: 'bulleted' })
+          anyBatchOk = true
+          const cleaned = aiActions.trim()
+          if (cleaned && !/^none\.?$|^no (decisions|action items) found\.?$/i.test(cleaned)) {
+            for (const line of cleaned.split('\n')) {
+              const item = line.trim()
+              if (item && !collected.includes(item)) collected.push(item)
+            }
+          }
+        } catch {
+          // Individual batch fallback uses keyword extraction when model fails.
+        }
+      }
+      actionItems = anyBatchOk
+        ? (collected.length > 0 ? collected.join('\n') : 'No action items found.')
+        : extractActionItems(entry.content)
+      const res = this.updateEntry(id, { actionItems })
+      if (!res.ok) return { entries: res.entries, ok: false, error: res.error, generated: false }
+      latestEntries = res.entries
+      latestEntry = latestEntries.find((e) => e.id === id)
+    }
+
+    opts?.onProgress?.({ stage: 'done', entry: latestEntry, entries: latestEntries })
+    return { entry: latestEntry, entries: latestEntries, ok: true, generated: true }
   }
 
   deleteEntry(id: string): { entries: JournalEntry[]; ok: boolean; error?: string } {
@@ -209,9 +384,15 @@ export class JournalService {
         content,
         links,
         summary: typeof (raw as any).summary === 'string' ? ((raw as any).summary as string) : '',
+        actionItems: typeof (raw as any).actionItems === 'string' ? ((raw as any).actionItems as string) : '',
         date: typeof (raw as any).date === 'string' && (raw as any).date ? ((raw as any).date as string) : now.slice(0, 10),
         createdAt: typeof (raw as any).createdAt === 'string' && (raw as any).createdAt ? ((raw as any).createdAt as string) : now,
       }
+      const rawTags = Array.isArray((raw as any).tags)
+        ? (raw as any).tags.filter((t: unknown): t is string => typeof t === 'string').slice(0, 10).map((t: string) => t.slice(0, 40))
+        : []
+      const tags = normalizeTags(rawTags)
+      if (tags.length > 0) entry.tags = tags
       if (typeof (raw as any).starred === 'boolean') entry.starred = (raw as any).starred
       if (typeof (raw as any).archived === 'boolean') entry.archived = (raw as any).archived
       if (typeof (raw as any).updatedAt === 'string' && (raw as any).updatedAt) entry.updatedAt = (raw as any).updatedAt
