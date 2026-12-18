@@ -686,3 +686,33 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
 *Seen again 2026-12-18 (pass 2): CRIT-011 — summary stats bar still `words/10` (see CRIT-024 for the Verified-drift angle). CRIT-017 — live preview still re-resolves every 8s (`NanoSummary.tsx:797-803`). No new findings on storage keys themselves: rechecked live inventory this run — 9 keys after CRUD exercise (journal, chat sessions+backup, recordings, summary draft, meta, model, lang, theme); `nano-hub:chat:queue:v1` + tabrail keys absent until used (CRIT-023 covers the orphans).*
 
 *End of pass 2 (2026-12-18) — 18 new items (CRIT-039–CRIT-056): 15 Actionable, 3 Owner decision. Next critique run continues at CRIT-057.*
+
+---
+
+## Critique run — 2026-12-18 (product-evolution drain pass)
+
+Scope: re-verified every drained item against live code before fixing (CRIT-004/006/019/023/026/028/030/046/048/051/055, notebook PROD-033, summary UX-034/PROD-035, chat UX-030/PROD-035); fresh eyes on the touched seams (error copy, voice lifecycle, save guards, cross-tab sync, storage meter). Server: final verification preview (see GLOBAL_PROGRESS); viewports desktop 1280 + phone 390 via browser probe.
+
+Verdict: the drained items were all still real — nothing checked here was stale except chat UX-030's emoji/`alert()` clauses (already fixed in an earlier round; backlog text lagged code). The storage story is now honest (meter + capped backup + plain quota copy). Two new doubts surfaced: error-copy fixes found by grep keep missing variant phrasings, and the new cross-tab sync pattern already exists in two copies.
+
+- [ ] CRIT-057: Error-copy audits by grep keep missing variant phrasings — raw error text survives in shapes the last audit didn't search.
+  - Evidence: Fact — CRIT-048 was grep-derived (`${res.error}` / `Error: ${...}` patterns); `Could not clear: ${cleared.error ?? ...}` in `useJournal.handleClearAll` (different verb form, no `Couldn't` prefix) survived it and was only caught while fixing PROD-033 in the same function. Any future `` `Could not X: ${e}` `` / template without the searched tokens reintroduces DOMException text on a user face.
+  - Question: Is per-site wrapping through `userFacingError` enforceable, or does every new error site need a human grep with imagination? Should services return already-plain errors so presentation cannot interpolate raw text at all?
+  - Direction: Pin it mechanically — a source test that fails when `hooks/` or `apps/` interpolate a raw `error`/`e.message` outside `userFacingError(...)`, or move mapping to the service boundary. Keep the allowlist tiny and explicit.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: New test fails on a deliberately planted raw interpolation; audit grep over `src/application/hooks` + `src/presentation/apps` returns only mapped sites.
+  - Status: Identified.
+
+- [ ] CRIT-058: The cross-tab `storage` sync pattern now exists in two hand-written copies (App shell, ThemeProvider).
+  - Evidence: Fact — CRIT-030 fix added a `storage` listener in `App.tsx` (re-reads model + nav via ports) and a second one in `ThemeProvider.tsx` (re-reads theme). Both ignore the event key deliberately (keys stay in adapters) and rely on unchanged-value bailouts. A third synced pref (e.g. chat density, summary lang) would be a third copy with its own bailout assumptions.
+  - Question: Two copies is a pattern begging for a helper — or is per-surface wiring clearer than a shared `useStorageSync(readers)` abstraction for exactly three prefs?
+  - Direction: Decide: extract a tiny shared hook in `application/` (takes reader thunks, no keys) or document "one listener per surface, re-read via ports" as the convention in AGENTS §3.
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: Either grep shows one sync helper used by both surfaces, or AGENTS/code comments state the per-surface convention; suite green either way.
+  - Status: Identified.
+
+*Seen again 2026-12-18 (drain pass): CRIT-051 — append/stop/double-start fixed under chat UX-030; `lang='en-US'` remains (no chat lang pref exists). CRIT-004/006/019/023/026/028/030/046/048/055 verified this pass — see GLOBAL_PROGRESS.*
+
+*End of drain-pass critique (2026-12-18) — 2 new items (CRIT-057–058), both Actionable. Next critique run continues at CRIT-059.*
