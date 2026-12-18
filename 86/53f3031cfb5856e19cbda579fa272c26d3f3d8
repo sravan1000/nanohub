@@ -1,0 +1,20 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1196
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/TEST_IMPROVEMENTS.md
+  h_09f63a8dabfb49 244,249-255
+src/domain/services/__tests__/summaryHelpers.test.ts
+  h_09f63a8dabfb49 337-355
+src/domain/services/summaryHelpers.ts
+  h_09f63a8dabfb49 89-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8653f3031cfb5856e19cbda579fa272c26d3f3d8",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
