@@ -561,7 +561,9 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
     setClearArmed(false)
     pushUndoSnap({ transcript, summary, notesTitle })
-    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); setOpenRecordingId(null)
+    // UX-034 — clear() was the one wipe path that left the live-summary
+    // preview behind, showing a stale preview over a blank record tab.
+    setTranscript(''); setSummary(''); setNotesTitle(''); clearError(); setSavedSnap(null); setDraftRestored(false); setKeyPoints(''); setLiveSummary(''); setOpenRecordingId(null)
     setAnnounce('cleared — undo available')
     notify('deleted', 'draft cleared', { actionLabel: 'Undo', onAction: () => undo() })
   }
