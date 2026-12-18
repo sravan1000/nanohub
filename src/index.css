@@ -129,6 +129,14 @@ button:disabled { cursor: not-allowed; }
 @media (min-width: 880px) {
   #root { padding: 0 32px 48px; }
 }
+/* App views (notebook/chat/summary + settings render .app-layout): the
+   global sidebar is fixed to the viewport edge, so the app rail must sit
+   immediately after it — no centered 1180px column void between them. */
+#root:has(.app-layout, .settings-layout) {
+  max-width: none; margin: 0;
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+}
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; --hub-offset: 65px; }
 .app-shell.nav-collapsed { --hub-offset: 38px; }
 .app-shell.nav-hidden { --hub-offset: 0px; }
@@ -263,11 +271,11 @@ button:disabled { cursor: not-allowed; }
    Title + the one Create button on top, tabs below, back + help in
    the foot. Phones: one sticky horizontal row. — */
 .icon-btn.is-active { background: var(--accent) !important; color: var(--on-accent) !important; }
-.app-layout { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 28px; align-items: start; }
+.app-layout { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 28px; align-items: start; padding-top: 20px; }
 .app-panels { min-width: 0; }
 .app-rail {
   display: flex; flex-direction: column; gap: 3px;
-  position: sticky; top: calc(var(--hub-offset, 0px) + 16px);
+  position: sticky; top: calc(var(--hub-offset, 0px) + 20px);
   transition: top 180ms var(--ease);
 }
 .app-rail-title {
@@ -317,7 +325,7 @@ button:disabled { cursor: not-allowed; }
 /* Phones: one sticky row — Create, scrollable tabs, back + help — so
    content keeps the full width (same buttons, laid across the top). */
 @media (max-width: 760px) {
-  .app-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .app-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 12px; }
   .app-rail {
     flex-direction: row; align-items: center; gap: 6px;
     background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
@@ -339,7 +347,7 @@ button:disabled { cursor: not-allowed; }
 }
 
 /* — Shared panel + back-office pieces — */
-.g-notebook, .gpt { max-width: 1120px; margin: 0 auto; width: 100%; }
+.g-notebook, .gpt { max-width: 1120px; margin: 0; width: 100%; }
 .g-panel {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   padding: 24px; min-width: 0; box-shadow: var(--shadow-sm);
@@ -723,10 +731,10 @@ button:disabled { cursor: not-allowed; }
 /* — Settings page: the same .app-rail as the apps (title + tabs +
    back foot) beside one content panel; the rail's own breakpoints
    (icon-only ≤1020px, horizontal row ≤760px) apply unchanged. — */
-.settings-layout { display: grid; grid-template-columns: 224px minmax(0, 760px); gap: 28px; align-items: start; }
+.settings-layout { display: grid; grid-template-columns: 224px minmax(0, 760px); gap: 28px; align-items: start; padding-top: 20px; }
 .settings-content { min-width: 0; }
 @media (max-width: 1020px) { .settings-layout { grid-template-columns: 68px minmax(0, 1fr); gap: 16px; } }
-@media (max-width: 760px) { .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+@media (max-width: 760px) { .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 12px; } }
 .settings-page { padding-top: 0; }
 /* Back-office, not centered marketing: the section nav hugs the left
    content edge and the panel follows it, whatever the global nav
