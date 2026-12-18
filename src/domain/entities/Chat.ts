@@ -29,5 +29,5 @@ export function createAssistantMessage(content: string): ChatMessage {
 export function makeSessionTitle(firstText: string): string {
   const t = firstText.trim().replace(/\s+/g, ' ')
   if (!t) return 'New chat'
-  return t.length > 42 ? t.slice(0, 42) + '…' : t
+  return t
 }

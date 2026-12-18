@@ -7,7 +7,7 @@ import { ArrowRight } from 'lucide-react'
 const NoteBook = lazy(() => import('./apps/NoteBook'))
 const NanoChat = lazy(() => import('./apps/NanoChat'))
 const NanoSummary = lazy(() => import('./apps/NanoSummary'))
-const NanoVideo = lazy(() => import('./apps/NanoVideo'))
+const NanoExport = lazy(() => import('./apps/NanoExport'))
 import AppIndexList from './components/AppIndexList'
 import ActionBar from './components/ActionBar'
 import GlobalNav from './components/GlobalNav'
@@ -41,14 +41,14 @@ const APP_COMPONENTS: Record<AppId, ComponentType<AppViewProps>> = {
   notebook: NoteBook,
   chat: NanoChat,
   summary: NanoSummary,
-  video: NanoVideo,
+  export: NanoExport,
 }
 
 const VIEW_TO_APP: Partial<Record<AppView, AppId>> = {
   notebook: 'notebook',
   chat: 'chat',
   summary: 'summary',
-  video: 'video',
+  export: 'export',
 }
 
 function Home({ onExplore, onOpenApp }: { onExplore: () => void; onOpenApp: (id: AppId) => void }) {
@@ -83,7 +83,7 @@ function Home({ onExplore, onOpenApp }: { onExplore: () => void; onOpenApp: (id:
         <section aria-label="Your apps preview">
           <AppIndexList onOpenApp={onOpenApp} ariaLabel="Your apps preview" />
           <p className="hub-foot">
-            <span>notes, chats, recordings and videos stay in this browser.</span>
+            <span>notes, chats, recordings and exports stay in this browser.</span>
             <span aria-hidden="true">·</span>
             <span>pick a model in settings to begin.</span>
           </p>

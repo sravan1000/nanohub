@@ -1,4 +1,4 @@
-export type AppId = 'notebook' | 'chat' | 'summary' | 'video'
+export type AppId = 'notebook' | 'chat' | 'summary' | 'export'
 
 export interface AppInfo {
   id: AppId
@@ -34,10 +34,10 @@ export const APPS: AppInfo[] = [
     why: 'your listen-and-note helper — talk, it keeps notes right here',
   },
   {
-    id: 'video',
-    title: 'Nano Video',
-    desc: 'turn saved notes into short videos — pick a few notes, choose a size, and watch it made.',
+    id: 'export',
+    title: 'Nano Export',
+    desc: 'turn saved notes into a video, slides, or a podcast episode — review the script, then it makes the file.',
     icon: '▣',
-    why: 'your notes as little films — made here, from what you saved',
+    why: 'your notes, exported — a film, a deck, or an episode, on one board',
   },
 ]

@@ -52,7 +52,5 @@ export function deriveRecordingTitle(transcript: string): string {
     .map((l) => l.trim())
     .find((l) => l.length > 0)
   if (!firstLine) return 'Listen'
-  const words = firstLine.split(/\s+/).filter(Boolean)
-  if (words.length > 8) return `${words.slice(0, 8).join(' ')}…`
   return firstLine
 }

@@ -37,9 +37,10 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
     expect(resolveViewFromHash('#/summary')).toBe('summary')
   })
 
-  test('#/video resolves to video (Nice name, no day)', () => {
-    expect(resolveViewFromHash('#/video')).toBe('video')
-    expect(viewToHash('video')).toBe('#/video')
+  test('#/export resolves to export; legacy #/video still lands there', () => {
+    expect(resolveViewFromHash('#/export')).toBe('export')
+    expect(viewToHash('export')).toBe('#/export')
+    expect(resolveViewFromHash('#/video')).toBe('export')
   })
 
   test('legacy #/day1 #/day2 redirect to nice names', () => {
@@ -70,7 +71,7 @@ describe('resolveViewFromHash — explore apps bug regression', () => {
   })
 
   test('viewToHash round-trip', () => {
-    for (const v of ['home', 'apps', 'settings', 'reports', 'notebook', 'chat', 'summary', 'video'] as const) {
+    for (const v of ['home', 'apps', 'settings', 'reports', 'notebook', 'chat', 'summary', 'export'] as const) {
       expect(resolveViewFromHash(viewToHash(v))).toBe(v)
     }
   })

@@ -20,7 +20,7 @@ describe('storageUsage — CRIT-019', () => {
     expect(byId.notebook).toBe(('nano-hub:journal:v1'.length + 100) * 2 + ('nano-hub:journal:draft:v1'.length + 50) * 2)
     expect(byId.chat).toBeGreaterThan(byId.notebook)
     expect(byId.summary).toBeGreaterThan(0)
-    expect(byId.video).toBe(('nano-hub:video:v1'.length + 50) * 2)
+    expect(byId.export).toBe(('nano-hub:video:v1'.length + 50) * 2)
     expect(byId.other).toBeGreaterThan(0)
     // Largest first.
     expect(entries[0]!.id).toBe('chat')

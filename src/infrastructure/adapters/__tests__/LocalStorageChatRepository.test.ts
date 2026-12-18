@@ -113,15 +113,15 @@ describe('LocalStorageChatRepository — ENG-032 corrupt backup', () => {
     expect(repo.loadSessions().map((s) => s.id)).toEqual(['b'])
   })
 
-  test('CRIT-028 — oversized primary skips the backup copy entirely', () => {
+  test('oversized primary still backs up (uncapped)', () => {
     const repo = new LocalStorageChatRepository()
     const big: ChatSession = { ...session('big'), messages: [{ id: 'm1', role: 'user', content: 'x'.repeat(600_000), createdAt: '2026-12-10T00:00:00Z' } as any] }
     expect(repo.saveSessions([big]).ok).toBe(true)
     storage.removeItem(STORAGE_KEYS.CHAT_BACKUP)
     const r = repo.saveSessions([session('small')])
     expect(r.ok).toBe(true)
-    // No backup was written for the oversized previous primary.
-    expect(storage.getItem(STORAGE_KEYS.CHAT_BACKUP)).toBeNull()
+    // The oversized previous primary is backed up whole, uncapped.
+    expect(storage.getItem(STORAGE_KEYS.CHAT_BACKUP)).toContain('big')
     expect(repo.loadSessions().map((s) => s.id)).toEqual(['small'])
   })
 

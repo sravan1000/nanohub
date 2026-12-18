@@ -5,7 +5,7 @@ const MAP: Record<AppId, React.ComponentType<{ size?: number; strokeWidth?: numb
   notebook: NotebookPen,
   chat: MessagesSquare,
   summary: AudioLines,
-  video: Clapperboard,
+  export: Clapperboard,
 }
 
 export default function AppIcon({ id, fallback }: { id: AppId; fallback?: string }) {

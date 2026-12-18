@@ -227,7 +227,6 @@ export default function NanoChat({ onOpenApp }: Props) {
   const [savingChat, setSavingChat] = useState(false)
   const [saveNoteError, setSaveNoteError] = useState('')
   const [showChatReason, setShowChatReason] = useState(false)
-  const [expandedPinId, setExpandedPinId] = useState<string | null>(null)
   const [density, setDensity] = useState<'full' | 'compact'>(() => {
     try { return getContainer().chatPrefs.loadDensity() } catch { return 'full' }
   })
@@ -368,7 +367,7 @@ export default function NanoChat({ onOpenApp }: Props) {
     const trimmed = name.trim()
     c.renameSession(id, trimmed)
     setRenamingId(null)
-    if (trimmed) notify('updated', `chat renamed — “${trimmed.slice(0, 40)}”`)
+    if (trimmed) notify('updated', `chat renamed — “${trimmed}”`)
   }
 
   const chatErrorToastRef = useRef('')
@@ -433,7 +432,7 @@ export default function NanoChat({ onOpenApp }: Props) {
       setSaveNoteError('')
       try { setNotebookCount(getContainer().journalRepo.loadEntries().length) } catch { /* count stays stale-safe */ }
       setSavedNoteId(id)
-      notify('created', crudToastText('created', 'note', text.split('\n')[0]?.slice(0, 40)), { actionLabel: 'open notebook', onAction: () => onOpenApp('notebook') })
+      notify('created', crudToastText('created', 'note', text.split('\n')[0]), { actionLabel: 'open notebook', onAction: () => onOpenApp('notebook') })
       if (saveTimer.current) clearTimeout(saveTimer.current)
       saveTimer.current = setTimeout(() => setSavedNoteId(null), 2500)
     } catch (e) {
@@ -550,26 +549,11 @@ export default function NanoChat({ onOpenApp }: Props) {
                   <SurfaceCard inset className="g-summary" role="region" aria-label="Key points">
                     <strong>Key points ({pinned.length})</strong>
                     <ul style={{ margin: '6px 0 0', paddingLeft: 16 }}>
-                      {pinned.map((m) => {
-                        const expanded = expandedPinId === m.id
-                        return (
+                      {pinned.map((m) => (
                           <li key={m.id} className="tiny">
-                            {expanded ? m.content : m.content.slice(0, 140)}
-                            {m.content.length > 140 && (
-                              <Button
-                                variant="text"
-                                className="link"
-                                style={{ minHeight: 0, padding: 0 }}
-                                aria-expanded={expanded}
-                                aria-label={expanded ? 'Collapse key point' : 'Expand key point'}
-                                onClick={() => setExpandedPinId(expanded ? null : m.id)}
-                              >
-                                {expanded ? ' show less' : ' show more'}
-                              </Button>
-                            )}
+                            {m.content}
                           </li>
-                        )
-                      })}
+                        ))}
                     </ul>
                   </SurfaceCard>
                 )}
@@ -806,7 +790,7 @@ export default function NanoChat({ onOpenApp }: Props) {
               >
                 {shownChats.map((s) => {
                   const active = s.id === c.activeId
-                  const preview = s.messages[s.messages.length - 1]?.content?.slice(0, 64) || s.title
+                  const preview = s.messages[s.messages.length - 1]?.content || s.title
                   return (
                     <div
                       key={s.id}
@@ -846,7 +830,7 @@ export default function NanoChat({ onOpenApp }: Props) {
                                     onClick={() => { c.selectSession(s.id); setTab('chat') }}
                                     aria-label={`Jump to chat ${s.title}`}
                                   >
-                                    jump: …{snippet.slice(0, 60)}…
+                                    jump: …{snippet}…
                                   </Button>
                                 )
                               })()}
@@ -870,10 +854,10 @@ export default function NanoChat({ onOpenApp }: Props) {
                               ariaLabel={`Export ${s.title}`}
                               onClick={() => {
                                 const date = new Date().toISOString().slice(0, 10)
-                                const safe = s.title.replace(/[\\/:*?"<>|]/g, '').slice(0, 50) || 'untitled'
+                                const safe = s.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
                                 const body = [`# ${s.title}`, '', ...s.messages.map((m) => `${m.role === 'user' ? '**You:**' : '**Nano:**'}\n${m.content}`).join('\n\n---\n\n')].join('\n\n')
-                                getContainer().chatShare.downloadText(`chat-${date}-${safe ? safe.slice(0, 24) : 'chat'}.md`, body, 'text/markdown')
-                                notify('info', `chat “${s.title.slice(0, 40)}” exported`)
+                                getContainer().chatShare.downloadText(`chat-${date}-${safe || 'chat'}.md`, body, 'text/markdown')
+                                notify('info', `chat “${s.title}” exported`)
                               }}
                               icon={<Download size={16} aria-hidden="true" />}
                             />

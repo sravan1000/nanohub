@@ -198,7 +198,7 @@ export class NanoAdapter implements INanoService, IModelProbe {
     const ranked = this.seedContextRank(question, memories, 10)
     const contextScope = memories.length > ranked.length ? `CONTEXT SCOPE: showing ${ranked.length} of ${memories.length} notes (most relevant to the question, older matches included)` : `CONTEXT SCOPE: showing all ${memories.length} notes`
     const context = ranked
-      .map((m) => `- ${m.title}${m.links.length ? ` [links: ${m.links.join(', ')}]` : ''} (${m.date}): ${m.summary || m.content.slice(0, 300)}`)
+      .map((m) => `- ${m.title}${m.links.length ? ` [links: ${m.links.join(', ')}]` : ''} (${m.date}): ${m.summary || m.content}`)
       .join('\n')
 
     if (this.forceOffline()) {
@@ -238,7 +238,7 @@ export class NanoAdapter implements INanoService, IModelProbe {
     if (scored.length === 0) {
       const last = memories[memories.length - 1]
       return {
-        answer: `No strong match in your notebook for "${question}". Closest note:\n\n${last?.title || 'No notes yet'} - ${(last?.summary || last?.content || '').slice(0, 200)}`,
+        answer: `No strong match in your notebook for "${question}". Closest note:\n\n${last?.title || 'No notes yet'} - ${last?.summary || last?.content || ''}`,
         fallback: true,
         // ENG-035 — a no-score closest-note is not grounded.
         usedNotebook: false,
@@ -247,7 +247,7 @@ export class NanoAdapter implements INanoService, IModelProbe {
     const best = scored[0]!.m
     const linkLine = best.links.length ? `\nLinks: ${best.links.join(', ')}` : ''
     return {
-      answer: `Based on "${best.title}" (${best.date})${linkLine}:\n${best.summary || best.content.slice(0, 400)}`,
+      answer: `Based on "${best.title}" (${best.date})${linkLine}:\n${best.summary || best.content}`,
       fallback: true,
       usedNotebook: true,
     }

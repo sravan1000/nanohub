@@ -363,25 +363,13 @@ export class ChatService {
   private buildContext(history: ChatMessage[], notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): { prompt: string; scope: string } {
     const last6 = history.slice(-CONTEXT_MESSAGE_WINDOW).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n')
     const droppedTurns = Math.max(0, history.length - CONTEXT_MESSAGE_WINDOW)
-    // PERF-033 — total-context budget so oversize notebooks stay bounded.
-    const BUDGET = 4000
     const question = [...history].reverse().find((m) => m.role === 'user')?.content ?? ''
     const ranked = opts?.ignoreNotebook ? [] : rankNotesByRelevance(question, notebook, CONTEXT_NOTE_WINDOW)
     const droppedNotes = Math.max(0, notebook.length - ranked.length)
-    let nb = ranked.map((n) => `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content.slice(0, 240)}`).join('\n')
-    let budgetNote = ''
-    if (!opts?.ignoreNotebook && nb.length > BUDGET) {
-      const perNote = Math.floor(BUDGET / CONTEXT_NOTE_WINDOW)
-      nb = ranked.map((n) => {
-        const line = `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content.slice(0, 240)}`
-        return line.slice(0, perNote)
-      }).join('\n')
-      budgetNote = `context budget ${BUDGET} chars enforced — notes truncated`
-    }
+    let nb = ranked.map((n) => `- ${n.title}${n.links.length ? ` [${n.links.join(', ')}]` : ''}: ${n.summary || n.content}`).join('\n')
     const scope = [
       droppedNotes > 0 && !opts?.ignoreNotebook ? `${ranked.length} of ${notebook.length} notes in context (most relevant; ${droppedNotes} not shown)` : '',
       droppedTurns > 0 ? `${droppedTurns} earlier turn${droppedTurns === 1 ? '' : 's'} omitted from context` : '',
-      budgetNote,
     ].filter(Boolean).join('; ')
     const prompt = `You are Nano Chat — friendly, concise, direct, like a helpful companion. Answer in plain language, keep under 120 words unless asked longer. Use notebook context below if relevant, but don't hallucinate beyond it.${scope ? `\n\nCONTEXT SCOPE: ${scope}.` : ''}\n\nNOTEBOOK:\n${nb || (opts?.ignoreNotebook ? 'Skipped by user for this turn.' : 'No notes saved yet.')}\n\nCHAT:\n${last6}\n\nAssistant:`
     return { prompt, scope }

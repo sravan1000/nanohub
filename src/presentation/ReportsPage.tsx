@@ -15,7 +15,7 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
   { id: 'notebook', label: 'notebook' },
   { id: 'chat', label: 'chat' },
   { id: 'summary', label: 'summary' },
-  { id: 'video', label: 'video' },
+  { id: 'export', label: 'export' },
 ]
 
 function loadReports() {
@@ -23,10 +23,10 @@ function loadReports() {
   let entries: ReturnType<(typeof c.journalRepo)['loadEntries']> = []
   let sessions: ReturnType<(typeof c.chatService)['loadSessions']> = []
   let videos: ReturnType<(typeof c.videoService)['loadVideos']> = []
-  const failed = { notebook: false, chat: false, summary: false, video: false }
+  const failed = { notebook: false, chat: false, summary: false, export: false }
   try { entries = c.journalRepo.loadEntries() } catch { failed.notebook = true; failed.summary = true }
   try { sessions = c.chatService.loadSessions() } catch { failed.chat = true }
-  try { videos = c.videoService.loadVideos() } catch { failed.video = true }
+  try { videos = c.videoService.loadVideos() } catch { failed.export = true }
   try { if (c.journalRepo.getLoadMeta().corrupt) failed.notebook = true } catch { /* diagnostic only */ }
   try { if (c.chatService.getLoadMeta().corrupt) failed.chat = true } catch { /* diagnostic only */ }
   return { entries, sessions, videos, failed }
@@ -71,9 +71,9 @@ export default function ReportsPage() {
 
   const recStats = savedRecordingStats(summaryNotes.map((r) => r.content))
 
-  const readyVideos = videos.filter((x) => x.status === 'ready').length
-  const makingVideos = videos.filter((x) => x.status === 'processing').length
-  const notesTurnedVideos = videos.reduce((sum, x) => sum + x.noteIds.length, 0)
+  const readyExports = videos.filter((x) => x.status === 'ready').length
+  const workingExports = videos.filter((x) => x.status === 'processing' || x.status === 'awaiting-approval').length
+  const notesTurnedExports = videos.reduce((sum, x) => sum + x.noteIds.length, 0)
 
   return (
     <PageContainer>
@@ -163,20 +163,20 @@ export default function ReportsPage() {
           </SurfaceCard>
         )}
 
-        {show('video') && (
-          <SurfaceCard as="section" aria-label="Video reports">
-            <SectionHeader title="video" meta={`${videos.length} total`} />
-            {failed.video ? (
-              <LoadFailedNote app="video" />
+        {show('export') && (
+          <SurfaceCard as="section" aria-label="Export reports">
+            <SectionHeader title="export" meta={`${videos.length} total`} />
+            {failed.export ? (
+              <LoadFailedNote app="export" />
             ) : (
               <StatsPanel
                 stats={[
-                  { label: 'saved videos', value: videos.length },
-                  { label: 'ready to watch', value: readyVideos },
-                  { label: 'still making', value: makingVideos },
-                  { label: 'notes turned into videos', value: notesTurnedVideos, sub: 'across saved videos' },
+                  { label: 'exports on the board', value: videos.length },
+                  { label: 'ready to download', value: readyExports },
+                  { label: 'in scripting or approval', value: workingExports },
+                  { label: 'notes turned into exports', value: notesTurnedExports, sub: 'across all exports' },
                 ]}
-                note="videos are made from your notebook notes, right here in the video app"
+                note="videos, slide decks and podcast episodes are made from your notebook notes, right here in the export app"
               />
             )}
           </SurfaceCard>

@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getContainer } from '../container'
 import { useStorageSync } from './useStorageSync'
 import { userFacingError } from '../../domain/entities/fallbackReason'
-import { downloadFormatOf, type CreateVideoInput, type VideoDownloadFormat, type VideoProject } from '../../domain/entities/VideoProject'
+import {
+  kanbanStageOf,
+  type CreateVideoInput,
+  type KanbanStage,
+  type VideoDownloadFormat,
+  type VideoProject,
+} from '../../domain/entities/VideoProject'
 import type { VideoProgressEvent } from '../../domain/services/VideoService'
 
 // Module-held (not hook state) so StrictMode's double mount and app
@@ -22,7 +28,7 @@ export function useVideos(options?: UseVideosOptions) {
     try { return getContainer().videoService.loadVideos() } catch { return [] }
   })
   const [saveError, setSaveError] = useState('')
-  const [generatingIds, setGeneratingIds] = useState<ReadonlySet<string>>(new Set())
+  const [workingIds, setWorkingIds] = useState<ReadonlySet<string>>(new Set())
   // Rendered file bytes live only for this tab (scenes + config are the
   // durable record), cached per download format. `blobVersion` bumps
   // when a file lands so the detail view stays in sync without reload.
@@ -36,82 +42,178 @@ export function useVideos(options?: UseVideosOptions) {
   // CRIT-058 — another tab's writes refresh this list without reload.
   useStorageSync(reload)
 
-  const startJob = useCallback((project: VideoProject) => {
+  const trackStart = useCallback((id: string) => {
+    setWorkingIds((prev) => new Set(prev).add(id))
+  }, [])
+  const trackEnd = useCallback((id: string) => {
+    setWorkingIds((prev) => {
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
+  }, [])
+
+  /** Scripting worker: write (or rewrite, with a thought) the script,
+   *  landing the card in approval. */
+  const startScriptJob = useCallback((project: VideoProject, thought?: string) => {
     if (runningJobs.has(project.id)) return
     runningJobs.add(project.id)
-    setGeneratingIds((prev) => new Set(prev).add(project.id))
+    trackStart(project.id)
     void (async () => {
       try {
         const { videoService, journalService } = getContainer()
         const notes = journalService.loadEntries()
-        const result = await videoService.generateVideo(project.id, notes, {
+        const result = await videoService.runScripting(project.id, notes, {
+          thought,
           onProgress: (event) => {
             reload()
             onProgressRef.current?.(event)
           },
         })
-        if (result.blob) {
+        if (!result.ok && result.error) setSaveError(result.error)
+      } catch (e: unknown) {
+        setSaveError(userFacingError(e instanceof Error ? e.message : 'Something went wrong while writing your script'))
+      } finally {
+        runningJobs.delete(project.id)
+        trackEnd(project.id)
+        reload()
+      }
+    })()
+  }, [reload, trackStart, trackEnd])
+
+  /** Generation worker: render the accepted script into its artifact. */
+  const startGenerationJob = useCallback((project: VideoProject) => {
+    if (runningJobs.has(project.id)) return
+    runningJobs.add(project.id)
+    trackStart(project.id)
+    void (async () => {
+      try {
+        const { videoService, journalService } = getContainer()
+        const notes = journalService.loadEntries()
+        const result = await videoService.generateExport(project.id, notes, {
+          onProgress: (event) => {
+            reload()
+            onProgressRef.current?.(event)
+          },
+        })
+        if (result.blob && result.project) {
           const url = URL.createObjectURL(result.blob)
-          const info = downloadFormatOf(result.blob.type.includes('mp4') ? 'mp4' : 'webm')
-          const slug = (result.project?.title || 'video').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'video'
-          downloadsRef.current.set(`${project.id}:webm`, { url, fileName: `${slug}.${info.ext}` })
+          const key = result.fileName?.endsWith('.pptx')
+            ? `${project.id}:pptx`
+            : result.fileName?.endsWith('.md')
+              ? `${project.id}:episode`
+              : `${project.id}:${result.blob.type.includes('mp4') ? 'mp4' : 'webm'}`
+          downloadsRef.current.set(key, { url, fileName: result.fileName ?? 'export' })
           setBlobVersion((v) => v + 1)
         }
         if (!result.ok && result.error) setSaveError(result.error)
       } catch (e: unknown) {
-        setSaveError(userFacingError(e instanceof Error ? e.message : 'Something went wrong while making your video'))
+        setSaveError(userFacingError(e instanceof Error ? e.message : 'Something went wrong while making your export'))
       } finally {
         runningJobs.delete(project.id)
-        setGeneratingIds((prev) => {
-          const next = new Set(prev)
-          next.delete(project.id)
-          return next
-        })
+        trackEnd(project.id)
         reload()
       }
     })()
-  }, [reload])
+  }, [reload, trackStart, trackEnd])
 
-  // Resume anything left processing (tab closed mid-render, reload):
-  // the persisted stage/progress is the truth, the worker just re-runs.
+  // Resume whatever a closed tab left working: scripting jobs rewrite,
+  // generation jobs re-render from the accepted script. Cards parked in
+  // approval (or failed) stay put for the user.
   const resumedRef = useRef(false)
   useEffect(() => {
     if (resumedRef.current) return
     resumedRef.current = true
     for (const video of videos) {
-      if (video.status === 'processing') startJob(video)
+      if (video.status !== 'processing') continue
+      if (kanbanStageOf(video) === 'generation') startGenerationJob(video)
+      else startScriptJob(video)
     }
-    // mount-only resume; startJob/reload are stable
+    // mount-only resume; starters are stable
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Render-stage progress persists silently each tick (no event), so
-  // poll the saved rows while a job runs in this tab for a live bar.
+  // poll the saved cards while a job runs in this tab for a live bar.
   useEffect(() => {
-    if (generatingIds.size === 0) return
+    if (workingIds.size === 0) return
     const timer = setInterval(reload, 1200)
     return () => clearInterval(timer)
-  }, [generatingIds, reload])
+  }, [workingIds, reload])
 
-  /** Wizard finish: save first (processing), then start the background
-   *  job. Returns the saved project so the UI can open it at once. */
-  const createAndGenerate = useCallback((input: CreateVideoInput): VideoProject | null => {
+  /** Export-notes wizard finish: save the card in scripting first, then
+   *  start the scripting worker. Returns the saved card so the UI can
+   *  open it (or find it on the board) at once. */
+  const createExport = useCallback((input: CreateVideoInput): VideoProject | null => {
     try {
       const { videoService } = getContainer()
       const res = videoService.createVideo(input)
       setVideos(res.videos)
       if (!res.ok) {
-        setSaveError(res.error ? userFacingError(res.error) : 'Couldn’t save your video')
+        setSaveError(res.error ? userFacingError(res.error) : 'Couldn’t save your export')
         return null
       }
       setSaveError('')
-      startJob(res.video)
+      startScriptJob(res.video)
       return res.video
     } catch (e: unknown) {
-      setSaveError(userFacingError(e instanceof Error ? e.message : 'Couldn’t save your video'))
+      setSaveError(userFacingError(e instanceof Error ? e.message : 'Couldn’t save your export'))
       return null
     }
-  }, [startJob])
+  }, [startScriptJob])
+
+  /** Approval → generation: accept the script and start making the file. */
+  const acceptAndGenerate = useCallback((id: string): boolean => {
+    const res = getContainer().videoService.moveExport(id, 'generation')
+    setVideos(res.videos)
+    if (!res.ok || !res.project) {
+      setSaveError(res.error ?? 'Couldn’t start generation')
+      return false
+    }
+    setSaveError('')
+    startGenerationJob(res.project)
+    return true
+  }, [startGenerationJob])
+
+  /** Approval thoughts: append the thought and rewrite the script. */
+  const reviseWithThoughts = useCallback((id: string, thought: string): boolean => {
+    const project = getContainer().videoService.getVideo(id)
+    if (!project) return false
+    setSaveError('')
+    startScriptJob(project, thought)
+    return true
+  }, [startScriptJob])
+
+  /** Any other kanban move (drag or buttons). Moving into generation
+   *  starts the worker; other moves just re-column the card. */
+  const moveCard = useCallback((id: string, target: KanbanStage): { ok: boolean; error?: string } => {
+    try {
+      const res = getContainer().videoService.moveExport(id, target)
+      setVideos(res.videos)
+      if (!res.ok) return { ok: false, error: res.error ?? 'That move isn’t allowed yet' }
+      setSaveError('')
+      if (target === 'generation' && res.project) startGenerationJob(res.project)
+      return { ok: true }
+    } catch (e: unknown) {
+      return { ok: false, error: userFacingError(e instanceof Error ? e.message : 'Couldn’t move that card') }
+    }
+  }, [startGenerationJob])
+
+  /** Retry whatever phase the card failed in. */
+  const retryCard = useCallback((id: string) => {
+    const current = getContainer().videoService.getVideo(id)
+    if (!current) return
+    if (kanbanStageOf(current) === 'generation') startGenerationJob(current)
+    else startScriptJob(current)
+  }, [startGenerationJob, startScriptJob])
+
+  /** Start over: back to scripting with a fresh script write. */
+  const makeAgain = useCallback((id: string) => {
+    const res = getContainer().videoService.moveExport(id, 'scripting')
+    setVideos(res.videos)
+    const project = res.project ?? getContainer().videoService.getVideo(id)
+    if (project) startScriptJob(project)
+  }, [startScriptJob])
 
   const renameVideo = useCallback((id: string, title: string): boolean => {
     try {
@@ -141,7 +243,7 @@ export function useVideos(options?: UseVideosOptions) {
           downloadsRef.current.delete(key)
         }
       }
-      if (!res.ok) setSaveError(res.error ? userFacingError(res.error) : 'Couldn’t delete the video')
+      if (!res.ok) setSaveError(res.error ? userFacingError(res.error) : 'Couldn’t delete the export')
       return res.ok ? snapshot : null
     } catch {
       return null
@@ -166,7 +268,7 @@ export function useVideos(options?: UseVideosOptions) {
       setVideos(res.videos)
       for (const entry of downloadsRef.current.values()) URL.revokeObjectURL(entry.url)
       downloadsRef.current.clear()
-      if (!res.ok) setSaveError(res.error ? userFacingError(res.error) : 'Couldn’t clear your videos')
+      if (!res.ok) setSaveError(res.error ? userFacingError(res.error) : 'Couldn’t clear your exports')
       return res.ok ? snapshot : []
     } catch {
       return []
@@ -183,21 +285,16 @@ export function useVideos(options?: UseVideosOptions) {
     }
   }, [])
 
-  const regenerate = useCallback((id: string) => {
-    const current = videos.find((v) => v.id === id)
-    if (current) startJob(current)
-  }, [videos, startJob])
+  const getDownload = useCallback((id: string, format: string) => downloadsRef.current.get(`${id}:${format}`) ?? null, [])
 
-  const getDownload = useCallback((id: string, format: VideoDownloadFormat) => downloadsRef.current.get(`${id}:${format}`) ?? null, [])
-
-  /** Render (or fetch the cached) downloadable file for a ready video
-   *  in the chosen container. */
-  const ensureDownload = useCallback(async (id: string, format: VideoDownloadFormat): Promise<{ url: string; fileName: string } | null> => {
+  /** Render (or fetch the cached) downloadable file for a ready export:
+   *  a video container, or the rebuilt .pptx deck. */
+  const ensureDownload = useCallback(async (id: string, format: VideoDownloadFormat | 'pptx'): Promise<{ url: string; fileName: string } | null> => {
     const key = `${id}:${format}`
     const cached = downloadsRef.current.get(key)
     if (cached) return cached
     try {
-      const { blob, fileName } = await getContainer().videoService.renderVideoFile(id, format)
+      const { blob, fileName } = await getContainer().videoService.renderExportFile(id, format)
       if (!blob) return null
       const entry = { url: URL.createObjectURL(blob), fileName }
       downloadsRef.current.set(key, entry)
@@ -212,16 +309,23 @@ export function useVideos(options?: UseVideosOptions) {
     videos,
     saveError,
     setSaveError,
-    generatingIds,
+    workingIds,
+    generatingIds: workingIds,
     blobVersion,
-    startJob,
-    createAndGenerate,
+    createExport,
+    createAndGenerate: createExport,
+    startScriptJob,
+    startGenerationJob,
+    acceptAndGenerate,
+    reviseWithThoughts,
+    moveCard,
+    retryCard,
+    makeAgain,
     renameVideo,
     deleteVideo,
     restoreVideo,
     clearAllVideos,
     undoClearAll,
-    regenerate,
     getDownload,
     ensureDownload,
   }

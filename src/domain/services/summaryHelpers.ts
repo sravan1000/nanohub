@@ -17,7 +17,7 @@ export function extractActionItems(text: string): string {
     .filter((l) => l.length > 3 && ACTION_KEYWORDS.test(l))
   const hits = fromSentences.length > 0 ? fromSentences : lines
   if (hits.length === 0) return 'No decisions or action items found.'
-  return hits.slice(0, 8).map((h) => `• ${h}`).join('\n')
+  return hits.map((h) => `• ${h}`).join('\n')
 }
 
 /** Words in a transcript: whitespace-separated non-empty tokens. */

@@ -1,17 +1,63 @@
-// One saved video in Nano Video: the CRUD collection behind the `saved`
-// tab. A project is born in `processing` (the wizard saves it first, then
-// the background worker fills story → scenes → render: the picked notes
-// are woven into one story first, and the video scenes are written from
-// that story — never straight from note summaries), and settles into
-// `ready` (or `failed` with a plain reason). Story + scenes + config are
-// the durable record — the playable HyperFrames composition is derived
-// from the scenes, so a reload always rebuilds the same video.
+// One export card in Nano Export (born as Nano Video): the CRUD
+// collection behind the kanban board. A card is born in `scripting`
+// (the export-notes wizard saves it first, then the background worker
+// writes the script — picked notes woven into one story, then scenes /
+// slides / episode segments written from that story, never straight
+// from note summaries). When the script is drafted the card moves to
+// `approval`, where the user reads it, adds thoughts (the worker
+// revises), and accepts. Accepting starts `generation`, which renders
+// the real artifact for the chosen kind (video file, .pptx deck, or
+// podcast episode package), and the card settles in `ready` — or
+// `failed` with a plain reason and a retry. Cards move freely backward
+// and one honest step forward; every move is persisted on the card.
+// Story + scenes + config are the durable record — artifacts derive
+// from them, so a reload rebuilds the same export.
 
 export type VideoFormatId = 'landscape' | 'youtube' | 'reel' | 'post'
 export type VideoResolution = '720p' | '1080p' | '4k'
 export type VideoStyle = 'calm' | 'bold' | 'clean'
-export type VideoStatus = 'processing' | 'ready' | 'failed'
+export type VideoStatus = 'processing' | 'awaiting-approval' | 'ready' | 'failed'
 export type VideoStage = 'story' | 'scenes' | 'render' | 'done' | 'failed'
+
+/** What the export becomes — the tag on the kanban card. */
+export type ExportKind = 'video' | 'ppt' | 'podcast'
+
+export interface ExportKindInfo {
+  id: ExportKind
+  label: string
+  desc: string
+}
+
+export const EXPORT_KINDS: ExportKindInfo[] = [
+  { id: 'video', label: 'video', desc: 'a short film — scenes on screen, played and downloaded as a video file' },
+  { id: 'ppt', label: 'ppt', desc: 'a slide deck — one slide per scene, downloaded as a real .pptx you can present' },
+  { id: 'podcast', label: 'podcast', desc: 'an audio episode — your device voice reads the script, with a download for the words' },
+]
+
+/** The four kanban columns a card travels through, start to end. */
+export type KanbanStage = 'scripting' | 'approval' | 'generation' | 'ready'
+
+export const KANBAN_STAGES: Array<{ id: KanbanStage; label: string; desc: string }> = [
+  { id: 'scripting', label: 'scripting', desc: 'writing your script from your notes' },
+  { id: 'approval', label: 'approval', desc: 'your script is ready — review it' },
+  { id: 'generation', label: 'generation', desc: 'making your file' },
+  { id: 'ready', label: 'ready', desc: 'done — ready to download' },
+]
+
+export function kanbanStageLabel(stage: string): string {
+  return KANBAN_STAGES.find((s) => s.id === stage)?.label ?? 'scripting'
+}
+
+export function kindLabel(kind: string | undefined): string {
+  return EXPORT_KINDS.find((k) => k.id === kind)?.label ?? 'video'
+}
+
+/** The unit a script is made of, named by kind (scenes / slides / segments). */
+export function unitLabel(kind: string | undefined): string {
+  if (kind === 'ppt') return 'slide'
+  if (kind === 'podcast') return 'segment'
+  return 'scene'
+}
 
 /** The narrative the video is made from: picked notes woven into one
  *  story with a beginning, a turn, and an ending. Scenes derive from
@@ -46,6 +92,20 @@ export interface VideoScene {
 export interface VideoProject {
   id: string
   title: string
+  /** What this export becomes — video / ppt / podcast (the card tag).
+   *  Absent on saves from before kinds existed; those are videos. */
+  kind?: ExportKind
+  /** The kanban column this card sits in. Absent on old saves; derived
+   *  from status/stage on load (see deriveKanbanStage). */
+  kanbanStage?: KanbanStage
+  /** The user's review thoughts, in the order they were given. Each
+   *  revision round appends one and the scripting worker rewrites the
+   *  script around all of them. */
+  thoughts?: string[]
+  /** ppt only: carry each slide's source note as a speaker note. */
+  speakerNotes?: boolean
+  /** podcast only: playback speed for the device voice (0.85 calm › 1.15 brisk). */
+  podcastRate?: number
   /** Notebook notes this video is made from, in pick order. */
   noteIds: string[]
   /** Title snapshot at create time (notes may be renamed later). */
@@ -73,12 +133,102 @@ export interface VideoProject {
 
 export interface CreateVideoInput {
   title?: string
+  /** video / ppt / podcast — defaults to video (pre-export saves). */
+  kind?: ExportKind
+  /** ppt only: speaker notes from each slide's source note. */
+  speakerNotes?: boolean
+  /** podcast only: device-voice playback speed. */
+  podcastRate?: number
   noteIds: string[]
   noteTitles: string[]
   formatId: VideoFormatId
   resolution: VideoResolution
   style: VideoStyle
   captions: boolean
+}
+
+/** Export-facing name for the same collection (the card on the board). */
+export type ExportProject = VideoProject
+export type CreateExportInput = CreateVideoInput
+
+export function kindOf(project: Pick<VideoProject, 'kind'>): ExportKind {
+  return project.kind === 'ppt' || project.kind === 'podcast' ? project.kind : 'video'
+}
+
+/** Where an old (pre-kanban) save belongs: ready → ready; failed during
+ *  scripting (no scenes yet) → scripting, failed later → generation;
+ *  still rendering → generation; still writing → scripting. */
+export function deriveKanbanStage(project: Pick<VideoProject, 'status' | 'stage' | 'scenes'>): KanbanStage {
+  if (project.status === 'ready') return 'ready'
+  if (project.status === 'awaiting-approval') return 'approval'
+  if (project.status === 'failed') return project.scenes.length > 0 ? 'generation' : 'scripting'
+  return project.stage === 'render' ? 'generation' : 'scripting'
+}
+
+export function kanbanStageOf(project: VideoProject): KanbanStage {
+  const stage = project.kanbanStage
+  if (stage === 'scripting' || stage === 'approval' || stage === 'generation' || stage === 'ready') return stage
+  return deriveKanbanStage(project)
+}
+
+/**
+ * Fill the export fields on a save from any era, in memory only (the
+ * stored blob is rewritten on the next save). Old video saves become
+ * video cards in the column their status implies — nothing is lost.
+ */
+export function normalizeVideoProject(project: VideoProject): VideoProject {
+  return {
+    ...project,
+    kind: kindOf(project),
+    kanbanStage: kanbanStageOf(project),
+    thoughts: Array.isArray(project.thoughts) ? project.thoughts : [],
+    speakerNotes: project.speakerNotes ?? false,
+    podcastRate: typeof project.podcastRate === 'number' && project.podcastRate > 0 ? project.podcastRate : 1,
+    scenes: Array.isArray(project.scenes) ? project.scenes : [],
+    noteIds: Array.isArray(project.noteIds) ? project.noteIds : [],
+    noteTitles: Array.isArray(project.noteTitles) ? project.noteTitles : [],
+  }
+}
+
+export interface MoveExportResult {
+  ok: boolean
+  reason?: string
+}
+
+/**
+ * Card movement rules — the kanban contract in one pure function.
+ * Backward is always allowed (start from the end, end from the start).
+ * Forward is one honest step at a time: scripting → approval needs a
+ * drafted script, approval → generation needs an accepted script, and
+ * generation → ready happens only when the artifact really exists.
+ */
+export function canMoveTo(project: VideoProject, target: KanbanStage): MoveExportResult {
+  const current = kanbanStageOf(project)
+  if (target === current) return { ok: true }
+  if (project.status === 'processing') {
+    return { ok: false, reason: 'still working — give it a moment, then move it' }
+  }
+  const order: KanbanStage[] = ['scripting', 'approval', 'generation', 'ready']
+  const from = order.indexOf(current)
+  const to = order.indexOf(target)
+  if (to < from) return { ok: true }
+  if (to > from + 1) {
+    return { ok: false, reason: `move one step at a time — next stop is ${kanbanStageLabel(order[from + 1]!)}` }
+  }
+  if (target === 'approval') {
+    return project.scenes.length > 0
+      ? { ok: true }
+      : { ok: false, reason: 'the script is still being written — it lands in approval when ready' }
+  }
+  if (target === 'generation') {
+    return project.scenes.length > 0
+      ? { ok: true }
+      : { ok: false, reason: 'there is no script to generate from yet' }
+  }
+  // target === 'ready'
+  return project.status === 'ready'
+    ? { ok: true }
+    : { ok: false, reason: 'still generating — the card lands in ready when the file is made' }
 }
 
 export interface VideoFormat {
@@ -183,6 +333,11 @@ export function toVideoProject(input: CreateVideoInput): VideoProject {
   return {
     id: createVideoProjectId(),
     title: input.title?.trim() || deriveVideoTitle(input.noteTitles),
+    kind: input.kind === 'ppt' || input.kind === 'podcast' ? input.kind : 'video',
+    kanbanStage: 'scripting',
+    thoughts: [],
+    speakerNotes: input.speakerNotes ?? false,
+    podcastRate: typeof input.podcastRate === 'number' && input.podcastRate > 0 ? input.podcastRate : 1,
     noteIds: [...input.noteIds],
     noteTitles: [...input.noteTitles],
     formatId: input.formatId,
@@ -204,8 +359,7 @@ export function toVideoProject(input: CreateVideoInput): VideoProject {
 /** Title made in the wizard review step: the first picked note, short. */
 export function deriveVideoTitle(noteTitles: string[]): string {
   const first = noteTitles[0]?.trim()
-  if (!first) return 'Untitled video'
-  return first.length > 60 ? `${first.slice(0, 60)}…` : first
+  return first || 'Untitled video'
 }
 
 const SCENE_DURATIONS: Record<SceneKind, number> = { hook: 3, point: 3.2, outro: 2.6 }
@@ -216,9 +370,11 @@ function sceneId(): string {
   return Math.random().toString(36).slice(2, 8)
 }
 
-function clip(text: string, max: number): string {
-  const t = text.trim().replace(/\s+/g, ' ')
-  return t.length > max ? `${t.slice(0, max - 1)}…` : t
+/** Whitespace-normalize only — user content is never char-capped,
+ *  so script/story text is stored whole. The second argument is gone
+ *  with the old length caps; call sites no longer pass one. */
+function clip(text: string): string {
+  return text.trim().replace(/\s+/g, ' ')
 }
 
 export const MAX_STORY_CHAPTERS = 6
@@ -232,33 +388,67 @@ export function storySentences(content: string): string[] {
   return cleaned.split('\n').map((x) => x.trim()).filter(Boolean)
 }
 
-function storyExcerpt(content: string, maxSentences = 3): string {
-  return clip(storySentences(content).slice(0, maxSentences).join(' '), 340)
+/** Words per transcript chunk for long-note scripting: each chunk is
+ *  processed on its own (digest offline, Nano prompt online), then the
+ *  pieces are woven together — a 30k-word meeting becomes ~25 chunk
+ *  jobs instead of one prompt past the model's context window. */
+export const STORY_CHUNK_WORDS = 1200
+
+export function wordChunks(text: string, wordsPerChunk: number = STORY_CHUNK_WORDS): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  const chunks: string[] = []
+  for (let i = 0; i < words.length; i += wordsPerChunk) {
+    chunks.push(words.slice(i, i + wordsPerChunk).join(' '))
+  }
+  return chunks
+}
+
+/** Head+tail sentences of a chunk — the offline digest of that chunk:
+ *  how it opens and how it lands, in the note's own words. */
+export function representativeSentences(text: string, head = 3, tail = 2): string {
+  const sentences = storySentences(text)
+  if (sentences.length <= head + tail) return sentences.join(' ')
+  return [...sentences.slice(0, head), ...sentences.slice(-tail)].join(' ')
 }
 
 /**
- * Offline story: when Nano can't write the story (offline basics
- * selected, or no model in this browser), the notes' own opening
- * sentences become chapters in pick order, closed by a short chapter
- * that ties the titles together. Pure so the fallback is pin-able.
+ * Offline story, chunked like the Nano path: each note is cut into
+ * word chunks, every chunk contributes its opening+closing sentences
+ * as a chapter candidate, and candidates merge in order into the
+ * chapter cap — so a long transcript's beginning, middle, and end all
+ * reach the story instead of only its opening. Pure so the fallback
+ * is pin-able.
  */
 export function buildFallbackStory(
   notes: Array<{ id: string; title: string; content: string; summary?: string }>,
 ): VideoStory {
   if (notes.length === 0) return { title: '', logline: '', chapters: [] }
   const first = notes[0]!
-  const chapters: VideoStoryChapter[] = []
+  const candidates: Array<{ title: string; body: string; sourceNoteIds: string[]; sourceTitles: string[] }> = []
   for (const note of notes) {
-    if (chapters.length >= MAX_STORY_CHAPTERS - 1) break
+    const source = note.content.trim() ? note.content : note.summary ?? ''
+    for (const chunk of wordChunks(source)) {
+      const body = representativeSentences(chunk)
+      if (!body) continue
+      candidates.push({ title: clip(note.title || 'a note'), body, sourceNoteIds: [note.id], sourceTitles: [note.title] })
+    }
+  }
+  const logline = clip(storySentences(first.content.trim() ? first.content : first.summary ?? '')[0] ?? '') || clip(first.title)
+  const title = clip(first.title || 'from your notebook')
+  if (candidates.length === 0) return { title, logline, chapters: [] }
+  const groupSize = Math.ceil(candidates.length / MAX_STORY_CHAPTERS)
+  const chapters: VideoStoryChapter[] = []
+  for (let i = 0; i < candidates.length; i += groupSize) {
+    const group = candidates.slice(i, i + groupSize)
     chapters.push({
       id: sceneId(),
-      title: clip(note.title || 'a note', 90),
-      body: storyExcerpt(note.content.trim() ? note.content : note.summary ?? ''),
-      sourceNoteIds: [note.id],
-      sourceTitles: [note.title],
+      title: group[0]!.title,
+      body: group.map((c) => c.body).join(' '),
+      sourceNoteIds: [...new Set(group.flatMap((c) => c.sourceNoteIds))],
+      sourceTitles: [...new Set(group.flatMap((c) => c.sourceTitles))],
     })
   }
-  if (notes.length > 1) {
+  if (notes.length > 1 && chapters.length < MAX_STORY_CHAPTERS) {
     const titles = notes.map((n) => n.title || 'a note')
     chapters.push({
       id: sceneId(),
@@ -268,8 +458,7 @@ export function buildFallbackStory(
       sourceTitles: titles,
     })
   }
-  const logline = clip(storySentences(first.content.trim() ? first.content : first.summary ?? '')[0] ?? '', 160) || clip(first.title, 90)
-  return { title: clip(first.title || 'from your notebook', 90), logline, chapters }
+  return { title, logline, chapters }
 }
 
 /**
@@ -298,11 +487,11 @@ export function parseVideoStory(text: string): VideoStory | null {
     const title = typeof ch.title === 'string' ? ch.title.trim() : ''
     const body = typeof ch.body === 'string' ? ch.body.trim() : ''
     if (!title || !body) continue
-    chapters.push({ id: sceneId(), title: clip(title, 90), body: clip(body, 420), sourceNoteIds: [], sourceTitles: [] })
+    chapters.push({ id: sceneId(), title: clip(title), body: clip(body), sourceNoteIds: [], sourceTitles: [] })
   }
   if (chapters.length === 0) return null
-  const title = typeof rec.title === 'string' && rec.title.trim() ? clip(rec.title.trim(), 90) : chapters[0]!.title
-  const logline = typeof rec.logline === 'string' ? clip(rec.logline.trim(), 200) : ''
+  const title = typeof rec.title === 'string' && rec.title.trim() ? clip(rec.title.trim()) : chapters[0]!.title
+  const logline = typeof rec.logline === 'string' ? clip(rec.logline.trim()) : ''
   return { title, logline, chapters }
 }
 
@@ -318,8 +507,8 @@ export function scenesFromStory(story: VideoStory): VideoScene[] {
     {
       id: sceneId(),
       kind: 'hook',
-      title: clip(story.title || first.title || 'from your notebook', 90),
-      body: clip(story.logline || first.body, 180),
+      title: clip(story.title || first.title || 'from your notebook'),
+      body: clip(story.logline || first.body),
       bullets: [],
       durationSec: SCENE_DURATIONS.hook,
       sourceNoteId: first.sourceNoteIds[0],
@@ -331,9 +520,9 @@ export function scenesFromStory(story: VideoStory): VideoScene[] {
     scenes.push({
       id: sceneId(),
       kind: 'point',
-      title: clip(chapter.title || 'a chapter', 90),
-      body: clip(chapter.body, 200),
-      bullets: storySentences(chapter.body).slice(1, 3).map((x) => clip(x, 80)),
+      title: clip(chapter.title || 'a chapter'),
+      body: clip(chapter.body),
+      bullets: storySentences(chapter.body).slice(1, 3).map((x) => clip(x)),
       durationSec: SCENE_DURATIONS.point,
       sourceNoteId: chapter.sourceNoteIds[0],
       sourceTitle: chapter.sourceTitles[0] ?? chapter.title,
@@ -390,13 +579,13 @@ export function parseVideoScenes(text: string): VideoScene[] | null {
           ? 'hook'
           : 'point'
     const bullets = Array.isArray(rec.bullets)
-      ? rec.bullets.filter((b): b is string => typeof b === 'string').map((b) => clip(b, 90)).slice(0, 3)
+      ? rec.bullets.filter((b): b is string => typeof b === 'string').map((b) => clip(b)).slice(0, 3)
       : []
     scenes.push({
       id: sceneId(),
       kind,
-      title: clip(title, 90),
-      body: typeof rec.body === 'string' ? clip(rec.body, 220) : '',
+      title: clip(title),
+      body: typeof rec.body === 'string' ? clip(rec.body) : '',
       bullets,
       durationSec: SCENE_DURATIONS[kind],
     })
@@ -406,6 +595,106 @@ export function parseVideoScenes(text: string): VideoScene[] | null {
 
 export function totalDurationSec(scenes: VideoScene[]): number {
   return scenes.reduce((sum, s) => sum + s.durationSec, 0)
+}
+
+/**
+ * Offline revision: weave the user's thoughts into the fallback story
+ * as their own chapter (or onto the last chapter when the cap is hit),
+ * so a no-model revision is still visible in the script — never lost.
+ */
+export function applyThoughtsOffline(story: VideoStory, thoughts: string[]): VideoStory {
+  const cleaned = thoughts.map((t) => t.trim()).filter(Boolean)
+  if (cleaned.length === 0 || story.chapters.length === 0) return story
+  const body = clip(cleaned.map((t) => (t.endsWith('.') ? t : `${t}.`)).join(' '))
+  const chapters = [...story.chapters]
+  if (chapters.length < MAX_STORY_CHAPTERS) {
+    chapters.push({ id: sceneId(), title: 'your thoughts, woven in', body, sourceNoteIds: [], sourceTitles: [] })
+  } else {
+    const last = chapters[chapters.length - 1]!
+    chapters[chapters.length - 1] = { ...last, body: clip(`${last.body} ${body}`) }
+  }
+  return { ...story, chapters }
+}
+
+/** Podcast episode script: the story, then each segment as spoken —
+ *  what the device voice reads aloud, with timings for the show notes. */
+export function podcastScriptMarkdown(project: Pick<VideoProject, 'title' | 'scenes' | 'noteTitles' | 'story'>): string {
+  const lines = [`# ${project.title}`, '']
+  lines.push(`Made from: ${project.noteTitles.join(', ') || 'your notes'}`)
+  lines.push(`Length: about ${Math.round(totalDurationSec(project.scenes))} seconds · ${project.scenes.length} segment${project.scenes.length === 1 ? '' : 's'}`, '')
+  if (project.story?.logline) lines.push(`_${project.story.logline}_`, '')
+  lines.push('## the episode', '')
+  let at = 0
+  for (const [index, scene] of project.scenes.entries()) {
+    const mm = Math.floor(at / 60)
+    const ss = String(Math.round(at % 60)).padStart(2, '0')
+    lines.push(`### ${index + 1}. ${scene.title} (${mm}:${ss})`, '')
+    if (scene.body) lines.push(scene.body, '')
+    for (const bullet of scene.bullets) lines.push(`- ${bullet}`)
+    if (scene.bullets.length) lines.push('')
+    at += scene.durationSec
+  }
+  return lines.join('\n')
+}
+
+/** Slide outline for a ppt export — the readable twin of the .pptx. */
+export function pptScriptMarkdown(project: Pick<VideoProject, 'title' | 'scenes' | 'noteTitles' | 'story' | 'speakerNotes'>): string {
+  const lines = [`# ${project.title}`, '']
+  lines.push(`Made from: ${project.noteTitles.join(', ') || 'your notes'}`, '')
+  if (project.story?.logline) lines.push(`_${project.story.logline}_`, '')
+  lines.push('## the slides', '')
+  for (const [index, scene] of project.scenes.entries()) {
+    lines.push(`### slide ${index + 1} — ${scene.title}`, '')
+    if (scene.body) lines.push(scene.body, '')
+    for (const bullet of scene.bullets) lines.push(`- ${bullet}`)
+    if (scene.bullets.length) lines.push('')
+    if (project.speakerNotes && scene.sourceTitle) lines.push(`> speaker note — from “${scene.sourceTitle}”`, '')
+  }
+  return lines.join('\n')
+}
+
+/** The full readable script for any kind — what approval reviews and
+ *  the downloads hand out. */
+export function exportScriptMarkdown(
+  project: Pick<VideoProject, 'kind' | 'title' | 'formatId' | 'width' | 'height' | 'scenes' | 'noteTitles' | 'story' | 'speakerNotes'>,
+): string {
+  const kind = kindOf(project)
+  if (kind === 'podcast') return podcastScriptMarkdown(project)
+  if (kind === 'ppt') return pptScriptMarkdown(project)
+  return videoScriptMarkdown(project)
+}
+
+function srtTime(sec: number): string {
+  const whole = Math.floor(sec)
+  const ms = Math.round((sec - whole) * 1000)
+  const hh = String(Math.floor(whole / 3600)).padStart(2, '0')
+  const mm = String(Math.floor((whole % 3600) / 60)).padStart(2, '0')
+  const ss = String(whole % 60).padStart(2, '0')
+  return `${hh}:${mm}:${ss},${String(ms).padStart(3, '0')}`
+}
+
+/** Subtitle cues for a podcast episode, timed by the segment lengths. */
+export function podcastSrt(project: Pick<VideoProject, 'scenes'>): string {
+  const blocks: string[] = []
+  let at = 0
+  for (const [index, scene] of project.scenes.entries()) {
+    const start = at
+    at += scene.durationSec
+    const text = [scene.title, scene.body, ...scene.bullets].filter(Boolean).join('\n')
+    blocks.push(`${index + 1}\n${srtTime(start)} --> ${srtTime(at)}\n${text}`)
+  }
+  return blocks.join('\n\n')
+}
+
+/** Lines the device voice reads for a podcast episode, in order. */
+export function podcastNarrationLines(project: Pick<VideoProject, 'title' | 'scenes' | 'story'>): string[] {
+  const lines: string[] = []
+  if (project.story?.logline) lines.push(project.story.logline)
+  for (const scene of project.scenes) {
+    if (scene.body) lines.push(scene.body)
+    else if (scene.title) lines.push(scene.title)
+  }
+  return lines.filter((l) => l.trim().length > 0)
 }
 
 /** Readable plain-text script for export (Markdown shown to the user):
