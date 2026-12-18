@@ -1,0 +1,26 @@
+AGENTS.md
+  h_09f63a8dabfb49 70
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1161
+AUTONOMOUS_PRODUCT_EVOLUTION/summary/UX_IMPROVEMENTS.md
+  h_09f63a8dabfb49 236,241-242
+CLAUDE.md
+  h_09f63a8dabfb49 60
+src/domain/ports/IUiStatePreferences.ts
+  h_09f63a8dabfb49 15-16
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 714
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 163-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "97b1b9b6cb46f3944d7b62518e177dc3e8512a7f",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
