@@ -1,0 +1,48 @@
+AGENTS.md
+  h_09f63a8dabfb49 15,18
+CLAUDE.md
+  h_09f63a8dabfb49 39,42
+src/application/container.ts
+  h_09f63a8dabfb49 13,37,61,89,91
+src/application/hooks/useChat.ts
+  h_09f63a8dabfb49 91-95,99-105
+src/domain/__tests__/dateRange.test.ts
+  h_09f63a8dabfb49 7,69-98
+src/domain/ports/INavPreferences.ts
+  h_09f63a8dabfb49 1-9
+src/domain/services/dateRange.ts
+  h_09f63a8dabfb49 38-39,43-48,65-95
+src/domain/services/navPosition.ts
+  h_09f63a8dabfb49 1-10
+src/index.css
+  h_09f63a8dabfb49 26,70-71,99-100,121,132-135,144-151,265,267,269,272-278,295-296,311-313,315,317-318,320-332,341-344,366-443,494,508-519,585-591,593,664-665,708,718,736-745,747-814,828-830,833-840,849,851-857,865-866
+src/infrastructure/adapters/LocalStorageNav.ts
+  h_09f63a8dabfb49 1-23
+src/infrastructure/persistence/keys.ts
+  h_09f63a8dabfb49 18
+src/presentation/App.tsx
+  h_09f63a8dabfb49 1,3-4,16,197-222,234-243,245-256,258,260-263,265-266,268-312,314,316-319,321-322,324-392,394,406
+src/presentation/SettingsPage.tsx
+  h_09f63a8dabfb49 1,3-4,8,10,16-17,20-25,45,52-54,64-66,70,80,109-141,169-195,203-206,219,228-229,235-236,240-241,243-249,251,266-269
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 127-128,158-159,190,293-294,297,342-348,361,662-664,667,680,783,792-794,796-816,819-833,835-842,851,854,874-875,877-878,880-881,883,902-910,912-913,915-916,936,945-948,950,953,956,959,961,964,966
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 130-131,138,190-191,194,224,869,873,883,900-901,939,994-995,1027,1064,1072,1074,1077-1097,1146,1150,1154,1159,1164-1171,1173,1175,1195-1202,1204-1206,1208-1209,1215-1222,1233
+src/presentation/apps/NoteBook.tsx
+  h_09f63a8dabfb49 144-145,264-266,268,271,322-328,506-507,649,694,781,836,839,845,849-850,852-874,876-878,885-886,894-895,905-908,912,916,921,926-933,935-1017,1041
+src/presentation/components/ListTools.tsx
+  h_09f63a8dabfb49 1-102
+src/presentation/theme/appTheme.ts
+  h_09f63a8dabfb49 29,48,72-73,89-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9792e2ea99955776df65044df1211b555e2467b2",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
