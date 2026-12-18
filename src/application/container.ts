@@ -12,6 +12,7 @@ import { LocalStorageTheme } from '../infrastructure/adapters/LocalStorageTheme'
 import { LocalStorageNav } from '../infrastructure/adapters/LocalStorageNav'
 import { LocalStorageUiState } from '../infrastructure/adapters/LocalStorageUiState'
 import { LocalStorageModelPrefs } from '../infrastructure/adapters/LocalStorageModelPrefs'
+import { LocalStorageUsage } from '../infrastructure/adapters/LocalStorageUsage'
 import { ModelService } from '../domain/services/ModelService'
 import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
 import { BrowserSpeech } from '../infrastructure/adapters/BrowserSpeech'
@@ -36,6 +37,7 @@ import type { IThemePreferences } from '../domain/ports/IThemePreferences'
 import type { IUiStatePreferences } from '../domain/ports/IUiStatePreferences'
 import type { INavPreferences } from '../domain/ports/INavPreferences'
 import type { IModelPreferences } from '../domain/ports/IModelPreferences'
+import type { IStorageUsage } from '../domain/ports/IStorageUsage'
 
 export interface AppContainer {
   journalRepo: IJournalRepository
@@ -61,6 +63,7 @@ export interface AppContainer {
   uiStatePrefs: IUiStatePreferences
   modelPrefs: IModelPreferences
   modelService: ModelService
+  storageUsage: IStorageUsage
 }
 
 let _container: AppContainer | null = null
@@ -88,7 +91,8 @@ export function getContainer(): AppContainer {
   const navPrefs = new LocalStorageNav()
   const uiStatePrefs = new LocalStorageUiState()
   const modelService = new ModelService(nanoService, modelPrefs)
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService }
+  const storageUsage = new LocalStorageUsage()
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService, storageUsage }
   return _container
 }
 

@@ -102,7 +102,7 @@ raises critiques the backlog does not already carry as doubts.
   - Validation: Seed 1,000 chats / 5,000 notes in a probe; measure write+load times; quota-failure path is user-visible, never silent.
   - Status: Identified.
 
-- [ ] CRIT-019: Settings shows no storage picture despite "yours / only here" being the product's core promise.
+- [x] CRIT-019: Settings shows no storage picture despite "yours / only here" being the product's core promise.
   - Evidence: Fact — settings has only appearance + model sections; ~18 `nano-hub:*` keys exist (journal, chat sessions+backup+queue, summary drafts+recordings, prefs) with no per-app size, total, or quota headroom anywhere in the UI.
   - Question: A user told "your private memory that quietly grows with you" cannot see how big it has grown, what takes the space, or when it will refuse to grow. Is invisible-by-design a feature or an oversight?
   - Direction: A small storage readout in settings (per-collection KB, total vs ~5 MB quota) derived from the existing keys — no new storage of its own.

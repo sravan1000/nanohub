@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, ButtonBase, CircularProgress } from '@mui/material'
-import { ArrowLeft, ArrowRight, Check, Cpu, Feather, PanelBottom, PanelLeft, PanelRight, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Cpu, Database, Feather, PanelBottom, PanelLeft, PanelRight, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
 import { getContainer } from '../application/container'
 import { useTheme } from './components/ThemeProvider'
 import { useToast } from './components/Toast'
 import { modelTitle } from '../domain/entities/Models'
 import type { ThemePreference as AppearancePreference } from '../domain/ports/IThemePreferences'
 import type { NavPosition } from '../domain/ports/INavPreferences'
+import { formatStorageBytes, summarizeStorageUsage } from '../domain/services/storageUsage'
 
 interface Props {
   onBack: () => void
@@ -34,6 +35,14 @@ const MODEL_ICONS: Record<string, LucideIcon> = {
   'offline-basics': Feather,
 }
 
+function loadStorageUsage() {
+  try {
+    return getContainer().storageUsage.usage()
+  } catch {
+    return []
+  }
+}
+
 function loadSelectedModel(): string | null {
   try {
     return getContainer().modelService.getSelectedModelId()
@@ -51,7 +60,8 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
   const [results, setResults] = useState<Record<string, { ok: boolean; detail: string }>>({})
   // Left-nav sections: appearance / model. First-time visitors (no model
   // picked yet) land on model — that is why they came.
-  const [section, setSection] = useState<'appearance' | 'model'>(() => (loadSelectedModel() ? 'appearance' : 'model'))
+  const [section, setSection] = useState<'appearance' | 'model' | 'storage'>(() => (loadSelectedModel() ? 'appearance' : 'model'))
+  const [storageEntries] = useState(loadStorageUsage)
 
   const models = (() => {
     try {
@@ -96,8 +106,8 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
   const tabBtnRefs = useRef<Array<HTMLButtonElement | null>>([])
   const onTabKeyDown = (e: React.KeyboardEvent, i: number) => {
     let j = -1
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % 2
-    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = (i - 1 + 2) % 2
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % 3
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = (i - 1 + 3) % 3
     if (j >= 0) {
       e.preventDefault()
       tabBtnRefs.current[j]?.focus()
@@ -148,6 +158,22 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
                 <Cpu size={18} aria-hidden="true" />
                 <span className="app-tab-label">model</span>
                 {selectedModelId && <Check size={15} style={{ marginLeft: 'auto' }} aria-hidden="true" />}
+              </ButtonBase>
+              <ButtonBase
+                ref={(el) => { tabBtnRefs.current[2] = el }}
+                type="button"
+                role="tab"
+                id="settings-tab-storage"
+                aria-selected={section === 'storage'}
+                aria-controls="settings-panel-storage"
+                tabIndex={section === 'storage' ? 0 : -1}
+                className={section === 'storage' ? 'app-tab is-active' : 'app-tab'}
+                onClick={() => setSection('storage')}
+                onKeyDown={(e) => onTabKeyDown(e, 2)}
+                sx={{ justifyContent: 'flex-start', borderRadius: '12px' }}
+              >
+                <Database size={18} aria-hidden="true" />
+                <span className="app-tab-label">storage</span>
               </ButtonBase>
             </nav>
             <div className="app-rail-foot">
@@ -296,6 +322,47 @@ export default function SettingsPage({ onBack, onOpenApps, onModelSelected, navP
               </Button>
             </div>
           )}
+        </div>
+              </div>
+            )}
+            {section === 'storage' && (
+              <div className="tab-panel" id="settings-panel-storage" role="tabpanel" aria-labelledby="settings-tab-storage">
+        <div className="g-panel settings-panel">
+          <div className="bo-pagehead">
+            <div>
+              <h2>storage</h2>
+              <p>everything you save lives on this device, in this browser.</p>
+            </div>
+          </div>
+          {(() => {
+            const { totalBytes, percent } = summarizeStorageUsage(storageEntries)
+            return (
+              <>
+                <div className="bar-row" role="img" aria-label={`your saved items use about ${formatStorageBytes(totalBytes)}, ${percent} percent of the roughly 5 MB this browser allows`}>
+                  <span className="bar-label" aria-hidden="true">your saved items</span>
+                  <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${percent}%` }} /></span>
+                  <span className="bar-pct muted tiny" aria-hidden="true">{percent}%</span>
+                </div>
+                <div className="stats-bars" style={{ marginTop: 8 }}>
+                  {storageEntries.map((e) => {
+                    const pct = totalBytes > 0 ? Math.max(1, Math.round((e.bytes / totalBytes) * 100)) : 0
+                    return (
+                      <div key={e.id} className="bar-row" role="img" aria-label={`${e.label}: about ${formatStorageBytes(e.bytes)}`}>
+                        <span className="bar-label" aria-hidden="true">{e.label}</span>
+                        <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${pct}%` }} /></span>
+                        <span className="bar-pct muted tiny" aria-hidden="true">{formatStorageBytes(e.bytes)}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+                <p className="muted tiny settings-note">
+                  {percent >= 80
+                    ? 'getting full — export or delete older items soon so saving keeps working.'
+                    : 'sizes are approximate. if saving ever says storage is full, export older items there first.'}
+                </p>
+              </>
+            )
+          })()}
         </div>
               </div>
             )}
