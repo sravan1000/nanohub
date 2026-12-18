@@ -443,6 +443,157 @@ export function useChat() {
     } finally { setLoading(false) }
   }, [activeId, loading, withNotebook])
 
+  // Per-message Update: rewrite one bubble in place (no re-prompt).
+  const updateMessage = useCallback((messageId: string, content: string) => {
+    if (!activeId || !content.trim()) return
+    try {
+      const { chatService } = getContainer()
+      const r = chatService.updateMessage(activeId, messageId, content)
+      setSessions((prev) => prev.map((s) => (s.id === r.session.id ? r.session : s)))
+      if (r.quotaError) setStorageError(r.quotaError)
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+    }
+  }, [activeId])
+
+  // Per-message Delete: snapshot (with its index) first so undo can put
+  // the bubble back exactly where it was.
+  const [deletedMessageSnapshot, setDeletedMessageSnapshot] = useState<{ sessionId: string; index: number; message: ChatSession['messages'][number] } | null>(null)
+
+  const deleteMessage = useCallback((messageId: string) => {
+    if (!activeId) return
+    const session = sessions.find((s) => s.id === activeId)
+    const index = session?.messages.findIndex((m) => m.id === messageId) ?? -1
+    if (!session || index === -1) return
+    const message = session.messages[index]!
+    try {
+      const { chatService } = getContainer()
+      const r = chatService.deleteMessage(activeId, messageId)
+      setSessions((prev) => prev.map((s) => (s.id === r.session.id ? r.session : s)))
+      if (r.quotaError) setStorageError(r.quotaError)
+      setDeletedMessageSnapshot({ sessionId: activeId, index, message })
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+    }
+  }, [activeId, sessions])
+
+  const undoDeleteMessage = useCallback(() => {
+    const snap = deletedMessageSnapshot
+    if (!snap) return
+    try {
+      const { chatService } = getContainer()
+      const current = chatService.loadSessions()
+      const restored = current.map((s) => {
+        if (s.id !== snap.sessionId) return s
+        const messages = [...s.messages]
+        if (messages.some((m) => m.id === snap.message.id)) return s
+        messages.splice(Math.min(snap.index, messages.length), 0, snap.message)
+        return { ...s, messages, updatedAt: new Date().toISOString() }
+      })
+      const r = chatService.saveSessions(restored)
+      if (!r.ok) {
+        if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — restore is kept in memory, tap Retry when storage is free')
+        else setError(userFacingError(r.error || 'Could not restore message'))
+        return
+      }
+      setSessions(restored)
+      setDeletedMessageSnapshot(null)
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+    }
+  }, [deletedMessageSnapshot])
+
+  const dismissDeletedMessage = useCallback(() => setDeletedMessageSnapshot(null), [])
+
+  // Edit any user turn and re-ask from there (editLastUser above keeps
+  // its last-turn shortcut; both funnel through the service).
+  const editUserMessage = useCallback(async (messageId: string, newText: string) => {
+    if (!activeId || loading || !newText.trim()) return
+    setError('')
+    setStorageError('')
+    setLoading(true)
+    try {
+      const { chatService, journalRepo } = getContainer()
+      const notebook = journalRepo.loadEntries()
+      const result = await chatService.editUserMessage(activeId, messageId, newText, notebook, { ignoreNotebook: !withNotebook })
+      setSessions((prev) => prev.map((s) => (s.id === result.session.id ? result.session : s)))
+      if (result.quotaError) setStorageError(result.quotaError)
+      setFallbackNote(result.fallback)
+      setFallbackUsedNotebook(result.usedNotebook ?? false)
+      if (result.fallback) {
+        setFallbackReasonText(result.usedNotebook ? fallbackReason('error') : fallbackNoMatchReason())
+        if (result.usedNotebook) {
+          try {
+            const status = await getContainer().nanoService.checkStatus()
+            setFallbackReasonText(fallbackReason(status.state))
+          } catch {
+            setFallbackReasonText(fallbackReason('error'))
+          }
+        } else {
+          setFallbackReasonText('')
+        }
+      }
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+    } finally { setLoading(false) }
+  }, [activeId, loading, withNotebook])
+
+  // Clear-all chats: snapshot first, wipe through the service, undo
+  // restores the snapshot — the same contract as notebook clear-all.
+  const [clearedChatsSnapshot, setClearedChatsSnapshot] = useState<ChatSession[] | null>(null)
+
+  const clearAllChats = useCallback((): boolean => {
+    if (sessions.length === 0) return false
+    const snapshot = sessions
+    try {
+      const { chatService } = getContainer()
+      const r = chatService.clearAll()
+      if (!r.ok) {
+        if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — clear all is kept in memory, tap Retry when storage is free')
+        else setError(userFacingError(r.error || 'Could not clear chats'))
+        return false
+      }
+      setSessions([])
+      setActiveId(null)
+      activeIdRef.current = null
+      setIsDraft(false)
+      isDraftRef.current = false
+      setInput('')
+      setClearedChatsSnapshot(snapshot)
+      return true
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+      return false
+    }
+  }, [sessions])
+
+  const undoClearAllChats = useCallback(() => {
+    const snap = clearedChatsSnapshot
+    if (!snap) return
+    try {
+      const { chatService } = getContainer()
+      const current = chatService.loadSessions()
+      const snapIds = new Set(snap.map((s) => s.id))
+      const merged = [...snap, ...current.filter((s) => !snapIds.has(s.id))]
+      const r = chatService.saveSessions(merged)
+      if (!r.ok) {
+        if (r.kind === 'quota') setStorageError(r.error || 'Storage quota exceeded — restore is kept in memory, tap Retry when storage is free')
+        else setError(userFacingError(r.error || 'Could not restore chats'))
+        return
+      }
+      setSessions(merged)
+      setClearedChatsSnapshot(null)
+      if (merged[0]) {
+        setActiveId(merged[0].id)
+        activeIdRef.current = merged[0].id
+      }
+    } catch (e: unknown) {
+      setError(userFacingError(e instanceof Error ? e.message : String(e)))
+    }
+  }, [clearedChatsSnapshot])
+
+  const dismissClearedChats = useCallback(() => setClearedChatsSnapshot(null), [])
+
   const regenerate = useCallback(async () => {
     if (!activeId || loading) return
     const session = sessions.find((s) => s.id === activeId)
@@ -534,5 +685,5 @@ export function useChat() {
     setError('')
   }, [])
 
-  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, dismissUndoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
+  return { sessions, activeId, isDraft, active, messages, input, setInput, loading, error, fallbackNote, fallbackUsedNotebook, fallbackReasonText, send, stopGeneration, queued, queueNote, retryQueued, clearQueued, regenerate, newChat, selectSession, renameSession, togglePinned, deleteSession, duplicateSession, deletedSnapshot, undoDelete, dismissUndoDelete, exportAllChats, clearActive, bottomRef, refresh, editLastUser, editUserMessage, updateMessage, deleteMessage, deletedMessageSnapshot, undoDeleteMessage, dismissDeletedMessage, clearAllChats, clearedChatsSnapshot, undoClearAllChats, dismissClearedChats, withNotebook, setWithNotebook, storageError, retrySave, dismissStorageError, loadMeta, recoveredNote, dismissRecoveredNote, dismissError }
 }

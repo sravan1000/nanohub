@@ -246,3 +246,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: Both new tests pass; full suite green, no changes to `SummaryService.ts`.
   - Status: Identified.
+
+- [x] TEST-036: Pin summary recordings CRUD at service and adapter level
+  - Problem: the new `SummaryRecording` collection (create/get/list/update/delete/clearAll/filter, title derivation, corrupt/quota storage behavior) had no pins — a storage-shape change could silently drop saved listens.
+  - Solution: `SummaryService` recordings describe (memory-repo fake: round-trip, explicit title/template/lang, target-only update, delete/clear-all, case-insensitive filter, unconfigured-repo throws instead of fabricating success) plus new `LocalStorageSummaryRecordingRepository.test.ts` mirroring the draft-repo fakes (round-trip, corrupt JSON → `[]` with malformed rows dropped, quota → `ok:false`, clearAll, reload persistence).
+  - User impact: Low. Priority: Medium.
+  - Validation: `bun test` 208/208 incl. ten new summary pins across 18 files; probe covers save→rename→open→update→delete→undo→clear-all→undo through the UI (23/23).
+  - Status: Verified. Shipped under GLOBAL-034 / summary FEAT-036.

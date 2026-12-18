@@ -477,3 +477,68 @@ describe('ChatService.togglePinned — FEAT-029', () => {
     expect(r.session.messages[0]!.pinned).toBe(true)
   })
 })
+
+describe('ChatService.updateMessage/deleteMessage — CRUD parity', () => {
+  async function seeded() {
+    const repo = new MemoryChatRepo()
+    const svc = new ChatService(repo, new StubNano(false) as any)
+    const s = svc.createSession('t')
+    await svc.sendInSession(s.id, 'first question', [])
+    await svc.sendInSession(s.id, 'second question', [])
+    return { repo, svc, sid: s.id }
+  }
+
+  test('updateMessage rewrites one bubble (either role) and persists', async () => {
+    const { svc, sid } = await seeded()
+    const msgs = svc.getSession(sid)!.messages
+    expect(msgs.length).toBe(4)
+    svc.updateMessage(sid, msgs[0]!.id, 'edited first question')
+    svc.updateMessage(sid, msgs[1]!.id, 'edited answer')
+    const after = svc.getSession(sid)!.messages
+    expect(after[0]!.content).toBe('edited first question')
+    expect(after[1]!.content).toBe('edited answer')
+    expect(after[2]!.content).toBe('second question')
+    expect(svc.loadSessions()[0]!.messages[1]!.content).toBe('edited answer')
+  })
+
+  test('updateMessage rejects empty text and unknown ids', async () => {
+    const { svc, sid } = await seeded()
+    const mid = svc.getSession(sid)!.messages[0]!.id
+    expect(() => svc.updateMessage(sid, mid, '   ')).toThrow('Message is empty')
+    expect(() => svc.updateMessage('nope', mid, 'x')).toThrow('Session not found')
+    expect(() => svc.updateMessage(sid, 'nope', 'x')).toThrow('Message not found')
+  })
+
+  test('deleteMessage removes only the target and keeps the session', async () => {
+    const { svc, sid } = await seeded()
+    const msgs = svc.getSession(sid)!.messages
+    svc.deleteMessage(sid, msgs[1]!.id)
+    const after = svc.getSession(sid)!.messages
+    expect(after.length).toBe(3)
+    expect(after.map((m) => m.content)).toEqual(['first question', 'second question', 'NANO ANSWER'])
+    expect(() => svc.deleteMessage(sid, 'nope')).toThrow('Message not found')
+    expect(() => svc.deleteMessage('nope', msgs[0]!.id)).toThrow('Session not found')
+  })
+
+  test('editUserMessage on an earlier turn truncates later turns and re-asks', async () => {
+    const { svc, sid } = await seeded()
+    const firstUser = svc.getSession(sid)!.messages[0]!
+    const r = await svc.editUserMessage(sid, firstUser.id, 'rewritten first question', [])
+    expect(r.session.messages.length).toBe(2)
+    expect(r.session.messages[0]!.content).toBe('rewritten first question')
+    expect(r.session.messages[0]!.id).toBe(firstUser.id)
+    expect(r.session.messages[1]!.role).toBe('assistant')
+    expect(r.session.messages[1]!.content).toBe('NANO ANSWER')
+    expect(svc.getSession(sid)!.messages.length).toBe(2)
+  })
+
+  test('editUserMessage rejects assistant messages; editLastUserAndResend still targets the last user turn', async () => {
+    const { svc, sid } = await seeded()
+    const msgs = svc.getSession(sid)!.messages
+    await expect(svc.editUserMessage(sid, msgs[1]!.id, 'x', [])).rejects.toThrow('No user message to edit')
+    const r = await svc.editLastUserAndResend(sid, 'new last question', [])
+    expect(r.session.messages.length).toBe(4)
+    expect(r.session.messages[2]!.content).toBe('new last question')
+    expect(r.session.messages[3]!.content).toBe('NANO ANSWER')
+  })
+})

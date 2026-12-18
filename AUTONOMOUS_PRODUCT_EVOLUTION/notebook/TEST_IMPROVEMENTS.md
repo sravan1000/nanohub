@@ -246,3 +246,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: save `https://a.com`, re-save `https://a.com/` → behavior pinned (warn vs second row, per chosen semantics).
   - Status: Identified.
+
+- [x] TEST-036: Pin the notebook CRUD-parity verbs (`deriveEditedLinks`, `deleteMany`, `getEntry`, `clearAll` result) at service level
+  - Problem: the new detail-edit link invariant, bulk delete, and single-read had no regression pins — a refactor could re-stale `links[]` or make bulk delete apply partially without any test noticing.
+  - Solution: add `JournalService` pins — `deriveEditedLinks` add-URL/remove-URL/separately-arrived-links cases; `deleteMany` target-only + empty/unknown noop + storage-failure applies nothing; `getEntry` hit/miss — and update both `MemoryJournalRepo` fakes for `clearAll(): StorageResult`.
+  - User impact: Low. Priority: Medium.
+  - Validation: `bun test` 208/208 incl. the five new notebook pins; typecheck green with the new `clearAll` contract.
+  - Status: Verified. Shipped under GLOBAL-034 / notebook FEAT-036; browser probe `.context/tmp/verify-crud.mjs` covers the same flows through the UI (23/23).

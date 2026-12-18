@@ -4,6 +4,7 @@ import { SummaryService } from '../domain/services/SummaryService'
 import { LocalStorageJournalRepository } from '../infrastructure/adapters/LocalStorageJournalRepository'
 import { LocalStorageChatRepository } from '../infrastructure/adapters/LocalStorageChatRepository'
 import { LocalStorageSummaryDraftRepository } from '../infrastructure/adapters/LocalStorageSummaryDraftRepository'
+import { LocalStorageSummaryRecordingRepository } from '../infrastructure/adapters/LocalStorageSummaryRecordingRepository'
 import { LocalStorageSummarySettings } from '../infrastructure/adapters/LocalStorageSummarySettings'
 import { LocalStorageTabRail } from '../infrastructure/adapters/LocalStorageTabRail'
 import { NanoAdapter } from '../infrastructure/adapters/NanoAdapter'
@@ -18,6 +19,7 @@ import type { IJournalRepository } from '../domain/ports/IJournalRepository'
 import type { IChatRepository } from '../domain/ports/IChatRepository'
 import type { INanoService } from '../domain/ports/INanoService'
 import type { ISummaryDraftRepository } from '../domain/ports/ISummaryDraftRepository'
+import type { ISummaryRecordingRepository } from '../domain/ports/ISummaryRecordingRepository'
 import type { ISummarySettingsRepository } from '../domain/ports/ISummarySettingsRepository'
 import type { ITabRailPreferences } from '../domain/ports/ITabRailPreferences'
 import type { ISpeechRecognizer } from '../domain/ports/ISpeechRecognizer'
@@ -36,6 +38,7 @@ export interface AppContainer {
   chatService: ChatService
   summaryService: SummaryService
   summaryDraftRepo: ISummaryDraftRepository
+  summaryRecordingRepo: ISummaryRecordingRepository
   summarySettingsRepo: ISummarySettingsRepository
   tabRailPrefs: ITabRailPreferences
   speechRecognizer: ISpeechRecognizer
@@ -58,8 +61,9 @@ export function getContainer(): AppContainer {
   const nanoService = new NanoAdapter()
   const journalService = new JournalService(journalRepo, nanoService)
   const chatService = new ChatService(chatRepo, nanoService)
-  const summaryService = new SummaryService(nanoService)
   const summaryDraftRepo = new LocalStorageSummaryDraftRepository()
+  const summaryRecordingRepo = new LocalStorageSummaryRecordingRepository()
+  const summaryService = new SummaryService(nanoService, summaryRecordingRepo)
   const summarySettingsRepo = new LocalStorageSummarySettings()
   const tabRailPrefs = new LocalStorageTabRail()
   const speechRecognizer = new SpeechRecognizer()
@@ -69,7 +73,7 @@ export function getContainer(): AppContainer {
   const speechInput = new BrowserSpeech()
   const chatShare = new BrowserChatShare()
   const linkHealth = new LinkHealthAdapter()
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth }
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth }
   return _container
 }
 

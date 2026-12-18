@@ -246,3 +246,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Medium. Priority: Low.
   - Validation: Dictate Hindi with `hi-IN` selected, Translate → transcript re-renders in Hindi-targeted wording; switching select changes the prefix on next Translate.
   - Status: Identified.
+
+- [x] FEAT-036: Summary keeps only one draft slot — past listens cannot be reopened, renamed, or deleted inside Summary
+  - Problem: persistence was the single-slot `ISummaryDraftRepository` plus "Save to NoteBook"; there was no saved-listens collection, so a recording could not be found again in Summary, renamed, edited after saving, or deleted except by wiping the current draft (Start/Clear).
+  - Solution: `SummaryRecording` collection behind `ISummaryRecordingRepository` + `LocalStorageSummaryRecordingRepository` (`nano-hub:summary:recordings:v1`), CRUD + filter on `SummaryService`, and a `saved` tab in `NanoSummary` — `Save recording` in review (becomes `Update recording` while one is open, so edits never duplicate), searchable list, open into review, inline rename, per-row delete with undo, two-tap `clear all` with undo; home count line + stats count. The draft slot stays the autosaved working copy (documented exception, AGENTS.md §7).
+  - User impact: High. Priority: High.
+  - Validation: browser probe — paste transcript → save recording → saved tab lists it → rename persists → open loads review → update keeps exactly one → delete → undo restores → clear all (two-tap) → undo restores (`.context/verify/crud-summary-saved.png` read back); service + adapter pins in summary TEST-036.
+  - Status: Verified. Shipped under GLOBAL-034 (AGENTS.md §7 contract); `bun test` 208/208 + typecheck + build green, probe 23/23.

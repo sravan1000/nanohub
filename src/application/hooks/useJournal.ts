@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { allUrlsInText, deriveAutoTitle, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { StorageResult } from '../../domain/ports/IJournalRepository'
+import { deriveEditedLinks } from '../../domain/services/JournalService'
 import { getContainer } from '../container'
 // STORAGE_KEYS access via container only (hexagonal)
 
@@ -281,14 +282,13 @@ export function useJournal() {
     const snapshot = journalRepo.loadEntries()
     if (snapshot.length === 0) return 0
     if (!confirm('Clear all notes?')) return 0
-    try {
-      journalRepo.clearAll()
-    } catch {
+    const cleared = journalRepo.clearAll()
+    if (!cleared.ok) {
       // ENG-035 — never clear the UI when storage rejected the wipe.
-      setSaveError('Could not clear: storage rejected the change')
+      setSaveError(`Could not clear: ${cleared.error ?? 'storage rejected the change'}`)
       return 0
     }
-    // clearAll is void, so verify the post-condition instead of trusting it.
+    // Belt-and-braces: verify the post-condition even on an ok result.
     if (journalRepo.loadEntries().length !== 0) {
       setSaveError('Could not clear: notes are still saved')
       return 0
@@ -352,10 +352,31 @@ export function useJournal() {
     }
   }, [])
 
+  // Bulk delete of the multi-selected notes — same confirm + undo-window
+  // contract as clear-all (snapshot lands in clearedSnapshot, so the
+  // existing undo toast restores them). Returns the deleted count.
+  const handleDeleteMany = useCallback((ids: string[]): number => {
+    if (ids.length === 0) return 0
+    const { journalService } = getContainer()
+    const snapshot = journalService.loadEntries().filter((e) => ids.includes(e.id))
+    if (snapshot.length === 0) return 0
+    if (!confirm(`Delete ${snapshot.length} note${snapshot.length === 1 ? '' : 's'}?`)) return 0
+    const { ok, error } = journalService.deleteMany(snapshot.map((e) => e.id))
+    if (!ok) {
+      setSaveError(`Couldn't delete: ${error}`)
+      return 0
+    }
+    setEntries(journalService.loadEntries())
+    setClearedSnapshot(snapshot)
+    return snapshot.length
+  }, [])
+
   // Whole-note edit from the detail view; optionally refresh the summary
   // from the edited text plus its link, so the context stays honest.
+  // Links re-derive from the edited text (see deriveEditedLinks) and a
+  // hand-edited summary saves as-is unless resummarize asks for a fresh one.
   const updateNote = useCallback(
-    async (id: string, content: string, resummarize: boolean, title?: string) => {
+    async (id: string, content: string, resummarize: boolean, title?: string, summary?: string) => {
       const current = entries.find((e) => e.id === id)
       if (!current || !content.trim()) return false
       const { journalService } = getContainer()
@@ -363,6 +384,7 @@ export function useJournal() {
       // a re-summarized summary is traceable against what it replaced.
       let patch: Partial<JournalEntry> = {
         content: content.trim(),
+        links: deriveEditedLinks(current, content.trim()),
         history: [
           ...(current.history ?? []),
           { at: new Date().toISOString(), content: current.content, summary: current.summary },
@@ -370,11 +392,13 @@ export function useJournal() {
       }
       if (title !== undefined) {
         const trimmed = title.trim()
-        patch.title = trimmed || deriveAutoTitle(content.trim(), current.links?.[0])
+        patch.title = trimmed || deriveAutoTitle(content.trim(), patch.links?.[0] ?? current.links?.[0])
       }
       if (resummarize) {
-        const context = [...current.links, content.trim()].filter(Boolean).join('\n\n')
+        const context = [...(patch.links ?? []), content.trim()].filter(Boolean).join('\n\n')
         patch.summary = await journalService.summarizeContent(context)
+      } else if (summary !== undefined) {
+        patch.summary = summary.trim()
       }
       const { entries: updated, ok, error } = journalService.updateEntry(id, patch)
       if (!ok) {
@@ -391,7 +415,7 @@ export function useJournal() {
     entries, setEntries, title, setTitle, content, setContent, links, setLinks,
     summary, setSummary, summarizing, handleSummarize, saveError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
-    handleSave, handleDelete, restoreEntry, toggleStar, setArchived, updateNote, copyText, checkLink, handleExport, handleClearAll,
+    handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, setArchived, updateNote, copyText, checkLink, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, textareaRef,
     handleImport, importResult, dupWarning, setDupWarning, handleSaveForce,
   }

@@ -57,6 +57,7 @@ Before a new idea goes into any checklist, check it against `CLAUDE.md`/`AGENTS.
 - No gamification anywhere (streaks, badges, points, levels).
 - Product-facing copy stays user-perspective only — no dev jargon (`On-device`, `Bun + TS`, `Hexagonal`, model/API names) in anything a user reads. That rule does not apply to code comments, docs, or internal error logs.
 - `domain/` never imports `application/`, `infrastructure/`, `presentation/`, or `react`; adapters are the only place touching `localStorage`/`window.LanguageModel`.
+- Every user-owned collection ships full CRUD (create/read/update/delete, delete always undoable, AGENTS.md §7) — a backlog task that adds a collection, screen, or entity without all four verbs in scope fails the filter; reframe it until they are. Drafts/working slots (notebook draft, summary draft, chat queue) are the documented exception, not a loophole for collections.
 - Day N apps are separate files under `presentation/apps/DayN.tsx` — don't cram new sub-apps into existing ones.
 - Whatever behavior change you make, keep `AGENTS.md` + `CLAUDE.md` in sync in the same commit.
 

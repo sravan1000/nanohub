@@ -108,6 +108,102 @@ export class ChatService {
     return { session: updated, pinned, storage: r }
   }
 
+  // Per-message Update (CRUD parity with notebook detail edits): rewrite
+  // one bubble's text in place — user or assistant — without re-prompting.
+  // Editing a user turn *and* re-asking is editUserMessage below.
+  updateMessage(sessionId: string, messageId: string, content: string): { session: ChatSession; storage: ChatStorageResult; quotaError?: string } {
+    const trimmed = content.trim()
+    if (!trimmed) throw new Error('Message is empty')
+    const sessions = this.loadSessions()
+    const idx = sessions.findIndex((s) => s.id === sessionId)
+    if (idx === -1) throw new Error('Session not found')
+    const session = sessions[idx]!
+    const midx = session.messages.findIndex((m) => m.id === messageId)
+    if (midx === -1) throw new Error('Message not found')
+    const updated: ChatSession = {
+      ...session,
+      messages: session.messages.map((m, i) => (i === midx ? { ...m, content: trimmed } : m)),
+      updatedAt: new Date().toISOString(),
+    }
+    const r = this.repo.saveSessions(sessions.map((s) => (s.id === sessionId ? updated : s)))
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        return { session: updated, storage: r, quotaError: r.error || 'Storage quota exceeded — edit is kept in memory, tap Retry when storage is free' }
+      }
+      throw new Error(r.error || 'Save failed')
+    }
+    return { session: updated, storage: r }
+  }
+
+  // Per-message Delete (CRUD parity with notebook row delete): remove one
+  // bubble. The session itself survives, even when it becomes empty.
+  deleteMessage(sessionId: string, messageId: string): { session: ChatSession; storage: ChatStorageResult; quotaError?: string } {
+    const sessions = this.loadSessions()
+    const idx = sessions.findIndex((s) => s.id === sessionId)
+    if (idx === -1) throw new Error('Session not found')
+    const session = sessions[idx]!
+    if (!session.messages.some((m) => m.id === messageId)) throw new Error('Message not found')
+    const updated: ChatSession = {
+      ...session,
+      messages: session.messages.filter((m) => m.id !== messageId),
+      updatedAt: new Date().toISOString(),
+    }
+    const r = this.repo.saveSessions(sessions.map((s) => (s.id === sessionId ? updated : s)))
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        return { session: updated, storage: r, quotaError: r.error || 'Storage quota exceeded — delete is kept in memory, tap Retry when storage is free' }
+      }
+      throw new Error(r.error || 'Save failed')
+    }
+    return { session: updated, storage: r }
+  }
+
+  // Edit any user turn and re-ask from there: everything after the edited
+  // message is truncated and replaced by a fresh assistant reply.
+  async editUserMessage(
+    sessionId: string,
+    messageId: string,
+    newText: string,
+    notebook: JournalEntry[],
+    opts?: { ignoreNotebook?: boolean },
+  ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; storage: ChatStorageResult; quotaError?: string }> {
+    const sessions = this.loadSessions()
+    const idx = sessions.findIndex((s) => s.id === sessionId)
+    if (idx === -1) throw new Error('Session not found')
+    const session = sessions[idx]!
+    const userIdx = session.messages.findIndex((m) => m.id === messageId)
+    if (userIdx === -1 || session.messages[userIdx]!.role !== 'user') throw new Error('No user message to edit')
+    const truncated = session.messages.slice(0, userIdx)
+    const editedUser = { ...session.messages[userIdx]!, content: newText.trim() || session.messages[userIdx]!.content, updatedAt: new Date().toISOString() }
+    const history = [...truncated, editedUser]
+    const promptContext = this.buildContext(history, notebook, opts)
+    let assistantText = ''
+    let fallback = false
+    let usedNotebook = false
+    try {
+      assistantText = await this.nano.prompt(promptContext)
+    } catch {
+      const fb = await this.fallbackAnswer(editedUser.content, notebook, opts)
+      assistantText = fb.text
+      usedNotebook = fb.usedNotebook
+      fallback = true
+    }
+    const updated: ChatSession = {
+      ...session,
+      messages: [...history, createAssistantMessage(assistantText)],
+      updatedAt: new Date().toISOString(),
+    }
+    const nextAll = sessions.map((s) => (s.id === sessionId ? updated : s))
+    const r = this.repo.saveSessions(nextAll)
+    if (!r.ok) {
+      if (r.kind === 'quota') {
+        return { session: updated, fallback, usedNotebook, storage: r, quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free' }
+      }
+      throw new Error(r.error || 'Save failed')
+    }
+    return { session: updated, fallback, usedNotebook, storage: r }
+  }
+
   async sendInSession(sessionId: string, userText: string, notebook: JournalEntry[], opts?: { ignoreNotebook?: boolean }): Promise<{
     session: ChatSession
     userMsg: ChatMessage
@@ -175,52 +271,17 @@ export class ChatService {
     notebook: JournalEntry[],
     opts?: { ignoreNotebook?: boolean },
   ): Promise<{ session: ChatSession; fallback: boolean; usedNotebook: boolean; storage: ChatStorageResult; quotaError?: string }> {
-    const sessions = this.loadSessions()
-    const idx = sessions.findIndex((s) => s.id === sessionId)
-    if (idx === -1) throw new Error('Session not found')
-    const session = sessions[idx]!
-    let userIdx = -1
+    // Delegates to editUserMessage with the last user turn — one truncate
+    // + resend path for every user-message edit, last or not.
+    const session = this.loadSessions().find((s) => s.id === sessionId)
+    if (!session) throw new Error('Session not found')
+    let lastUserId: string | null = null
     for (let i = session.messages.length - 1; i >= 0; i--) {
       const m = session.messages[i]
-      if (m && m.role === 'user') { userIdx = i; break }
+      if (m && m.role === 'user') { lastUserId = m.id; break }
     }
-    if (userIdx === -1) throw new Error('No user message to edit')
-    const truncated = session.messages.slice(0, userIdx)
-    const editedUser = { ...session.messages[userIdx]!, content: newText.trim() || session.messages[userIdx]!.content, updatedAt: new Date().toISOString() }
-    const history = [...truncated, editedUser]
-    const promptContext = this.buildContext(history, notebook, opts)
-    let assistantText = ''
-    let fallback = false
-    let usedNotebook = false
-    try {
-      assistantText = await this.nano.prompt(promptContext)
-    } catch {
-      const fb = await this.fallbackAnswer(editedUser.content, notebook, opts)
-      assistantText = fb.text
-      usedNotebook = fb.usedNotebook
-      fallback = true
-    }
-    const updated: ChatSession = {
-      ...session,
-      messages: [...history, createAssistantMessage(assistantText)],
-      updatedAt: new Date().toISOString(),
-    }
-    const nextAll = sessions.map((s) => (s.id === sessionId ? updated : s))
-    const r = this.repo.saveSessions(nextAll)
-    // ENG-032 — same quota handling as send: keep reply in memory, surface quota.
-    if (!r.ok) {
-      if (r.kind === 'quota') {
-        return {
-          session: updated,
-          fallback,
-          usedNotebook,
-          storage: r,
-          quotaError: r.error || 'Storage quota exceeded — your reply is kept in memory, tap retry when storage is free',
-        }
-      }
-      throw new Error(r.error || 'Save failed')
-    }
-    return { session: updated, fallback, usedNotebook, storage: r }
+    if (!lastUserId) throw new Error('No user message to edit')
+    return this.editUserMessage(sessionId, lastUserId, newText, notebook, opts)
   }
 
   async regenerateLast(

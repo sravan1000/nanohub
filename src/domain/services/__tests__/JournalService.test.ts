@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { JournalService } from '../JournalService'
+import { deriveEditedLinks, JournalService } from '../JournalService'
 import type { IJournalRepository, SaveResult } from '../../ports/IJournalRepository'
 import type { INanoService } from '../../ports/INanoService'
 import type { CreateJournalEntryInput, JournalEntry } from '../../entities/JournalEntry'
@@ -36,6 +36,7 @@ class MemoryJournalRepo implements IJournalRepository {
   }
   clearAll() {
     this.entries = []
+    return { ok: true }
   }
   seedSampleData() {
     return []
@@ -368,5 +369,62 @@ describe('JournalService.selectExportEntries — FEAT-030', () => {
     const scoped = svc.selectExportEntries(all, { matches })
     expect(scoped.length).toBe(3)
     expect(scoped).toEqual(matches)
+  })
+})
+
+describe('JournalService.getEntry/deleteMany — CRUD parity', () => {
+  test('getEntry returns the single entry or undefined', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    const { entry } = await svc.createEntry({ title: 'one', content: 'body', links: [], summary: '' })
+    expect(svc.getEntry(entry.id)?.title).toBe('one')
+    expect(svc.getEntry('missing')).toBeUndefined()
+  })
+
+  test('deleteMany removes only the targets in one write; empty/unknown ids are noop-ok', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    for (const t of ['A', 'B', 'C']) await svc.createEntry({ title: t, content: t, links: [], summary: '' })
+    const all = svc.loadEntries()
+    const r = svc.deleteMany([all[0]!.id, all[2]!.id])
+    expect(r.ok).toBe(true)
+    expect(r.entries.map((e) => e.title)).toEqual(['B'])
+    expect(svc.loadEntries().map((e) => e.title)).toEqual(['B'])
+    expect(svc.deleteMany([]).ok).toBe(true)
+    expect(svc.deleteMany(['missing']).ok).toBe(true)
+    expect(svc.loadEntries().length).toBe(1)
+  })
+
+  test('deleteMany surfaces storage failure as ok:false and applies nothing', async () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    const { entry } = await svc.createEntry({ title: 'keep', content: 'body', links: [], summary: '' })
+    const orig = repo.saveEntries.bind(repo)
+    repo.saveEntries = () => ({ ok: false, error: 'disk full' })
+    const r = svc.deleteMany([entry.id])
+    expect(r.ok).toBe(false)
+    expect(r.error).toBe('disk full')
+    repo.saveEntries = orig
+    expect(svc.loadEntries().length).toBe(1)
+  })
+})
+
+describe('deriveEditedLinks — detail-edit link invariant', () => {
+  const base = { id: 'n1', title: 't', mood: 'neutral' as const, summary: '', date: '2026-12-16', createdAt: '2026-12-16T00:00:00Z' }
+
+  test('text that held URLs re-derives links from the edited text (add + remove)', () => {
+    const prev = { ...base, content: 'read https://example.com/a today', links: ['https://example.com/a'] }
+    expect(deriveEditedLinks(prev, 'read https://example.com/a and https://blog.example.org/b')).toEqual([
+      'https://example.com/a',
+      'https://blog.example.org/b',
+    ])
+    expect(deriveEditedLinks(prev, 'no links left')).toEqual([])
+  })
+
+  test('links that arrived separately (import/chat) survive a text edit', () => {
+    const prev = { ...base, content: 'plain imported text', links: ['https://example.com/kept'] }
+    expect(deriveEditedLinks(prev, 'edited plain text')).toEqual(['https://example.com/kept'])
+    const noLinks = { ...base, content: 'plain text', links: [] }
+    expect(deriveEditedLinks(noLinks, 'still plain')).toEqual([])
   })
 })

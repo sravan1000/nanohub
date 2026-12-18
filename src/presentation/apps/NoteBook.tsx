@@ -259,6 +259,7 @@ export default function NoteBook({ onBack }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [draftTitle, setDraftTitle] = useState('')
+  const [draftSummary, setDraftSummary] = useState('')
   // FEAT-031 — per-link health state, only after pressing 'check'.
   const [linkStatus, setLinkStatus] = useState<Record<string, 'ok' | 'redirected' | 'unreachable'>>({})
   const [checkingLink, setCheckingLink] = useState<string | null>(null)
@@ -316,6 +317,18 @@ export default function NoteBook({ onBack }: Props) {
   const clearAllWithUndo = () => {
     const cleared = j.handleClearAll()
     if (cleared === 0) return
+    setUndoEntry(null)
+    if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
+    if (clearUndoTimer.current) clearTimeout(clearUndoTimer.current)
+    clearUndoTimer.current = setTimeout(() => j.dismissClearedSnapshot(), 5000)
+  }
+
+  // Bulk delete of the multi-selected notes shares clear-all's undo
+  // window (hook confirm + snapshot); start the same 5s dismiss timer.
+  const deleteSelectedWithUndo = () => {
+    const deleted = j.handleDeleteMany([...selectedForBulk])
+    if (deleted === 0) return
+    setSelectedForBulk(new Set())
     setUndoEntry(null)
     if (undoTimer.current) { clearTimeout(undoTimer.current); undoTimer.current = null }
     if (clearUndoTimer.current) clearTimeout(clearUndoTimer.current)
@@ -429,7 +442,7 @@ export default function NoteBook({ onBack }: Props) {
   }, [displayNotes, filter])
   const starredCount = j.entries.filter((e) => e.starred).length
   const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
-  useEffect(() => { if (selected) setDraftTitle(selected.title) }, [selected?.id, selected?.title])
+  useEffect(() => { if (selected) { setDraftTitle(selected.title); setDraftSummary(selected.summary ?? '') } }, [selected?.id, selected?.title])
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null)
   useEffect(() => {
     if (selected) detailHeadingRef.current?.focus()
@@ -456,6 +469,7 @@ export default function NoteBook({ onBack }: Props) {
     setSelectedId(id)
     setDraft(e?.content ?? '')
     setDraftTitle(e?.title ?? '')
+    setDraftSummary(e?.summary ?? '')
     setUpdateFlash(null)
   }
 
@@ -476,7 +490,7 @@ export default function NoteBook({ onBack }: Props) {
   const saveEdit = async (resummarize: boolean) => {
     if (!selected) return
     setUpdating(true)
-    const ok = await j.updateNote(selected.id, draft, resummarize, draftTitle)
+    const ok = await j.updateNote(selected.id, draft, resummarize, draftTitle, resummarize ? undefined : draftSummary)
     setUpdating(false)
     if (ok) {
       setUpdateFlash(resummarize ? 'saved with a fresh summary' : 'saved')
@@ -677,15 +691,17 @@ export default function NoteBook({ onBack }: Props) {
                   {linkStatus[url] && <span className="tiny" role="status" aria-label={`link status for ${hostnameOf(url)}`}>{linkStatus[url] === 'ok' ? 'ok' : linkStatus[url] === 'redirected' ? 'moved — opens elsewhere' : "couldn't reach"}</span>}
                 </div>
               ))}
-              {selected.summary && (
-                <>
-                  <button className="g-btn g-btn-text g-btn-small" onClick={() => void j.copyText(selected.summary!)}>copy summary</button>
-                  <div className="g-summary">
-                    <strong>Summary</strong>
-                    <p>{selected.summary}</p>
-                  </div>
-                </>
-              )}
+              <label className="g-label" htmlFor="note-summary-edit">summary (editable)</label>
+              <textarea
+                id="note-summary-edit"
+                rows={3}
+                value={draftSummary}
+                onChange={(e) => setDraftSummary(e.target.value)}
+                placeholder="no summary yet — write one, or save with a fresh summary"
+                className="g-input g-textarea summary-textarea"
+                style={{ marginBottom: 8 }}
+              />
+              {selected.summary && <button className="g-btn g-btn-text g-btn-small" onClick={() => void j.copyText(selected.summary!)}>copy summary</button>}
               <label className="g-label" htmlFor="note-title-edit">title (editable)</label>
               <input id="note-title-edit" value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="title" className="g-input" style={{marginBottom:8}} />
               <label className="g-label" htmlFor="note-detail">full note (editable)</label>
@@ -696,6 +712,7 @@ export default function NoteBook({ onBack }: Props) {
                 onChange={(e) => setDraft(e.target.value)}
                 className="g-input g-textarea"
               />
+              <p className="muted tiny">links update from the note text when you save.</p>
               {updateFlash && <div className="saved-flash" style={{ marginTop: 10 }} role="status" aria-live="polite">✓ {updateFlash}</div>}
               <div className="g-actions">
                 <button className="g-btn g-btn-light" onClick={askAboutSelected}>
@@ -770,6 +787,7 @@ export default function NoteBook({ onBack }: Props) {
                   <>
                     <button className="g-chip" onClick={() => { selectedForBulk.forEach((id) => j.toggleStar(id)); setSelectedForBulk(new Set()) }} aria-label="Star selected">star selected</button>
                     <button className="g-chip" onClick={() => { j.setArchived([...selectedForBulk], true); setSelectedForBulk(new Set()) }} aria-label="Hide selected">hide selected</button>
+                    <button className="g-chip" onClick={deleteSelectedWithUndo} aria-label="Delete selected">delete selected</button>
                     <button className="g-chip" onClick={() => setSelectedForBulk(new Set())} aria-label="Clear selection">clear</button>
                     <span className="tiny muted">{selectedForBulk.size} selected</span>
                   </>

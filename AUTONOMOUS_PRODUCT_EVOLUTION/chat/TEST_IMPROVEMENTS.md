@@ -246,3 +246,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: Low. Priority: Medium.
   - Validation: queued in A, switch to B, retry → A grows, B unchanged; still-offline → entry remains.
   - Status: Identified.
+
+- [x] TEST-036: Pin per-message CRUD (`updateMessage`/`deleteMessage`/`editUserMessage`) in `ChatService.test.ts`
+  - Problem: the new any-message verbs had no pins — target-only writes, unknown-id failures, and middle-turn truncation could regress silently (the last-turn-only path is exactly what this replaces).
+  - Solution: five service pins on a two-turn seeded session — update either role persists only the target; empty text and unknown session/message throw; delete removes only the target and keeps the session; editing the first user turn truncates later turns and appends a fresh assistant reply; assistant-id edit throws while `editLastUserAndResend` still targets the last user turn (delegation regression pin).
+  - User impact: Low. Priority: Medium.
+  - Validation: `bun test` 208/208 incl. the five new chat pins; probe covers the same verbs through the UI with undo (`.context/tmp/verify-crud.mjs`, 23/23).
+  - Status: Verified. Shipped under GLOBAL-034 / chat FEAT-036.

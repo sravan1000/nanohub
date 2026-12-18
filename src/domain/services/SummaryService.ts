@@ -1,5 +1,7 @@
 import type { INanoService } from '../ports/INanoService'
+import type { ISummaryRecordingRepository } from '../ports/ISummaryRecordingRepository'
 import type { NanoState, SummarizeOptions } from '../entities/NanoTypes'
+import type { CreateSummaryRecordingInput, SummaryRecording } from '../entities/SummaryRecording'
 
 /** Characters of head excerpt a failed Nano summarize degrades to. */
 export const SUMMARY_FALLBACK_CHARS = 360
@@ -28,7 +30,54 @@ export function chunkTextByWords(text: string, chunkWords = 900): string[] {
 }
 
 export class SummaryService {
-  constructor(private readonly nano: INanoService) {}
+  // Recordings repo is optional so summarize-only callers/tests keep the
+  // old one-arg construction; CRUD methods fail loudly without it.
+  constructor(
+    private readonly nano: INanoService,
+    private readonly recordingsRepo?: ISummaryRecordingRepository,
+  ) {}
+
+  private requireRecordingsRepo(): ISummaryRecordingRepository {
+    if (!this.recordingsRepo) throw new Error('Summary recordings are not configured')
+    return this.recordingsRepo
+  }
+
+  loadRecordings(): SummaryRecording[] {
+    return this.requireRecordingsRepo().loadRecordings()
+  }
+
+  getRecording(id: string): SummaryRecording | undefined {
+    return this.requireRecordingsRepo().getRecording(id)
+  }
+
+  createRecording(input: CreateSummaryRecordingInput): { recording: SummaryRecording; recordings: SummaryRecording[]; ok: boolean; error?: string } {
+    const { data, recordings, result } = this.requireRecordingsRepo().createRecording(input)
+    return { recording: data!, recordings, ok: result.ok, error: result.error }
+  }
+
+  updateRecording(id: string, patch: Partial<SummaryRecording>): { recordings: SummaryRecording[]; ok: boolean; error?: string } {
+    const { recordings, result } = this.requireRecordingsRepo().updateRecording(id, patch)
+    return { recordings, ok: result.ok, error: result.error }
+  }
+
+  deleteRecording(id: string): { recordings: SummaryRecording[]; ok: boolean; error?: string } {
+    const { recordings, result } = this.requireRecordingsRepo().deleteRecording(id)
+    return { recordings, ok: result.ok, error: result.error }
+  }
+
+  clearAllRecordings(): { recordings: SummaryRecording[]; ok: boolean; error?: string } {
+    const repo = this.requireRecordingsRepo()
+    const result = repo.clearAll()
+    return { recordings: result.ok ? [] : repo.loadRecordings(), ok: result.ok, error: result.error }
+  }
+
+  filterRecordings(recordings: SummaryRecording[], query: string): SummaryRecording[] {
+    if (!query.trim()) return recordings
+    const q = query.toLowerCase()
+    return recordings.filter((r) =>
+      `${r.title} ${r.transcript} ${r.summary}`.toLowerCase().includes(q),
+    )
+  }
 
   // ENG-032 — SummarizeOptions thread through to Nano (bulleted standup,
   // key-points extraction); callers that omit opts keep prior behavior.

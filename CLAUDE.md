@@ -37,7 +37,7 @@ Key files: `domain/entities/AppConfig.ts` (APPS + i copy), `JournalEntry.ts` (no
 - Explore (`#/apps`) is `your apps` grid only.
 - App view (`#/day1`) is standalone: hub header hidden, only `← | ▣ Local Notebook LLM | i`. Same pattern for every future day.
 - Every app: `AppTabs` vertical rail (never horizontal), collapsible to icons-only (persisted per app), `home` always first (minimal landing + one action), one job per tab, every app has a `stats` tab. No gamification.
-- Tabs: NoteBook `home(ask)/add/notes/stats` (unified link+note box, every URL auto-detects, starred filter), Chat `home/chat/chats/stats` (multi-session, rename/delete any), Summary `home/record/review/stats`.
+- Tabs: NoteBook `home(ask)/add/notes/stats` (unified link+note box, every URL auto-detects, starred filter), Chat `home/chat/chats/stats` (multi-session, rename/delete any session, every message editable/deletable), Summary `home/record/review/saved/stats` (saved recordings: save/open/rename/delete).
 
 ## Navigation — Never Regress
 
@@ -45,12 +45,21 @@ Bug: two `useEffect([view])` racing and killing Explore clicks.
 
 Fix: single source in `router.ts`, single `hashchange` listener, actions do `setView` + `location.hash` atomically. `router.test.ts` proves `#/apps` maps to Explore and unknown hashes fail closed to `home`. No `page-enter fadeIn opacity:0` in CSS.
 
+## CRUD — Consistent in Every App
+
+Full contract: `AGENTS.md` §7. Short version — every user-owned collection ships create/read/update/delete at port, service, hook, and UI layers, with the same verb names; every write returns `{ ok, error }` (a failure shows `.alert.error`, never a fake success); every delete (single, bulk, clear-all) snapshots first and offers undo.
+
+- Notebook notes: `add`/`import`/cross-app save → `notes` list + detail → detail edits title/note/summary (links re-derive from edited text) → row/detail delete, bulk `delete selected`, `clear all` (all undoable).
+- Chat sessions + messages: first send creates the session → `chats` list + thread → rename, any-message edit (user = resend from there, assistant = in place), pin/regenerate → session delete, per-message delete, `clear all chats` (confirm + undo everywhere).
+- Summary recordings: `Save recording` → `saved` list (search) → open + edit transcript/summary/title/template/lang, rename → delete, `clear all` (undoable).
+- Drafts (notebook draft, summary working draft, chat offline queue) are working slots, not collections — the documented exception.
+
 ## Notebook (Day 1) — Local Notebook LLM
 
 - `clip` card: `title? / links: https://… (any number, auto-detected) / note` — either works, `summarize` merges all links + note.
 - `save note` / `⌘S` shows `.alert.error` on storage failure (never swallow), `clear` empties, `export` downloads `notebook-*.json`.
 - `ask your notebook` → `ask Nano` — Nano prompt is `Answer ONLY using these notes/links … "Not in your notebook"` with `[links: …]` context (every link, comma-joined). Fallback keyword search when Nano `unsupported/service not running` is expected.
-- `notes` list: searchable, clickable hostname per link, per-row `×`, `clear all`. `ⓘ` opens `AppHelp` modal from `AppConfig`.
+- `notes` list: searchable, clickable hostname per link, per-row `×`, bulk `delete selected`, `clear all` (undoable). Detail view edits title + note + summary by hand; links re-derive from the edited text on save. `ⓘ` opens `AppHelp` modal from `AppConfig`.
 
 ## Deploy — Vercel Auto on Push
 
@@ -62,6 +71,7 @@ Fix: single source in `router.ts`, single `hashchange` listener, actions do `set
 - [ ] `bun test && bun run typecheck && bun run build` green
 - [ ] `grep -r "Memory Journal\|On-device\|Bun + TS\|NanoStatus" src/presentation src/domain/entities/AppConfig.ts` empty for user copy
 - [ ] No `domain/` imports `infrastructure/`/`presentation/`
+- [ ] CRUD verbs present for any touched collection (create/read/update/delete + undo) and probed create→edit→delete→undo through the UI
 - [ ] Headless Chrome screenshots (`.context/*.png`) read back and crisp
 - [ ] `AGENTS.md` + this file updated in same commit
 
