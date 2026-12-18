@@ -255,6 +255,9 @@ button:disabled { cursor: not-allowed; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* UX-031 — collapsed long-text preview (toggle lives in EditableSection) */
+.ui-prose-collapsed { max-height: 168px; overflow: hidden; }
+.ui-prose-toggle { margin-top: 2px; }
 .ui-action-list {
   margin: 0;
   padding-left: 20px;
