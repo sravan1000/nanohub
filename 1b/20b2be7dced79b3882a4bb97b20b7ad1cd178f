@@ -1,0 +1,26 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 632
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1116
+AUTONOMOUS_PRODUCT_EVOLUTION/chat/UX_IMPROVEMENTS.md
+  h_09f63a8dabfb49 208,213
+src/domain/ports/ISpeechInput.ts
+  h_09f63a8dabfb49 2-4,7-8
+src/infrastructure/adapters/BrowserSpeech.ts
+  h_09f63a8dabfb49 4-15,17-18,23,26-27,30-53
+src/infrastructure/adapters/__tests__/BrowserSpeech.test.ts
+  h_09f63a8dabfb49 1-73
+src/presentation/apps/NanoChat.tsx
+  h_09f63a8dabfb49 353-374,746
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1b20b2be7dced79b3882a4bb97b20b7ad1cd178f",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
