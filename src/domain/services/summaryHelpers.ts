@@ -86,7 +86,11 @@ export function recordingTranscriptText(transcript: string): string {
  *  title + date, then summary/action-items sections when present, then
  *  the full transcript. Empty sections are omitted, never stubbed. */
 export function recordingMarkdown(rec: RecordingExportInput): string {
-  const parts = [`# ${rec.title.trim() || 'Untitled recording'}`, '', `Recorded: ${rec.createdAt.slice(0, 10)}`, '']
+  // TEST-036 — titles are user-editable/importable: collapse whitespace
+  // runs so a newline in the title can't split the `#` heading (mirrors
+  // the notebook digest fix in TEST-033).
+  const title = rec.title.replace(/\s+/g, ' ').trim() || 'Untitled recording'
+  const parts = [`# ${title}`, '', `Recorded: ${rec.createdAt.slice(0, 10)}`, '']
   if (rec.summary?.trim()) parts.push('## Summary', '', rec.summary.trim(), '')
   if (rec.actionItems?.trim()) parts.push('## Action items', '', rec.actionItems.trim(), '')
   parts.push('## Transcript', '', rec.transcript)

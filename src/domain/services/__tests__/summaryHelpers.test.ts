@@ -334,3 +334,22 @@ describe('wordCountOf — PERF-032', () => {
     expect(wordCountOf({ content: 'same words here' })).toBe(wordCountOf({ content: 'same words here' }))
   })
 })
+
+describe('recordingMarkdown title escaping — TEST-036', () => {
+  const base = { transcript: 'body', summary: '', actionItems: '', createdAt: '2026-12-19T10:00:00.000Z' }
+
+  test('a title with a newline stays one # heading line', () => {
+    const md = recordingMarkdown({ ...base, title: '# Evil\ntitle' })
+    expect(md.split('\n')[0]).toBe('# # Evil title')
+  })
+
+  test('title whitespace runs collapse to single spaces', () => {
+    const md = recordingMarkdown({ ...base, title: '  a\t  b \n c  ' })
+    expect(md.split('\n')[0]).toBe('# a b c')
+  })
+
+  test('a whitespace-only title still falls back to Untitled recording', () => {
+    const md = recordingMarkdown({ ...base, title: ' \n\t ' })
+    expect(md.split('\n')[0]).toBe('# Untitled recording')
+  })
+})
