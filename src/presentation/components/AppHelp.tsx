@@ -19,7 +19,7 @@ export default function AppHelp({ app }: Props) {
         title={`About ${app.title}`}
         aria-label={`About ${app.title}`}
         aria-haspopup="dialog"
-        sx={{ width: 44, height: 44, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', fontStyle: 'italic', fontWeight: 800, fontSize: 17 }}
+        sx={{ width: 44, height: 44, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', borderRadius: '12px', fontStyle: 'italic', fontWeight: 800, fontSize: 17 }}
       >
         i
       </IconButton>

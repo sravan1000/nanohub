@@ -15,7 +15,7 @@ export default function SettingsButton({ onClick, active = false }: Props) {
       title="Settings"
       aria-label="Settings"
       aria-current={active ? 'page' : undefined}
-      sx={{ width: 44, height: 44, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}
+      sx={{ width: 44, height: 44, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', borderRadius: '12px' }}
     >
       <Settings size={18} aria-hidden="true" />
     </IconButton>

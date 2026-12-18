@@ -3,41 +3,47 @@ import { createTheme, type Theme } from '@mui/material/styles'
 // THE theme plug point: one factory turns the resolved light/dark choice
 // into the MUI theme every component shares. Swap palettes/components here
 // and the whole app follows. Hexes mirror the --bg/--surface/--text tokens
-// in index.css (still used by not-yet-migrated app-body CSS) — keep in sync.
+// in index.css (still used by app-body CSS) — keep in sync.
+//
+// "Studio" system (v2): warm stone ground, white surfaces, warm ink,
+// one vermillion live signal. Display type is Fraunces (serif); body is
+// the platform sans. Radii are deliberately varied per component.
 export type AppThemeMode = 'light' | 'dark'
 
 const LIGHT = {
-  primary: '#161617',
+  primary: '#1c1b17',
   onPrimary: '#ffffff',
-  bg: '#f4f4f2',
+  bg: '#e9e8e1',
   paper: '#ffffff',
-  ink: '#161617',
-  ink2: '#3f4145',
-  ink3: '#6f7176',
-  divider: '#e4e4e0',
-  error: '#d92d20',
-  warning: '#b45309',
-  success: '#1e7d46',
-  hover: 'rgba(22, 22, 23, 0.06)',
-  selected: 'rgba(22, 22, 23, 0.10)',
-  well: '#ececea',
+  ink: '#1c1b17',
+  ink2: '#4a4841',
+  ink3: '#73716a',
+  divider: '#d8d7cf',
+  borderStrong: '#bfbeb4',
+  error: '#c62f2f',
+  warning: '#92400e',
+  success: '#1f7a4d',
+  hover: 'rgba(28, 27, 23, 0.05)',
+  selected: 'rgba(28, 27, 23, 0.09)',
+  well: '#f1f0ea',
 }
 
 const DARK = {
-  primary: '#f4f4f2',
-  onPrimary: '#161617',
-  bg: '#111112',
-  paper: '#1c1c1e',
-  ink: '#f4f4f2',
-  ink2: '#c9c9c7',
-  ink3: '#9a9a97',
-  divider: '#2e2e30',
+  primary: '#f0eee6',
+  onPrimary: '#1c1b17',
+  bg: '#161613',
+  paper: '#1f1e1a',
+  ink: '#f0eee6',
+  ink2: '#c9c7bc',
+  ink3: '#9b998f',
+  divider: '#35342e',
+  borderStrong: '#4a4941',
   error: '#f28b82',
   warning: '#f5d76e',
   success: '#69b57f',
-  hover: 'rgba(244, 244, 242, 0.08)',
-  selected: 'rgba(244, 244, 242, 0.14)',
-  well: '#262628',
+  hover: 'rgba(240, 238, 230, 0.07)',
+  selected: 'rgba(240, 238, 230, 0.13)',
+  well: '#2a2924',
 }
 
 const cache = new Map<AppThemeMode, Theme>()
@@ -64,57 +70,78 @@ export function createAppTheme(mode: AppThemeMode): Theme {
         disabledBackground: c.well,
       },
     },
-    shape: { borderRadius: 16 },
+    shape: { borderRadius: 14 },
     breakpoints: { values: { xs: 0, sm: 600, md: 720, lg: 960, xl: 1280 } },
     typography: {
-      fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+      fontFamily: "system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+      h1: { fontFamily: "'Fraunces', 'Iowan Old Style', Georgia, serif", fontWeight: 500, letterSpacing: '-0.015em' },
+      h2: { fontFamily: "'Fraunces', 'Iowan Old Style', Georgia, serif", fontWeight: 500, letterSpacing: '-0.01em' },
+      h3: { fontWeight: 650, letterSpacing: '-0.01em' },
       button: { textTransform: 'none', fontWeight: 600 },
     },
     components: {
       MuiButton: {
         styleOverrides: {
-          root: { borderRadius: 999, minHeight: 44, boxShadow: 'none' },
+          root: { borderRadius: 999, minHeight: 44, boxShadow: 'none', paddingInline: 20 },
           contained: { boxShadow: 'none' },
+          outlined: { borderColor: c.borderStrong },
         },
       },
       MuiIconButton: {
         styleOverrides: {
-          root: { borderRadius: 999 },
+          root: { borderRadius: 12 },
         },
       },
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            borderRadius: 14,
+            borderRadius: 12,
             backgroundColor: c.well,
             '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: c.ink3 },
           },
-          notchedOutline: { borderColor: mode === 'dark' ? '#3d3d40' : '#d3d3ce' },
+          notchedOutline: { borderColor: c.borderStrong },
+        },
+      },
+      MuiTextField: {
+        styleOverrides: {
+          root: {
+            '& .MuiInputLabel-root': { color: c.ink3, fontWeight: 550 },
+          },
         },
       },
       MuiCard: {
         styleOverrides: {
-          root: { borderRadius: 24 },
+          root: { borderRadius: 20 },
+        },
+      },
+      MuiPaper: {
+        styleOverrides: {
+          root: { backgroundImage: 'none' },
         },
       },
       MuiDialog: {
         styleOverrides: {
-          paper: { borderRadius: 28 },
+          paper: { borderRadius: 20 },
         },
       },
       MuiAlert: {
         styleOverrides: {
-          root: { borderRadius: 16 },
+          root: { borderRadius: 14 },
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { fontWeight: 600 },
+          root: { fontWeight: 600, borderRadius: 999 },
         },
       },
       MuiTab: {
         styleOverrides: {
           root: { textTransform: 'none', fontWeight: 600 },
+        },
+      },
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: { fontSize: 12, borderRadius: 8, padding: '6px 10px' },
         },
       },
     },
