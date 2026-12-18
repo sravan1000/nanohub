@@ -34,6 +34,7 @@ interface ObservedDownload {
   attachedAtClick: boolean
   downloadName: string
   revoked: string[]
+  createCalls: number
 }
 
 // Captured lazily inside observeDownloads: module scope runs before
@@ -44,9 +45,10 @@ function observeDownloads(): ObservedDownload {
   realImpls.create = URL.createObjectURL
   realImpls.revoke = URL.revokeObjectURL
   realImpls.click = window.HTMLAnchorElement.prototype.click
-  const seen: ObservedDownload = { blob: null as unknown as Blob, anchor: null, attachedAtClick: false, downloadName: '', revoked: [] }
+  const seen: ObservedDownload = { blob: null as unknown as Blob, anchor: null, attachedAtClick: false, downloadName: '', revoked: [], createCalls: 0 }
   ;(URL as any).createObjectURL = (blob: Blob) => {
     seen.blob = blob
+    seen.createCalls += 1
     return 'blob:mock-export'
   }
   ;(URL as any).revokeObjectURL = (url: string) => {
@@ -80,6 +82,8 @@ async function renderExportProbe() {
     return createElement('div', null,
       createElement('button', { id: 'export-json', onClick: () => { void j.handleExport('json') } }, 'export json'),
       createElement('button', { id: 'export-md', onClick: () => { void j.handleExport('markdown') } }, 'export markdown'),
+      // TEST-036 — the PERF-032 exporting flag, observable mid-build.
+      createElement('span', { 'data-testid': 'exporting' }, j.exporting ? 'exporting' : 'idle'),
     )
   }
   await act(async () => {
@@ -140,6 +144,58 @@ describe('useJournal export download sequence — TEST-033', () => {
     expect(seen.downloadName).toMatch(/^notebook-\d{4}-\d{2}-\d{2}\.md$/)
     const text = await seen.blob.text()
     expect(text.split('\n')[0]).toBe('## # Evil title')
+    await act(async () => { root.unmount() })
+  })
+})
+
+describe('useJournal chunked export — TEST-036', () => {
+  test('>200 entries: yields before the blob exists, exporting flag mid-build, re-entry ignored, one complete download', async () => {
+    const titles = Array.from({ length: 250 }, (_, i) => `perf036-${i}`)
+    seedEntries(titles)
+    const seen = observeDownloads()
+    const { container, root } = await renderExportProbe()
+    const btn = container.querySelector('#export-json')
+    const flag = () => container.querySelector('[data-testid="exporting"]')?.textContent
+
+    // Park the chunk yields: act() drains macrotasks, so real 0ms timers
+    // would let the build finish before mid-build assertions can run.
+    // Capture timer callbacks instead and release them by hand.
+    const realSetTimeout = globalThis.setTimeout
+    const parked: Array<() => void> = []
+    const capture = (cb: () => void) => { parked.push(cb); return parked.length as unknown as ReturnType<typeof setTimeout> }
+    ;(globalThis as any).setTimeout = capture
+    ;(window as any).setTimeout = capture
+    try {
+      await act(async () => {
+        btn?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+      // 250 entries span two chunks: parked on the first yield, no blob yet.
+      expect(seen.createCalls).toBe(0)
+      expect(flag()).toBe('exporting')
+
+      // A second click mid-build is ignored by the re-entry guard.
+      await act(async () => {
+        btn?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+      expect(seen.createCalls).toBe(0)
+      expect(parked.length).toBeGreaterThan(0)
+
+      // Release yields until the single download lands.
+      for (let i = 0; i < 6 && seen.createCalls === 0; i++) {
+        const cbs = parked.splice(0)
+        await act(async () => { for (const cb of cbs) cb() })
+      }
+      expect(seen.createCalls).toBe(1)
+      expect(flag()).toBe('idle')
+    } finally {
+      ;(globalThis as any).setTimeout = realSetTimeout
+      ;(window as any).setTimeout = realSetTimeout
+    }
+
+    const parsed = JSON.parse(await seen.blob.text()) as Array<{ title: string }>
+    expect(parsed).toHaveLength(250)
+    expect(parsed[0]!.title).toBe('perf036-0')
+    expect(parsed[249]!.title).toBe('perf036-249')
     await act(async () => { root.unmount() })
   })
 })

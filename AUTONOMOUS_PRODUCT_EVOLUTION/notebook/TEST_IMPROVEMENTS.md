@@ -263,9 +263,18 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Status: Verified — chose warn semantics and fixed the comparison: new pure `canonicalLinkKey`/`linksKey` in `JournalEntry.ts` (scheme + lowercase host with `www.` stripped + path with trailing slashes stripped + query; fragment dropped; unparseable input falls back to lowercase/slash-stripped) now backs both sides of the `handleSave` duplicate guard, so slash/www/case variants trip the warning instead of creating a second row. Scheme intentionally stays significant (http ≠ https) — pinned as chosen semantics since the guard blocks the save, it must not over-merge. Verified: 5 new `JournalHelpers` unit tests + 1 hook-level test (seed `https://a.com`, re-save `https://a.com/` → dupWarning set, still 1 entry; different path saves as row 2) + notebook probe 56/56 + suite 455/455 + typecheck + build.
 
 
-- [ ] TEST-036: Chunked export behaviour (yields, exporting flag, re-entry) has no unit pin
+- [x] TEST-036: Chunked export behaviour (yields, exporting flag, re-entry) has no unit pin
   - Problem: PERF-032 made `handleExport` async-chunked (200 entries/macrotask, `exporting` flag, ref re-entry guard) but the only coverage is the browser probe's timing-based block. A regression to synchronous building, a stuck `exporting` flag, or double-download on double-click would pass the unit suite and only show up flakily in the probe.
   - Solution: extend the happy-dom hook test (`presentation/__tests__/useJournalExport.test.tsx`) with >200 seeded entries: assert no blob URL exists synchronously after the click dispatch (yields pending), the `exporting` flag is observable mid-build via the probe component, a second click during the build produces exactly one download, and the settled blob contains every entry (markdown separator count / JSON parse length). Scope to the existing anchor-sequence stubbing pattern.
   - User impact: Low. Priority: Low.
   - Validation: new tests pass; mutations (remove the yield, drop the ref guard) turn them red.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, happy-dom chunked-export pin, 519 tests; mutation-checked).
+  Extended `presentation/__tests__/useJournalExport.test.tsx`: probe now renders the `exporting` flag and
+  the download stub counts `createObjectURL` calls. New test seeds 250 entries (two chunks) and parks the
+  yield timers by capturing `setTimeout` callbacks (React `act()` drains macrotasks, so real 0ms timers
+  would finish the build before mid-build assertions — first attempt failed exactly that way and was
+  rewritten deterministically). Asserts: no blob after click while parked, flag reads `exporting`, second
+  click ignored, exactly one `createObjectURL` after releasing yields, flag back to `idle`, blob parses
+  to all 250 entries. Mutation-verified: removing the chunk yield turns the test red (blob exists
+  synchronously), reverted clean (`git diff` empty on useJournal). Full suite 519 pass, typecheck clean.
+  The browser probe's PERF-032 block (800-note timing) remains as the end-to-end complement.

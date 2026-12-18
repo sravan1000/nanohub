@@ -1190,3 +1190,4 @@ Batch of 10 in one commit (user request: 10 things in one commit instead of 1 th
 - GLOBAL-039 (global, eng): NanoExport's three downloads now click DOM-attached anchors via shared `triggerAnchorDownload` (were silently dead in Firefox); happy-dom attached-at-click pin, mutation-verified; 508 tests.
 - UX-036 (chat, ux): refused clipboard writes in both copy handlers now toast `couldn't copy — select the text manually` (UX-032 parity), no false Check; chat probe 102/102 with denying-stub block, screenshot read back.
 - GLOBAL-040 (global, test): first suites for contextRank (relevance order/ties/limit/recency fallback/substring) and navPosition (passthrough + legacy/garbage defaults); mutation-verified; 518 tests.
+- TEST-036 (notebook, test): happy-dom pins for chunked export (parked-timer determinism — no blob mid-build, exporting flag, re-entry ignored, one complete 250-entry download); mutation-verified yield removal; 519 tests.
