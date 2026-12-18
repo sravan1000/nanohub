@@ -1,0 +1,20 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_DISCOVERY.md
+  h_09f63a8dabfb49 287,292-301
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1197
+src/domain/services/VideoService.ts
+  h_09f63a8dabfb49 73-77,514-516,518-520
+src/domain/services/__tests__/VideoService.test.ts
+  h_09f63a8dabfb49 546-593
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b03c07fc2e06318730bef732431b95a22276a844",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
