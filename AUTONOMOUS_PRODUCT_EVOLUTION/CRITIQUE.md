@@ -144,14 +144,14 @@ raises critiques the backlog does not already carry as doubts.
 
 ### NoteBook
 
-- [ ] CRIT-010: Two different search boxes share one visual pattern but mean opposite things.
+- [x] CRIT-010: Two different search boxes share one visual pattern but mean opposite things.
   - Evidence: Judgment — home has the pill ask-bar ("search your saved notes only", answers from Nano/keyword) while the notes tab has a `bo-search` input that filters the list; same pill shape, different verb, different result surface.
   - Question: After answering on home, a user who then opens notes and types in the other pill expects the same behavior and gets a filter. Is the shared shape helping recognition or causing the wrong mental model?
   - Direction: Differentiate (label/placeholder/behavior cues) or unify into one search that both answers and filters.
   - User impact: Medium. Priority: Medium.
   - Bucket: Actionable.
   - Validation: Five-second test with a fresh user persona in a probe: after one home ask, they correctly predict what the notes search does.
-  - Status: Identified.
+  - Status: Verified (differentiation). The ask surface now reads as a verb everywhere — sub "ask a question — answers come only from what you saved, not from the web.", placeholder "ask your notes…", aria "Ask your saved notes", button "Ask" (was Search/Searching) — while every list search is labeled a filter: notes "filter saved notes…", chats "filter chats…", recordings "filter saved recordings…" (placeholders + aria-labels). Verified: suite 300/300 + typecheck + build; probe `.context/tmp/verify-crit010.mjs` PASS (fresh-profile assertions on all four surfaces + screenshot `.context/critique-run2/48-ask-home.png`); harness selectors updated, e2e 60/60.
 
 - [ ] CRIT-011: Stats bars present arbitrary formulas as if they were measurements.
   - Evidence: Fact — NoteBook stats computes `average note length` bar as `min(100, avgContentChars/2)` and similar rescaled percentages; the same pattern (percentages of convenience) appears in chat/summary stats.

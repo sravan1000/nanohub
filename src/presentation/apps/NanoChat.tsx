@@ -790,8 +790,8 @@ export default function NanoChat({ onBack }: Props) {
                 className="bo-search"
                 value={chatQuery}
                 onChange={(e) => setChatQuery(e.target.value)}
-                placeholder="Search chats…"
-               slotProps={{ input: { 'aria-label': "Search across all chats" } }} />
+                placeholder="filter chats…"
+               slotProps={{ input: { 'aria-label': "Filter chats" } }} />
               <DateSeg
                 chip={chatDateChip}
                 onPreset={applyChatDatePreset}

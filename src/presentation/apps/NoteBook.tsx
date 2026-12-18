@@ -642,7 +642,7 @@ export default function NoteBook({ onBack }: Props) {
             <div className="bo-pagehead">
               <div>
                 <h2>what's on your mind?</h2>
-                <p>search your saved notes only — nothing else.</p>
+                <p>ask a question — answers come only from what you saved, not from the web.</p>
               </div>
             </div>
             <div className="g-askbar">
@@ -652,17 +652,16 @@ export default function NoteBook({ onBack }: Props) {
                 value={j.question}
                 onChange={(e) => j.setQuestion(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void j.handleAsk()}
-                placeholder="search your saved notes — e.g. what links did I save?"
+                placeholder="ask your notes — e.g. what links did I save?"
                
                 className="g-ask-input"
                 inputRef={askInputRef}
                 sx={{ flex: 1, '& .MuiInput-underline:before, & .MuiInput-underline:after': { borderBottom: 'none' }, '& .MuiInputBase-input': { fontSize: 16, px: 1.5 } }}
-               slotProps={{ input: { 'aria-label': "Search your saved notes only" } }} />
+               slotProps={{ input: { 'aria-label': "Ask your saved notes" } }} />
               <Button variant="contained" className="g-ask-btn" onClick={() => void j.handleAsk()} disabled={j.asking || !j.question.trim()}>
-                {j.asking ? 'Searching…' : 'Search'}
+                {j.asking ? 'Asking…' : 'Ask'}
               </Button>
             </div>
-            <p className="muted tiny" style={{ marginTop: 10 }}>answers come only from what you saved — not from the web.</p>
             <div className="g-chips">
               <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('what links did I save?'); setTimeout(() => void j.handleAsk(), 0) }}>what links did I save?</Button>
               <Button variant="outlined" className="g-chip" onClick={() => { j.setQuestion('summarize my notebook'); setTimeout(() => void j.handleAsk(), 0) }}>summarize my notebook</Button>
@@ -857,8 +856,8 @@ export default function NoteBook({ onBack }: Props) {
                   className="bo-search"
                   value={j.filter}
                   onChange={(e) => j.setFilter(e.target.value)}
-                  placeholder="Search saved"
-                 slotProps={{ input: { 'aria-label': "Search saved notes" } }} />
+                  placeholder="filter saved notes…"
+                 slotProps={{ input: { 'aria-label': "Filter saved notes" } }} />
                 <DateSeg
                   chip={dateChip}
                   onPreset={applyDatePreset}

@@ -166,12 +166,12 @@ try {
   })
   check('star button found and clicked', starBtn)
   check('starred state visible', await waitText('starred'))
-  await typeInto('input[placeholder="Search saved"]', 'vercel')
+  await typeInto('input[placeholder="filter saved notes…"]', 'vercel')
   const rowsFiltered = await page.evaluate(() => document.querySelectorAll('.g-row').length)
   check('search filter keeps matching note', rowsFiltered >= 1, `${rowsFiltered} rows`)
-  await typeInto('input[placeholder="Search saved"]', 'zzzznomatch')
+  await typeInto('input[placeholder="filter saved notes…"]', 'zzzznomatch')
   check('non-matching filter shows empty state', await waitText('nothing saved yet'))
-  await typeInto('input[placeholder="Search saved"]', '')
+  await typeInto('input[placeholder="filter saved notes…"]', '')
   const opened = await page.evaluate(() => {
     const b = document.querySelector('button[aria-label^="Open "]') || [...document.querySelectorAll('button')].find((e) => e.innerText?.trim() === 'open')
     if (!b) return false
@@ -209,8 +209,8 @@ try {
 
   // ---- 4. Notebook ask (keyword fallback) ----
   await clickId('notebook-tab-home')
-  await typeInto('input[aria-label="Search your saved notes only"]', 'vercel link?')
-  await clickByText('Search')
+  await typeInto('input[aria-label="Ask your saved notes"]', 'vercel link?')
+  await clickByText('Ask')
   check('ask answers from saved note', ((await waitText('FROM YOUR NOTES')) || (await waitText('FROM NANO'))) && (await bodyText()).includes('vercel.com'), 'nano stub or fallback keyword search')
 
   // ---- 5. Notebook stats ----

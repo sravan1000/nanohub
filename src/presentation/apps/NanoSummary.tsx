@@ -1115,8 +1115,8 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                 className="bo-search"
                 value={savedQuery}
                 onChange={(e) => setSavedQuery(e.target.value)}
-                placeholder="Search saved"
-               slotProps={{ input: { 'aria-label': "Search saved recordings" } }} />
+                placeholder="filter saved recordings…"
+               slotProps={{ input: { 'aria-label': "Filter saved recordings" } }} />
               <DateSeg
                 chip={dateChip}
                 onPreset={applyDatePreset}
