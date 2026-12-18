@@ -454,7 +454,9 @@ export default function NanoChat({ onOpenApp }: Props) {
 
   const copyMessage = useCallback(async (id: string, text: string) => {
     const ok = await getContainer().clipboard.writeText(text)
-    if (!ok) return
+    // UX-036 — a refused clipboard write must say so (UX-032 parity with
+    // notebook/summary copy), never fail silently.
+    if (!ok) { notify('error', 'couldn’t copy — select the text manually'); return }
     setCopiedId(id)
     notify('info', 'copied to clipboard')
     if (copyTimer.current) clearTimeout(copyTimer.current)
@@ -465,7 +467,7 @@ export default function NanoChat({ onOpenApp }: Props) {
   // format as whole-session Export MD via messageMarkdown).
   const copyMessageMarkdown = useCallback(async (id: string, role: 'user' | 'assistant', content: string) => {
     const ok = await getContainer().clipboard.writeText(messageMarkdown(role, content))
-    if (!ok) return
+    if (!ok) { notify('error', 'couldn’t copy — select the text manually'); return }
     setCopiedMdId(id)
     notify('info', 'copied as markdown')
     if (copyMdTimer.current) clearTimeout(copyMdTimer.current)
