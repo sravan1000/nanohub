@@ -232,3 +232,237 @@ raises critiques the backlog does not already carry as doubts.
 ---
 
 *End of run 2026-12-18 — 19 items (CRIT-001–CRIT-019): 10 Actionable, 9 Owner decision. Next critique run continues at CRIT-020.*
+
+---
+
+## Critique run — 2026-12-18 (run 2, continuous pass 1)
+
+Scope: hub + explore + global nav + settings/model gate, NoteBook, Chat,
+Summary, shared storage adapters/container, hooks, build/deploy shape.
+Method: read the real code end-to-end again (all three app files, hooks,
+services, every adapter, CSS, entry/build config), then ran one preview
+server (`vite preview --strictPort` on 127.0.0.1:4173) against a fresh
+production build. Screenshots read back: desktop 1280×900 for hub, explore,
+both settings sections, the model gate (first-run), and every tab of every
+app; phone 390×844 for hub/settings/notebook/chat/summary; dark via the
+headless OS scheme (system theme followed it; an explicit-light pass is owed
+in a later batch). Core jobs exercised through the real UI (notebook
+create → detail edit → delete → toast-Undo restore; chat first send; summary
+paste → save recording) with `window.LanguageModel` stubbed and
+`offline-basics` selected. Storage keys/sizes inventoried after seeding +
+synthetic scale blobs measured in-page; external requests logged.
+Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
+`bun install --frozen-lockfile` on this fresh checkout).
+
+**Verdict — the five risks that matter most:**
+
+1. A corrupt notebook blob renders as "nothing saved yet" and the next save
+   overwrites it forever — journal has no backup, shape check, or recovery
+   note, unlike chat (CRIT-025). Silent loss in the app whose whole promise
+   is memory.
+2. The privacy copy ("nothing leaves this browser") is false on first paint:
+   the display font loads from Google Fonts, and link-check fetches saved
+   URLs (CRIT-031). Trust copy must match network reality.
+3. The build obfuscator doubles the JS payload (809 KB minified → 1.67 MB
+   shipped) to deter casual copying of a local-first app (CRIT-020) — every
+   first visit pays 2× for security theater the script itself disclaims.
+4. Summary→Chat/Notebook handoffs bypass the §2 router contract with
+   `pushState` + a synthetic `hashchange` event (CRIT-021) — the exact class
+   of hack §2 was written after the Explore-button bug.
+5. "Verified" is drifting from code: GLOBAL-005 claims the summary stats bar
+   was re-derived from talk-time, but it still saturates at `words/10`
+   (CRIT-024). If verified markers can't be trusted, neither can the queue.
+
+### Cross-cutting
+
+- [ ] CRIT-020: The obfuscator doubles the shipped JS (809 KB → 1.67 MB) for casual-copy deterrence.
+  - Evidence: Fact — production build: `dist/assets/index-*.js` 809.08 kB minified (vite output), 1,670,882 bytes after `scripts/obfuscate.mjs` (`stringArrayThreshold: 0.75`); the script's own header admits browser code "can always be read via DevTools" and the repo is the real exposure.
+  - Question: Why does every first visit download twice the bytes so a casual viewer can't easily read source — for a private-memory product whose threat model is the user's own device? What does the 2× cost buy?
+  - Direction: Decide: drop the obfuscator (ship the 809 KB minified chunk) or keep it with the cost written down as accepted. Do not keep it by inertia.
+  - User impact: High. Priority: Medium.
+  - Bucket: Owner decision.
+  - Validation: Build both ways; byte sizes + first-paint probe recorded; decision in `vercel.json`/build docs either way.
+  - Status: Identified.
+
+- [ ] CRIT-021: Summary handoffs navigate by `pushState` + synthetic `hashchange`, bypassing the §2 router contract.
+  - Evidence: Fact — `sendToChat` (`NanoSummary.tsx:729`) and `openInNotebook` (`:761`) call `window.history.pushState(...); window.dispatchEvent(new HashChangeEvent('hashchange'))` instead of `App.tsx`'s atomic `setView` + `location.hash` (`goHome`/`openApp`, `App.tsx:176-191`). `goHome` itself uses `pushState` with no event — the two hacks are also inconsistent with each other.
+  - Question: §2 exists because a stale-hash race made Explore look dead. How many more synthetic-event shortcuts before back-button/hash state desyncs again — and why does cross-app navigation not go through the shell that owns routing?
+  - Direction: Route handoffs through `App.tsx` callbacks (pass an `onOpenApp`-style prop) so one code path owns `setView` + hash; delete both synthetic dispatches.
+  - User impact: Medium. Priority: High.
+  - Bucket: Actionable.
+  - Validation: Probe: Summary save → Improve in Nano Chat → chat opens with handoff text, browser Back returns sensibly, hash and view agree; `grep pushState src/presentation/apps` empty.
+  - Status: Identified.
+
+- [ ] CRIT-022: The global nav markup is triplicated (left sidebar, right sidebar, bottom bar) in `App.tsx`.
+  - Evidence: Fact — `App.tsx:238-293` (left), `:294-349` (right, near-verbatim copy), `:350-393` (bottom, unconditionally mounted). Probe at desktop 1280 with pos-left: 8 "Go to …" buttons in DOM (sidebar 4 + bottom 4 hidden only by CSS `display:none`, `index.css:771-778`), 1 sidebar + 1 bottom nav present. `SettingsButton` exists only in the bottom copy (`App.tsx:381`) — the three copies have already drifted.
+  - Question: GLOBAL-001 extracted a shared `AppShell` to kill triplicated appbar JSX, then the shell nav re-triplicated itself. When the next nav item/behavior lands, which copies get missed?
+  - Direction: One nav-items definition rendered into the three placements (or render only the active placement + phone variant), so a nav change is one edit.
+  - User impact: Low. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: DOM probe shows only the active placement's buttons (+ phone bottom bar per CSS media); `grep -c "Go to" src/presentation/App.tsx` collapses to one map; e2e nav checks pass.
+  - Status: Identified.
+
+- [ ] CRIT-023: Dead code beyond the tab-rail port: `NanoStatus` component/hook and two orphaned storage keys still ship in the repo.
+  - Evidence: Fact — `presentation/components/NanoStatus.tsx` + `application/hooks/useNanoStatus.ts` have zero importers (`grep` over `src/` finds only their own definitions); `BoActions`/`QuietButton` in `ListTools.tsx` exported but unused; `STORAGE_KEYS.SEEDED` (`nano-hub:seeded`) and `CHAT_META` (`nano-hub:chat:meta:v1`) defined in `keys.ts` but never read/written anywhere.
+  - Question: `NanoStatus` is the banned-from-hub card §1 forbids — keeping it wired-adjacent invites someone to re-mount it. Do orphaned keys/constants document history or just lie about the storage shape?
+  - Direction: Delete the dead component/hook, dead exports, and orphaned key constants (backlog files keep the history).
+  - User impact: Low. Priority: Low.
+  - Bucket: Actionable.
+  - Validation: Greps empty; `bun test` + typecheck + build green; bundle unchanged or smaller.
+  - Status: Identified.
+
+- [ ] CRIT-024: GLOBAL-005 is marked Verified but the code it claims to fix is unchanged — summary stats bar still saturates at 1,000 words and presents draft state as stats.
+  - Evidence: Fact — `GLOBAL_DISCOVERY.md` GLOBAL-005 Status: "Shared StatsPanel bar contract from minutes-of-talk"; `NanoSummary.tsx:1242-1244` still computes `{ label: 'words', pct: Math.min(100, words / 10) }` (100% at 1,000 draft words) and the stats tab lists ephemeral draft fields (`status: live/idle`, `summary: ready/—` from the working draft, `:1235-1240`) beside saved-recording counts.
+  - Question: If a Verified row can diverge from code this plainly, how many other Verified rows are aspirations? And is a tab called "stats" the place for "is the mic live right now"?
+  - Direction: Reconcile: either land the minutes-of-talk bar + saved-only stats GLOBAL-005 describes, or correct its status; split draft status from collection stats.
+  - User impact: Medium. Priority: High.
+  - Bucket: Actionable.
+  - Validation: Summary stats bar derived from saved recordings with a named denominator; probe with 0/50/2,000 saved words shows sane values; GLOBAL-005 status matches code.
+  - Status: Identified.
+
+### Storage
+
+- [ ] CRIT-025: A corrupt journal blob silently renders as an empty notebook; the next save overwrites the corruption permanently.
+  - Evidence: Fact — `LocalStorageJournalRepository.safeParse` returns the fallback (`[]`) on any parse error (`:6-13`, `:24-31`); no shape validation, no backup key, no load-meta surfacing. Observed in probe: after `localStorage.setItem('nano-hub:journal:v1', 'not-json{{{')` + reload, notes shows "saved notes (0) … nothing saved yet" with no recovery note — while chat recovers from `CHAT_BACKUP` + `recoveredNote` and summary recordings filter by shape (`isRecording`).
+  - Question: Chat corruption got a versioned backup + visible note; notebook corruption — the primary memory — got silence. Why does the most important collection have the weakest failure story?
+  - Direction: Parity with chat: keep a last-good backup on journal writes + shape-check on load + a visible "recovered / unreadable" note; never overwrite a corrupt primary without surfacing it.
+  - User impact: High. Priority: High.
+  - Bucket: Actionable.
+  - Validation: Probe corrupts the journal blob → recovery note shows, prior notes restored from backup (or explicitly reported unrecoverable); a subsequent save never silently destroys the corrupt bytes first.
+  - Status: Identified.
+
+- [ ] CRIT-026: Every notebook edit stores a full copy of the prior note in `history` — storage that no surface ever reads.
+  - Evidence: Fact — `JournalEntry.history?: Array<{at, content, summary}>` (`JournalEntry.ts:13`); `useJournal.updateNote` appends the entire previous content+summary on every edit (`useJournal.ts:390-393`); `grep history src/presentation` returns nothing — no UI reads it. Each edit permanently grows the single journal blob by one full note copy, compounding CRIT-006/CRIT-028.
+  - Question: History for whom? A traceable-summary feature nobody can see costs real quota on every edit. Is this a planned surface or write-only archaeology?
+  - Direction: Decide: surface history in note detail (version list + restore) or stop appending it (and strip on load).
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Owner decision.
+  - Validation: Either a probe shows history viewable/restorable in detail, or `grep history` write path is gone and stored blobs stop growing per edit; existing histories handled deliberately.
+  - Status: Identified.
+
+- [ ] CRIT-027: Draft and offline-queue writes swallow quota failures (`void` returns, empty catches) — users are told data is kept when it may not be.
+  - Evidence: Fact — `LocalStorageChatQueue.saveQueue` catches and ignores (`// quota — ignore`); `LocalStorageSummaryDraftRepository.saveDraft` and journal `saveDraft` likewise return `void` with best-effort catches; `useChat` then announces "queued — will send when Nano is ready" (`useChat.ts:286`) regardless of whether the persist landed. §7 requires every write to report `{ok, error}` and never be swallowed.
+  - Question: A queued send or half-written listen that didn't persist is indistinguishable from a saved one — until reload. Is "best-effort draft" an accepted product stance, or an honesty bug?
+  - Direction: Return `StorageResult` from draft/queue saves; on failure show the existing inline error + keep the in-memory copy visible with Retry (chat queue already has the surface).
+  - User impact: Medium. Priority: High.
+  - Bucket: Actionable.
+  - Validation: Probe forces quota on draft/queue writes → visible error, no "queued/saved" success copy; normal paths unchanged.
+  - Status: Identified.
+
+- [ ] CRIT-028: Measured scale: chat primary+backup pair outgrows the ~5 MB quota at a few hundred long chats — with no meter or ceiling (extends CRIT-006/CRIT-019 with numbers).
+  - Evidence: Fact (probe, in-page JSON sizes) — 200 chat sessions × 40 messages ≈ 3,213 KB in `nano-hub:chat:sessions:v1` alone (backup key holds a second full copy, `LocalStorageChatRepository.saveSessions`); 500 notes ≈ 462 KB; 200 recordings ≈ 934 KB. Post-CRUD inventory showed 9 live keys (journal 676 B, sessions 606 B, backup 134 B, recordings 569 B, summary draft, meta, model, lang, theme).
+  - Question: At what point does the backup — kept "for recovery" — become the thing that pushes a write over quota and blocks the primary save? Is there a designed ceiling, eviction, or export-nudge before the wall?
+  - Direction: Decide the ceiling: storage meter with per-collection sizes (CRIT-019), backup size cap/eviction (e.g. backup only below N KB, or single-generation trimmed), and a pre-quota export prompt.
+  - User impact: High. Priority: High.
+  - Bucket: Owner decision.
+  - Validation: Seeded-scale probe (200×40 chats) shows meter + backup policy behaving near quota; quota failure remains user-visible with retry, never silent.
+  - Status: Identified.
+
+### Hub + shell
+
+- [ ] CRIT-029: Hub index copy violates §1's own calm/no-jargon rule in plain sight.
+  - Evidence: Fact — `AppConfig.ts` descriptions render on home/explore (`AppRow`) and in `AppHelp`: "Chat with Nano like ChatGPT. It watches your notebook and answers on-device — free, no key." / "…always on this device." (screenshot `01-hub` desktop + `21-hub-phone`). §1 bans `On-device / Gemini Nano / Chrome` and dev vocabulary on the hub; titles are capitalized brand strings ("Nano NoteBook") against the lowercase microcopy rule.
+  - Question: The hub is the one surface §1 polices hardest, yet its three index rows carry the banned vocabulary. Are `AppConfig.desc/why` held to the rule, or exempt by being "data"?
+  - Direction: Rewrite desc/why in the §1 voice (lowercase, plain, user-perspective; no on-device/ChatGPT/no-key claims) — the strings are user copy wherever they render.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: Hub/explore/help screenshots show compliant copy; pre-push grep for banned strings over `AppConfig.ts` clean.
+  - Status: Identified.
+
+- [ ] CRIT-030: Model selection (and theme/nav) is single-tab state — the gate never lifts in other open tabs, and there is no deselect.
+  - Evidence: Fact — `App.tsx` reads `selectedModelId` once at mount (`loadSelectedModelId`, `App.tsx:158-168`); `grep storage src/presentation/App.tsx` finds no `storage`-event listener. Chat handoff already syncs cross-tab (`LocalStorageChatPrefs.onHandoff`), proving the pattern exists. Settings offers select/test only — `ModelService` has no clear path, so selection is a one-way door.
+  - Question: Two tabs open, model picked in one — the other still says "first, choose your model" until reload. Is per-tab amnesia acceptable for a preference the copy calls "saved on this device"?
+  - Direction: Listen for `storage` changes on model/theme/nav keys in the shell and re-read; decide whether settings needs a "forget model" (re-gate) action.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: Probe: select model in tab A → gate lifts in already-open tab B without reload; theme/nav switches sync likewise (or the limitation is documented as decided).
+  - Status: Identified.
+
+### Settings
+
+- [ ] CRIT-031: Settings/help privacy copy claims nothing leaves the browser — but first paint phones Google for fonts, and link-check fetches saved URLs.
+  - Evidence: Fact — `index.html` loads Fraunces from `fonts.googleapis.com`/`fonts.gstatic.com` (probe run logged 14 external requests to 3 unique Google URLs; zero other external origins); `AppHelp.tsx:52-55` claims "nothing leaves this browser, stored only in localStorage" / "never sent to a server"; `LinkHealthAdapter.check` performs `fetch(savedUrl, GET)` (`LinkHealthAdapter.ts:12`). Judgment: font CSS/woff2 requests disclose IP/UA/timing to Google on every first visit, contradicting "only here" (`App.tsx:70`) and the offline story (`AppHelp` "Runs without a connection").
+  - Question: Is "private by design" compatible with a Google Fonts dependency? Would self-hosting the one font family (or system-serif fallback) cost anything but honesty?
+  - Direction: Decide: self-host Fraunces (no external requests at rest) or qualify the copy everywhere it claims locality; disclose link-check network use at the point of the check.
+  - User impact: High. Priority: Medium.
+  - Bucket: Owner decision.
+  - Validation: Fresh-profile probe network log shows zero non-origin requests on hub paint (if self-hosted) or copy screenshots show qualified claims; offline reload still renders sensibly.
+  - Status: Identified.
+
+### NoteBook
+
+- [ ] CRIT-032: Notebook destructive confirms still use native `confirm()` in the hook — the third confirm pattern in the product.
+  - Evidence: Fact — `useJournal.handleClearAll` (`useJournal.ts:286`) and `handleDeleteMany` (`:365`) call global `confirm(...)`. Chat uses an MUI `Dialog` with focus return (`NanoChat.tsx:951-1025`); Summary uses two-tap arm (`NanoSummary.tsx:673-693`). §7's undo contract is shared, but the confirm moment is native-block / dialog / double-tap depending on app — and a browser-API call lives in `application/` where presentation concerns leak.
+  - Question: Would a user who learned "clear all = tap again" in Summary or "confirm dialog" in Chat predict notebook's blocking native sheet? Why does the hook own a dialog at all?
+  - Direction: One confirm pattern (dialog with Escape/focus-return, or two-tap arm) across all three apps, owned by presentation; hook exposes the verb, UI owns the confirm.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: Probe exercises notebook clear-all + bulk-delete confirms through the shared pattern (keyboard + pointer); `grep -n "confirm(" src/application` empty.
+  - Status: Identified.
+
+- [ ] CRIT-033: `mood` (required) and `collection` fields are carried in every note but set by no UI.
+  - Evidence: Fact — `JournalEntry.mood: Mood` + `collection?` (`JournalEntry.ts:11-12`); `grep mood|collection src/presentation` returns nothing — no surface reads or writes them; they survive via seed values ("thoughtful"/"excited", `seed.ts`), import passthrough, and `filterEntries` searching `e.mood` (`JournalService.ts:44`). §4 records mood chips were removed from the UI.
+  - Question: A required enum nobody can set is schema debt in every blob/export forever. Is mood a future feature being kept warm, or a leftover nobody deleted because deletion feels risky?
+  - Direction: Decide: remove both fields (with load-time tolerance for old blobs) or give `collection` its long-promised surface; stop searching an unsettable field either way.
+  - User impact: Low. Priority: Low.
+  - Bucket: Owner decision.
+  - Validation: Decision recorded; if removed, old-blob probe still loads notes and exports no longer carry dead fields.
+  - Status: Identified.
+
+### Chat
+
+- [ ] CRIT-034: Chat and notebook-ask use different notebook windows — older relevant notes answer in one app and vanish in the other.
+  - Evidence: Fact — `ChatService.buildContext` sends only the 8 most recent notes (`CONTEXT_NOTE_WINDOW = 8`, `ChatService.ts:10,362` `notebook.slice(-8)`), with per-note mid-word truncation under a 4,000-char budget (`:364-370`); `NanoAdapter.askMemory` instead relevance-ranks and sends the top 10 (`seedContextRank`, `NanoAdapter.ts:143-155`). The omission is noted only inside the prompt (`CONTEXT SCOPE`, `:372-377`), never shown to the user (contrast CRIT-013's visible ⚠ line for messages).
+  - Question: "What did I save about X?" answered from notebook-ask but "not in your notebook" in chat — for the same X — is indistinguishable from data loss. Should both apps share one windowing policy, and should truncation be user-visible?
+  - Direction: Unify context selection (relevance-ranked, shared budget) across chat + notebook asks; surface "showing N of M notes" in chat like the message-window warning.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: Probe seeds 20 notes with the relevant one oldest → chat answer cites it; scope line visible with >8 notes.
+  - Status: Identified.
+
+### Summary
+
+- [ ] CRIT-035: The same transcript has five different length caps depending on surface — tab-switching silently truncates.
+  - Evidence: Fact — review textarea slices edits to 20,000 chars (`NanoSummary.tsx:940`); record textarea is uncapped (`:915`); Translate reads 4,000 (`:524`); Extract reads 8,000 (`:740`); live preview reads 3,000 (`:800`); `SummaryService.resolve` caps at 12,000 head+tail (`SummaryService.ts:131`). A 25k paste typed in record survives until the first keystroke in review, then loses 5k characters with no notice.
+  - Question: Which cap is the product's actual limit, and why does each surface invent its own? Silent truncation in a notes-keeping app is a data-integrity issue, not a perf tweak.
+  - Direction: One named transcript cap (constant at the service boundary) applied + announced at every entry point; over-cap input shows "trimmed to N" instead of vanishing.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: Probe pastes >cap text in record → review: visible trim notice, same surviving length everywhere; caps greppable to one constant.
+  - Status: Identified.
+
+- [ ] CRIT-036: Undo restores bypass the service layer — presentation/hooks call repositories directly, against §7's verb layering.
+  - Evidence: Fact — `NanoSummary.undoDeleteRecording`/`undoClearAllRecordings` call `getContainer().summaryRecordingRepo.loadRecordings()/saveRecordings()` directly (`NanoSummary.tsx:662-670`, `:699-708`) despite the file's own comment claiming service-only writes (`:545-546`); `useJournal` restore/import/clear paths call `journalRepo` at 6+ sites (`useJournal.ts:201-345`). Chat undo correctly funnels through `ChatService.saveSessions` (`useChat.ts:502,589`).
+  - Question: §7: "Presentation never calls a repository directly; undo restores go through a service save path." Two of three apps break it exactly on the undo paths — so what does the service layer guarantee on restore?
+  - Direction: Add service-level restore verbs (summary recording restore/merge, journal restore/merge) and route all undo paths through them; grep-gate `Repo.` in presentation/hooks.
+  - User impact: Low. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: Probe delete→undo in Summary + NoteBook still passes through UI; `grep -n "Repo\\." src/presentation/apps src/application/hooks` shows only container-injected service reads (or none).
+  - Status: Identified.
+
+### Performance
+
+- [ ] CRIT-037: Chat threads and the chats/recordings lists render unbounded DOM; only notebook lists paginate.
+  - Evidence: Fact — `ChatMessagesList` maps every message (`NanoChat.tsx:203`) with a `motion.div` per bubble (`:204-209`) and 5–6 action buttons per assistant bubble; chats list maps all sessions (`:803`), recordings list maps all recordings (`NanoSummary.tsx:1161`). Notebook alone caps mounted rows (reveal 100 at a time, `NoteBook.tsx:493,507`). Probe scale: a 200×40-message library is a 3.2 MB blob (CRIT-028); opening its longest thread mounts every bubble.
+  - Question: At 1,000 messages in one thread, what does first paint + scroll cost — and why did the reveal pattern land in one app only?
+  - Direction: Apply the notebook reveal pattern (or windowing) to chat threads + chats/recordings lists; drop per-row entrance motion beyond the first screenful.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: Seeded 1,000-message thread probe: initial mounted bubbles bounded, "show more" reveals rest, scroll stays smooth; e2e chat flows pass.
+  - Status: Identified.
+
+### Accessibility & trust
+
+- [ ] CRIT-038: Detail views move focus to a heading styled `outline: none` — keyboard users land nowhere visible.
+  - Evidence: Fact — notebook detail `h2` carries inline `style={{ outline: 'none' }}` (`NoteBook.tsx:776`) and receives programmatic focus on open (`:540-542`); probe computed `outlineStyle: none` on the focused heading, defeating the global `:focus-visible` rule (`index.css`). Summary's saved panel heading repeats the pattern (`NanoSummary.tsx:1044`, `tabIndex={-1}` + outline none).
+  - Question: Focus management was carefully built (return-to-opener, Escape handling) — then the landing spot itself is invisible. Who was the `outline: none` for?
+  - Direction: Give programmatic-focus headings a visible focus treatment (e.g. accent underline/offset via the global focus-visible style) instead of suppressing it.
+  - User impact: Medium. Priority: Medium.
+  - Bucket: Actionable.
+  - Validation: Keyboard probe: open note detail → visible focus indicator on heading; screenshot + computed style assert non-none outline (or equivalent treatment).
+  - Status: Identified.
+
+---
+*Seen again 2026-12-18 (run 2): CRIT-001 — still no `ErrorBoundary`/`componentDidCatch` anywhere in `src/`; `App.tsx`/`main.tsx` read bare. / CRIT-002 — still one JS chunk: 809.08 kB minified → 1,670,882 bytes obfuscated in the single `dist/assets/index-*.js`. / CRIT-003 — slice-marker counts today: NoteBook 120, NanoChat 119, NanoSummary 119 lines. / CRIT-004 — `tabRailPrefs` still constructed + container-wired (`container.ts:50,80,91`); `AppTabs` `storageId` is now aria-prefix only, still implying persistence that doesn't exist. / CRIT-009 — `scripts/verify-e2e.mjs` still never opens `#/settings` (only mention is the model-seed comment, line 27). / CRIT-006 + CRIT-019 — see CRIT-028 for measured scale; settings still shows no storage readout.*
+
+*End of run 2 (2026-12-18) — 19 new items (CRIT-020–CRIT-038): 13 Actionable, 6 Owner decision. Next critique run continues at CRIT-039.*
