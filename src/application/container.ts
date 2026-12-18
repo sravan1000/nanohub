@@ -11,6 +11,7 @@ import { NanoAdapter } from '../infrastructure/adapters/NanoAdapter'
 import { LocalStorageChatPrefs } from '../infrastructure/adapters/LocalStorageChatPrefs'
 import { LocalStorageTheme } from '../infrastructure/adapters/LocalStorageTheme'
 import { LocalStorageNav } from '../infrastructure/adapters/LocalStorageNav'
+import { LocalStorageUiState } from '../infrastructure/adapters/LocalStorageUiState'
 import { LocalStorageModelPrefs } from '../infrastructure/adapters/LocalStorageModelPrefs'
 import { ModelService } from '../domain/services/ModelService'
 import { BrowserClipboard } from '../infrastructure/adapters/BrowserClipboard'
@@ -34,6 +35,7 @@ import type { ISpeechInput } from '../domain/ports/ISpeechInput'
 import type { IChatShare } from '../domain/ports/IChatShare'
 import type { ILinkHealth } from '../domain/ports/ILinkHealth'
 import type { IThemePreferences } from '../domain/ports/IThemePreferences'
+import type { IUiStatePreferences } from '../domain/ports/IUiStatePreferences'
 import type { INavPreferences } from '../domain/ports/INavPreferences'
 import type { IModelPreferences } from '../domain/ports/IModelPreferences'
 
@@ -59,6 +61,7 @@ export interface AppContainer {
   linkHealth: ILinkHealth
   themePrefs: IThemePreferences
   navPrefs: INavPreferences
+  uiStatePrefs: IUiStatePreferences
   modelPrefs: IModelPreferences
   modelService: ModelService
 }
@@ -87,8 +90,9 @@ export function getContainer(): AppContainer {
   const linkHealth = new LinkHealthAdapter()
   const themePrefs = new LocalStorageTheme()
   const navPrefs = new LocalStorageNav()
+  const uiStatePrefs = new LocalStorageUiState()
   const modelService = new ModelService(nanoService, modelPrefs)
-  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, navPrefs, modelPrefs, modelService }
+  _container = { journalRepo, chatRepo, nanoService, journalService, chatService, summaryService, summaryDraftRepo, summaryRecordingRepo, summarySettingsRepo, tabRailPrefs, speechRecognizer, chatQueue, chatPrefs, clipboard, speechInput, chatShare, linkHealth, themePrefs, navPrefs, uiStatePrefs, modelPrefs, modelService }
   return _container
 }
 

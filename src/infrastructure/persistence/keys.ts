@@ -17,4 +17,5 @@ export const STORAGE_KEYS = {
   THEME: 'nano-hub:theme:v1',
   MODEL: 'nano-hub:model:v1',
   NAV: 'nano-hub:nav:v1',
+  UI_STATE: 'nano-hub:ui:v1',
 } as const

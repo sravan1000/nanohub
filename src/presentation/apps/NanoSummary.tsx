@@ -142,11 +142,24 @@ interface Props {
 
 type Tab = 'home' | 'record' | 'review' | 'saved' | 'stats'
 
+const SUMMARY_TABS: Tab[] = ['home', 'record', 'review', 'saved', 'stats']
+
 export default function NanoSummary({ onBack }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'summary')!
-  const [tab, setTab] = useState<Tab>('home')
+  // CRIT-039 — reopen on the tab you left (validated against this app's ids).
+  const [tab, setTab] = useState<Tab>(() => {
+    try {
+      const saved = getContainer().uiStatePrefs.loadUiState().summaryTab
+      return saved && (SUMMARY_TABS as string[]).includes(saved) ? (saved as Tab) : 'home'
+    } catch {
+      return 'home'
+    }
+  })
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ summaryTab: tab }) } catch { /* place-keeping is best-effort */ }
+  }, [tab])
   // Restore a saved listen draft through the container port, never directly
   // from localStorage in the component.
   const initialDraft = useRef<SummaryDraft | null>(null)

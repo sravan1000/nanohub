@@ -143,6 +143,7 @@ import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { DateSeg, SortTh, type DateChip } from '../components/ListTools'
 import { useJournal } from '../../application/hooks/useJournal'
+import { getContainer } from '../../application/container'
 import { allUrlsInText, countWordsWithoutLinks } from '../../domain/entities/JournalEntry'
 import { fallbackReason } from '../../domain/entities/fallbackReason'
 import type { NanoStatus } from '../../domain/entities/NanoTypes'
@@ -156,6 +157,8 @@ interface Props {
 }
 
 type Tab = 'home' | 'add' | 'notes' | 'stats'
+
+const NOTEBOOK_TABS: Tab[] = ['home', 'add', 'notes', 'stats']
 
 const hostnameCache = new Map<string,string>()
 function hostnameOf(url: string): string {
@@ -255,7 +258,18 @@ export default function NoteBook({ onBack }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'notebook')!
-  const [tab, setTab] = useState<Tab>('home')
+  // CRIT-039 — reopen on the tab you left (validated against this app's ids).
+  const [tab, setTab] = useState<Tab>(() => {
+    try {
+      const saved = getContainer().uiStatePrefs.loadUiState().notebookTab
+      return saved && (NOTEBOOK_TABS as string[]).includes(saved) ? (saved as Tab) : 'home'
+    } catch {
+      return 'home'
+    }
+  })
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ notebookTab: tab }) } catch { /* place-keeping is best-effort */ }
+  }, [tab])
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [starredOnly, setStarredOnly] = useState(false)
   const [withLinks, setWithLinks] = useState(false)

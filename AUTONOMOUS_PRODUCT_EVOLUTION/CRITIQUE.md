@@ -505,14 +505,14 @@ unchanged from pass 1 (`bun test` 267 pass, typecheck clean).
 
 ### Cross-cutting
 
-- [ ] CRIT-039: Reload/app-switch amnesia — tab, active thread, and chat composer draft all reset, while notebook/summary drafts persist.
+- [x] CRIT-039: Reload/app-switch amnesia — tab, active thread, and chat composer draft all reset, while notebook/summary drafts persist.
   - Evidence: Fact (probe) — after sending in chat and reloading, active tab is `home` (`PLACE_AFTER_RELOAD {"tab":"home"}`); after typing a chat draft and switching app → back, composer value is `""`. Code: every app initializes `useState<Tab>('home')` (`NoteBook.tsx:258`, `NanoChat.tsx:277`, `NanoSummary.tsx:149`); `useChat` derives `activeId` from `sessions[0]` at mount (`useChat.ts:15,69-72`) and never persists it; notebook (`journalRepo` draft) and summary (`summaryDraftRepo`) autosave drafts, chat composer has no slot (documented exception in §7 covers the offline *queue*, not the typed draft).
   - Question: A user mid-conversation who reloads lands on `home` looking at a different thread, and a half-typed message evaporates — in the app for thinking out loud. Why is Chat the only surface without place-keeping?
   - Direction: Persist per-app last tab + chat `activeId` + composer draft (via existing prefs-port pattern); restore on mount. Decide deliberately if any piece should stay ephemeral.
   - User impact: High. Priority: High.
   - Bucket: Actionable.
   - Validation: Probe: type draft → reload → draft + tab + thread restored; switch apps → back → same. Notebook/summary draft behavior unchanged.
-  - Status: Identified.
+  - Status: Verified. New `IUiStatePreferences` → `LocalStorageUiState` (`nano-hub:ui:v1`, merge-on-save, corrupt fails closed) wired in the container; all three apps restore+save their last tab (validated per-app), `useChat` restores the active thread (stale id falls back to newest) and persists the composer draft. Verified: `LocalStorageUiState` tests 5/5 + `useChat.test.tsx` 3/3 (draft round-trip, thread restore, stale fallback) + full suite 284/284 + typecheck + build; probe `.context/tmp/verify-crit039.mjs` PASS (notebook stats tab, alpha thread, and mid-message draft all survive reload; screenshot `.context/critique-run2/38-place-keeping-chat.png` read back). QA note: first cut placed the draft-save effect above the `input` declaration (TDZ) — caught by the new hook test, effects now sit below the state they persist.
 
 - [ ] CRIT-040: Preferences persist arbitrarily — `use notebook` and summary `template` reset every visit while `lang`/`density` stick.
   - Evidence: Fact (probe) — `use notebook` toggle: initial `true` → click `false` → leave/return `true` (`useChat.ts:35` `useState(true)`, no save anywhere). Summary `template` initializes `'free'` with no load (`NanoSummary.tsx:160`) while `lang` loads/saves via `summarySettingsRepo`. Chat `density` persists via `chatPrefs`; theme/nav/model persist. No principle distinguishes the sticky set from the forgetful set.

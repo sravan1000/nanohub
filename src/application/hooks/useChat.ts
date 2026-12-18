@@ -12,7 +12,15 @@ export function useChat() {
     try { return getContainer().chatService.loadSessions() } catch { return [] }
   })
   const [sessions, setSessions] = useState<ChatSession[]>(initialSessions)
-  const [activeId, setActiveId] = useState<string | null>(() => initialSessions[0]?.id ?? null)
+  // CRIT-039 — restore the thread you left open (place-keeping); a stored
+  // id that no longer exists falls back to the newest session.
+  const [activeId, setActiveId] = useState<string | null>(() => {
+    try {
+      const saved = getContainer().uiStatePrefs.loadUiState().chatActiveId
+      if (saved && initialSessions.some((s) => s.id === saved)) return saved
+    } catch { /* fall through to newest */ }
+    return initialSessions[0]?.id ?? null
+  })
   // PROD-030 — ephemeral draft: New chat only clears to an unsaved draft
   // (activeId null + isDraft true) without persisting an empty session;
   // the first send creates its chat on demand (see send below).
@@ -24,7 +32,18 @@ export function useChat() {
   const isDraftRef = useRef(false)
   useEffect(() => { activeIdRef.current = activeId }, [activeId])
   useEffect(() => { isDraftRef.current = isDraft }, [isDraft])
-  const [input, setInput] = useState('')
+  // CRIT-039 — the half-typed composer draft persists like the notebook /
+  // summary drafts, so an app switch or reload never eats a message.
+  const [input, setInput] = useState<string>(() => {
+    try { return getContainer().uiStatePrefs.loadUiState().chatDraft ?? '' } catch { return '' }
+  })
+  // CRIT-039 — persist place (thread + draft) as it changes.
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ chatActiveId: activeId ?? '' }) } catch { /* place-keeping is best-effort */ }
+  }, [activeId])
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ chatDraft: input }) } catch { /* place-keeping is best-effort */ }
+  }, [input])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [fallbackNote, setFallbackNote] = useState(false)

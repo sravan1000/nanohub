@@ -163,6 +163,8 @@ interface Props {
 
 type Tab = 'home' | 'chat' | 'chats' | 'stats'
 
+const CHAT_TABS: Tab[] = ['home', 'chat', 'chats', 'stats']
+
 const ChatMessagesList = memo(function ChatMessagesList({
   messages, loading, reduced, copiedId, savedNoteId, lastId, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
 }: {
@@ -274,7 +276,18 @@ export default function NanoChat({ onBack }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
   const appInfo = APPS.find((a) => a.id === 'chat')!
-  const [tab, setTab] = useState<Tab>('home')
+  // CRIT-039 — reopen on the tab you left (validated against this app's ids).
+  const [tab, setTab] = useState<Tab>(() => {
+    try {
+      const saved = getContainer().uiStatePrefs.loadUiState().chatTab
+      return saved && (CHAT_TABS as string[]).includes(saved) ? (saved as Tab) : 'home'
+    } catch {
+      return 'home'
+    }
+  })
+  useEffect(() => {
+    try { getContainer().uiStatePrefs.saveUiState({ chatTab: tab }) } catch { /* place-keeping is best-effort */ }
+  }, [tab])
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
