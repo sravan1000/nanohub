@@ -198,12 +198,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
-- [ ] FEAT-029: Real chapter segmentation (replaces fake slices)
+- [x] FEAT-029: Real chapter segmentation (replaces fake slices)
   - Problem: Chapters are currently hard-coded slices (lines 673-674); long meetings need navigable segments users can jump to before save.
   - Solution: Segment on sentence/utterance boundaries with per-chunk headings; keep it local-only.
   - User impact: Medium. Priority: Medium.
   - Validation: 2+ heading transcript shows distinct, accurate part titles.
-  - Status: Identified.
+  - Status: Verified — `segmentTranscript` (pure, `summaryHelpers.ts`) packs sentences into ~700-char segments on sentence boundaries (word-boundary hard-split for oversized sentences), heading = first sentence capped at 64 chars, source offsets tile the text; record panel renders a chapter index (`in this transcript` chips, shown at 2+ segments) whose tap focuses the textarea and selects the segment range (native caret scroll). 4 new domain tests (short=1 segment, long splits with distinct accurate headings tiling, no-boundary chunking, empty=[]). Verified: probe `.context/tmp/verify-pe-summary.mjs` 11/11 (distinct accurate chips, click selects 700..1399 starting at the chapter heading ending on a sentence boundary, pressed marker, index hides for short text; screenshot read back — chips ellipsize inside their pills) + suite 421/421 + typecheck + build.
 
 - [ ] FEAT-030: Multi-draft history (multiple unsaved listens)
   - Problem: Single `SUMMARY_DRAFT` key (`keys.ts` line 7) overwrites on each listen; starting a second meeting loses the first unsaved transcript.

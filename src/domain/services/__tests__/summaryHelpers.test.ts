@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown } from '../summaryHelpers'
+import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript } from '../summaryHelpers'
 
 describe('sampleBatches', () => {
   test('passes short lists through untouched', () => {
@@ -155,5 +155,46 @@ describe('recordingMarkdown — CRIT-044 (recordings export)', () => {
     expect(md).not.toContain('## Summary')
     expect(md).not.toContain('## Action items')
     expect(md).toContain('only this')
+  })
+})
+
+describe('segmentTranscript — FEAT-029', () => {
+  test('short transcript is one segment titled by its first sentence', () => {
+    const text = 'Budget review opens the meeting. We spent an hour.'
+    const segs = segmentTranscript(text)
+    expect(segs).toHaveLength(1)
+    expect(segs[0]!.heading).toBe('Budget review opens the meeting.')
+    expect(segs[0]!.start).toBe(0)
+    expect(segs[0]!.end).toBe(text.length)
+  })
+
+  test('long transcript splits on sentence boundaries with distinct accurate headings', () => {
+    const part = (n: number) => `Topic ${n} gets a full discussion here. Supporting detail follows for topic ${n} with several more words to bulk the segment out.`
+    const text = [1, 2, 3, 4, 5, 6].map(part).join(' ')
+    const segs = segmentTranscript(text, 220)
+    expect(segs.length).toBeGreaterThanOrEqual(3)
+    const headings = segs.map((s) => s.heading)
+    expect(new Set(headings).size).toBe(headings.length)
+    expect(headings[0]).toContain('Topic 1')
+    for (const s of segs) {
+      expect(text.slice(s.start, s.end)).toBe(s.text)
+      expect(s.heading.length).toBeLessThanOrEqual(64)
+      expect(s.text.trim().length).toBeGreaterThan(0)
+    }
+    for (let i = 1; i < segs.length; i++) {
+      expect(text.slice(segs[i - 1]!.end, segs[i]!.start).trim()).toBe('')
+    }
+  })
+
+  test('text without sentence boundaries still chunks at word boundaries', () => {
+    const text = Array.from({ length: 300 }, () => 'word').join(' ')
+    const segs = segmentTranscript(text, 200)
+    expect(segs.length).toBeGreaterThanOrEqual(3)
+    for (const s of segs) expect(text.slice(s.start, s.end)).toBe(s.text)
+  })
+
+  test('empty and whitespace-only text yield no segments', () => {
+    expect(segmentTranscript('')).toEqual([])
+    expect(segmentTranscript('   \n  ')).toEqual([])
   })
 })

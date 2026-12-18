@@ -109,6 +109,90 @@ export function headTailWindow(text: string, maxChars: number): string {
 /** Typed mic error codes — never derive recovery copy from error strings. */
 export type MicErrorCode = 'blocked' | 'unsupported' | 'speech'
 
+export interface TranscriptSegment {
+  /** First sentence of the segment, capped at 64 chars. */
+  heading: string
+  /** Offset of the segment's first character in the source text. */
+  start: number
+  /** Offset one past the segment's last character (source slice == text). */
+  end: number
+  text: string
+}
+
+const SEGMENT_HEADING_MAX = 64
+
+function segmentHeading(firstSentence: string): string {
+  const flat = firstSentence.replace(/\s+/g, ' ').trim()
+  if (flat.length <= SEGMENT_HEADING_MAX) return flat
+  const cut = flat.slice(0, SEGMENT_HEADING_MAX - 1)
+  const lastSpace = cut.lastIndexOf(' ')
+  return `${(lastSpace > 24 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
+}
+
+/**
+ * FEAT-029 — real chapter segmentation: pack whole sentences into
+ * ~`maxChars` segments on sentence boundaries (oversized sentences split
+ * at word boundaries), each titled by its first sentence. Segments tile
+ * the source text with whitespace-only gaps and carry source offsets so
+ * the UI can jump-select a segment in the transcript. Local-only, no
+ * model call. Empty/whitespace text yields no segments.
+ */
+export function segmentTranscript(text: string, maxChars = 700): TranscriptSegment[] {
+  if (!text.trim()) return []
+  const limit = Math.max(50, maxChars)
+  interface Span { start: number; end: number }
+  const sentences: Span[] = []
+  const re = /[^.!?]+(?:[.!?]+["')\]]*)?/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    const rawStart = m.index
+    const rawEnd = m.index + m[0].length
+    let start = rawStart
+    while (start < rawEnd && /\s/.test(text[start]!)) start++
+    let end = rawEnd
+    while (end > start && /\s/.test(text[end - 1]!)) end--
+    if (end > start) sentences.push({ start, end })
+    if (m.index === re.lastIndex) re.lastIndex++
+  }
+  const spans: Span[] = []
+  for (const s of sentences) {
+    if (s.end - s.start <= limit) {
+      spans.push(s)
+      continue
+    }
+    let cur = s.start
+    while (s.end - cur > limit) {
+      let cut = text.lastIndexOf(' ', cur + limit)
+      if (cut <= cur) cut = text.indexOf(' ', cur + limit)
+      if (cut === -1 || cut >= s.end) cut = Math.min(s.end, cur + limit)
+      while (cut > cur && /\s/.test(text[cut]!)) cut--
+      spans.push({ start: cur, end: cut })
+      cur = cut
+      while (cur < s.end && /\s/.test(text[cur]!)) cur++
+    }
+    if (cur < s.end) spans.push({ start: cur, end: s.end })
+  }
+  const segments: TranscriptSegment[] = []
+  let segStart: number | null = null
+  let segEnd = 0
+  let firstSentence = ''
+  const flush = () => {
+    if (segStart === null) return
+    segments.push({ heading: segmentHeading(firstSentence), start: segStart, end: segEnd, text: text.slice(segStart, segEnd) })
+    segStart = null
+  }
+  for (const span of spans) {
+    if (segStart !== null && span.end - segStart > limit) flush()
+    if (segStart === null) {
+      segStart = span.start
+      firstSentence = text.slice(span.start, span.end)
+    }
+    segEnd = span.end
+  }
+  flush()
+  return segments
+}
+
 /** UX-029 — recovery hint keyed by the typed recorder code. */
 export function micRecoveryHint(code: MicErrorCode | null): string {
   switch (code) {

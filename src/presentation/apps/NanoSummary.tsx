@@ -7,7 +7,7 @@ import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
-import { countWords, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { countWords, micRecoveryHint, segmentTranscript, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { getContainer } from '../../application/container'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
@@ -123,6 +123,20 @@ export default function NanoSummary({ onOpenApp }: Props) {
   const shownNotes = visibleNotes.slice(0, recReveal)
 
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
+  // FEAT-029 — chapter index over the live transcript: segments recompute
+  // from the text; tapping one selects its range in the textarea. The
+  // active marker keys on the segment's source offsets, so edits that
+  // shift the text deactivate it automatically.
+  const segments = useMemo(() => segmentTranscript(transcript), [transcript])
+  const [activeSegment, setActiveSegment] = useState<{ start: number; end: number } | null>(null)
+  const jumpToSegment = useCallback((start: number, end: number) => {
+    const el = liveRef.current
+    if (!el) return
+    el.focus()
+    // A focused textarea scrolls the caret (and selection) into view.
+    el.setSelectionRange(start, end)
+    setActiveSegment({ start, end })
+  }, [])
   const [announce, setAnnounce] = useState('')
   const transcriptStateRef = useRef(transcript)
   useEffect(() => { transcriptStateRef.current = transcript })
@@ -469,6 +483,26 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     </>
                   ) : undefined}
                 />
+
+                {segments.length >= 2 && (
+                  <div className="segment-index" role="group" aria-label={`transcript chapters, ${segments.length} parts`}>
+                    <span className="segment-index-label tiny" aria-hidden="true">in this transcript</span>
+                    {segments.map((seg, i) => (
+                      <Button
+                        key={`${seg.start}-${seg.end}`}
+                        type="button"
+                        variant="text"
+                        className="bo-chip segment-chip"
+                        aria-pressed={activeSegment !== null && activeSegment.start === seg.start && activeSegment.end === seg.end}
+                        aria-label={`chapter ${i + 1} of ${segments.length}: ${seg.heading}`}
+                        title={seg.heading}
+                        onClick={() => jumpToSegment(seg.start, seg.end)}
+                      >
+                        <span className="segment-chip-text">{seg.heading}</span>
+                      </Button>
+                    ))}
+                  </div>
+                )}
 
                 <ActionBar>
                   <Button
