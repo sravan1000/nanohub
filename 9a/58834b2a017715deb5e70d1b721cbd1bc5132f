@@ -1,0 +1,20 @@
+AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md
+  h_09f63a8dabfb49 85,92
+AUTONOMOUS_PRODUCT_EVOLUTION/GLOBAL_PROGRESS.md
+  h_09f63a8dabfb49 1092
+src/presentation/__tests__/SettingsPage.test.tsx
+  h_09f63a8dabfb49 1-97
+src/presentation/components/__tests__/AppTabs.test.tsx
+  h_09f63a8dabfb49 1-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a58834b2a017715deb5e70d1b721cbd1bc5132f",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
