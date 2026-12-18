@@ -701,6 +701,7 @@ export default function NoteBook({ onBack }: Props) {
             </div>
 
             {j.saveError && <div className="alert error" style={{ marginBottom: 12 }}>{j.saveError}</div>}
+            {j.draftError && <div className="alert error" role="alert" style={{ marginBottom: 12 }}>{j.draftError}</div>}
             {j.dupWarning && (
               <div className="alert" role="alert" style={{ marginBottom: 12 }}>
                 already saved as “{j.dupWarning.title.slice(0, 60)}” — <Button variant="text" className="link" onClick={() => { openNote(j.dupWarning!.id); setTab('notes') }} style={{ minHeight: 0, padding: 0 }}>jump to it</Button>{' '} · <Button variant="text" className="link" onClick={() => j.setDupWarning(null)} style={{ minHeight: 0, padding: 0 }}>keep editing</Button>

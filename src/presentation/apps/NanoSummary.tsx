@@ -397,16 +397,21 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
 
   // Persist an in-progress listen through the container draft repository so
   // switching tabs or reloading never destroys the captured transcript.
+  // CRIT-027 — a failed save is shown, never silently swallowed: the words
+  // stay on screen while this tab is open, but they are NOT saved.
+  const [draftError, setDraftError] = useState('')
   useEffect(() => {
     const t = setTimeout(() => {
       try {
         const { summaryDraftRepo } = getContainer()
         if (transcript.trim() || summary.trim() || notesTitle.trim()) {
-          summaryDraftRepo.saveDraft({ transcript, summary, notesTitle })
+          const res = summaryDraftRepo.saveDraft({ transcript, summary, notesTitle })
+          setDraftError(res.ok ? '' : 'couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
         } else {
           summaryDraftRepo.clearDraft()
+          setDraftError('')
         }
-      } catch { /* draft autosave is best-effort */ }
+      } catch { /* storage unavailable — draftError stays as-is */ }
     }, 300)
     return () => clearTimeout(t)
   }, [transcript, summary, notesTitle])
@@ -962,6 +967,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                 placeholder="Speak here — or paste a Zoom/Teams transcript, email thread, or meeting notes…"
                
                slotProps={{ input: { 'aria-label': "Transcript" } }} />
+              {draftError && <div className="alert error" role="alert" style={{ marginTop: 10 }}>{draftError}</div>}
               <div className="g-actions">
                 <Button variant="contained" className="g-btn g-btn-dark" onClick={summarizeNow} disabled={busy || !transcript.trim()}>
                   {busy ? 'Summarizing…' : 'Summarize'}

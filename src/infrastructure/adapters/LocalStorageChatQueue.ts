@@ -15,11 +15,14 @@ export class LocalStorageChatQueue implements IChatQueue {
     }
   }
 
-  saveQueue(queue: QueuedSend[]): void {
+  // CRIT-027 — report quota failures; the hook keeps the in-memory copy
+  // and must tell the user it wasn't saved.
+  saveQueue(queue: QueuedSend[]): { ok: boolean; error?: string } {
     try {
       localStorage.setItem(this.key, JSON.stringify(queue))
-    } catch {
-      // quota — ignore, hook keeps in-memory copy
+      return { ok: true }
+    } catch (e: unknown) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Unknown storage error' }
     }
   }
 

@@ -340,14 +340,14 @@ Gates: `bun test` 267 pass / 0 fail, `bun run typecheck` clean (both after
   - Validation: Either a probe shows history viewable/restorable in detail, or `grep history` write path is gone and stored blobs stop growing per edit; existing histories handled deliberately.
   - Status: Identified.
 
-- [ ] CRIT-027: Draft and offline-queue writes swallow quota failures (`void` returns, empty catches) — users are told data is kept when it may not be.
+- [x] CRIT-027: Draft and offline-queue writes swallow quota failures (`void` returns, empty catches) — users are told data is kept when it may not be.
   - Evidence: Fact — `LocalStorageChatQueue.saveQueue` catches and ignores (`// quota — ignore`); `LocalStorageSummaryDraftRepository.saveDraft` and journal `saveDraft` likewise return `void` with best-effort catches; `useChat` then announces "queued — will send when Nano is ready" (`useChat.ts:286`) regardless of whether the persist landed. §7 requires every write to report `{ok, error}` and never be swallowed.
   - Question: A queued send or half-written listen that didn't persist is indistinguishable from a saved one — until reload. Is "best-effort draft" an accepted product stance, or an honesty bug?
   - Direction: Return `StorageResult` from draft/queue saves; on failure show the existing inline error + keep the in-memory copy visible with Retry (chat queue already has the surface).
   - User impact: Medium. Priority: High.
   - Bucket: Actionable.
   - Validation: Probe forces quota on draft/queue writes → visible error, no "queued/saved" success copy; normal paths unchanged.
-  - Status: Identified.
+  - Status: Verified. `IChatQueue.saveQueue` + `ISummaryDraftRepository.saveDraft` now return `{ok,error}` (adapters report quota); chat queue paths only say "queued — will send…" on a landed save (failure: "couldn’t save this queued message… kept in this tab only", item stays visible in memory, remainder-save failure stops replay honestly); summary + notebook draft autosaves surface `draftError` alerts. Pre-existing adapter tests restored/merged (the old "quota swallowed" expectation updated to the §7 report-failure contract). Verified: adapter tests + full suite 298/298 + typecheck + build; probe `.context/tmp/verify-crit027.mjs` PASS (forced quota on all three keys → summary + notebook draft alerts, queue failure note with no success copy; screenshot `.context/critique-run2/42-draft-quota-chat.png` read back).
 
 - [ ] CRIT-028: Measured scale: chat primary+backup pair outgrows the ~5 MB quota at a few hundred long chats — with no meter or ceiling (extends CRIT-006/CRIT-019 with numbers).
   - Evidence: Fact (probe, in-page JSON sizes) — 200 chat sessions × 40 messages ≈ 3,213 KB in `nano-hub:chat:sessions:v1` alone (backup key holds a second full copy, `LocalStorageChatRepository.saveSessions`); 500 notes ≈ 462 KB; 200 recordings ≈ 934 KB. Post-CRUD inventory showed 9 live keys (journal 676 B, sessions 606 B, backup 134 B, recordings 569 B, summary draft, meta, model, lang, theme).

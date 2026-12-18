@@ -6,6 +6,7 @@ export interface SummaryDraft {
 
 export interface ISummaryDraftRepository {
   loadDraft(): SummaryDraft | null
-  saveDraft(draft: SummaryDraft): void
+  /** CRIT-027 — writes report failure (§7) instead of swallowing quota. */
+  saveDraft(draft: SummaryDraft): { ok: boolean; error?: string }
   clearDraft(): void
 }

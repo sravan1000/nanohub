@@ -51,15 +51,23 @@ export function useJournal() {
     } catch { /* noop */ }
   }, [])
 
+  // CRIT-027 — draft autosave outcome: a failed save must be visible, not
+  // swallowed behind "autosaved" confidence (words stay in the box meanwhile).
+  const [draftError, setDraftError] = useState('')
   // Autosave the half-written note (debounced) through the adapter so a
   // refresh or tab switch can't lose it; an empty box clears the draft.
   useEffect(() => {
     const t = setTimeout(() => {
       try {
         const { journalRepo } = getContainer()
-        if (content) journalRepo.saveDraft(content)
-        else journalRepo.clearDraft()
-      } catch { /* draft is best-effort */ }
+        if (content) {
+          const res = journalRepo.saveDraft(content)
+          setDraftError(res.ok ? '' : 'couldn’t save your draft — this device storage may be full. your words stay in the box while this tab is open, but they are not saved yet.')
+        } else {
+          journalRepo.clearDraft()
+          setDraftError('')
+        }
+      } catch { /* storage unavailable — draftError stays as-is */ }
     }, 300)
     return () => clearTimeout(t)
   }, [content])
@@ -428,7 +436,7 @@ export function useJournal() {
 
   return {
     entries, setEntries, title, setTitle, content, setContent, links, setLinks,
-    summary, setSummary, summarizing, handleSummarize, saveError,
+    summary, setSummary, summarizing, handleSummarize, saveError, draftError,
     filter, setFilter, filtered, stats, question, setQuestion, answer, asking, handleAsk,
     handleSave, handleDelete, handleDeleteMany, restoreEntry, toggleStar, setArchived, updateNote, copyText, checkLink, handleExport, handleClearAll,
     clearedSnapshot, undoClearAll, dismissClearedSnapshot, recoveredNote, dismissRecoveredNote, textareaRef,
