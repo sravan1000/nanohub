@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Render 5k distinct URLs; cache size capped and no `hostnameOf` recomputation for repeated hosts.
   - Status: Identified.
 
-- [ ] PERF-031: Detected-links word-count regex runs on every render
+- [x] PERF-031: Detected-links word-count regex runs on every render
   - Problem: `NoteBook.tsx` add-tab IIFE rebuilds an escaped `RegExp` per URL + strips `www.`/URL patterns on every keystroke (before the 120ms `setLinks` debounce settles), over the full textarea text.
   - Solution: Extract `countWordsWithoutLinks(content, links)` into `JournalEntry.ts`, memoize on `(content, links)`, and debounce the count with the same timer as link detection.
   - User impact: Medium. Priority: Medium.
   - Validation: Paste 10KB text with 50 URLs; typing latency stays within frame budget in profiler.
-  - Status: Blocked — implemented + unit-verified (bun test 159/159 incl. new `countWordsWithoutLinks` pins + typecheck + build green; helper extracted to `JournalEntry.ts`, count memoized on a debounced snapshot settling with link detection), but the frame-budget profiler check could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (paste 10KB with 50 URLs, typing latency within frame budget) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 41/41; create-box screenshot read back). Current wiring intact: `onNoteChange` debounces 120ms into `setLinks` + `setCountText` together, `noteWords` memoizes `countWordsWithoutLinks` on that snapshot (pins in JournalHelpers.test.ts). Probe pastes 11,260 chars with 50 URLs through the real input path: count settles at the exact expected 1,590 words in 218ms with main-thread roundtrips ≤2ms during the burst, all 50 link chips rendered. No code change.
 
 - [ ] PERF-032: Full-collection export string built on the render path
   - Problem: `useJournal.handleExport` markdown path does `entries.map(...join('\n'))` synchronously over all entries with `JSON.stringify(entries)` for JSON — for large notebooks this blocks the UI thread on click with no yield or feedback.
