@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { ChatService } from '../ChatService'
+import { ChatService, messageMarkdown } from '../ChatService'
 import type { ChatStorageResult, IChatRepository } from '../../ports/IChatRepository'
 import type { INanoService } from '../../ports/INanoService'
 import { createId, makeSessionTitle, type ChatSession } from '../../entities/Chat'
@@ -558,5 +558,19 @@ describe('ChatService.updateMessage/deleteMessage — CRUD parity', () => {
     expect(r.session.messages.length).toBe(4)
     expect(r.session.messages[2]!.content).toBe('new last question')
     expect(r.session.messages[3]!.content).toBe('NANO ANSWER')
+  })
+})
+
+describe('messageMarkdown — FEAT-034', () => {
+  test('assistant messages carry the **Nano:** speaker prefix', () => {
+    expect(messageMarkdown('assistant', 'hello there')).toBe('**Nano:**\nhello there')
+  })
+
+  test('user messages carry the **You:** speaker prefix', () => {
+    expect(messageMarkdown('user', 'my question')).toBe('**You:**\nmy question')
+  })
+
+  test('content passes through verbatim (multi-line kept)', () => {
+    expect(messageMarkdown('assistant', 'line one\nline two')).toBe('**Nano:**\nline one\nline two')
   })
 })

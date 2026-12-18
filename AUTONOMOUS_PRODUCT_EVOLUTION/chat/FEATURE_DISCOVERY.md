@@ -233,12 +233,24 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: keyboard-only search→open works; AT announces count + position.
   - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 30/30; focus screenshot read back). Chats rows gained ↑/↓ (+Home/End) roving across Open buttons clamped at the ends, Enter activates natively, and each Open label carries `, N of M` position; the existing `role="status"` count announcement (A11Y-033) covers results. AGENTS §7 chat Read row synced. Probe keyboard-only: focus row 1 → ArrowDown/Up moves + clamps → Enter opens the copy → search announces `2 chats found`. Suite 409/409 + typecheck + build.
 
-- [ ] FEAT-034: Per-message "copy as markdown" with speaker
+- [x] FEAT-034: Per-message "copy as markdown" with speaker
   - Problem: `copyMessage` copies raw `m.content` only; pasting loses `**You:**/**Nano:**` roles that Export MD and Save-chat transcript preserve. PROD-003/FEAT-011 cover whole-session only.
   - Solution: second copy affordance per bubble ("copy as markdown") via clipboard port: `**You:**\n…` / `**Nano:**\n…` (+ optional timestamp), plain lowercase hint.
   - User impact: Low. Priority: Low.
   - Validation: assistant copy-as-markdown clipboard starts `**Nano:**`.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, `messageMarkdown` shared helper, 503 tests + 99/99 chat probe + screenshot).
+  The `**You:**`/`**Nano:**` format already used by whole-session Export MD is now the pure domain helper
+  `messageMarkdown(role, content)` in `ChatService.ts`; the session export map calls it (byte-identical
+  output) and the new per-bubble **Copy as markdown** button (file-text icon, `aria-label`/`title`
+  "Copy as markdown") copies through the clipboard port with its own check-icon feedback (`copiedMdId`,
+  separate from plain copy so the two never flash together) and a `copied as markdown` toast. It sits
+  beside plain Copy on assistant bubbles and is the first copy affordance on user bubbles (which had none).
+  Plain raw-content copy is unchanged. No timestamp is added — the task marks it optional and the session
+  export format has none, so per-message copies paste identically into whole-session digests. Tests: 3 new
+  in `ChatService.test.ts` (Nano prefix, You prefix, verbatim multi-line content). Probe: new FEAT-034
+  block stubs `navigator.clipboard`, sends a message, clicks both bubbles' markdown-copy buttons via the
+  real UI and asserts clipboard starts `**Nano:**\n…` / `**You:**\n…` plus the toast; full chat probe
+  99/99. Screenshot `.context/verify/pe-feat034-chat.png` read back (second action icon + toasts).
 
 - [x] FEAT-035: "Jump to latest" pulse when scrolled up
   - Problem: PERF-002 fix (near-bottom guard) correctly holds viewport, but `bottomRef` alone gives no signal that a reply landed below the fold — history readers miss new answers until manual scroll.

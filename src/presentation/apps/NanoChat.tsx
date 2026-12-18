@@ -2,11 +2,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, ButtonBase, Checkbox, TextField } from '@mui/material'
-import { ArrowUp, BookmarkCheck, Check, Copy, CopyPlus, MessageSquare, MessagesSquare, Mic, Pencil, Pin, RotateCcw, Square, Trash2 } from 'lucide-react'
+import { ArrowUp, BookmarkCheck, Check, Copy, CopyPlus, FileText, MessageSquare, MessagesSquare, Mic, Pencil, Pin, RotateCcw, Square, Trash2 } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
-import { CONTEXT_MESSAGE_WINDOW } from '../../domain/services/ChatService'
+import { CONTEXT_MESSAGE_WINDOW, messageMarkdown } from '../../domain/services/ChatService'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { getContainer } from '../../application/container'
 import { useChat } from '../../application/hooks/useChat'
@@ -52,17 +52,19 @@ function AssistantLinks({ content }: { content: string }) {
 }
 
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, savingNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
+  messages, loading, reduced, copiedId, copiedMdId, savedNoteId, savingNoteId, lastId, notebookEmpty, onCopy, onCopyMarkdown, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
 }: {
   messages: ReturnType<typeof useChat>['messages']
   notebookEmpty: boolean
   loading: boolean
   reduced: boolean
   copiedId: string | null
+  copiedMdId: string | null
   savedNoteId: string | null
   savingNoteId: string | null
   lastId: string | undefined
   onCopy: (id: string, text: string) => void
+  onCopyMarkdown: (id: string, role: 'user' | 'assistant', content: string) => void
   onSave: (id: string, text: string) => void
   onRegen: () => void
   onTogglePin: (id: string) => void
@@ -155,6 +157,9 @@ const ChatMessagesList = memo(function ChatMessagesList({
                   })()}
                   {m.role === 'user' && (
                     <>
+                      <Button variant="text" size="small" className="msg-copy" onClick={() => onCopyMarkdown(m.id, m.role, m.content)} aria-label="Copy as markdown" title="Copy as markdown">
+                        {copiedMdId === m.id ? <Check size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
+                      </Button>
                       <Button variant="text" size="small" className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit and resend from here"><Pencil size={13} aria-hidden="true" /></Button>
                       <Button variant="text" size="small" className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={13} aria-hidden="true" /></Button>
                     </>
@@ -163,6 +168,9 @@ const ChatMessagesList = memo(function ChatMessagesList({
                     <>
                       <Button variant="text" size="small" className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
                         {copiedId === m.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                      </Button>
+                      <Button variant="text" size="small" className="msg-copy" onClick={() => onCopyMarkdown(m.id, m.role, m.content)} aria-label="Copy as markdown" title="Copy as markdown">
+                        {copiedMdId === m.id ? <Check size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
                       </Button>
                       <Button variant="text" size="small" className="msg-copy" onClick={() => onSave(m.id, m.content)} disabled={savingNoteId === m.id} aria-label="Save to notes" title="Save to notes">
                         {savedNoteId === m.id ? <Check size={13} aria-hidden="true" /> : <BookmarkCheck size={13} aria-hidden="true" />}
@@ -222,6 +230,9 @@ export default function NanoChat({ onOpenApp }: Props) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  // FEAT-034 — check-icon feedback for the markdown-copy button (separate
+  // from the plain-copy copiedId so the two buttons never flash together).
+  const [copiedMdId, setCopiedMdId] = useState<string | null>(null)
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
   const [savingNoteId, setSavingNoteId] = useState<string | null>(null)
   const savingNoteRef = useRef<Set<string>>(new Set())
@@ -418,6 +429,7 @@ export default function NanoChat({ onOpenApp }: Props) {
   }, [c.storageError, notify])
 
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const copyMdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const editTriggerRef = useRef<HTMLButtonElement | null>(null)
   const editBoxRef = useRef<HTMLTextAreaElement | null>(null)
@@ -447,6 +459,17 @@ export default function NanoChat({ onOpenApp }: Props) {
     notify('info', 'copied to clipboard')
     if (copyTimer.current) clearTimeout(copyTimer.current)
     copyTimer.current = setTimeout(() => setCopiedId(null), 1500)
+  }, [notify])
+
+  // FEAT-034 — per-bubble copy as markdown (speaker role preserved, same
+  // format as whole-session Export MD via messageMarkdown).
+  const copyMessageMarkdown = useCallback(async (id: string, role: 'user' | 'assistant', content: string) => {
+    const ok = await getContainer().clipboard.writeText(messageMarkdown(role, content))
+    if (!ok) return
+    setCopiedMdId(id)
+    notify('info', 'copied as markdown')
+    if (copyMdTimer.current) clearTimeout(copyMdTimer.current)
+    copyMdTimer.current = setTimeout(() => setCopiedMdId(null), 1500)
   }, [notify])
 
   const saveAsNote = useCallback(async (id: string, text: string) => {
@@ -599,11 +622,13 @@ export default function NanoChat({ onOpenApp }: Props) {
                     loading={c.loading}
                     reduced={reduced ?? false}
                     copiedId={copiedId}
+                    copiedMdId={copiedMdId}
                     savedNoteId={savedNoteId}
                     savingNoteId={savingNoteId}
                     notebookEmpty={notebookCount === 0}
                     lastId={c.messages[c.messages.length - 1]?.id}
                     onCopy={copyMessage}
+                    onCopyMarkdown={copyMessageMarkdown}
                     onSave={saveAsNote}
                     onRegen={handleRegen}
                     onTogglePin={handleTogglePin}
@@ -930,7 +955,7 @@ export default function NanoChat({ onOpenApp }: Props) {
                                   onClick: () => {
                                     const date = new Date().toISOString().slice(0, 10)
                                     const safe = s.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
-                                    const sections = s.messages.map((m) => `${m.role === 'user' ? '**You:**' : '**Nano:**'}\n${m.content}`)
+                                    const sections = s.messages.map((m) => messageMarkdown(m.role, m.content))
                                     const body = [`# ${s.title}`, '', sections.join('\n\n---\n\n')].join('\n\n')
                                     getContainer().chatShare.downloadText(`chat-${date}-${safe || 'chat'}.md`, body, 'text/markdown')
                                     notify('info', `chat “${s.title}” exported`)
