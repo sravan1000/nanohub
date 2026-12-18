@@ -226,12 +226,27 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: New tests fail if `restoreEntry` is changed to force-insert duplicates.
   - Status: Verified. Three `useJournal.restoreEntry` pins: duplicate-id restore is a no-op (no force-insert), failed restore sets `saveError` via `Couldn’t undo delete`, and delete→restore round-trips the exact entry. bun test 188/188 + typecheck + build green.
 
-- [ ] TEST-033: Export filename/date and markdown escaping untested
+- [x] TEST-033: Export filename/date and markdown escaping untested
   - Problem: `handleExport` builds `notebook-YYYY-MM-DD.json/.md` from `entries.map` with raw title/link interpolation — titles with newlines or `##` break the digest, and the Firefox attach-to-DOM fix (ENG-002) has no regression pin.
   - Solution: Extract a pure `buildMarkdownDigest(entries)` (domain or helper) and test escaping + filename date; assert the anchor append/click/revoke sequence via DOM mock.
   - User impact: Low. Priority: Low.
   - Validation: Entry titled `# Evil\ntitle` produces a single-line `##` heading; JSON export parses back to identical entries.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, 500 tests + 64/64 notebook probe; anchor pin mutation-checked).
+  The pure-builder extraction the task asks for landed as the PERF-032 per-entry `formatEntryMarkdown`;
+  this task adds the missing pins and the escaping fix: (1) title whitespace (newlines/tabs/runs) collapses
+  to single spaces in `formatEntryMarkdown`, so `# Evil\ntitle` renders one `## # Evil title` heading line
+  (2 tests). (2) `JournalService.exportFilename(scope, format, date)` owns the
+  `notebook[-scope]-YYYY-MM-DD.ext` naming (hook maps opts→scope only); 2 tests pin every scope/format pair
+  plus the default-date shape. (3) `JournalService.formatEntryJson` owns the per-entry JSON block; 2 tests
+  pin chunk-joined framing byte-identical to whole-array `JSON.stringify(_, null, 2)` and parse-back to
+  identical entries (nested history + quoted/newline title fixture). (4) New DOM test
+  `presentation/__tests__/useJournalExport.test.tsx` drives the real `useJournal.handleExport` over
+  happy-dom: asserts the anchor is attached to `document.body` at click (the ENG-002 Firefox fix —
+  mutation-verified: removing the append turns the test red), the dated `download` filename, detach after
+  click, blob parse-back to the seeded ids, delayed revoke, and the single-line hostile-title markdown
+  heading through the real click path. Note: a careless `git checkout` briefly discarded the hook edits
+  mid-task; they were re-applied and the suite re-verified before this flip. Full suite 500 pass,
+  typecheck clean, notebook probe re-run 64/64 (FEAT-030/PERF-032 export blocks included).
 
 - [x] TEST-034: `filterEntries` mood/date semantics are unpinned and pollute search
   - Problem: `JournalService.filterEntries` appends `e.mood` to every haystack, but notebook entries are always `neutral`, so searching `neutral` matches every row; `date`/`createdAt` are unsearchable, and the existing `JournalService.test.ts` filter block covers only title/content/summary/links.

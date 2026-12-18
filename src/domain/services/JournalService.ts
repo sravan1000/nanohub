@@ -130,13 +130,31 @@ export class JournalService {
   // can build the digest in yielded chunks instead of one synchronous
   // full-collection pass on the click.
   formatEntryMarkdown(entry: JournalEntry): string {
-    const lines = [`## ${entry.title}`, '']
+    // TEST-033 — the title is a single-line `##` heading: collapse every
+    // whitespace run (newlines included) so a hostile title can't break
+    // the digest structure or swallow following lines.
+    const title = entry.title.replace(/\s+/g, ' ').trim()
+    const lines = [`## ${title}`, '']
     if (entry.links?.length) lines.push(...entry.links.map((l) => `- ${l}`), '')
     if (entry.summary) lines.push(entry.summary, '')
     if (entry.actionItems) lines.push(entry.actionItems, '')
     if (entry.content) lines.push(entry.content, '')
     lines.push('---', '')
     return lines.join('\n')
+  }
+
+  // TEST-033 — one entry's JSON export block, pre-indented by two spaces
+  // so chunk-joined framing (`[\n` + blocks joined by `,\n` + `\n]`)
+  // reproduces whole-array `JSON.stringify(_, null, 2)` byte-for-byte and
+  // parses back to identical entries.
+  formatEntryJson(entry: JournalEntry): string {
+    return `  ${JSON.stringify(entry, null, 2).replace(/\n/g, '\n  ')}`
+  }
+
+  /** TEST-033 — export download filename: `notebook[-scope]-YYYY-MM-DD.ext`. */
+  exportFilename(scope: 'all' | 'matches' | 'selected' | 'starred', format: 'json' | 'markdown', date: Date = new Date()): string {
+    const stem = scope === 'all' ? 'notebook' : `notebook-${scope}`
+    return `${stem}-${date.toISOString().slice(0, 10)}.${format === 'markdown' ? 'md' : 'json'}`
   }
 
   computeStats(entries: JournalEntry[]): JournalStats {

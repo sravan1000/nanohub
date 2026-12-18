@@ -781,3 +781,60 @@ describe('JournalService.formatEntryMarkdown — PERF-032', () => {
       .toBe('## T\n\n- https://a.example\n\n---\n')
   })
 })
+
+describe('JournalService markdown escaping — TEST-033', () => {
+  const svc = new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 'T', content: '', links: [], summary: '', date: '2026-12-19',
+    createdAt: '2026-12-19T10:00:00.000Z', ...over,
+  })
+
+  test('a title with a newline still produces a single-line ## heading', () => {
+    const md = svc.formatEntryMarkdown(entry({ title: '# Evil\ntitle', content: 'body' }))
+    const lines = md.split('\n')
+    expect(lines[0]).toBe('## # Evil title')
+    expect(lines[1]).toBe('')
+  })
+
+  test('title whitespace runs (tabs, multiple spaces) collapse to single spaces', () => {
+    const md = svc.formatEntryMarkdown(entry({ title: '  a\t  b \n c  ' }))
+    expect(md.split('\n')[0]).toBe('## a b c')
+  })
+})
+
+describe('JournalService.exportFilename — TEST-033', () => {
+  const svc = new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const day = new Date('2026-12-19T10:00:00.000Z')
+
+  test('every scope/format pair names notebook[-scope]-YYYY-MM-DD.ext', () => {
+    expect(svc.exportFilename('all', 'json', day)).toBe('notebook-2026-12-19.json')
+    expect(svc.exportFilename('all', 'markdown', day)).toBe('notebook-2026-12-19.md')
+    expect(svc.exportFilename('matches', 'json', day)).toBe('notebook-matches-2026-12-19.json')
+    expect(svc.exportFilename('selected', 'markdown', day)).toBe('notebook-selected-2026-12-19.md')
+    expect(svc.exportFilename('starred', 'json', day)).toBe('notebook-starred-2026-12-19.json')
+  })
+
+  test('the default date is today in ISO date shape', () => {
+    expect(svc.exportFilename('all', 'json')).toMatch(/^notebook-\d{4}-\d{2}-\d{2}\.json$/)
+  })
+})
+
+describe('JournalService.formatEntryJson — TEST-033', () => {
+  const svc = new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const a: JournalEntry = {
+    id: 'a', title: 'A "quoted"\ntitle', content: 'body\nwith breaks', links: ['https://x.example'],
+    summary: 's', date: '2026-12-19', createdAt: '2026-12-19T10:00:00.000Z',
+    history: [{ at: '2026-12-18T10:00:00.000Z', content: 'old', summary: '' }],
+  }
+  const b: JournalEntry = { ...a, id: 'b', title: 'B', history: undefined }
+
+  test('chunk-joined framing is byte-identical to whole-array stringify', () => {
+    const framed = `[\n${[svc.formatEntryJson(a), svc.formatEntryJson(b)].join(',\n')}\n]`
+    expect(framed).toBe(JSON.stringify([a, b], null, 2))
+  })
+
+  test('exported JSON parses back to identical entries', () => {
+    const framed = `[\n${[svc.formatEntryJson(a), svc.formatEntryJson(b)].join(',\n')}\n]`
+    expect(JSON.parse(framed)).toEqual([a, b])
+  })
+})

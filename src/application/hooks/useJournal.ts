@@ -293,13 +293,14 @@ export function useJournal(options?: UseJournalOptions) {
     try {
       const { journalService } = getContainer()
       const scoped = journalService.selectExportEntries(entries, opts)
-      const stem = opts?.matches ? 'notebook-matches' : opts?.selectedIds ? 'notebook-selected' : opts?.starredOnly ? 'notebook-starred' : 'notebook'
+      // TEST-033 — filename/scope naming is the service's pure exportFilename.
+      const scope = opts?.matches ? 'matches' : opts?.selectedIds ? 'selected' : opts?.starredOnly ? 'starred' : 'all'
       const parts: string[] = []
       for (let i = 0; i < scoped.length; i += EXPORT_CHUNK) {
         for (const e of scoped.slice(i, i + EXPORT_CHUNK)) {
           parts.push(format === 'markdown'
             ? journalService.formatEntryMarkdown(e)
-            : `  ${JSON.stringify(e, null, 2).replace(/\n/g, '\n  ')}`)
+            : journalService.formatEntryJson(e))
         }
         if (i + EXPORT_CHUNK < scoped.length) await new Promise<void>((resolve) => setTimeout(resolve, 0))
       }
@@ -308,7 +309,7 @@ export function useJournal(options?: UseJournalOptions) {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${stem}-${new Date().toISOString().slice(0, 10)}.${format === 'markdown' ? 'md' : 'json'}`
+      a.download = journalService.exportFilename(scope, format)
       // The anchor must be attached to the document for Firefox to honor a
       // synthetic click — an unattached anchor silently does nothing there.
       document.body.appendChild(a)
