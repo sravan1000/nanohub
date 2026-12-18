@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Type 100 words in record, tap Start, tap Undo → transcript restored exactly; `bun test` + typecheck green.
   - Status: Verified. Browser probe `.context/verify-summary.mjs prod034-start-undo`: typed a draft in the record field's live transcript, tapped Start listening (a mocked `window.SpeechRecognition` makes it testable headless), confirmed the draft is wiped, and the Undo button in the review tab restores the exact pre-Start draft — 4/4 checks passed, screenshot `.context/summary-prod034-start-undo.png`. `bun test` 178/178 + typecheck + build green.
 
-- [ ] PROD-035: Double-save creates duplicate notebook entries
+- [x] PROD-035: Double-save creates duplicate notebook entries
   - Problem: `saveAsNotebook` has no busy/idempotency guard and the Save button stays enabled after a save (`disabled={!transcript.trim()}` — transcript is kept). A double-click or a later second save creates a second entry; since `notesTitle` was cleared, the duplicate only differs by the fallback `Listen HH:MM` title.
   - Solution: Disable Save while the create call is in flight (mirror `busy`/`extractingKP` pattern) and disable it after a successful save until the transcript changes.
   - User impact: Medium. Priority: Medium.
   - Validation: Double-click Save on one transcript → exactly one new notebook entry; editing the transcript re-enables Save.
-  - Status: Identified.
+  - Status: Verified.

@@ -629,7 +629,18 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
     } catch (e: unknown) { setMicError(e instanceof Error ? e.message : 'Could not save recording', null) }
   }
 
+  // PROD-035 — duplicate-save guard: in-flight ids block re-entry, and a
+  // successful save's fingerprint (id + updatedAt + transcript length)
+  // keeps both Save-to-notes buttons disabled until the recording changes.
+  const [savingNoteIds, setSavingNoteIds] = useState<ReadonlySet<string>>(new Set())
+  const [savedNotePrints, setSavedNotePrints] = useState<ReadonlySet<string>>(new Set())
+  const savingNoteRef = useRef<Set<string>>(new Set())
+  const notePrint = (rec: SummaryRecording) => `${rec.id}@${rec.updatedAt}#${rec.transcript.length}`
+
   const saveRecordingToNotes = async (rec: SummaryRecording) => {
+    if (savingNoteRef.current.has(rec.id)) return
+    savingNoteRef.current.add(rec.id)
+    setSavingNoteIds((prev) => new Set(prev).add(rec.id))
     try {
       const { journalService } = getContainer()
       const { ok, error } = await journalService.createEntry({ title: rec.title, content: rec.transcript, summary: rec.summary ?? '' })
@@ -637,9 +648,13 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
         notify('error', `Couldn't save to notes${error ? `: ${userFacingError(error)}` : ''}`)
         return
       }
-      notify('created', crudToastText('created', 'note', rec.title))
+      setSavedNotePrints((prev) => new Set(prev).add(notePrint(rec)))
+      notify('created', crudToastText('created', 'note', rec.title), { actionLabel: 'open notebook', onAction: () => { location.hash = '#/notebook' } })
     } catch (e: unknown) {
-      notify('error', `Couldn't save to notes: ${e instanceof Error ? e.message : String(e)}`)
+      notify('error', `Couldn't save to notes: ${userFacingError(e instanceof Error ? e.message : String(e))}`)
+    } finally {
+      savingNoteRef.current.delete(rec.id)
+      setSavingNoteIds((prev) => { const next = new Set(prev); next.delete(rec.id); return next })
     }
   }
 
@@ -1183,7 +1198,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                     <span className="tiny muted" role="status">unsaved changes</span>
                     <Button variant="contained" className="g-btn g-btn-dark bo-save-btn" onClick={saveDetailChanges}>save changes</Button>
                   </>)}
-                  <Button variant="text" className="g-btn g-btn-text" onClick={() => void saveRecordingToNotes(selectedRecording)}>Save to notes</Button>
+                  <Button variant="text" className="g-btn g-btn-text" onClick={() => void saveRecordingToNotes(selectedRecording)} disabled={savingNoteIds.has(selectedRecording.id) || savedNotePrints.has(notePrint(selectedRecording))}>Save to notes</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => exportRecording(selectedRecording)} aria-label={`Export ${selectedRecording.title}`}>Export</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => void regenerateDetail()} disabled={regenerating}>{regenerating ? 'Working…' : 'Regenerate summary & action items'}</Button>
                   <Button variant="text" className="g-btn g-btn-text" onClick={() => deleteRecording(selectedRecording)}>delete</Button>
@@ -1242,7 +1257,7 @@ export default function NanoSummary({ onBack, onOpenApp }: Props) {
                       <span className="bo-cell-num bo-col-sm">{countWords(rec.transcript)}</span>
                       <span className="bo-cell-date bo-col-sm">{new Date(rec.createdAt).toLocaleDateString()} · {rec.template}</span>
                       <div className="bo-row-actions">
-                        <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => void saveRecordingToNotes(rec)} aria-label={`Save ${rec.title} to notes`}>Save to notes</Button>
+                        <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => void saveRecordingToNotes(rec)} disabled={savingNoteIds.has(rec.id) || savedNotePrints.has(notePrint(rec))} aria-label={`Save ${rec.title} to notes`}>Save to notes</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => exportRecording(rec)} aria-label={`Export ${rec.title}`}>Export</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => { setRenamingRecordingId(rec.id); setRenameRecordingDraft(rec.title) }} aria-label={`Rename ${rec.title}`}>Rename</Button>
                         <Button variant="text" size="small" className="g-btn g-btn-text g-btn-small" onClick={() => deleteRecording(rec)} aria-label={`Delete ${rec.title}`}>Delete</Button>
