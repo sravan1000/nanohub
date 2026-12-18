@@ -212,12 +212,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: 500-message chat mounts ≤ ~50 rows; session switch has no full-list animation.
   - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 39/39; perf-thread screenshot read back). Bounded painting shipped via CRIT-037: thread mounts the latest 60 bubbles (`visibleCount`) with a `show N earlier messages` +100 reveal, so DOM/motion work stays bounded regardless of history length (60 is the deliberate CRIT-037 bound vs the task's ~50 sketch). Probe: 500-message seeded thread mounts exactly 60 rows, reveal offers 440, one click mounts 160 — never 500 at once. No code change.
 
-- [ ] PERF-031: Redundant parses and whole-store writes on every turn
+- [x] PERF-031: Redundant parses and whole-store writes on every turn
   - Problem: Init parses twice (`useChat:7-15`), `createSession→save→load` thrice, `send` reloads notebook + sessions; `saveSessions` re-stringifies all sessions per message (`LocalStorageChatRepository:42-43`) — O(sessions × messages) per turn.
   - Solution: single load per operation, pass the already-built `updated` session through instead of `loadSessions()` after `send`/`edit`/`regen`, and sync `Reply…`/`createEntry` paths in chat to the same pattern.
   - User impact: Medium. Priority: Medium.
   - Validation: count `loadSessions`/`saveSessions` calls per send in a probe; show reduction.
-  - Status: Identified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 42/42) + existing parse-cache pin. Current shape: init loads sessions once (ENG-032), repository caches the parse by raw string (`_cachedRaw`/`getParseCount`, pinned by `LocalStorageChatRepository.test.ts` "second load hits cache"), each service op does one cached load + one `saveSessions`, and `useChat.sendText` merges the returned session directly with no reload. Probe instruments `localStorage.setItem` during a live send on the 500-message thread: exactly 1 primary sessions write (+1 best-effort backup), reply lands. Whole-store stringify per save remains by the CRIT-006 single-blob decision — the redundant-parse/reload half of the task is closed. No code change.
 
 - [ ] PERF-032: Two Nano hops + uncached availability per send
   - Problem: `NanoAdapter.prompt:72-92` creates a fresh `LanguageModel` session per call; `useChat.send:104` calls `checkStatus()` again after every fallback, and `checkStatus` re-checks 3 APIs. Session creation is the visible latency on-device.
