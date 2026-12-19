@@ -1,0 +1,36 @@
+public/sw.js
+  h_09f63a8dabfb49 13-15,43-61
+src/application/hooks/__tests__/speechCore.test.ts
+  h_09f63a8dabfb49 9,91-98
+src/application/hooks/__tests__/useMeetingDetector.test.ts
+  h_09f63a8dabfb49 122-164
+src/application/hooks/speechCore.ts
+  h_09f63a8dabfb49 11,15-21
+src/application/hooks/useMeetingDetector.ts
+  h_09f63a8dabfb49 8,34-35,42-45,52,54,61,66,114,120,123-126,139-179,182-194,281-286
+src/application/hooks/useMicPermission.ts
+  h_09f63a8dabfb49 1-78
+src/index.css
+  h_09f63a8dabfb49 1411-1475
+src/infrastructure/adapters/LocalStorageSummarySettings.ts
+  h_09f63a8dabfb49 89-93,95
+src/presentation/App.tsx
+  h_09f63a8dabfb49 14,267,332
+src/presentation/SettingsPage.tsx
+  h_09f63a8dabfb49 3-4,6,11,71,75,137,146-151,405-554
+src/presentation/apps/NanoSummary.tsx
+  h_09f63a8dabfb49 4,17,88-90,93,96-97,99-106,111,114,116-121,123-127,133,135-139,144,402-422,424-425,438,443-445,447,449-450,737,769-779,789
+src/presentation/components/AutoListenProvider.tsx
+  h_09f63a8dabfb49 1-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "118980386e5894aa7eb508745fb0b63c57577a42",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
