@@ -3,6 +3,10 @@
 
 Private local hub with four apps live (NoteBook, Chat, Summary, Export). If you add or change behavior, keep the hexagonal boundaries and docs in sync.
 
+## Skills (single home: .agents/skills/)
+
+All project skills live in `.agents/skills/<name>/SKILL.md` (never `.claude/skills/`) so any agent harness discovers them; full trigger lists in AGENTS.md → Skills. Currently: **critique** (audit/question the hub + apps; findings to `AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md`) and **product-evolution** (drain/generate the `AUTONOMOUS_PRODUCT_EVOLUTION/` improvement backlog, one task per commit). New skill = folder there + bullet in both files.
+
 ## How to Run
 
 ```bash
