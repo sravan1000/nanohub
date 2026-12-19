@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, CircularProgress } from '@mui/material'
-import { ArrowRight, Bot, Check, Cpu, Database, Feather, PanelBottom, PanelLeft, PanelRight, Settings, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Bot, Check, Cpu, Database, Download, Feather, PanelBottom, PanelLeft, PanelRight, Settings, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
 import AppTabs from './components/AppTabs'
 import MeterBar from './components/MeterBar'
 import OptionSelector from './components/OptionSelector'
 import { PageContainer, PageHeader, SurfaceCard } from './components/Surface'
 import { getContainer } from '../application/container'
+import type { InstallPromptState } from '../application/hooks/useInstallPrompt'
 import { useTheme } from './components/ThemeProvider'
 import { useToast } from './components/Toast'
 import { modelTitle } from '../domain/entities/Models'
@@ -19,12 +20,13 @@ interface Props {
   onModelSelected: (id: string) => void
   navPosition: NavPosition
   onNavPositionChange: (pos: NavPosition) => void
+  installState?: InstallPromptState
 }
 
 const NAV_OPTIONS: Array<{ id: NavPosition; label: string; desc: string; icon: LucideIcon }> = [
-  { id: 'left', label: 'left sidebar', desc: 'nav stays on the left', icon: PanelLeft },
-  { id: 'right', label: 'right sidebar', desc: 'nav stays on the right', icon: PanelRight },
-  { id: 'bottom', label: 'bottom bar', desc: 'nav along the bottom', icon: PanelBottom },
+  { id: 'left', label: 'left sidebar', desc: 'left rail on desktop · left drawer on phone', icon: PanelLeft },
+  { id: 'right', label: 'right sidebar', desc: 'right rail on desktop · right drawer on phone', icon: PanelRight },
+  { id: 'bottom', label: 'bottom bar', desc: 'bar along the bottom · more sheet on phone', icon: PanelBottom },
 ]
 
 const THEME_OPTIONS: Array<{ id: AppearancePreference; label: string; desc: string; swatch: string }> = [
@@ -55,7 +57,7 @@ function loadSelectedModel(): string | null {
   }
 }
 
-export default function SettingsPage({ onOpenApps, onModelSelected, navPosition, onNavPositionChange }: Props) {
+export default function SettingsPage({ onOpenApps, onModelSelected, navPosition, onNavPositionChange, installState }: Props) {
   const reduced = useReducedMotion()
   const { preference, resolved, setPreference } = useTheme()
   const { notify } = useToast()
@@ -173,6 +175,41 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
                     ? `following your device — now showing ${resolved}. saved on this device.`
                     : 'saved on this device.'}
                 </p>
+
+                {installState && (
+                  <SurfaceCard inset className="install-card" style={{ marginTop: 24 }}>
+                    <div className="install-card-body">
+                      <p className="g-label" style={{ margin: '0 0 4px' }}>install as an app</p>
+                      <p className="muted small" style={{ margin: 0 }}>
+                        {installState.isInstalled
+                          ? 'nano hub is installed on this device and opens in its own window.'
+                          : installState.canInstall
+                            ? 'add nano hub to your desktop or home screen for full-screen access.'
+                            : installState.hint === 'ios-safari'
+                              ? 'in safari, tap share, then choose "add to home screen".'
+                              : 'open your browser menu and choose "install app" or "add to dock / home screen".'}
+                      </p>
+                    </div>
+                    {installState.isInstalled ? (
+                      <span className="pill pill-soft" aria-label="Installed">
+                        <Check size={14} aria-hidden="true" /> installed
+                      </span>
+                    ) : installState.canInstall ? (
+                      <Button
+                        type="button"
+                        variant="contained"
+                        onClick={async () => {
+                          const outcome = await installState.promptInstall()
+                          if (outcome === 'accepted') notify('created', 'nano hub installed — open it anytime from your apps.')
+                        }}
+                        startIcon={<Download size={16} aria-hidden="true" />}
+                        sx={{ flexShrink: 0 }}
+                      >
+                        install app
+                      </Button>
+                    ) : null}
+                  </SurfaceCard>
+                )}
               </SurfaceCard>
             </div>
           )}

@@ -5,8 +5,19 @@
 // cache-first asset path in long-lived tabs).
 // v3 — purge v2 shells (home dropped its duplicate app preview; the shell
 // changed, so long-lived tabs must not keep serving the v2 bundle).
-const CACHE_NAME = 'nano-hub-shell-v3'
-const SHELL_URLS = ['/', '/index.html', '/favicon.svg']
+// v4 — purge v3 shells (mobile drawer navigation, thumb-friendly screens,
+// and installable desktop/mobile web app manifest + icons).
+const CACHE_NAME = 'nano-hub-shell-v4'
+const SHELL_URLS = [
+  '/',
+  '/index.html',
+  '/favicon.svg',
+  '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon.png',
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
