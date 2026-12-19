@@ -1,29 +1,42 @@
 # nano hub
 
-[![CI](https://github.com/sravan1000/autopost/actions/workflows/ci.yml/badge.svg)](https://github.com/sravan1000/autopost/actions/workflows/ci.yml)
+[![CI](https://github.com/sravan1000/nanohub/actions/workflows/ci.yml/badge.svg)](https://github.com/sravan1000/nanohub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Bun](https://img.shields.io/badge/bun-1.3.9-fbf0df?logo=bun)](https://bun.sh)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
 **your private memory that quietly grows with you.**
 
-nano hub is a local-first app hub that runs entirely in your browser. Save
-links and notes, ask your own notebook questions, turn meetings into tidy
-summaries, and export notes as video, slides, or a podcast episode — all
-with AI that runs **on this device**. No account, no server, no sync: your
-data lives in `localStorage`, and the model you pick downloads once to your
-device (or uses your browser's built-in AI) and then answers offline.
+nano hub is a free, local-first app hub that runs entirely in your browser.
+Save links and notes, ask your own notebook questions, capture meetings and
+voice notes like a local **Wispr Flow alternative**, and export notes as
+video, slides, or a podcast episode — all with AI that runs **on this device**.
+
+## Why nano hub?
+
+- **100% free — no tokens to worry about:** no subscriptions, no API keys, no
+  usage caps, and no per-token billing.
+- **Built-in local LLMs:** uses the free local model provided by your browser
+  (Gemini Nano in Chrome, Phi-4-mini in Edge), or downloads an open model once
+  (SmolLM2 / Qwen) to run offline — with instant offline keyword matching as a
+  zero-download fallback everywhere.
+- **Complete privacy:** no account, no server, no sync, and no telemetry. All
+  notes, chats, recordings, and exports live in your browser's `localStorage` —
+  nothing leaves your laptop or phone.
+- **Local voice-note / Wispr Flow alternative:** speak hands-free with live
+  transcription and optional auto-listen, then save directly to your notes with
+  automatic titles, summaries, and action items.
 
 ![nano hub home](docs/screenshots/home.png)
 
-## The apps
+## Apps & workflows
 
-| App | What it does |
+| App | End-to-end flow |
 | --- | --- |
-| **NoteBook** | One unified box — paste a link or a few lines, it keeps every URL, titles the note for you, and keeps a readable summary and action items up to date in the background. Search, star, sort, import/export (JSON/Markdown). |
-| **Chat** | Ask your saved notes. Answers cite your own notes and links; every message is editable or deletable, sessions rename, and anything worth keeping saves straight back to the notebook. |
-| **Summary** | Talk or paste a meeting transcript. A live transcript builds as you speak, then summaries and action items are filled in for you — saved recordings stay searchable and editable. |
-| **Export** | Turn saved notes into a real artifact: an encoded video file, a hand-built `.pptx` deck, or a podcast episode package with timed subtitles — through a scripting → approval → generation → ready board. |
+| **NoteBook** | Write notes or paste any links → save → **auto title**, **auto summary**, and **auto action items** generate in the background. Search, star, sort, filter by date, keep edit history, and import/export (JSON/Markdown). |
+| **Chat** | Ask questions grounded in your saved notes (with citations). Edit or delete any message, rename/duplicate sessions, and **save any answer or full chat straight to NoteBook**. |
+| **Summary** | Speak live (or turn on **auto-listen** to detect talking automatically) or paste/upload a transcript → on save, it saves **straight to NoteBook** tagged **`from Nano Summary`**, with **auto title**, **auto summary**, and **auto action items** generated in the background. Pause/resume, speaker labels, chapter index, and `.txt`/Markdown downloads. |
+| **Export** | Pick saved NoteBook notes (including chats or summaries you saved to notes) → choose a format → review & refine the script → generate on a `scripting → approval → generation → ready` board: **Video** (`landscape` / `youtube` 16:9, `reel` 9:16, `post` 1:1; `720p / 1080p / 4k`; `calm / bold / clean` looks; captions; encoded in **MP4, WebM, MOV, MKV, or AVI** where supported), **Slides** (`.pptx` with optional speaker notes), or **Podcast** (episode script + timed `.srt` subtitles + device voice playback). |
 
 Every collection follows the same back-office contract: full
 create/read/update/delete, search/sort/date filtering, a visible toast for
@@ -36,8 +49,8 @@ Prerequisites: [Bun](https://bun.sh) 1.3.9+ (the package manager and test
 runner). No environment variables are needed — see [.env.example](./.env.example).
 
 ```bash
-git clone https://github.com/sravan1000/autopost.git
-cd autopost
+git clone https://github.com/sravan1000/nanohub.git
+cd nanohub
 bun install --frozen-lockfile
 bun run dev        # http://127.0.0.1:5173
 ```
@@ -47,7 +60,7 @@ passing test selects it — see [Browsers & models](#browsers--models) below.
 
 ```bash
 bun run typecheck  # tsc --noEmit (strict)
-bun test           # 551 unit/service tests (happy-dom)
+bun test           # 554 unit/service/component tests (happy-dom)
 bun run build      # vite build + deploy obfuscation → dist/
 bun run build:plain  # vite build only, no obfuscation
 bun run preview    # serve the production build
@@ -110,16 +123,16 @@ undoable. Details and the storage-key map: **[docs/ARCHITECTURE.md](./docs/ARCHI
 Three tiers, all in CI:
 
 ```bash
-bun test               # unit + service + component tests (551, happy-dom)
+bun test               # unit + service + component tests (554, happy-dom)
 bun run test:browser   # Playwright: Chromium, Firefox, WebKit, mobile Chromium
 bun run verify:e2e     # legacy full-CRUD puppeteer harness (macOS Chrome or $CHROME_PATH)
 ```
 
 The browser tier proves model usage **per browser engine**: the model gate,
-an honestly-failing Gemini probe where the Prompt API is absent, a passing
+an honestly failing Gemini probe where the Prompt API is absent, a passing
 stubbed-Nano probe in Chromium, offline-basics selection everywhere, and a
-notebook create → search → delete → undo smoke through the real UI.
-First run needs the browsers downloaded:
+notebook create → search → delete → undo smoke test through the real UI.
+The first run requires downloading the browsers:
 `bun run test:browser:install`. More in **[docs/TESTING.md](./docs/TESTING.md)**.
 
 ## Deploy
@@ -137,7 +150,7 @@ service-worker app shell for offline reloads (`public/sw.js`).
   the Settings → storage tab shows sizes against the ~5 MB browser quota).
 - Downloadable models are fetched once from Hugging Face into the browser
   cache and then run locally; inference never leaves the device.
-- Export clear-all, delete, and undo cover every collection — deleting in
+- Clear-all, delete, and undo cover every collection — deleting in
   the app deletes it here, completely.
 
 - Threat model, CSP/security-header rationale, and supply-chain posture

@@ -7,7 +7,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: `aria-live="polite"` on the messages container so appended answers are announced.
   - User impact: Medium. Priority: High.
   - Validation: with VoiceOver, a new assistant message is announced on arrival.
-  - Status: Verified. The messages container now carries `aria-live="polite"` with `aria-label="chat messages"`, so appended assistant answers are announced on arrival (no `aria-atomic`, so the whole history isn't re-read). Verified: `bun test` (41 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-a11y001.mjs` (local preview build): the live region has `polite`/`chat messages` and the assistant bubble mounts inside it — checks passed with screenshot `.context/chat-a11y001-live.png` read back. Committed and pushed.
+  - Status: Verified. The messages container now carries `aria-live="polite"` with `aria-label="chat messages"`, so appended assistant answers are announced on arrival (no `aria-atomic`, so the whole history isn't re-read). Verified: `bun test` (41 pass) + `typecheck` + `build` green, plus `.context/verify-chat-a11y001.mjs` (local preview build): the live region has `polite`/`chat messages` and the assistant bubble mounts inside it — checks passed with screenshot `.context/chat-a11y001-live.png` read back. Committed and pushed.
 
 - [x] A11Y-002: Rename input auto-focuses with no focus trap or cancel affordance for keyboard users.
   - Problem: `NanoChat.tsx` rename field grabs focus (`autoFocus`) but Escape handling is buried in `onKeyDown` with no visible cancel path beyond the button.
@@ -21,7 +21,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: make the row a list item with an explicit "open" control; keep Rename/Delete independently focusable.
   - User impact: Medium. Priority: Medium.
   - Validation: Tab reaches open, rename, delete separately; screen reader announces them distinctly.
-  - Status: Verified. The session row is now a plain div (no button role/tabIndex/click/Enter handler) with an explicit `Open` button (`aria-label="Open <title>"`) beside independently focusable Rename/Delete; dead `stopPropagation` interception removed. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-a11y003.mjs` (local preview build): plain div, Tab reaches Open/Rename/Delete distinctly, Open switches to the chat tab — 3/3 checks passed with screenshot `.context/chat-a11y003-open.png` read back. Committed and pushed.
+  - Status: Verified. The session row is now a plain div (no button role/tabIndex/click/Enter handler) with an explicit `Open` button (`aria-label="Open <title>"`) beside independently focusable Rename/Delete; dead `stopPropagation` interception removed. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `.context/verify-chat-a11y003.mjs` (local preview build): plain div, Tab reaches Open/Rename/Delete distinctly, Open switches to the chat tab — 3/3 checks passed with screenshot `.context/chat-a11y003-open.png` read back. Committed and pushed.
 
 - [x] A11Y-004: The send button's `disabled={!canSend}` plus `disabled={c.loading}` gives no reason for a keyboard user why it is greyed.
   - Problem: `NanoChat.tsx` `gpt-send` is the only send path and silently disabled when empty/loading.
