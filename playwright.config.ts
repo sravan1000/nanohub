@@ -39,7 +39,10 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: `bun --bun vite --port ${PORT} --strictPort --host 127.0.0.1`,
+    // Run Vite on Node (no --bun): `bun --bun vite` intermittently deadlocks
+    // silently on Linux CI before printing "ready" (180s timeout, zero output),
+    // while Node starts Vite in <1s.
+    command: `bunx vite --port ${PORT} --strictPort --host 127.0.0.1`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
