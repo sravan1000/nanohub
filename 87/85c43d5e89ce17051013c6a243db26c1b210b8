@@ -1,0 +1,26 @@
+AGENTS.md
+  h_09f63a8dabfb49 7,9-10,13,58
+CLAUDE.md
+  h_09f63a8dabfb49 37-38,40
+public/sw.js
+  h_09f63a8dabfb49 6-8
+src/index.css
+  h_09f63a8dabfb49 293,328
+src/presentation/App.tsx
+  h_09f63a8dabfb49 83-87
+src/presentation/__tests__/Home.test.tsx
+  h_09f63a8dabfb49 1-124
+src/presentation/components/AppIndexList.tsx
+  h_09f63a8dabfb49 14-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8785c43d5e89ce17051013c6a243db26c1b210b8",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
