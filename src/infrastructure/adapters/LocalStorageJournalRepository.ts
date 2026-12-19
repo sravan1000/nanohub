@@ -1,4 +1,4 @@
-import { toJournalEntry, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
+import { safeImportLinks, toJournalEntry, type CreateJournalEntryInput, type JournalEntry } from '../../domain/entities/JournalEntry'
 import type { IJournalRepository, JournalLoadMeta, SaveResult, StorageResult } from '../../domain/ports/IJournalRepository'
 import { STORAGE_KEYS } from '../persistence/keys'
 
@@ -28,11 +28,18 @@ function sanitizeHistory(raw: unknown): JournalEntry['history'] {
 }
 
 function migrateLinks(entries: (JournalEntry & { link?: string; history?: unknown; mood?: unknown; collection?: unknown })[]): JournalEntry[] {
-  return entries.map(({ link, history, mood: _mood, collection: _collection, ...e }) => ({
-    ...e,
-    links: e.links ?? (link ? [link] : []),
-    history: sanitizeHistory(history),
-  }))
+  return entries.map(({ link, history, mood: _mood, collection: _collection, ...e }) => {
+    const rawLinks = Array.isArray(e.links) ? e.links : link ? [link] : []
+    return {
+      ...e,
+      // Stored blobs are untrusted input for the href render path: only
+      // parseable http(s) links survive a load (CRIT-046 allowlist), so a
+      // legacy or hand-edited `javascript:`/`data:` link can never become
+      // a clickable href. Non-string junk is dropped first.
+      links: safeImportLinks(rawLinks.filter((l): l is string => typeof l === 'string')),
+      history: sanitizeHistory(history),
+    }
+  })
 }
 
 /** A stored entry must at least carry a string id + string content to

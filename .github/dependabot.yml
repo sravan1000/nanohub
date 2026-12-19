@@ -1,0 +1,18 @@
+# Weekly dependency update PRs. Bun covers npm-package updates from the
+# lockfile; github-actions keeps workflow action pins current.
+# SHAs in workflows are pinned (see .github/workflows/ci.yml) — Dependabot
+# updates the pin comment + SHA together.
+version: 2
+updates:
+  - package-ecosystem: "bun"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5

@@ -65,6 +65,14 @@ describe('pptx builder — a real package, not a renamed zip', () => {
     expect(bold.get('ppt/slides/slide1.xml')).toContain('1C1B17')
   })
 
+  test('control characters XML 1.0 forbids are stripped, not emitted raw', () => {
+    const parts = readZip(buildPptxBytes([{ title: 'a\u0007b\u0000c', body: 'x\ty', bullets: [] }], {}))
+    const xml = parts.get('ppt/slides/slide1.xml') ?? ''
+    expect(xml).toContain('abc')
+    expect(xml).not.toContain('\u0007')
+    expect(xml).not.toContain('\u0000')
+  })
+
   test('speaker notes rides only when asked, quoting the source note', () => {
     const without = readZip(buildPptxBytes(SLIDES, {}))
     expect([...without.keys()].some((k) => k.includes('notesSlides'))).toBe(false)

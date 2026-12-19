@@ -69,6 +69,18 @@ describe('LocalStorageJournalRepository migration + safeParse — TEST-030', () 
     expect((repo.loadEntries() as any[])[0].links).toEqual(['https://b.com'])
   })
 
+  test('stored non-http(s) links are dropped on load, never reaching an href', () => {
+    const repo = new LocalStorageJournalRepository()
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([{ id: 'z', title: 't', content: 'c', links: ['javascript:alert(1)', 'data:text/html,hi', 'https://ok.com', 42], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]))
+    expect((repo.loadEntries() as any[])[0].links).toEqual(['https://ok.com'])
+  })
+
+  test('legacy single link with a non-http(s) scheme is dropped on load', () => {
+    const repo = new LocalStorageJournalRepository()
+    ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', JSON.stringify([{ id: 'w', title: 't', content: 'c', link: 'javascript:alert(1)', summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00Z' }]))
+    expect((repo.loadEntries() as any[])[0].links).toEqual([])
+  })
+
   test('corrupt JSON falls back to empty array', () => {
     const repo = new LocalStorageJournalRepository()
     ;(globalThis as any).localStorage.setItem('nano-hub:journal:v1', '{not json')

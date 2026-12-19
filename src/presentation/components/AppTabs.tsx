@@ -7,7 +7,7 @@ import { ChevronDown, ChevronUp, type LucideIcon } from 'lucide-react'
 // CRIT-102 — shared with the settings workspace header.
 let railCollapsedSession = false
 
-export function useRailCollapsed(): [boolean, () => void] {
+function useRailCollapsed(): [boolean, () => void] {
   const [collapsed, setCollapsed] = useState(railCollapsedSession)
   const toggle = () =>
     setCollapsed((c) => {

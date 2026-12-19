@@ -128,7 +128,6 @@ export function useChat() {
     } catch {
       // noop
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessions])
 
   // No starter session is created — empty means empty until the user chats.

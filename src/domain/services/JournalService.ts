@@ -24,8 +24,8 @@ export const AI_BATCH_MAX_CHARS = 3500
  *  an even spread of batches (first/last included) instead of one call per
  *  batch — a 78k-char transcript is 23 batches, and 23+ sequential calls
  *  read as a hang on Nano and worse on a small open model. */
-export const MAX_SUMMARY_BATCHES = 4
-export const MAX_ACTION_BATCHES = 3
+const MAX_SUMMARY_BATCHES = 4
+const MAX_ACTION_BATCHES = 3
 const TITLE_CONTEXT_CHARS = 8000
 const FINAL_SUMMARY_CHARS = 12000
 

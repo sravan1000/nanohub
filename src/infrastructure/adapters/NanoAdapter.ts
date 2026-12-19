@@ -13,11 +13,11 @@ function isBrowser(): boolean {
 
 // Local open models via Transformers.js — selected only after their probe
 // passes; the probe is what downloads the weights (cached by the browser).
-export const QWEN_MODEL_ID = 'qwen2.5-1.5b'
-export const QWEN_MINI_MODEL_ID = 'qwen2.5-0.5b'
-export const SMOLLM2_MINI_MODEL_ID = 'smollm2-360m'
-export const EDGE_PHI_MODEL_ID = 'edge-phi'
-export const FIREFOX_AI_MODEL_ID = 'firefox-ai'
+const QWEN_MODEL_ID = 'qwen2.5-1.5b'
+const QWEN_MINI_MODEL_ID = 'qwen2.5-0.5b'
+const SMOLLM2_MINI_MODEL_ID = 'smollm2-360m'
+const EDGE_PHI_MODEL_ID = 'edge-phi'
+const FIREFOX_AI_MODEL_ID = 'firefox-ai'
 
 interface LocalModelSpec {
   id: string

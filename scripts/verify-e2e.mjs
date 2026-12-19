@@ -2,10 +2,12 @@
 // layer, which `bun test` does not exercise: tab switches, save flows, chat
 // CRUD, summary paste→save, router fallback).
 // Run: `bun run verify:e2e` (dev server must be up) or E2E_BASE=<url> bun scripts/verify-e2e.mjs
-// Requires Google Chrome at the default macOS path; screenshots land in .context/verify/.
+// Chrome executable: $CHROME_PATH, else the default macOS Google Chrome path
+// (on Linux/CI pass e.g. CHROME_PATH=/usr/bin/google-chrome).
+// Screenshots land in .context/verify/.
 import puppeteer from 'puppeteer-core'
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const BASE = process.env.E2E_BASE || 'http://127.0.0.1:5173'
 const OUT = new URL('../.context/verify/', import.meta.url).pathname
 const { mkdirSync } = await import('node:fs')
@@ -149,13 +151,15 @@ try {
     return true
   })
   check('save button enabled and clicked', saved)
-  check('save shows confirmation flash', await waitText('see it in notes'))
-  check('background note job emits staged and ready notifications', await waitText('is ready', 4000))
+  // Current contract (AGENTS.md §4): create lands directly on the notes list
+  // (no "see it in notes" flash step); the background job announces staged
+  // toasts and finishes with an "is ready" notification.
+  check('save lands on the notes list', await page.waitForFunction(() => document.querySelectorAll('.g-row').length >= 1, { timeout: 8000 }).then(() => true).catch(() => false))
+  check('background note job emits staged and ready notifications', await waitText('is ready', 8000))
   await page.screenshot({ path: OUT + 'e2e-notebook-add.png' })
 
   // ---- 3. Notes list: star / search / open ----
-  await clickByText('see it in notes')
-  await sleep(600)
+  await sleep(400)
   const rowsBefore = await page.evaluate(() => document.querySelectorAll('.g-row').length)
   check('saved note appears in notes list', rowsBefore >= 1, `${rowsBefore} rows`)
   const starBtn = await page.evaluate(() => {
@@ -173,7 +177,10 @@ try {
   check('non-matching filter shows empty state', await waitText('nothing saved yet'))
   await typeInto('input[placeholder="filter saved notes…"]', '')
   const opened = await page.evaluate(() => {
-    const b = document.querySelector('button[aria-label^="Open "]') || [...document.querySelectorAll('button')].find((e) => e.innerText?.trim() === 'open')
+    // Scope to the row: a global `aria-label^="Open "` also matches the
+    // (CSS-hidden at desktop width) "Open left navigation menu" drawer
+    // trigger, which element.click() would happily toggle instead.
+    const b = document.querySelector('.g-row')?.querySelector('button[aria-label^="Open "]')
     if (!b) return false
     b.click()
     return true

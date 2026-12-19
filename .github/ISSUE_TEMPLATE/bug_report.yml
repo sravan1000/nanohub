@@ -1,0 +1,45 @@
+name: Bug report
+description: Something behaves wrongly in nano hub
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please fill in every field — "browser + model"
+        is what makes model bugs reproducible. Remember: when Gemini Nano is
+        unavailable the app intentionally falls back to offline basics; that
+        is expected behavior, not a bug (see docs/BROWSERS_AND_MODELS.md).
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & version
+      placeholder: e.g. Chrome 131 desktop (macOS), Firefox 133, Safari 18 (iPhone)
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Selected model & its Settings test result
+      placeholder: e.g. gemini nano — test passed / failed with "…"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, including which app and tab.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+      placeholder: "Expected: … / Actual: … (paste the exact on-screen wording)"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Console errors, screenshots, storage size (Settings → storage), device class.

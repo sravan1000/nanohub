@@ -30,7 +30,7 @@ export interface SummaryResolution {
  * explain it in plain words.
  */
 /** Max chunks one resolve sends to the model (sampled evenly, first/last kept). */
-export const MAX_RESOLVE_CHUNKS = 4
+const MAX_RESOLVE_CHUNKS = 4
 
 export function dedupeRepeatedWords(text: string): string { return text.replace(/\b(\w+)( \1\b)+/gi, '$1') }
 export function chunkTextByWords(text: string, chunkWords = 900): string[] {

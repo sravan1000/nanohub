@@ -2,6 +2,15 @@
 
 Single source of truth for every agent working here. Read first, then follow. If you add or change behavior, update this file + `CLAUDE.md` in same commit.
 
+## Skills — project skills (single home: `.agents/skills/`)
+
+Every project skill lives under `.agents/skills/<name>/SKILL.md` — the cross-harness location that Claude Code, Codex, Muse, and other agents all discover. Never put project skills in `.claude/skills/` or any other folder. Read the skill file before acting on its trigger phrases:
+
+- **critique** (`.agents/skills/critique/SKILL.md`) — critique, audit, or question the hub and its apps (product choices, UI/UX, navigation chrome, storage, performance, correctness); records every finding in `AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md`, each with a Decision (adopt/remove/rename/keep). Triggers: "run critique", "critique all apps", "question our choices", "quality review", "why do we need this button/tab", "should this be one common surface", "remove this button", "put it in a 3-dot menu", "check all apps".
+- **product-evolution** (`.agents/skills/product-evolution/SKILL.md`) — find or work through product/UX/engineering/test/accessibility/performance improvements; maintains `AUTONOMOUS_PRODUCT_EVOLUTION/` as a permanent append-only backlog, drains every unchecked task (one task per commit, never halting after a single one), and researches fresh tasks whenever the backlog empties. Triggers: "product evolution", "continue the backlog", "improve the apps", "audit NoteBook/Chat/Summary for gaps".
+
+New project skill = new folder in `.agents/skills/` + one bullet here and in `CLAUDE.md`, same commit.
+
 ## 1. Product — user perspective, never dev perspective
 
 **Home (`#/`)** is an editorial hero only (Studio v2, §3). No app index, no feature lists, no tech jargon.

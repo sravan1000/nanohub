@@ -24,7 +24,7 @@ const PALETTES: Record<VideoStyle, { bg: string; ink: string; soft: string; acce
   clean: { bg: '#ffffff', ink: '#1c1b17', soft: '#66645c', accent: '#1c1b17', onAccent: '#ffffff' },
 }
 
-export function escapeHtml(text: string): string {
+function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -32,7 +32,7 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
-export function slugifyTitle(title: string): string {
+function slugifyTitle(title: string): string {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
   return slug || 'video'
 }
