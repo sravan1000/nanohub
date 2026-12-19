@@ -19,6 +19,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import SettingsPage from './SettingsPage'
 import ReportsPage from './ReportsPage'
 import { getContainer } from '../application/container'
+import { useInstallPrompt } from '../application/hooks/useInstallPrompt'
 import { useStorageSync } from '../application/hooks/useStorageSync'
 import { APPS, type AppId } from '../domain/entities/AppConfig'
 import { viewToHash, resolveViewFromHash, type AppView } from '../application/router'
@@ -231,7 +232,9 @@ export default function App() {
 
   const [navCollapsed, setNavCollapsed] = useState(false)
   const [navHidden, setNavHidden] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [navPosition, setNavPosition] = useState<NavPosition>(() => getContainer().navPrefs.load())
+  const install = useInstallPrompt()
   const changeNavPosition = useCallback((pos: NavPosition) => {
     getContainer().navPrefs.save(pos)
     setNavPosition(pos)
@@ -260,16 +263,20 @@ export default function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
-        <div className={`app-shell pos-${navPosition}${isHubView ? '' : ' app-shell-in-app'}${navCollapsed ? ' nav-collapsed' : ''}${navHidden && !navCollapsed ? ' nav-hidden' : ''}`}>
+        <div className={`app-shell pos-${navPosition}${isHubView ? '' : ' app-shell-in-app'}${navCollapsed ? ' nav-collapsed' : ''}${navHidden && !navCollapsed && !drawerOpen ? ' nav-hidden' : ''}`}>
           <GlobalNav
             view={view}
             navPosition={navPosition}
             navCollapsed={navCollapsed}
             onToggleCollapse={() => setNavCollapsed((v) => !v)}
             onHome={goHome}
+            onExplore={goExplore}
             onOpenApp={openApp}
             onReports={goReports}
             onSettings={goSettings}
+            canInstall={install.canInstall}
+            onInstall={() => { void install.promptInstall() }}
+            onDrawerOpenChange={setDrawerOpen}
           />
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -290,6 +297,7 @@ export default function App() {
                     onModelSelected={handleModelSelected}
                     navPosition={navPosition}
                     onNavPositionChange={changeNavPosition}
+                    installState={install}
                   />
                 )}
                 {ActiveApp && (

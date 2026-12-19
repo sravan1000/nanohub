@@ -86,6 +86,7 @@ export default function ReportsPage() {
           <TextField
             select
             size="small"
+            className="reports-filter"
             value={filter}
             onChange={(e) => setFilter(e.target.value as Filter)}
             style={{ width: 'auto', minWidth: 168 }}
