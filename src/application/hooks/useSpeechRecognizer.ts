@@ -28,6 +28,11 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
   })
   const [listening, setListening] = useState(false)
   const [restarting, setRestarting] = useState(false)
+  // UX-030 — paused holds the session: recognizer stopped but the instance
+  // and accumulator survive; resume restarts the same instance. While
+  // paused, onend must not auto-restart (pausedRef guard below).
+  const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(false)
   const recRef = useRef<SpeechRecognizerLike | null>(null)
   const wantListeningRef = useRef(false)
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -63,6 +68,8 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
   // saving synchronously on Stop don't read a pre-flush ref and lose words.
   const stop = useCallback((currentTranscript = '') => {
     const wasListening = wantListeningRef.current
+    pausedRef.current = false
+    setPaused(false)
     if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
     const flushed = flushPending()
     wantListeningRef.current = false
@@ -84,6 +91,47 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
     return flushed || (finalAccumRef.current || currentTranscript)
   }, [flushPending])
 
+  // ENG-035 — silence means silence: every final result is speech, so
+  // re-arm the auto-stop timer (a 6-min meeting must not cut at 5 min).
+  // While paused the timer is cleared and this guard is belt-and-braces.
+  const rearmSilence = useCallback(() => {
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+    silenceTimerRef.current = setTimeout(() => {
+      if (!wantListeningRef.current || pausedRef.current) return
+      const finalText = stop()
+      onSilenceStopRef.current?.(finalText)
+    }, SILENCE_AUTO_STOP_MS)
+  }, [stop])
+
+  const pause = useCallback(() => {
+    if (!wantListeningRef.current || pausedRef.current) return
+    flushPending()
+    if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
+    if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
+    pausedRef.current = true
+    setPaused(true)
+    setRestarting(false)
+    try { recRef.current?.stop() } catch { /* noop */ }
+  }, [flushPending])
+
+  const resume = useCallback(() => {
+    if (!wantListeningRef.current || !pausedRef.current) return
+    const rec = recRef.current
+    if (!rec) return
+    pausedRef.current = false
+    try {
+      rec.start()
+    } catch (err: unknown) {
+      // Chrome can refuse start() while the stopped session is still
+      // ending — stay paused so the user can tap Resume again.
+      pausedRef.current = true
+      onErrorRef.current(err instanceof Error ? err.message : String(err), null)
+      return
+    }
+    setPaused(false)
+    rearmSilence()
+  }, [rearmSilence])
+
   const start = useCallback((reset: () => void) => {
     reset()
     if (!recognizer.isSupported()) {
@@ -97,16 +145,6 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
         return
       }
 
-      // ENG-035 — silence means silence: every final result is speech, so
-      // re-arm the auto-stop timer (a 6-min meeting must not cut at 5 min).
-      const rearmSilence = () => {
-        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
-        silenceTimerRef.current = setTimeout(() => {
-          if (!wantListeningRef.current) return
-          const finalText = stop()
-          onSilenceStopRef.current?.(finalText)
-        }, SILENCE_AUTO_STOP_MS)
-      }
       rec.onresult = (event) => {
         restartsRef.current = 0
         const results = event.results
@@ -132,6 +170,8 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       rec.onerror = (e) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           wantListeningRef.current = false
+          pausedRef.current = false
+          setPaused(false)
           onErrorRef.current('Microphone blocked — allow mic, or paste a transcript below.', 'blocked')
           setRestarting(false)
           setListening(false)
@@ -139,6 +179,8 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
           // keep listening — Chrome fires this when quiet
         } else {
           wantListeningRef.current = false
+          pausedRef.current = false
+          setPaused(false)
           onErrorRef.current(`Speech error: ${e.error}`, 'speech')
           setRestarting(false)
           setListening(false)
@@ -146,6 +188,9 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       }
       rec.onend = () => {
         if (recRef.current !== rec) return
+        // UX-030 — a pause-initiated stop lands here too: hold the session
+        // instead of auto-restarting or ending the listen.
+        if (pausedRef.current) return
         // TEST-034 — budget + backoff are decided by the pinned core.
         if (shouldRestart(restartsRef.current, wantListeningRef.current)) {
           restartsRef.current += 1
@@ -159,6 +204,8 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
               setRestarting(false)
             } catch (err: unknown) {
               wantListeningRef.current = false
+              pausedRef.current = false
+              setPaused(false)
               onErrorRef.current(err instanceof Error ? err.message : String(err), null)
               setRestarting(false)
               setListening(false)
@@ -175,16 +222,20 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       finalAccumRef.current = ''
       seenResultsRef.current = 0
       lastFoldedRef.current = -1
+      pausedRef.current = false
+      setPaused(false)
       wantListeningRef.current = true
       rearmSilence()
       rec.start()
       setListening(true)
     } catch (e: unknown) {
       wantListeningRef.current = false
+      pausedRef.current = false
+      setPaused(false)
       onErrorRef.current(e instanceof Error ? e.message : String(e), null)
       setListening(false)
     }
-  }, [recognizer, lang, scheduleTranscript, stop])
+  }, [recognizer, lang, scheduleTranscript, stop, rearmSilence])
 
   // Stop on tab leave and cleanup on unmount.
   useEffect(() => {
@@ -202,5 +253,5 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
     }
   }, [flushPending])
 
-  return { listening, restarting, start, stop, supported: recognizer.isSupported(), flushPending }
+  return { listening, restarting, paused, pause, resume, start, stop, supported: recognizer.isSupported(), flushPending }
 }

@@ -1,6 +1,6 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { AI_BATCH_MAX_CHARS, deriveEditedLinks, JournalService, splitIntoBatches } from '../JournalService'
+import { AI_BATCH_MAX_CHARS, deriveEditedLinks, JournalService, notebookFlagCounts, splitIntoBatches } from '../JournalService'
 import type { IJournalRepository, SaveResult } from '../../ports/IJournalRepository'
 import type { INanoService } from '../../ports/INanoService'
 import type { CreateJournalEntryInput, JournalEntry } from '../../entities/JournalEntry'
@@ -601,5 +601,240 @@ describe('unlimited save & batched AI processing', () => {
     // The title prompt never carries the whole 25k+ note.
     expect(titlePrompts).toHaveLength(1)
     expect(titlePrompts[0]!.length).toBeLessThan(12000)
+  })
+})
+
+describe('JournalService.computeStats — ENG-031 word-count semantics', () => {
+  const svc = () => new JournalService(new MemoryJournalRepo(), undefined as never)
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 't', content: '', links: [], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z', ...over,
+  })
+
+  test('words count content only — links and summary never inflate the count', () => {
+    const stats = svc().computeStats([
+      entry({ id: 'a', content: 'one two three', links: ['https://example.com/some/long/path'], summary: 'four five six seven eight' }),
+      entry({ id: 'b', content: 'four five', links: ['https://a.example/x', 'https://b.example/y'], summary: 'six seven eight nine ten' }),
+    ])
+    expect(stats.words).toBe(5)
+    expect(stats.total).toBe(2)
+  })
+
+  test('empty and whitespace-only content count zero words', () => {
+    const stats = svc().computeStats([
+      entry({ id: 'a', content: '' }),
+      entry({ id: 'b', content: '   \n\t  ' }),
+    ])
+    expect(stats.words).toBe(0)
+    expect(stats.total).toBe(2)
+  })
+
+  test('distinctDays counts unique entry dates', () => {
+    const stats = svc().computeStats([
+      entry({ id: 'a', date: '2026-12-10', content: 'x' }),
+      entry({ id: 'b', date: '2026-12-10', content: 'y' }),
+      entry({ id: 'c', date: '2026-12-11', content: 'z' }),
+    ])
+    expect(stats.distinctDays).toBe(2)
+  })
+
+  test('no entries → all zeros', () => {
+    expect(svc().computeStats([])).toEqual({ total: 0, words: 0, distinctDays: 0 })
+  })
+})
+
+describe('notebookFlagCounts — PERF-035 single-pass counts', () => {
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 't', content: '', links: [], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z', ...over,
+  })
+
+  test('counts hidden and starred in one pass; both flags on one entry count in each', () => {
+    const counts = notebookFlagCounts([
+      entry({ id: 'a' }),
+      entry({ id: 'b', archived: true }),
+      entry({ id: 'c', starred: true }),
+      entry({ id: 'd', archived: true, starred: true }),
+    ])
+    expect(counts).toEqual({ hidden: 2, starred: 2 })
+  })
+
+  test('false and undefined flags never count', () => {
+    expect(notebookFlagCounts([
+      entry({ id: 'a', archived: false, starred: false }),
+      entry({ id: 'b' }),
+    ])).toEqual({ hidden: 0, starred: 0 })
+  })
+
+  test('empty list → zeros', () => {
+    expect(notebookFlagCounts([])).toEqual({ hidden: 0, starred: 0 })
+  })
+})
+
+describe('JournalService.filterEntries — TEST-034 haystack semantics', () => {
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 't', content: '', links: [], summary: '', date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z', ...over,
+  })
+  const svc = () => new JournalService(new MemoryJournalRepo(), new EchoNano())
+
+  test("'neutral' matches nothing unless the text itself says neutral (no mood field in haystack)", () => {
+    const rows = [
+      entry({ id: 'a', title: 'Alpha', content: 'about cats' }),
+      entry({ id: 'b', title: 'Beta', content: 'about dogs' }),
+    ]
+    expect(svc().filterEntries(rows, 'neutral')).toEqual([])
+    const withWord = [...rows, entry({ id: 'c', content: 'a neutral tone' })]
+    expect(svc().filterEntries(withWord, 'neutral').map((e) => e.id)).toEqual(['c'])
+  })
+
+  test('date query returns that day\'s rows', () => {
+    const rows = [
+      entry({ id: 'a', date: '2026-12-10', content: 'first' }),
+      entry({ id: 'b', date: '2026-12-11', content: 'second' }),
+      entry({ id: 'c', date: '2026-12-10', content: 'third' }),
+    ]
+    expect(svc().filterEntries(rows, '2026-12-10').map((e) => e.id)).toEqual(['a', 'c'])
+    expect(svc().filterEntries(rows, '2026-12-11').map((e) => e.id)).toEqual(['b'])
+  })
+
+  test('title/content/summary/tags/links still match (case-insensitive)', () => {
+    const rows = [
+      entry({ id: 'a', title: 'Alpha', content: 'cats', summary: 'feline', tags: ['pets'], links: ['https://example.com/cats'] }),
+      entry({ id: 'b', title: 'Beta', content: 'dogs' }),
+    ]
+    const ids = (q: string) => svc().filterEntries(rows, q).map((e) => e.id)
+    expect(ids('ALPHA')).toEqual(['a'])
+    expect(ids('feline')).toEqual(['a'])
+    expect(ids('pets')).toEqual(['a'])
+    expect(ids('example.com/cats')).toEqual(['a'])
+    expect(ids('nomatch')).toEqual([])
+    expect(svc().filterEntries(rows, '  ')).toHaveLength(2)
+  })
+})
+
+describe('JournalService.updateEntry history snapshots — FEAT-032', () => {
+  const seedOne = () => {
+    const repo = new MemoryJournalRepo()
+    const svc = new JournalService(repo, new EchoNano())
+    svc.createEntry({ title: 'Versioned', content: 'version one', summary: 'sum one' })
+    return { svc, repo, id: svc.loadEntries()[0]!.id }
+  }
+
+  test('content edit snapshots the previous content+summary, newest first', () => {
+    const { svc, id } = seedOne()
+    svc.updateEntry(id, { content: 'version two', summary: 'sum two' })
+    let e = svc.loadEntries().find((x) => x.id === id)!
+    expect(e.history).toHaveLength(1)
+    expect(e.history![0]!.content).toBe('version one')
+    expect(e.history![0]!.summary).toBe('sum one')
+    expect(typeof e.history![0]!.at).toBe('string')
+    svc.updateEntry(id, { content: 'version three' })
+    e = svc.loadEntries().find((x) => x.id === id)!
+    expect(e.history).toHaveLength(2)
+    expect(e.history![0]!.content).toBe('version two')
+    expect(e.history![1]!.content).toBe('version one')
+  })
+
+  test('no snapshot when content is unchanged or absent from the patch', () => {
+    const { svc, id } = seedOne()
+    svc.updateEntry(id, { content: 'version one' })
+    svc.updateEntry(id, { summary: 'auto summary' })
+    svc.updateEntry(id, { starred: true })
+    expect(svc.loadEntries().find((x) => x.id === id)?.history).toBeUndefined()
+  })
+
+  test('history caps at 5, oldest dropped', () => {
+    const { svc, id } = seedOne()
+    for (let i = 2; i <= 8; i++) svc.updateEntry(id, { content: `version ${i}` })
+    const e = svc.loadEntries().find((x) => x.id === id)!
+    expect(e.history).toHaveLength(5)
+    expect(e.history![0]!.content).toBe('version 7')
+    expect(e.history![4]!.content).toBe('version 3')
+  })
+
+  test('an explicit patch.history is respected, not overwritten', () => {
+    const { svc, id } = seedOne()
+    const custom = [{ at: '2026-01-01T00:00:00.000Z', content: 'custom', summary: '' }]
+    svc.updateEntry(id, { content: 'version two', history: custom })
+    expect(svc.loadEntries().find((x) => x.id === id)?.history).toEqual(custom)
+  })
+})
+
+describe('JournalService.formatEntryMarkdown — PERF-032', () => {
+  const svc = new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 'T', content: '', links: [], summary: '', date: '2026-12-19',
+    createdAt: '2026-12-19T10:00:00.000Z', ...over,
+  })
+
+  test('full entry renders title, links, summary, action items, content, separator', () => {
+    const md = svc.formatEntryMarkdown(entry({
+      links: ['https://a.example', 'https://b.example'], summary: 'S sum', actionItems: 'A act', content: 'C body',
+    }))
+    expect(md).toBe('## T\n\n- https://a.example\n- https://b.example\n\nS sum\n\nA act\n\nC body\n\n---\n')
+  })
+
+  test('sparse entry keeps just the title block and separator', () => {
+    expect(svc.formatEntryMarkdown(entry({}))).toBe('## T\n\n---\n')
+  })
+
+  test('links without summary still list every link', () => {
+    expect(svc.formatEntryMarkdown(entry({ links: ['https://a.example'] })))
+      .toBe('## T\n\n- https://a.example\n\n---\n')
+  })
+})
+
+describe('JournalService markdown escaping — TEST-033', () => {
+  const svc = new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const entry = (over: Partial<JournalEntry>): JournalEntry => ({
+    id: 'x', title: 'T', content: '', links: [], summary: '', date: '2026-12-19',
+    createdAt: '2026-12-19T10:00:00.000Z', ...over,
+  })
+
+  test('a title with a newline still produces a single-line ## heading', () => {
+    const md = svc.formatEntryMarkdown(entry({ title: '# Evil\ntitle', content: 'body' }))
+    const lines = md.split('\n')
+    expect(lines[0]).toBe('## # Evil title')
+    expect(lines[1]).toBe('')
+  })
+
+  test('title whitespace runs (tabs, multiple spaces) collapse to single spaces', () => {
+    const md = svc.formatEntryMarkdown(entry({ title: '  a\t  b \n c  ' }))
+    expect(md.split('\n')[0]).toBe('## a b c')
+  })
+})
+
+describe('JournalService.exportFilename — TEST-033', () => {
+  const svc = new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const day = new Date('2026-12-19T10:00:00.000Z')
+
+  test('every scope/format pair names notebook[-scope]-YYYY-MM-DD.ext', () => {
+    expect(svc.exportFilename('all', 'json', day)).toBe('notebook-2026-12-19.json')
+    expect(svc.exportFilename('all', 'markdown', day)).toBe('notebook-2026-12-19.md')
+    expect(svc.exportFilename('matches', 'json', day)).toBe('notebook-matches-2026-12-19.json')
+    expect(svc.exportFilename('selected', 'markdown', day)).toBe('notebook-selected-2026-12-19.md')
+    expect(svc.exportFilename('starred', 'json', day)).toBe('notebook-starred-2026-12-19.json')
+  })
+
+  test('the default date is today in ISO date shape', () => {
+    expect(svc.exportFilename('all', 'json')).toMatch(/^notebook-\d{4}-\d{2}-\d{2}\.json$/)
+  })
+})
+
+describe('JournalService.formatEntryJson — TEST-033', () => {
+  const svc = new JournalService(new MemoryJournalRepo(), new EchoNano())
+  const a: JournalEntry = {
+    id: 'a', title: 'A "quoted"\ntitle', content: 'body\nwith breaks', links: ['https://x.example'],
+    summary: 's', date: '2026-12-19', createdAt: '2026-12-19T10:00:00.000Z',
+    history: [{ at: '2026-12-18T10:00:00.000Z', content: 'old', summary: '' }],
+  }
+  const b: JournalEntry = { ...a, id: 'b', title: 'B', history: undefined }
+
+  test('chunk-joined framing is byte-identical to whole-array stringify', () => {
+    const framed = `[\n${[svc.formatEntryJson(a), svc.formatEntryJson(b)].join(',\n')}\n]`
+    expect(framed).toBe(JSON.stringify([a, b], null, 2))
+  })
+
+  test('exported JSON parses back to identical entries', () => {
+    const framed = `[\n${[svc.formatEntryJson(a), svc.formatEntryJson(b)].join(',\n')}\n]`
+    expect(JSON.parse(framed)).toEqual([a, b])
   })
 })

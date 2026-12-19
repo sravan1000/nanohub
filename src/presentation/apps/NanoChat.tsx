@@ -1,11 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, ButtonBase, Checkbox, TextField } from '@mui/material'
-import { ArrowUp, BookmarkCheck, Check, Copy, CopyPlus, Download, MessageSquare, MessagesSquare, Mic, Pencil, Pin, RotateCcw, Square, Trash2 } from 'lucide-react'
+import { ArrowUp, BookmarkCheck, Check, Copy, CopyPlus, FileText, MessageSquare, MessagesSquare, Mic, Pencil, Pin, RotateCcw, Square, Trash2 } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText } from '../../domain/entities/JournalEntry'
-import { CONTEXT_MESSAGE_WINDOW } from '../../domain/services/ChatService'
+import { CONTEXT_MESSAGE_WINDOW, messageMarkdown } from '../../domain/services/ChatService'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { getContainer } from '../../application/container'
 import { useChat } from '../../application/hooks/useChat'
@@ -51,17 +52,19 @@ function AssistantLinks({ content }: { content: string }) {
 }
 
 const ChatMessagesList = memo(function ChatMessagesList({
-  messages, loading, reduced, copiedId, savedNoteId, savingNoteId, lastId, notebookEmpty, onCopy, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
+  messages, loading, reduced, copiedId, copiedMdId, savedNoteId, savingNoteId, lastId, notebookEmpty, onCopy, onCopyMarkdown, onSave, onRegen, onTogglePin, onStarter, onEdit, onDelete,
 }: {
   messages: ReturnType<typeof useChat>['messages']
   notebookEmpty: boolean
   loading: boolean
   reduced: boolean
   copiedId: string | null
+  copiedMdId: string | null
   savedNoteId: string | null
   savingNoteId: string | null
   lastId: string | undefined
   onCopy: (id: string, text: string) => void
+  onCopyMarkdown: (id: string, role: 'user' | 'assistant', content: string) => void
   onSave: (id: string, text: string) => void
   onRegen: () => void
   onTogglePin: (id: string) => void
@@ -154,6 +157,12 @@ const ChatMessagesList = memo(function ChatMessagesList({
                   })()}
                   {m.role === 'user' && (
                     <>
+                      <Button variant="text" size="small" className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
+                        {copiedId === m.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                      </Button>
+                      <Button variant="text" size="small" className="msg-copy" onClick={() => onCopyMarkdown(m.id, m.role, m.content)} aria-label="Copy as markdown" title="Copy as markdown">
+                        {copiedMdId === m.id ? <Check size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
+                      </Button>
                       <Button variant="text" size="small" className="msg-copy" onClick={(e) => onEdit(m.id, m.role, m.content, e.currentTarget)} aria-label="Edit message" title="Edit and resend from here"><Pencil size={13} aria-hidden="true" /></Button>
                       <Button variant="text" size="small" className="msg-copy" onClick={() => onDelete(m.id)} aria-label="Delete message" title="Delete message"><Trash2 size={13} aria-hidden="true" /></Button>
                     </>
@@ -162,6 +171,9 @@ const ChatMessagesList = memo(function ChatMessagesList({
                     <>
                       <Button variant="text" size="small" className="msg-copy" onClick={() => onCopy(m.id, m.content)} aria-label="Copy message">
                         {copiedId === m.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                      </Button>
+                      <Button variant="text" size="small" className="msg-copy" onClick={() => onCopyMarkdown(m.id, m.role, m.content)} aria-label="Copy as markdown" title="Copy as markdown">
+                        {copiedMdId === m.id ? <Check size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
                       </Button>
                       <Button variant="text" size="small" className="msg-copy" onClick={() => onSave(m.id, m.content)} disabled={savingNoteId === m.id} aria-label="Save to notes" title="Save to notes">
                         {savedNoteId === m.id ? <Check size={13} aria-hidden="true" /> : <BookmarkCheck size={13} aria-hidden="true" />}
@@ -221,6 +233,9 @@ export default function NanoChat({ onOpenApp }: Props) {
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  // FEAT-034 — check-icon feedback for the markdown-copy button (separate
+  // from the plain-copy copiedId so the two buttons never flash together).
+  const [copiedMdId, setCopiedMdId] = useState<string | null>(null)
   const [savedNoteId, setSavedNoteId] = useState<string | null>(null)
   const [savingNoteId, setSavingNoteId] = useState<string | null>(null)
   const savingNoteRef = useRef<Set<string>>(new Set())
@@ -231,6 +246,30 @@ export default function NanoChat({ onOpenApp }: Props) {
     try { return getContainer().chatPrefs.loadDensity() } catch { return 'full' }
   })
   const [chatQuery, setChatQuery] = useState('')
+  // PERF-034 — filter on a 150ms-debounced snapshot so a keystroke burst
+  // costs one indexed pass, not one full rescan per character.
+  const [debouncedChatQuery, setDebouncedChatQuery] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedChatQuery(chatQuery), 150)
+    return () => clearTimeout(t)
+  }, [chatQuery])
+  // UX-032 — thread-only print: selecting "print this chat" renders a
+  // print sheet for that session outside the app shell, prints, and
+  // unmounts it on afterprint (long fallback for dialog-less contexts).
+  const [printTargetId, setPrintTargetId] = useState<string | null>(null)
+  const printTarget = printTargetId ? c.sessions.find((s) => s.id === printTargetId) ?? null : null
+  useEffect(() => {
+    if (!printTargetId) return
+    const raf = requestAnimationFrame(() => getContainer().chatShare.print())
+    const clear = () => setPrintTargetId(null)
+    window.addEventListener('afterprint', clear)
+    const t = setTimeout(clear, 30000)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('afterprint', clear)
+      clearTimeout(t)
+    }
+  }, [printTargetId])
   const [chatSort, setChatSort] = useState<SortSpec>({ key: 'date', dir: 'desc' })
   const [chatDateChip, setChatDateChip] = useState<DateChip>('all')
   const [chatDateFrom, setChatDateFrom] = useState('')
@@ -302,17 +341,24 @@ export default function NanoChat({ onOpenApp }: Props) {
 
   const canSend = c.input.trim() && !c.loading
   const sortedSessions = useMemo(() => [...c.sessions], [c.sessions])
+  // PERF-034 — precomputed lowercase haystack per session (title + all
+  // message bodies), rebuilt only when sessions change; a search keystroke
+  // then costs one `includes` per session instead of one `toLowerCase`
+  // per message.
+  const chatSearchIndex = useMemo(() => new Map(
+    c.sessions.map((s) => [s.id, `${s.title}\n${s.messages.map((m) => m.content).join('\n')}`.toLowerCase()]),
+  ), [c.sessions])
   const visibleChats = useMemo(() => {
     let list = sortedSessions
-    if (chatQuery.trim()) {
-      const q = chatQuery.trim().toLowerCase()
-      list = list.filter((s) => s.title.toLowerCase().includes(q) || s.messages.some((m) => m.content.toLowerCase().includes(q)))
+    if (debouncedChatQuery.trim()) {
+      const q = debouncedChatQuery.trim().toLowerCase()
+      list = list.filter((s) => chatSearchIndex.get(s.id)?.includes(q))
     }
     if (chatDateFrom || chatDateTo) {
       list = list.filter((s) => withinDateRange(s.updatedAt, { from: chatDateFrom, to: chatDateTo }))
     }
     return sortItems(list, chatSort, (s) => s.updatedAt, (s) => s.title, (s) => s.messages.length)
-  }, [sortedSessions, chatQuery, chatSort, chatDateFrom, chatDateTo])
+  }, [sortedSessions, debouncedChatQuery, chatSearchIndex, chatSort, chatDateFrom, chatDateTo])
 
   const [chatReveal, setChatReveal] = useState(100)
   useEffect(() => { setChatReveal(100) }, [chatQuery, chatDateFrom, chatDateTo])
@@ -386,6 +432,7 @@ export default function NanoChat({ onOpenApp }: Props) {
   }, [c.storageError, notify])
 
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const copyMdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const editTriggerRef = useRef<HTMLButtonElement | null>(null)
   const editBoxRef = useRef<HTMLTextAreaElement | null>(null)
@@ -410,11 +457,24 @@ export default function NanoChat({ onOpenApp }: Props) {
 
   const copyMessage = useCallback(async (id: string, text: string) => {
     const ok = await getContainer().clipboard.writeText(text)
-    if (!ok) return
+    // UX-036 — a refused clipboard write must say so (UX-032 parity with
+    // notebook/summary copy), never fail silently.
+    if (!ok) { notify('error', 'couldn’t copy — select the text manually'); return }
     setCopiedId(id)
     notify('info', 'copied to clipboard')
     if (copyTimer.current) clearTimeout(copyTimer.current)
     copyTimer.current = setTimeout(() => setCopiedId(null), 1500)
+  }, [notify])
+
+  // FEAT-034 — per-bubble copy as markdown (speaker role preserved, same
+  // format as whole-session Export MD via messageMarkdown).
+  const copyMessageMarkdown = useCallback(async (id: string, role: 'user' | 'assistant', content: string) => {
+    const ok = await getContainer().clipboard.writeText(messageMarkdown(role, content))
+    if (!ok) { notify('error', 'couldn’t copy — select the text manually'); return }
+    setCopiedMdId(id)
+    notify('info', 'copied as markdown')
+    if (copyMdTimer.current) clearTimeout(copyMdTimer.current)
+    copyMdTimer.current = setTimeout(() => setCopiedMdId(null), 1500)
   }, [notify])
 
   const saveAsNote = useCallback(async (id: string, text: string) => {
@@ -476,7 +536,9 @@ export default function NanoChat({ onOpenApp }: Props) {
     if (msg) notify('updated', msg.pinned ? 'message unpinned' : 'message pinned to key points')
   }, [c.togglePinned, c.messages, notify])
 
-  const handleStarter = useCallback((prompt: string) => { c.setInput(prompt); setTab('chat') }, [c])
+  // TEST-033 — depend on the stable setInput, not the whole hook object
+  // (a fresh object per render defeated the ChatMessagesList memo).
+  const handleStarter = useCallback((prompt: string) => { c.setInput(prompt); setTab('chat') }, [c.setInput])
   const [notebookCount, setNotebookCount] = useState<number>(() => {
     try { return getContainer().journalRepo.loadEntries().length } catch { return 0 }
   })
@@ -565,11 +627,13 @@ export default function NanoChat({ onOpenApp }: Props) {
                     loading={c.loading}
                     reduced={reduced ?? false}
                     copiedId={copiedId}
+                    copiedMdId={copiedMdId}
                     savedNoteId={savedNoteId}
                     savingNoteId={savingNoteId}
                     notebookEmpty={notebookCount === 0}
                     lastId={c.messages[c.messages.length - 1]?.id}
                     onCopy={copyMessage}
+                    onCopyMarkdown={copyMessageMarkdown}
                     onSave={saveAsNote}
                     onRegen={handleRegen}
                     onTogglePin={handleTogglePin}
@@ -578,6 +642,14 @@ export default function NanoChat({ onOpenApp }: Props) {
                     onDelete={handleDeleteMessage}
                   />
                   <div ref={c.bottomRef} />
+                  {/* FEAT-035 — sticky pill when replies landed below the fold */}
+                  {c.unseenBelow > 0 && (
+                    <div className="ui-jump-latest" role="status" aria-live="polite">
+                      <Button variant="outlined" size="small" className="bo-chip ui-jump-btn" onClick={c.jumpToLatest} aria-label="Jump to latest">
+                        {c.unseenBelow === 1 ? '1 new message below' : `${c.unseenBelow} new messages below`}
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 {c.error && (
@@ -641,8 +713,18 @@ export default function NanoChat({ onOpenApp }: Props) {
                       id="chat-composer-input"
                       variant="standard"
                       fullWidth
+                      multiline
+                      rows={1}
+                      maxRows={6}
                       value={c.input}
                       onChange={(e) => c.setInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        // UX-035 — Enter sends, Shift+Enter newline (IME-safe).
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                          e.preventDefault()
+                          e.currentTarget.closest('form')?.requestSubmit()
+                        }
+                      }}
                       placeholder={c.messages.length ? 'Message Nano Chat…' : 'Message Nano Chat — pick a starter or type…'}
                       className="g-ask-input gpt-input"
                       disabled={c.loading}
@@ -788,13 +870,31 @@ export default function NanoChat({ onOpenApp }: Props) {
                   </>
                 ) : undefined}
               >
-                {shownChats.map((s) => {
+                {shownChats.map((s, rowIndex) => {
                   const active = s.id === c.activeId
                   const preview = s.messages[s.messages.length - 1]?.content || s.title
                   return (
                     <div
                       key={s.id}
                       className={`gpt-session bo-row bo-row-chats ${active ? 'is-active' : ''} ${density === 'compact' ? 'compact' : ''}`}
+                      // FEAT-033 — ↑/↓ roving across row Open buttons (mirrors
+                      // the AppTabs rail), clamped at the ends; Enter/Space
+                      // activate natively. Rows stay Tab-reachable too.
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
+                        const openBtn = (e.target as HTMLElement).closest('.bo-open')
+                        if (!openBtn) return
+                        const panel = e.currentTarget.closest('.bo-panel') ?? e.currentTarget.parentElement
+                        if (!panel) return
+                        const btns = [...panel.querySelectorAll<HTMLButtonElement>('.bo-open')]
+                        const idx = btns.indexOf(openBtn as HTMLButtonElement)
+                        if (idx < 0 || btns.length === 0) return
+                        e.preventDefault()
+                        const nextIdx = e.key === 'Home' ? 0
+                          : e.key === 'End' ? btns.length - 1
+                          : Math.min(btns.length - 1, Math.max(0, idx + (e.key === 'ArrowDown' ? 1 : -1)))
+                        btns[nextIdx]?.focus()
+                      }}
                     >
                       {renamingId === s.id ? (
                         <InlineRenameForm
@@ -807,7 +907,7 @@ export default function NanoChat({ onOpenApp }: Props) {
                       ) : (
                         <>
                           <div style={{ minWidth: 0 }}>
-                            <button type="button" className="bo-open" onClick={() => { c.selectSession(s.id); setTab('chat') }} aria-label={`Open ${s.title}`} title={s.title}>
+                            <button type="button" className="bo-open" onClick={() => { c.selectSession(s.id); setTab('chat') }} aria-label={`Open ${s.title}, ${rowIndex + 1} of ${shownChats.length}`} title={s.title}>
                               {s.title}
                             </button>
                             <p className="bo-preview gpt-session-preview">{preview || '—'}<span className="bo-only-sm"> · {s.messages.length} messages</span></p>
@@ -849,17 +949,40 @@ export default function NanoChat({ onOpenApp }: Props) {
                               onClick={() => { setRenamingId(s.id); setRenameDraft(s.title) }}
                               icon={<Pencil size={16} aria-hidden="true" />}
                             />
-                            <RowIconAction
-                              label="Export"
-                              ariaLabel={`Export ${s.title}`}
-                              onClick={() => {
-                                const date = new Date().toISOString().slice(0, 10)
-                                const safe = s.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
-                                const body = [`# ${s.title}`, '', ...s.messages.map((m) => `${m.role === 'user' ? '**You:**' : '**Nano:**'}\n${m.content}`).join('\n\n---\n\n')].join('\n\n')
-                                getContainer().chatShare.downloadText(`chat-${date}-${safe || 'chat'}.md`, body, 'text/markdown')
-                                notify('info', `chat “${s.title}” exported`)
-                              }}
-                              icon={<Download size={16} aria-hidden="true" />}
+                            {/* UX-032 — one share menu per session: markdown,
+                                plain text with roles, or thread-only print. */}
+                            <ExportMenu
+                              ariaLabel={`Share ${s.title}`}
+                              items={[
+                                {
+                                  label: 'markdown',
+                                  title: 'Download this chat as markdown',
+                                  onClick: () => {
+                                    const date = new Date().toISOString().slice(0, 10)
+                                    const safe = s.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
+                                    const sections = s.messages.map((m) => messageMarkdown(m.role, m.content))
+                                    const body = [`# ${s.title}`, '', sections.join('\n\n---\n\n')].join('\n\n')
+                                    getContainer().chatShare.downloadText(`chat-${date}-${safe || 'chat'}.md`, body, 'text/markdown')
+                                    notify('info', `chat “${s.title}” exported`)
+                                  },
+                                },
+                                {
+                                  label: 'plain text',
+                                  title: 'Download this chat as plain text with speaker roles',
+                                  onClick: () => {
+                                    const date = new Date().toISOString().slice(0, 10)
+                                    const safe = s.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
+                                    const body = [`${s.title}`, '', ...s.messages.map((m) => `${m.role === 'user' ? 'You' : 'Nano'}: ${m.content}`)].join('\n\n')
+                                    getContainer().chatShare.downloadText(`chat-${date}-${safe || 'chat'}.txt`, body, 'text/plain')
+                                    notify('info', `chat “${s.title}” exported`)
+                                  },
+                                },
+                                {
+                                  label: 'print this chat',
+                                  title: 'Print only this chat',
+                                  onClick: () => setPrintTargetId(s.id),
+                                },
+                              ]}
                             />
                             <RowIconAction
                               label="Delete"
@@ -905,6 +1028,17 @@ export default function NanoChat({ onOpenApp }: Props) {
           />
         </AppTabs>
       </PageContainer>
+      {/* UX-032 — print sheet lives outside .app-shell so print CSS can
+          hide the whole hub chrome and show only this thread. */}
+      {printTarget && createPortal(
+        <div className="chat-print-sheet" aria-hidden="true">
+          <h1>{printTarget.title}</h1>
+          {printTarget.messages.map((m) => (
+            <p key={m.id}><strong>{m.role === 'user' ? 'You:' : 'Nano:'}</strong> {m.content}</p>
+          ))}
+        </div>,
+        document.body,
+      )}
     </motion.div>
   )
 }

@@ -190,6 +190,7 @@ button:disabled { cursor: not-allowed; }
 .ui-chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .ui-tag-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .ui-link-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.ui-link-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ui-bulk-bar {
   display: flex;
   align-items: center;
@@ -204,6 +205,17 @@ button:disabled { cursor: not-allowed; }
 .ui-inline-rename { grid-column: 1 / -1; width: 100%; }
 .ui-inline-rename-actions { display: flex; gap: 6px; margin-top: 8px; }
 .ui-show-more { text-align: center; margin-top: 12px; }
+.chat-print-sheet { display: none; }
+@media print {
+  .app-shell { display: none !important; }
+  .chat-print-sheet { display: block !important; position: absolute; top: 0; left: 0; right: 0; color: #000; font-size: 12pt; }
+  .chat-print-sheet h1 { font-size: 18pt; margin: 0 0 12pt; }
+  .chat-print-sheet p { margin: 0 0 8pt; white-space: pre-wrap; }
+}
+.ui-jump-latest { position: sticky; bottom: 10px; display: flex; justify-content: center; pointer-events: none; margin-top: 8px; z-index: 3; }
+.ui-jump-btn { pointer-events: auto; background: var(--surface) !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14); animation: ui-jump-pulse 1.8s ease-in-out 3; }
+@keyframes ui-jump-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .ui-jump-btn { animation: none; } }
 .ui-dirty-pill {
   padding: 4px 10px;
   border-radius: 999px;
@@ -243,6 +255,9 @@ button:disabled { cursor: not-allowed; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* UX-031 — collapsed long-text preview (toggle lives in EditableSection) */
+.ui-prose-collapsed { max-height: 168px; overflow: hidden; }
+.ui-prose-toggle { margin-top: 2px; }
 .ui-action-list {
   margin: 0;
   padding-left: 20px;
@@ -559,6 +574,30 @@ button:disabled { cursor: not-allowed; }
 .bo-chip:hover { background: var(--surface-2); color: var(--text); }
 .bo-chip[aria-pressed="true"], .bo-chip.is-selected { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
+/* FEAT-029 — chapter index under the live transcript */
+.segment-index { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.segment-index .segment-index-label { font-size: 12.5px; color: var(--text-2); margin-right: 2px; }
+.segment-chip { max-width: 240px; overflow: hidden; }
+.segment-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.speaker-labels { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.speaker-labels .speaker-labels-label { font-size: 12.5px; color: var(--text-2); margin-right: 2px; padding-bottom: 8px; }
+.speaker-labels .ui-field { flex: 1 1 150px; max-width: 230px; }
+
+/* FEAT-032 — previous-versions disclosure in detail */
+.history-versions { margin-top: 14px; }
+.history-versions-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.history-version-row { display: flex; align-items: center; gap: 8px; }
+.history-version-meta { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-2); }
+
+/* UX-032 — restore note when the editor opens on an autosaved draft */
+.draft-restore-note { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--text-2); }
+
+/* FEAT-030 — parked earlier drafts under the transcript */
+.draft-list { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+.draft-list-label { color: var(--text-2); }
+.draft-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.draft-preview { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--text-2); }
+
 .bo-date-input { width: 158px !important; color-scheme: inherit; }
 .bo-create-btn {
   background: var(--accent); color: var(--on-accent); border-color: transparent;
@@ -647,7 +686,7 @@ button:disabled { cursor: not-allowed; }
 .chat-bubble.user .chat-bubble-time { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
 .chat-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; align-items: center; }
 .chat-links .link { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; padding: 4px 11px; font-size: 12px; }
-.msg-copy { min-width: 32px !important; min-height: 32px !important; padding: 5px !important; border-radius: 9px !important; }
+.msg-copy { min-width: 44px !important; min-height: 44px !important; padding: 5px !important; border-radius: 9px !important; }
 .typing { opacity: .75; font-style: italic; }
 .typing-dots { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; }
 .typing-dots span { width: 6px; height: 6px; border-radius: 999px; background: var(--text-3); animation: dot-pulse 1.2s var(--ease) infinite; }
@@ -663,9 +702,9 @@ button:disabled { cursor: not-allowed; }
   display: flex; gap: 8px; align-items: flex-end; padding: 6px 8px;
   border: 1px solid var(--border-strong); border-radius: 24px; background: var(--surface-2);
 }
-@media (min-width: 560px) { .gpt-composer { border-radius: 999px; } }
 .gpt-composer:focus-within { border-color: var(--accent); }
 .gpt-input { flex: 1; }
+.gpt-input textarea { resize: none; }
 .gpt-send { width: 44px; min-width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 999px !important; flex-shrink: 0; }
 .gpt-stop { flex-shrink: 0; }
 .gpt-main-msgs { min-height: 0; }

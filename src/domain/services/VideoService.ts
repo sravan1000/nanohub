@@ -70,6 +70,11 @@ export function exportSlug(title: string): string {
  * honestly on return and the hook can resume whatever is processing.
  */
 export class VideoService {
+  // GLOBAL-041 — encoder-support answers depend only on canvas size, so
+  // they are probed once per `${width}x${height}` per service instance
+  // instead of on every card selection. Failures are not cached.
+  private readonly formatsBySize = new Map<string, VideoDownloadFormat[]>()
+
   constructor(
     private readonly repo: IVideoRepository,
     private readonly nano: INanoService,
@@ -506,8 +511,13 @@ export class VideoService {
   async supportedDownloadFormatsFor(id: string): Promise<VideoDownloadFormat[]> {
     const project = this.repo.getVideo(id)
     if (!project) return []
+    const key = `${project.width}x${project.height}`
+    const cached = this.formatsBySize.get(key)
+    if (cached) return cached
     try {
-      return await this.renderer.supportedFormats({ width: project.width, height: project.height })
+      const formats = await this.renderer.supportedFormats({ width: project.width, height: project.height })
+      this.formatsBySize.set(key, formats)
+      return formats
     } catch {
       return []
     }

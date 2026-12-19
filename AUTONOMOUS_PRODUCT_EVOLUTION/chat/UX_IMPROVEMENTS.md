@@ -212,37 +212,59 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: without SpeechRecognition → inline note, no `alert(`; during listen → visible recording state + stop.
   - Status: Verified.
 
-- [ ] UX-031: Switching chats silently discards the typed draft
+- [x] UX-031: Switching chats silently discards the typed draft
   - Problem: `useChat.ts:58-61` `selectSession` does `setInput('')`, so typing in chat A then opening chat B loses A’s draft. AGENTS keeps sessions long-lived; losing drafts punishes the multi-session model.
   - Solution: per-session draft map (in `useChat` state, optionally persisted like density) restored on `selectSession`; `newChat`/`send` clear only the affected draft.
   - User impact: Medium. Priority: Medium.
   - Validation: type, switch, switch back → draft intact; sending clears only that session’s draft.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 69/69; restored-draft screenshot read back) with 2 new hook pins (suite 417/417). `useChat` keeps a per-session draft map (in-memory; restored thread also survives reload via the existing `chatDraft` slot): `selectSession`/`newChat` stash the outgoing draft and restore the incoming one, the exposed `setInput` writes through to the current session's entry, and send-success clears only that entry (clear-all resets the map). Probe: type in alpha → switch (beta empty) → type beta → back (alpha restored) → send alpha → beta draft intact, alpha cleared.
 
-- [ ] UX-032: Export/Print/Thread are scattered and Print prints the whole hub
+- [x] UX-032: Export/Print/Thread are scattered and Print prints the whole hub
   - Problem: Export MD (`563-582`), `window.print()` (`583`, prints hub+rail+composer), and Thread TXT (`584`, loses role markers vs Export’s `**You:**/**Nano:**`) live as three look-alike buttons inside each session row; Thread blob is never revoked (URL leak).
   - Solution: one "share/export" menu per session with three honestly-labelled actions (markdown / plain text with roles / print view), scoped print stylesheet that prints only the thread, and `revokeObjectURL` on all downloads.
   - User impact: Medium. Priority: Medium.
   - Validation: Print preview shows only the chosen thread; all blobs revoked; Thread keeps roles.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 80/80; share-menu screenshot read back). The row's lone Export icon became a per-session share menu (`markdown` / `plain text` / `print this chat`, `ExportMenu` gained an `ariaLabel` prop): markdown keeps `**You:**`/`**Nano:**` roles (and fixed a garbled-body bug where the joined string was spread into the sections array), plain text keeps `You:`/`Nano:` roles, and print renders a portal sheet outside `.app-shell` with print CSS hiding the hub chrome so only the chosen thread prints (unmounts on `afterprint`). Blob revocation already lived in `BrowserChatShare` (1s deferred revoke) — now probe-asserted per download. Probe: menu items, both formats' role text, revoke counts, sheet contents, print-media computed styles + topmost-paint proof.
 
-- [ ] UX-033: "Key points" rail can never appear and truncates to 140 chars
+- [x] UX-033: "Key points" rail can never appear and truncates to 140 chars
   - Problem: `Chat.ts:6 pinned?` exists but no service/hook ever sets it; `NanoChat.tsx:367` computes `pinned` via `useMemo` inside JSX (hook called conditionally — rules violation) and renders `content.slice(0,140)` with no expand. Dead surface that reads broken to readers.
   - Solution: add `ChatService.toggleMessagePinned(id, msgId)`, a pin/unpin action on assistant bubbles mirroring copy/save, lift `pinned` `useMemo` to component scope, and show full text with ellipsis + expand.
   - User impact: Medium. Priority: Medium.
   - Validation: pin → rail appears in chat tab; unpin → removed; `bun test` covers toggle.
-  - Status: Identified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 85/85; rail screenshot read back). Current code already carries the full Solution: `ChatService.togglePinned` + bubble pin/unpin action (pinned tests in `ChatService.test.ts` FEAT-029 cover toggle/unknown ids), `pinned` computed at component scope, and the rail renders full message text (no 140-char slice; expand unnecessary). Probe: pin a >300-char assistant message → rail appears with complete text and pin persists to storage → unpin → rail removed. No code change.
 
-- [ ] UX-034: "copy first question" is fire-and-forget
+- [x] UX-034: "copy first question" is fire-and-forget
   - Problem: "copy first question" does `void clipboard.writeText(...)` ignoring `ok`, no Check flash — unlike `copyMessage` (checks `ok`, flashes 1.5s). Failure or success is invisible.
   - Solution: reuse copy pattern: temp `copiedFirst` state + Check + `saveNoteError`-style `.alert.error` on `!ok`.
   - User impact: Low. Priority: Low.
   - Validation: click → check appears 1.5s; mocked denied clipboard → inline error, no false success.
-  - Status: Identified.
+  - Status: Closed superseded (2026-12-19) — the "copy first question" affordance no longer exists.
+  The exact fire-and-forget line (`void getContainer().clipboard.writeText(first.content)`) was in
+  `ba397c0^`'s NanoChat (composer grab-bag) and removed by `ba397c0` ("style(ui): single app rail after
+  the global nav", which explicitly dropped chat's composer grab-bag). Today `grep -n writeText
+  src/presentation/apps/NanoChat.tsx` shows only the two checked copies — line 456 `copyMessage`
+  (`const ok = await …; if (!ok) return` + 1.5s Check flash) and line 467 `copyMessageMarkdown`
+  (FEAT-034, same pattern) — no unchecked write remains for the fix to land on. The underlying need is
+  better met by FEAT-034's per-bubble copy on user bubbles (the first question is one tap away, with
+  checked feedback). Suite 503 pass; no code change.
 
-- [ ] UX-035: Composer single-line `<input>` blocks multiline paste
+- [x] UX-035: Composer single-line `<input>` blocks multiline paste
   - Problem: `<input id="chat-composer-input">` is one visual line; pasting 5 lines / 3 URLs collapses. Notebook unified box accepts multiline; chat does not.
   - Solution: `textarea` (rows=1, auto-grow), `Enter` send / `Shift+Enter` newline, keep sr-only label `message nano chat` + placeholder hint and `disabled`/`send-hint` semantics.
   - User impact: Medium. Priority: Medium.
   - Validation: paste multiline wraps; `Enter` sends, `Shift+Enter` newline; SR name unchanged.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 91/91; composer screenshot read back). Composer is now a multiline TextField (rows=1, auto-grow to 6, textarea resize none; container drops the 999px pill at ≥560px so growth reads as one rounded box): Enter submits the form (IME-composition guarded), Shift+Enter inserts a newline, sr-only label + send-hint + placeholder unchanged. Probe: TEXTAREA tag, Shift+Enter newline typed, 3-line paste intact via the real input path, Enter sends and clears, label text unchanged.
+
+- [x] UX-036: Chat copy failures are silent — no feedback when the clipboard refuses
+  - Problem: `copyMessage` and `copyMessageMarkdown` in NanoChat do `const ok = await clipboard.writeText(...); if (!ok) return` — a denied clipboard (insecure context, headless, permission) gives no Check flash (correct) but also no error signal, unlike NoteBook/Summary copy (UX-032) which toast `couldn't copy — select it manually`. This is the same fire-and-forget class as the retired UX-034, still present in both copy paths.
+  - Solution: on `!ok`, `notify('error', 'couldn't copy — select the text manually')` in both handlers (message text stays selectable in the bubble); keep the success Check/toast exactly as-is.
+  - User impact: Low. Priority: Low.
+  - Validation: probe with a denying clipboard stub — click Copy and Copy-as-markdown, error toast appears and no Check flash; with a working stub the success path is unchanged (FEAT-034 block still green).
+  - Status: Verified (2026-12-19, error toast in both copy handlers, 508 tests + 102/102 chat probe + screenshot).
+  Both `copyMessage` and `copyMessageMarkdown` now `notify('error', 'couldn't copy — select the text
+  manually')` on a refused write — the exact UX-032 wording NoteBook/Summary already use — while keeping
+  the no-false-Check behaviour (early return before `setCopiedMdId`/`setCopiedId`). Probe: new UX-036 block
+  stubs a throwing `navigator.clipboard.writeText` (BrowserClipboard converts to `false`), clicks both
+  copy buttons and asserts the error toast each time, then restores a working stub and asserts markdown
+  copy succeeds again; full chat probe 102/102. Screenshot `.context/verify/pe-ux036-chat.png` read back
+  (error toast visible beside the recovery success toast).

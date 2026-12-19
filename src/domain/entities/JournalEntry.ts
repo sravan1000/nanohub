@@ -1,5 +1,12 @@
 export const SUMMARY_SOURCE_TAG = 'from Nano Summary'
 
+/** FEAT-032 — one previous version snapshot (content+summary before an edit). */
+export interface JournalHistoryEntry {
+  at: string // ISO timestamp of the edit that superseded this version
+  content: string
+  summary: string
+}
+
 export interface JournalEntry {
   id: string
   title: string
@@ -10,6 +17,8 @@ export interface JournalEntry {
   archived?: boolean
   summary: string
   actionItems?: string
+  /** FEAT-032 — newest-first previous versions (cap 5 in the service). */
+  history?: JournalHistoryEntry[]
   date: string // YYYY-MM-DD
   createdAt: string // ISO
   updatedAt?: string
@@ -75,6 +84,48 @@ export function allUrlsInText(text: string): string[] {
 
 export function firstUrlInText(text: string): string | null {
   return allUrlsInText(text)[0] ?? null
+}
+
+/**
+ * TEST-035 — canonical identity of one link for the duplicate-save guard:
+ * scheme + host (lowercase, `www.` stripped) + path (trailing slashes
+ * stripped) + query. Fragments are dropped (same page identity). Scheme
+ * stays significant: http vs https are different keys by choice — the
+ * guard warns and blocks, so it must not over-merge distinct saves.
+ * Unparseable input falls back to lowercase with trailing slashes cut.
+ */
+export function canonicalLinkKey(url: string): string {
+  const trimmed = url.trim()
+  try {
+    const u = new URL(trimmed)
+    const host = u.hostname.replace(/^www\./, '').toLowerCase()
+    const path = u.pathname.replace(/\/+$/, '')
+    return `${u.protocol}//${host}${path}${u.search}`
+  } catch {
+    return trimmed.toLowerCase().replace(/\/+$/, '')
+  }
+}
+
+/**
+ * PERF-033 — the one lowercase search haystack for an entry, cached per
+ * entry object (WeakMap: edits replace the object, so stale indexes can
+ * never be served, and entries release their strings with the object).
+ * `filterEntries` used to rebuild this string for every entry on every
+ * debounced keystroke.
+ */
+const searchIndexCache = new WeakMap<JournalEntry, string>()
+export function searchIndexOf(entry: JournalEntry): string {
+  let idx = searchIndexCache.get(entry)
+  if (idx === undefined) {
+    idx = `${entry.title} ${entry.content} ${entry.summary} ${entry.actionItems ?? ''} ${(entry.tags ?? []).join(' ')} ${entry.links.join(' ')} ${entry.date}`.toLowerCase()
+    searchIndexCache.set(entry, idx)
+  }
+  return idx
+}
+
+/** TEST-035 — order-insensitive, canonical-deduped key for a link set. */
+export function linksKey(links: string[]): string {
+  return [...new Set(links.map(canonicalLinkKey))].sort().join('|')
 }
 
 // CRIT-046 — import boundary allowlist. Imported/exported files are

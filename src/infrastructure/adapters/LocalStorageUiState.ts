@@ -19,12 +19,15 @@ export class LocalStorageUiState implements IUiStatePreferences {
     }
   }
 
-  saveUiState(patch: Partial<UiState>): void {
+  saveUiState(patch: Partial<UiState>): boolean {
     try {
       const merged = { ...this.loadUiState(), ...patch }
       localStorage.setItem(STORAGE_KEYS.UI_STATE, JSON.stringify(merged))
+      return true
     } catch {
-      // private mode / quota — place-keeping just won't persist
+      // private mode / quota — reported as false; place-keeping callers
+      // may ignore it, user-action callers surface it (ENG-036).
+      return false
     }
   }
 }

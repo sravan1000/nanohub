@@ -198,33 +198,47 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
-- [ ] FEAT-029: Real chapter segmentation (replaces fake slices)
+- [x] FEAT-029: Real chapter segmentation (replaces fake slices)
   - Problem: Chapters are currently hard-coded slices (lines 673-674); long meetings need navigable segments users can jump to before save.
   - Solution: Segment on sentence/utterance boundaries with per-chunk headings; keep it local-only.
   - User impact: Medium. Priority: Medium.
   - Validation: 2+ heading transcript shows distinct, accurate part titles.
-  - Status: Identified.
+  - Status: Verified — `segmentTranscript` (pure, `summaryHelpers.ts`) packs sentences into ~700-char segments on sentence boundaries (word-boundary hard-split for oversized sentences), heading = first sentence capped at 64 chars, source offsets tile the text; record panel renders a chapter index (`in this transcript` chips, shown at 2+ segments) whose tap focuses the textarea and selects the segment range (native caret scroll). 4 new domain tests (short=1 segment, long splits with distinct accurate headings tiling, no-boundary chunking, empty=[]). Verified: probe `.context/tmp/verify-pe-summary.mjs` 11/11 (distinct accurate chips, click selects 700..1399 starting at the chapter heading ending on a sentence boundary, pressed marker, index hides for short text; screenshot read back — chips ellipsize inside their pills) + suite 421/421 + typecheck + build.
 
-- [ ] FEAT-030: Multi-draft history (multiple unsaved listens)
+- [x] FEAT-030: Multi-draft history (multiple unsaved listens)
   - Problem: Single `SUMMARY_DRAFT` key (`keys.ts` line 7) overwrites on each listen; starting a second meeting loses the first unsaved transcript.
   - Solution: Keep a small draft list with one-tap restore/discard per draft.
   - User impact: Medium. Priority: Medium.
   - Validation: Record two short listens; both drafts restorable before any notebook save.
-  - Status: Identified.
+  - Status: Verified — `ISummaryDraftRepository` is now a capped list (`nano-hub:summary:drafts:v1`, cap 4, newest first; legacy single draft migrates on first load; `upsertDraft`/`deleteDraft` report quota per §7). NanoSummary: newest entry restores into the editor as the active draft; autosave upserts the active entry; Start listening and rail New recording park the current text synchronously (replacing the one-shot in-memory undo ref, which lost drafts on reload); parked entries render under the transcript (`earlier drafts` label + `draftPreview` first-line preview) with one-tap Restore (parks current first, swaps active) / Discard (deleted toast + Undo re-upsert). AGENTS §7 draft exception + CLAUDE.md synced. Verified: 9 rewritten adapter tests (round-trip, replace-by-id, cap drops oldest, delete no-op, clear both keys, corrupt→[], coercion, legacy migration, quota ok:false) + 3 `draftPreview` tests + probe `.context/tmp/verify-pe-summary.mjs` 25/25 (two listens park/restore both ways, discard+Undo, reload restores active + keeps parked; screenshot read back) + suite 426/426 + typecheck + build.
 
-- [ ] FEAT-031: Export transcript + summary as .txt/.md
+- [x] FEAT-031: Export transcript + summary as .txt/.md
   - Problem: NoteBook has JSON export but Summary review has no download; only Share (2000-char base64 slice) exists, so the full listen cannot leave the browser as a file.
   - Solution: Add Download transcript (.txt) + Download summary (.md) in review, keeping local-only promise.
   - User impact: Medium. Priority: Medium.
   - Validation: Download from review yields the full transcript and summary files.
-  - Status: Identified.
+  - Status: Verified — detail (review) actions now carry `Download transcript` (.txt, full verbatim transcript via new pure `recordingTranscriptText`, disabled when empty) and `Download summary` (.md via the existing CRIT-044 `recordingMarkdown` builder, disabled when no summary/action items); the duplicated local `noteAsMarkdown` is deleted and the saved-list row icon now downloads the same summary .md. Each download toasts (`transcript downloaded` / `summary downloaded`). AGENTS §7 recordings row + CLAUDE.md synced. Verified: 2 new domain tests (verbatim passthrough >2000 chars, empty) + probe `.context/tmp/verify-pe-summary.mjs` 31/31 (seeded 2639-char recording opened in review; captured blobs asserted byte-equal transcript and title/summary/full-transcript .md; toasts seen; screenshot read back) + suite 428/428 + typecheck + build.
 
-- [ ] FEAT-032: Speaker-label heuristic (You/Other diarization)
+- [x] FEAT-032: Speaker-label heuristic (You/Other diarization)
   - Problem: Copy promises labels (line 646) with no implementation; cheapest v1 is punctuation/turn-based labels users can correct.
   - Solution: Add local heuristic labeling + editable speaker names in review.
   - User impact: Medium. Priority: Low.
   - Validation: Two-speaker sample renders correct alternating labels; names are editable.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, `applySpeakerLabels` + record-surface controls, 489 tests + 73/73 summary probe + screenshot).
+  The promised-labels copy the task cited no longer exists (now the FEAT-029 chapter index), so v1 ships the
+  cheapest honest form: a pure `applySpeakerLabels(text, firstName='You', secondName='Other')` in
+  `summaryHelpers.ts` that labels turns from the text itself — existing `Name:` lines renamed by order of
+  first appearance (continuations keep the previous speaker, never doubled), otherwise each non-empty line
+  is a turn, and a single flowing line splits only after question sentences. A monologue with no turn breaks
+  returns unchanged (the UI says so in a toast) instead of inventing speakers. Names are sanitized
+  (colons/newlines stripped, ≤24 chars, blank falls back). UI: on the record surface, when the transcript is
+  non-empty and not listening, two small name fields (`first speaker`/`second speaker`, default You/Other)
+  plus a `label speakers` button write the labels into the editable transcript (autosave/dirty flows apply;
+  names live in the text and stay hand-editable). Tests: 8 new in `summaryHelpers.test.ts` (line alternation,
+  You/Other defaults, question-break turns, rename-not-double, continuation lines, monologue no-op,
+  whitespace passthrough, name sanitization). Probe: new FEAT-032 block in `verify-pe-summary.mjs` —
+  two-speaker sample labels to Alex/Sam, renaming the first name re-labels in place, monologue unchanged
+  with the guidance toast; full probe 73/73; screenshot `.context/verify/pe-feat032-summary.png` read back.
 
 - [x] FEAT-033: Undo for Clear + Translate (draft snapshot stack)
   - Problem: `clear()` lines 409-418 arms for 3s then wipes transcript/summary/title; Translate overwrites silently — neither has an undo, and gamification-free undo is the safe primitive.
@@ -233,19 +247,27 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Clear or Translate, then Undo restores the prior transcript exactly.
   - Status: Verified. Browser probe `.context/verify-summary.mjs feat033-undo`: typed a transcript, two-tap Clear empties it, Undo restores the exact prior text; Translate overwrites the transcript, Undo restores the exact pre-translate text; Cmd+Z outside a text field (native undo correctly wins inside one — confirmed by blurring the textarea first) also undoes — 8/8 checks passed, screenshot `.context/summary-feat033-undo.png`. `bun test` 178/178 + typecheck + build green.
 
-- [ ] FEAT-034: Extracted key points are dropped by Save
+- [x] FEAT-034: Extracted key points are dropped by Save
   - Problem: `extractKeyPoints` renders into `keyPoints` state, but `saveAsNotebook` persists only `{title, content, summary}` and `savedSnap` never shows key points. The Extract→Save flow — the printed purpose of the button — silently discards the extraction unless the user manually retypes it into the summary editor. FEAT-003 verified only the extraction UI, not the save path.
   - Solution: When `keyPoints` is non-empty at save time, append it to the saved `summary` (e.g. `\n\nKey points — decisions & actions\n…`) so it lands in the notebook entry and the saved snapshot.
   - User impact: Medium. Priority: Medium.
   - Validation: Extract key points, Save, notebook entry's summary contains the bullets; empty key points saves exactly as before.
-  - Status: Identified.
+  - Status: Verified-superseded — the surface this bug lived in no longer exists. Commit `52c4c9c` (UI unification) deleted `extractKeyPoints`/`keyPoints`/`saveAsNotebook`/`savedSnap` entirely (verified in git history; zero references in `src/` today). Extraction now happens in the insights worker on save (`generateRecordingInsights` fills `summary` + `actionItems` — the key-points equivalent — directly into the saved entry), so there is no ephemeral state left to drop: persisted by construction, shown in the detail summary/action-items tabs, and included in the FEAT-031 downloads. Verified through the public path: probe `.context/tmp/verify-pe-summary.mjs` 37/37 — typed listen → Save meeting → saved entry in `nano-hub:journal:v1` carries worker-filled summary + action items with the full transcript, no manual retyping; detail tabs render both. No code change.
 
-- [ ] FEAT-035: Translate target is hardcoded to English
+- [x] FEAT-035: Translate target is hardcoded to English
   - Problem: `translate` always resolves `'Translate to English: …'`. The language select (`lang`) only feeds `createRecognizer(lang)` for recognition. A Hindi speaker who dictated in Hindi can translate to English but never to, say, Hindi-to-French; FEAT-004 (recognition lang) and FEAT-009 (translate exists) leave the target dimension empty.
   - Solution: Derive the translate target from the existing `lang` selection (map `en-IN`→English (India) style display names, default English) and prefix accordingly; no new UI control.
   - User impact: Medium. Priority: Low.
   - Validation: Dictate Hindi with `hi-IN` selected, Translate → transcript re-renders in Hindi-targeted wording; switching select changes the prefix on next Translate.
-  - Status: Identified.
+  - Status: Closed superseded (2026-12-19) — the Translate surface this task targets no longer exists.
+  `grep -rn "Translate to English" src/` is empty and no translate button/method remains in
+  `NanoSummary`/`SummaryService`; `git log -S "Translate to English"` shows the string removed in
+  `52c4c9c` ("refresh shared UI components and unify NoteBook & Summary workflows") — the same refresh that
+  retired the Extract surface (FEAT-034 notebook) and the template picker (PROD-033 summary). The `lang`
+  select now feeds recognition and the insights prompts only; there is no translate call left to retarget,
+  and re-adding one would resurrect a surface the refresh deliberately dropped. Also fixed the stale
+  CRIT-035 comment in `SummaryService.ts` that still named "(translate/extract/preview)" windows — now
+  "(chunked resolve batches)", the only drill-down shape left. Suite 489 pass, typecheck clean.
 
 - [x] FEAT-036: Summary keeps only one draft slot — past listens cannot be reopened, renamed, or deleted inside Summary
   - Problem: persistence was the single-slot `ISummaryDraftRepository` plus "Save to NoteBook"; there was no saved-listens collection, so a recording could not be found again in Summary, renamed, edited after saving, or deleted except by wiping the current draft (Start/Clear).

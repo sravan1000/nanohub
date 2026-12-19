@@ -543,3 +543,51 @@ describe('scene helpers', () => {
     expect(parseVideoScenes('no json here')).toBeNull()
   })
 })
+
+describe('supportedDownloadFormatsFor memoization — GLOBAL-041', () => {
+  function countingRenderer() {
+    const { service, renderer } = makeService()
+    let calls = 0
+    let failFirst = false
+    ;(renderer as any).supportedFormats = async () => {
+      calls += 1
+      if (failFirst) { failFirst = false; throw new Error('probe boom') }
+      return ['webm'] as Array<'webm'>
+    }
+    return { service, calls: () => calls, failNextProbe: () => { failFirst = true } }
+  }
+
+  test('two same-size projects share one renderer probe', async () => {
+    const { service, calls } = countingRenderer()
+    const a = service.createVideo(input()).video
+    const b = service.createVideo(input({ title: 'second', noteIds: ['n2'], noteTitles: ['second note'] })).video
+    expect(a.width).toBe(b.width)
+    expect(await service.supportedDownloadFormatsFor(a.id)).toEqual(['webm'])
+    expect(await service.supportedDownloadFormatsFor(b.id)).toEqual(['webm'])
+    expect(calls()).toBe(1)
+  })
+
+  test('a different canvas size probes again', async () => {
+    const { service, calls } = countingRenderer()
+    const a = service.createVideo(input()).video
+    const c = service.createVideo(input({ title: 'square', formatId: 'post', resolution: '720p', noteIds: ['n3'], noteTitles: ['third note'] })).video
+    await service.supportedDownloadFormatsFor(a.id)
+    await service.supportedDownloadFormatsFor(c.id)
+    expect(calls()).toBe(2)
+  })
+
+  test('unknown id returns [] without probing', async () => {
+    const { service, calls } = countingRenderer()
+    expect(await service.supportedDownloadFormatsFor('no-such-id')).toEqual([])
+    expect(calls()).toBe(0)
+  })
+
+  test('a rejected probe is not cached — the next call retries', async () => {
+    const { service, calls, failNextProbe } = countingRenderer()
+    const a = service.createVideo(input()).video
+    failNextProbe()
+    expect(await service.supportedDownloadFormatsFor(a.id)).toEqual([])
+    expect(await service.supportedDownloadFormatsFor(a.id)).toEqual(['webm'])
+    expect(calls()).toBe(2)
+  })
+})

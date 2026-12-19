@@ -219,19 +219,19 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: keyboard-only edit/delete/clear complete with Escape and focus return; no `prompt(/confirm(/alert(` in chat paths.
   - Status: Verified. This environment has working headless Chrome + network, so the outstanding probe ran — and caught a real bug the unit tests missed: `editTriggerRef.current?.focus()` was called inline inside the Escape/save/cancel handlers, but the trigger `<button>` unmounts while editing (swapped for the textarea), so the ref was always null at that point and focus silently fell back to `<body>`. Fixed by moving the focus-return into the `editingLast` effect (a `wasEditingLastRef` flag fires `editTriggerRef.current?.focus()` only after `editingLast` flips back to false and the button has remounted), removing the dead inline calls. `.context/verify-chat.mjs a11y031-dialogs`: voice click has no native dialog, edit-last opens/closes on Escape with focus genuinely back on the trigger, delete and clear-active dialogs open as `role=dialog`+`aria-modal`, Escape closes each and returns focus to its trigger — 11/11 checks passed, screenshot `.context/chat-a11y031-dialog.png`. `bun test` 178/178 + typecheck + build green.
 
-- [ ] A11Y-032: Charts and timestamps lack text equivalents
+- [x] A11Y-032: Charts and timestamps lack text equivalents
   - Problem: `StatsPanel` bars carry only visual `width%` (+ numeric `%` but no role); `NanoChat.tsx:183-187` mixes locale strings inconsistently; `NanoChat.tsx:367` key-points `<strong aria-label="Key points rail">` without a role is ignored by AT.
   - Solution: `role="img"`/`aria-label` with the percentage + label on bars, one consistent chat timestamp format, and `role="region" aria-label="Key points"` on the rail.
   - User impact: Medium. Priority: Medium.
   - Validation: AT reads bar value, date, and rail heading.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; bars already carry role=img labels via shared `StatsPanel` from notebook A11Y-030; chat timestamps use one consistent `hour/minute` format; key-points rail is now `role="region" aria-label="Key points"`), but the DOM probe asserting AT output could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (AT reads bar value, date, and rail heading) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 7/7; thread screenshot read back). All three text equivalents present in current UI: Reports `MeterBar` rows are `role="img"` with `"<label>, of <denominator>: N percent"` labels; chat thread + chats-list timestamps share the `hour 2-digit/minute 2-digit` format; key-points rail is `role="region" aria-label="Key points"` listing pinned messages. No code change.
 
-- [ ] A11Y-033: Heading order, row buttons, and unannounced search results
+- [x] A11Y-033: Heading order, row buttons, and unannounced search results
   - Problem: Home uses `h1` (`345`), chat-empty uses `h2` (`156`) with no `h1` on `chat`/`chats`/`stats` tabs; per-message 12px `msg-copy` buttons (`190-200`) are hover-adjacent (CSS not inspected — verify visible focus + ≥44px targets); chats search (`464-471`) returns no count/`role="status"`.
   - Solution: one `h1` per tab surface, visible focus + 44px targets for actions (no hover-only reveals), and `role="status"` ("3 chats found") + keep the existing jump snippet.
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard tab-order audit; search announces count; CSS confirms targets.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; chat-empty h2→h1, sr-only h1 on chats/stats tabs, `.msg-copy` raised to 44px targets (focus-visible global), chats search announces 'N chats found' via `role="status"` from one shared `visibleChats` memo), but the DOM probe (keyboard tab-order audit) could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (tab-order audit; search announces count) before flipping to Verified.
+  - Status: Verified — gap closed + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 14/14; zero-results screenshot read back). One h1 per surface held (AppTabs rail title; thread `H1 Nano Chat → H2 Probe chat`, chats tab likewise) and chats search announces `N chat(s) found` via `role="status"`, but `.msg-copy` had regressed to 32px in the MUI migration — raised back to 44px min targets. Probe: all 8 rendered message actions measure 44×44 and are focusable; search announces both `1 chat found` and `0 chats found`. Suite 409/409 + typecheck + build.
 
 - [x] A11Y-034: Density toggle label/`aria-pressed` mismatch
   - Problem: density toggle flips text `compact ↔ full` while `aria-pressed={density==='compact'}` tracks state. In compact, SR hears "full, pressed" (action + state clash); sighted sees action "show full."
@@ -240,9 +240,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: SR announces pressed/released matching visual state; label no longer flips.
   - Status: Verified. Density toggle shows stable `compact view` with `aria-label="toggle compact cards"`, `aria-pressed` tracking state, and the flipping hint kept only in `title`. bun test 188/188 + typecheck + build green.
 
-- [ ] A11Y-035: "Thinking…" pending state silent
+- [x] A11Y-035: "Thinking…" pending state silent
   - Problem: typing bubble is plain `<p class="typing">` outside scoped `aria-live` on `lastId`. A11Y-001/029 cover arrival only, so SR gets no pending signal during long Nano waits.
   - Solution: `role="status"` `aria-live="polite"` on typing container ("thinking, reply coming"), removed on completion; no double-announce with atomic last row.
   - User impact: Medium. Priority: Medium.
   - Validation: SR announces pending then arrival once.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; typing bubble now carries `role="status" aria-live="polite"` 'thinking, reply coming' with decorative dots hidden, removed on completion, separate from the last row's atomic arrival region so no double-announce), but the DOM probe asserting SR announcements could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (SR announces pending then arrival once) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 18/18; pending screenshot read back). Typing bubble carries `role="status" aria-live="polite" aria-label="thinking, reply coming"` with dots `aria-hidden`, removed on completion; arrival lives on the last message's own polite region. Probe with a 1.8s delayed model stub: pending status present while waiting, gone after reply, exactly one polite region contains the reply text (no double-announce). No code change.

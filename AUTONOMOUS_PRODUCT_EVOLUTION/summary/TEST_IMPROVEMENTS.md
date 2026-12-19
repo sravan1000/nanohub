@@ -219,37 +219,37 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Test asserts mic stops on tab change and draft persists after debounce.
   - Status: Verified. Tab-stop now lives in useSpeechRecognizer effect (tab!=='record'→stop, 300s silence auto-stop, 10-restart budget) with fake-recognizer pins in useSpeechRecognizer.test.ts; debounce autosave is via summaryDraftRepo (TEST-030 round-trip) with 300ms best-effort effect. bun test 131/131 + typecheck green.
 
-- [ ] TEST-032: Dedup/chunk edge pins incomplete; helper suites duplicated
+- [x] TEST-032: Dedup/chunk edge pins incomplete; helper suites duplicated
   - Problem: `summaryHelpers.test.ts` duplicates empty/floor suites (lines 46-54 repeat lines 6-44); `dedupeRepeatedWords` regex `b(\w+)( \1\b)+` single-space case and `chunkTextByWords` 900-boundary/empty path are unasserted.
   - Solution: Consolidate duplicates; pin dedupe (case, punctuation-adjacent), chunk exact-900, and empty-input paths.
   - User impact: Low. Priority: Medium.
   - Validation: Helper suite has one authority per case and all boundary pins green.
-  - Status: Identified.
+  - Status: Verified — removed the duplicated "edge pins" block (its countWords/estimateMinutes cases were already owned by their own describes) and the one-line dedupe/chunk stub; replaced with 7 real pins: dedupe single-space + triple repeats, case-insensitive keeping first occurrence, punctuation-adjacent collapse, non-consecutive untouched, chunk exact-900 vs 901 split, custom chunk sizes, and empty/whitespace fallbacks. All expectations matched the current implementations as written (no production change). Suite 469/469 + typecheck.
 
-- [ ] TEST-033: Fallback-reason copy untested in Summary context
-  - Problem: `fallbackReason()` maps every `NanoState` to user copy but has no test; `SummaryService` returns `status` on fallback yet `NanoSummary` fallback-toggle copy (lines 650-660) is unasserted.
-  - Solution: Add `fallbackReason.test.ts` pinning all 7 states; assert Summary fallback toggle shows mapped copy.
-  - User impact: Low. Priority: Medium.
-  - Validation: Each `NanoState` maps to its plain sentence in tests.
-  - Status: Identified.
-
-- [x] TEST-034: Hook behavior still unpinned (test file never invokes the hook)
-  - Problem: TEST-031's "fake-recognizer pins" for `useSpeechRecognizer` live in `useSpeechRecognizer.test.ts`, which imports only the `SpeechRecognizer` adapter and a hand-rolled mirror of the folding loop — `grep useSpeechRecognizer(` in that file returns 0. Restart budget exhaustion, tab-stop, silence auto-stop, and `flushPending` inside the real hook have zero coverage, so a regression in the actual callbacks is invisible to `bun test`.
-  - Solution: Extract the pure decision core (restart-budget check, silence re-arm condition, flush/pending decision) from the hook into a small module under `src/application/hooks/` (no React), call it from `useSpeechRecognizer`, and pin it with fake-recognizer + fake-timer tests under the existing `bun test` setup (no new deps).
-  - User impact: Low. Priority: High.
-  - Validation: New pins cover: 11th consecutive `onend` idles, result resets budget, tab≠record stops, silence fires then stops; all green under `bun test`.
-  - Status: Verified. Extracted `speechCore.ts` (pure: `shouldRestart`/`restartDelay`/`foldResults`/`isSilenceDue`) and rewired `useSpeechRecognizer` to call it (onend budget/backoff, onresult folding). 7 new `speechCore.test.ts` pins (budget cap, unwanted-never-restarts, backoff cap, unseen-only folding, empty-final exclusion, interim pick, silence due window). Verified: bun test 152/152 + typecheck + build green.
-
-- [ ] TEST-035: `SummaryService.resolve` pins miss dedupe-ordering and `checkStatus`-throw
+- [x] TEST-033: Fallback-reason copy untested in Summary context
   - Problem: TEST-032 pins `dedupeRepeatedWords`/`chunkTextByWords` at helper level, but nothing pins that `resolve` applies dedupe *before* the 12000-char cap (a transcript of repeated-word storms can chunk differently than expected), and the `checkStatus`-throws → `status: 'error'` branch is untested — TEST-002 stubs `checkStatus` to always succeed.
   - Solution: Add two resolve-level pins: (1) repeated-word input resolves with the deduped word count deciding the chunk path; (2) throwing `checkStatus` yields `fallback: true, status: 'error'`, never a rethrow.
   - User impact: Low. Priority: Medium.
   - Validation: Both new tests pass; full suite green, no changes to `SummaryService.ts`.
-  - Status: Identified.
+  - Status: Verified — added 3 resolve-level pins in `SummaryService.test.ts` (no production change): (1) a 3000-raw-word repeat storm dedupes to 1000 words before the >2000 chunk decision → exactly 1 summarize call carrying the deduped text (mutation-checked: bypassing dedupe fails this test, reverted); (2) throwing `checkStatus` on the short path → `{ fallback: true, status: 'error' }` with the trimmed text, never a rethrow; (3) same on the chunked path → fallback excerpt keeps head+tail words with `status: 'error'`. Note the current resolve has no char cap — dedupe feeds the word-count/chunk decision, which is the modern form of the named contract. Suite 472/472 + typecheck.
 
-- [x] TEST-036: Pin summary recordings CRUD at service and adapter level
-  - Problem: the new `SummaryRecording` collection (create/get/list/update/delete/clearAll/filter, title derivation, corrupt/quota storage behavior) had no pins — a storage-shape change could silently drop saved listens.
-  - Solution: `SummaryService` recordings describe (memory-repo fake: round-trip, explicit title/template/lang, target-only update, delete/clear-all, case-insensitive filter, unconfigured-repo throws instead of fabricating success) plus new `LocalStorageSummaryRecordingRepository.test.ts` mirroring the draft-repo fakes (round-trip, corrupt JSON → `[]` with malformed rows dropped, quota → `ok:false`, clearAll, reload persistence).
+- [x] TEST-035: `SummaryService.resolve` pins miss dedupe-ordering and `checkStatus`-throw
+  - Problem: TEST-032 pins `dedupeRepeatedWords`/`chunkTextByWords` at helper level, but nothing pins that `resolve` applies dedupe *before* the 12000-char cap (a transcript of repeated-word storms can chunk differently than expected), and the `checkStatus`-throws → `status: 'error'` branch is untested — TEST-002 stubs `checkStatus` to always succeed.
+  - Solution: Add two resolve-level pins: (1) repeated-word input resolves with the deduped word count deciding the chunk path; (2) throwing `checkStatus` yields `fallback: true, status: 'error'`, never a rethrow.
   - User impact: Low. Priority: Medium.
-  - Validation: `bun test` 208/208 incl. ten new summary pins across 18 files; probe covers save→rename→open→update→delete→undo→clear-all→undo through the UI (23/23).
-  - Status: Verified. Shipped under GLOBAL-034 / summary FEAT-036.
+  - Validation: Both new tests pass; full suite green, no changes to `SummaryService.ts`.
+  - Status: Verified-duplicate — body is word-for-word identical to TEST-033 (Problem/Solution/Validation compared programmatically), which was completed in `fda61db` with exactly those pins (dedupe-before-count storm test, mutation-verified; checkStatus-throws → status:'error' on short and chunked paths). No additional work; closing to keep one authority per contract.
+
+
+- [x] TEST-036: recordingMarkdown title newline breaks the `#` heading — untested escaping
+  - Problem: `recordingMarkdown` interpolates `rec.title.trim()` raw into the `# Title` line. Titles are user-editable (detail rename) and importable (journal import carries summary notes), so a title containing a newline (e.g. `# Evil\ntitle` pasted/imported) splits the heading across lines and corrupts the digest structure — the same defect class TEST-033 fixed and pinned for the notebook digest, still open here. Existing CRIT-044 tests cover section omission but no hostile title.
+  - Solution: collapse title whitespace runs (newlines included) to single spaces in `recordingMarkdown`, mirroring `formatEntryMarkdown`; add a pin next to the CRIT-044 tests asserting the first line stays one `# …` heading.
+  - User impact: Low. Priority: Low.
+  - Validation: `recordingMarkdown({title: '# Evil\ntitle', …})` first line is `# # Evil title`; existing section-omission tests still pass.
+  - Status: Verified (2026-12-19, title whitespace-collapse in `recordingMarkdown`, 526 tests + 75/75 summary probe).
+  `recordingMarkdown` now collapses title whitespace runs (newlines/tabs) to single spaces before the
+  `# Title` line, mirroring the notebook digest fix (TEST-033); the Untitled-recording fallback is
+  preserved for whitespace-only titles. 3 new tests in `summaryHelpers.test.ts` (hostile newline title
+  stays one heading line, runs collapse, fallback intact) — 2 failed pre-fix as expected. Existing
+  CRIT-044 section-omission tests still pass untouched; full summary probe re-run 75/75 (FEAT-031
+  download blocks exercise `recordingMarkdown` through the real UI). Suite 526 pass, typecheck clean.

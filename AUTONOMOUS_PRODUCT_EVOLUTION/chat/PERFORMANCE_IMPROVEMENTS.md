@@ -205,26 +205,26 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: keystroke render counter shows list idle; `bun test` typecheck still green.
   - Status: Verified. Stabilized onCopy/onSave/onRegen/onTogglePin with useCallback and memoized totalMessages/longest on [c.sessions]; bun test 101/101 + typecheck + build green; grep confirms stable callbacks + memoized totals.
 
-- [ ] PERF-030: No virtualization — long chats mount every row with motion
+- [x] PERF-030: No virtualization — long chats mount every row with motion
   - Problem: `messages.map:171-207` renders all rows with per-row `motion.div` (`y:4` mount anims on session switch); timestamps allocate `new Date` per row per render; `Key points` filter scans all messages per render (after hook fix).
   - Solution: windowing/virtual list for long histories (render last N + "show earlier"), `windowing` already exists for prompts (`CONTEXT_MESSAGE_WINDOW`) but not for DOM — mirror it for paint.
   - User impact: Medium. Priority: Medium.
   - Validation: 500-message chat mounts ≤ ~50 rows; session switch has no full-list animation.
-  - Status: Identified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 39/39; perf-thread screenshot read back). Bounded painting shipped via CRIT-037: thread mounts the latest 60 bubbles (`visibleCount`) with a `show N earlier messages` +100 reveal, so DOM/motion work stays bounded regardless of history length (60 is the deliberate CRIT-037 bound vs the task's ~50 sketch). Probe: 500-message seeded thread mounts exactly 60 rows, reveal offers 440, one click mounts 160 — never 500 at once. No code change.
 
-- [ ] PERF-031: Redundant parses and whole-store writes on every turn
+- [x] PERF-031: Redundant parses and whole-store writes on every turn
   - Problem: Init parses twice (`useChat:7-15`), `createSession→save→load` thrice, `send` reloads notebook + sessions; `saveSessions` re-stringifies all sessions per message (`LocalStorageChatRepository:42-43`) — O(sessions × messages) per turn.
   - Solution: single load per operation, pass the already-built `updated` session through instead of `loadSessions()` after `send`/`edit`/`regen`, and sync `Reply…`/`createEntry` paths in chat to the same pattern.
   - User impact: Medium. Priority: Medium.
   - Validation: count `loadSessions`/`saveSessions` calls per send in a probe; show reduction.
-  - Status: Identified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 42/42) + existing parse-cache pin. Current shape: init loads sessions once (ENG-032), repository caches the parse by raw string (`_cachedRaw`/`getParseCount`, pinned by `LocalStorageChatRepository.test.ts` "second load hits cache"), each service op does one cached load + one `saveSessions`, and `useChat.sendText` merges the returned session directly with no reload. Probe instruments `localStorage.setItem` during a live send on the 500-message thread: exactly 1 primary sessions write (+1 best-effort backup), reply lands. Whole-store stringify per save remains by the CRIT-006 single-blob decision — the redundant-parse/reload half of the task is closed. No code change.
 
-- [ ] PERF-032: Two Nano hops + uncached availability per send
+- [x] PERF-032: Two Nano hops + uncached availability per send
   - Problem: `NanoAdapter.prompt:72-92` creates a fresh `LanguageModel` session per call; `useChat.send:104` calls `checkStatus()` again after every fallback, and `checkStatus` re-checks 3 APIs. Session creation is the visible latency on-device.
   - Solution: cache `checkStatus` for the tab session (invalidate on state change), reuse/destroy sessions per adapter contract, and fold the fallback-reason lookup into the same check.
   - User impact: Medium. Priority: Medium.
   - Validation: send records one `checkStatus`; fallback reason still shown.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 46/46; fallback-banner screenshot read back) with 4 new `NanoAdapter` cache pins (suite 413/413). Session reuse already shipped (CRIT-052 cached session/summarizer); added a per-selected-model `checkStatus` cache (30s TTL, `statusTtlMs` injectable) invalidated on session failure (via `destroyCachedSession`) and at `probeModel` entry, so settings tests always re-probe reality. Probe counts real `LanguageModel.availability()` calls through the UI: successful send = 1; failing-create send = 2 (gate + honest re-probe after invalidation) with the "isn't ready yet" fallback banner still shown. No behavior change beyond probe count.
 
 - [x] PERF-033: No timeout, no stream progress, no prompt budget
   - Problem: `prompt` consumes `promptStreaming` into a single string so the UI shows `Thinking on-device…` until done; hangs never time out; `buildContext:135` has no total-char cap (8 notes × ~240 chars + links unbounded).
@@ -233,10 +233,10 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: tokens appear incrementally; hung prompt times out to fallback; oversize notebook still bounded.
   - Status: Verified. Budget 4000 chars in buildContext with CONTEXT SCOPE note; prompt timeout 15s via Promise.race to fallback, coordinated with FEAT-032 generation stop. bun test 135/135 + typecheck + build green.
 
-- [ ] PERF-034: Chats search rescans every message per keystroke
+- [x] PERF-034: Chats search rescans every message per keystroke
   - Problem: `NanoChat` filter runs `title.toLowerCase().includes(q)` + `messages.some(...includes)` per render on every `chatQuery` keystroke (no memo on `chatQuery`, no debounce); 50 chats × 100 msgs = ~5000 `toLowerCase`+`includes` per keystroke. PERF-006 memoed sorted list, PERF-029 memoed totals — filter path left.
   - Solution: `useMemo` filtered on `[sortedSessions, debouncedQuery]` + 150ms debounce + precomputed lowercase index; snippet only for matched rows.
   - User impact: Medium. Priority: Medium.
   - Validation: typing search = one pass per debounce; 50-chat seed stays fluid in profiler.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 50/50; search screenshot read back). `visibleChats` now filters on a 150ms-debounced query snapshot against a precomputed lowercase haystack per session (`chatSearchIndex`, rebuilt only when sessions change): a keystroke burst costs one `includes` per session per debounce instead of one `toLowerCase` per message per keystroke; the jump-to-snippet still renders for matched rows. Probe seeds 50 chats × 100 messages, types `needle-42`: settles to `1 chat found` in 304ms with the correct session + snippet. Suite 413/413 + typecheck + build.
 <!-- exhausted as of 2026-12-16: second perf slot — remaining genuine gaps already tracked (PERF-030 virtualization, PERF-031 parses, PERF-032 hops/cache, PERF-033 budget/timeout, PERF-029 keystroke memo); no second chat-specific perf bug remains without generic bundle/lazy filler. -->

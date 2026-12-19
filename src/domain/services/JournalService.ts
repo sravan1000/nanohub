@@ -1,6 +1,6 @@
 import type { IJournalRepository } from '../ports/IJournalRepository'
 import type { INanoService } from '../ports/INanoService'
-import { allUrlsInText, deriveAutoTitle, normalizeTags, safeImportLinks, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
+import { allUrlsInText, deriveAutoTitle, normalizeTags, safeImportLinks, searchIndexOf, type CreateJournalEntryInput, type JournalEntry, type JournalEntry as JE } from '../entities/JournalEntry'
 import { extractActionItems, headTailWindow, sampleBatches } from './summaryHelpers'
 
 export type { JE }
@@ -65,6 +65,21 @@ export interface JournalStats {
   distinctDays: number
 }
 
+/**
+ * PERF-035 — one-pass flag counts for the notebook toolbar badges.
+ * Replaces the per-render `filter(...).length` scans (hidden + starred)
+ * that ran on every keystroke/selection change.
+ */
+export function notebookFlagCounts(entries: JournalEntry[]): { hidden: number; starred: number } {
+  let hidden = 0
+  let starred = 0
+  for (const e of entries) {
+    if (e.archived) hidden += 1
+    if (e.starred) starred += 1
+  }
+  return { hidden, starred }
+}
+
 export class JournalService {
   constructor(
     private readonly repo: IJournalRepository,
@@ -87,9 +102,11 @@ export class JournalService {
   filterEntries(entries: JournalEntry[], query: string): JournalEntry[] {
     if (!query.trim()) return entries
     const q = query.toLowerCase()
-    return entries.filter((e) =>
-      `${e.title} ${e.content} ${e.summary} ${e.actionItems ?? ''} ${(e.tags ?? []).join(' ')} ${e.links.join(' ')}`.toLowerCase().includes(q),
-    )
+    // TEST-034 — date is searchable; there is deliberately no mood field in
+    // the haystack (entries don't carry one — searching 'neutral' must not
+    // match every row). PERF-033 — the haystack itself is searchIndexOf's
+    // cached per-entry string, not rebuilt per keystroke.
+    return entries.filter((e) => searchIndexOf(e).includes(q))
   }
 
   // FEAT-030 — export scope selection, pure so the starred digest is
@@ -106,6 +123,38 @@ export class JournalService {
     }
     if (opts?.starredOnly) return entries.filter((e) => e.starred)
     return entries
+  }
+
+  // PERF-032 — one entry's markdown-digest block (title, links, summary,
+  // action items, content, separator). Pure per entry so the export hook
+  // can build the digest in yielded chunks instead of one synchronous
+  // full-collection pass on the click.
+  formatEntryMarkdown(entry: JournalEntry): string {
+    // TEST-033 — the title is a single-line `##` heading: collapse every
+    // whitespace run (newlines included) so a hostile title can't break
+    // the digest structure or swallow following lines.
+    const title = entry.title.replace(/\s+/g, ' ').trim()
+    const lines = [`## ${title}`, '']
+    if (entry.links?.length) lines.push(...entry.links.map((l) => `- ${l}`), '')
+    if (entry.summary) lines.push(entry.summary, '')
+    if (entry.actionItems) lines.push(entry.actionItems, '')
+    if (entry.content) lines.push(entry.content, '')
+    lines.push('---', '')
+    return lines.join('\n')
+  }
+
+  // TEST-033 — one entry's JSON export block, pre-indented by two spaces
+  // so chunk-joined framing (`[\n` + blocks joined by `,\n` + `\n]`)
+  // reproduces whole-array `JSON.stringify(_, null, 2)` byte-for-byte and
+  // parses back to identical entries.
+  formatEntryJson(entry: JournalEntry): string {
+    return `  ${JSON.stringify(entry, null, 2).replace(/\n/g, '\n  ')}`
+  }
+
+  /** TEST-033 — export download filename: `notebook[-scope]-YYYY-MM-DD.ext`. */
+  exportFilename(scope: 'all' | 'matches' | 'selected' | 'starred', format: 'json' | 'markdown', date: Date = new Date()): string {
+    const stem = scope === 'all' ? 'notebook' : `notebook-${scope}`
+    return `${stem}-${date.toISOString().slice(0, 10)}.${format === 'markdown' ? 'md' : 'json'}`
   }
 
   computeStats(entries: JournalEntry[]): JournalStats {
@@ -291,7 +340,19 @@ export class JournalService {
   }
 
   updateEntry(id: string, patch: Partial<JournalEntry>): { entries: JournalEntry[]; ok: boolean; error?: string } {
-    const { entries, result } = this.repo.updateEntry(id, patch)
+    // FEAT-032 — a content-changing edit snapshots the PREVIOUS
+    // content+summary (newest first, cap 5) so detail can restore it.
+    // Insights-worker patches (title/summary/actionItems only, no content)
+    // never snapshot; an explicit patch.history always wins.
+    let nextPatch = patch
+    if (patch.content !== undefined && patch.history === undefined) {
+      const current = this.repo.loadEntries().find((e) => e.id === id)
+      if (current && patch.content !== current.content) {
+        const snapshot = { at: new Date().toISOString(), content: current.content, summary: current.summary }
+        nextPatch = { ...patch, history: [snapshot, ...(current.history ?? [])].slice(0, 5) }
+      }
+    }
+    const { entries, result } = this.repo.updateEntry(id, nextPatch)
     return { entries, ok: result.ok, error: result.error }
   }
 

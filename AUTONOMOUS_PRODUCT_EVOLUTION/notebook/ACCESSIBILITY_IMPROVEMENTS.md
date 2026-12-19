@@ -219,19 +219,30 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Keyboard + screen-reader walkthrough of detail pager announces position and destination.
   - Status: Verified. DOM probe in a real headless Chrome confirms `aria-label="previous note"` and `aria-label="next note"` on the detail pager buttons, and row "Open <title>" buttons carry distinct `aria-label`s on the list view. `bun test` 183/183 + typecheck + build green.
 
-- [ ] A11Y-032: `Escape` closes detail but does not return focus
+- [x] A11Y-032: `Escape` closes detail but does not return focus
   - Problem: `NoteBook.tsx` registers `Escape → setSelectedId(null)` but, unlike the open path (`detailHeadingRef.current?.focus()`), it never moves focus back to the originating row/"open" button, stranding keyboard users at the top.
   - Solution: Track the opener ref and `focus()` it on close (both `← all saved` and `Escape`).
   - User impact: Medium. Priority: Medium.
   - Validation: Open note via keyboard, press `Escape`, assert `document.activeElement` is the "open" button for that title.
-  - Status: Blocked — implemented + unit-verified (bun test 152/152 + typecheck + build green; Escape + back-button close via `closeDetail`, focus returns to the originating row's Open button through an `openersRef` map, guarded by `isConnected`), but the DOM probe asserting focus return in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard open focuses detail; Escape returns focus to the list row's Open button) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 11/11 incl. suite 403/403 + typecheck + build; detail screenshot read back). The re-verify caught a live regression: `closeDetail` captured the pre-close opener node, which list remount replaces, so focus landed on BODY. Fixed by re-reading `openersRef` inside the timeout; Escape and `← all saved` now both return focus to the originating row's Open button.
 
-- [ ] A11Y-033: Ask chips and add-tab links announce no pending state
+- [x] A11Y-033: Ask chips and add-tab links announce no pending state
   - Problem: Home ask chips (`what links did I save?` etc.) fire `handleAsk` with only the Search button showing `asking` state, and add-tab "link kept" chips are `saved-flash` spans with no `aria-live` — screen-reader users get no acknowledgement that a search/summary started.
   - Solution: Move `asking`/`summarizing` status to an `aria-live=polite` region covering chips, and announce link-detection once per batch.
   - User impact: Low. Priority: Low.
   - Validation: With screen reader, activate a chip; assert "Searching…" is announced before the answer arrives.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, sr-only polite live region in the chip row, 507 tests + 66/66 notebook probe + screenshot).
+  Premise drift: the home ask chips half is moot — the ask surface was retired (CRIT-089; zero `handleAsk`/
+  ask-chip references remain in NoteBook) and there is no `asking` state to announce. The surviving half is
+  real: on the create surface (the old add tab's successor), detected-link chips rendered with no live
+  region, so screen-reader users got no acknowledgement that links were kept. Fix: an `sr-only`
+  `role=status` `aria-live=polite` span inside `.ui-chip-row` announcing the detected batch as one line
+  (`link kept: example.com`; `2 links kept: example.com, mozilla.org`) — it updates only when the detected
+  set changes (links land via the existing 120ms debounce), so partial URLs never announce. The
+  per-keystroke `your note kept: N words` chip deliberately stays visual-only to avoid chatter. Probe:
+  new A11Y-033 block types two URLs through the real textarea and asserts both announcement strings in
+  the live region; full notebook probe 66/66. Screenshot `.context/verify/pe-a11y033-notebook.png` read
+  back (chips visible; live region correctly invisible).
 
 - [x] A11Y-034: Notes search input has placeholder-only labeling
   - Problem: the `notes` toolbar search (`placeholder="Search saved"`, `NoteBook.tsx`) has neither `aria-label` nor a `<label>`, unlike the home askbar which sets `aria-label="Search your saved notes only"`; placeholder text disappears on type and is unreliable for screen readers.
@@ -240,9 +251,9 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: axe/keyboard walkthrough — search reaches a named control; placeholder no longer the sole label.
   - Status: Verified. DOM probe in a real headless Chrome confirms `input[placeholder="Search saved"]` carries `aria-label="Search saved notes"`. `bun test` 178/178 + typecheck + build green.
 
-- [ ] A11Y-035: Bulk checkbox accessible names collide on duplicate titles
+- [x] A11Y-035: Bulk checkbox accessible names collide on duplicate titles
   - Problem: `aria-label={`Select ${e.title} for bulk`}` is identical for every auto-titled `Note` (or same-hostname link note), so screen-reader users cannot distinguish checkboxes in a long list.
   - Solution: include list position and/or date (`Select note 3 of 12, 2026-12-09`).
   - User impact: Medium. Priority: Medium.
   - Validation: two `Note` rows announce distinct labels; zero duplicate labels in list.
-  - Status: Blocked — implemented + unit-verified (bun test 152/152 + typecheck + build green; bulk checkboxes now read `Select note N of M, <date> for bulk` from the row's `displayNotes` position, so duplicate `Note` titles are distinct), but the DOM probe asserting the attribute in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (two `Note` rows announce distinct labels; zero duplicate labels) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs`: three rows incl. two titled `Note` announce `Select note N of 3, <date> for bulk`, zero duplicates; suite 403/403 + typecheck). No code change needed — the position+date label survived the MUI ListTools migration intact.

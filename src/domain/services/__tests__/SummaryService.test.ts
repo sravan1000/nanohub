@@ -416,3 +416,52 @@ describe('SummaryService recordings — action items + insights worker', () => {
     expect(res.recording?.actionItems).not.toContain('SUMMARYONLY')
   })
 })
+
+describe('SummaryService.resolve — TEST-033 dedupe-before-count + status-error pins', () => {
+  const baseStub = (): INanoService => ({
+    async checkStatus() { return { state: 'available' as const, message: 'ok', api: 'LanguageModel' as const } },
+    async createSession(): Promise<NanoSessionLike> { throw new Error('no session in test') },
+    async prompt() { return '' },
+    async summarize() { return '' },
+    async askMemory(): Promise<AskResult> { throw new Error('no ask in test') },
+  })
+
+  test('dedupe runs before the >2000-word chunk decision (3000 raw words → 1 call)', async () => {
+    const seen: string[] = []
+    const nano: INanoService = {
+      ...baseStub(),
+      async summarize(text: string) { seen.push(text); return 'DEDUPED SUMMARY' },
+    }
+    // 1000 distinct words, each repeated 3x consecutively: 3000 raw words,
+    // 1000 after dedupe — under the chunk threshold, so one call, deduped text.
+    const storm = Array.from({ length: 1000 }, (_, i) => `w${i} w${i} w${i}`).join(' ')
+    const r = await new SummaryService(nano).resolve(storm)
+    expect(r).toEqual({ summary: 'DEDUPED SUMMARY', fallback: false })
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toBe(Array.from({ length: 1000 }, (_, i) => `w${i}`).join(' '))
+  })
+
+  test('checkStatus throwing on the short path → fallback:true, status:error, never rethrows', async () => {
+    const nano: INanoService = {
+      ...baseStub(),
+      async checkStatus() { throw new Error('status probe exploded') },
+      async summarize() { throw new Error('outage') },
+    }
+    const r = await new SummaryService(nano).resolve('short listen here')
+    expect(r).toEqual({ summary: 'short listen here', fallback: true, status: 'error' })
+  })
+
+  test('checkStatus throwing on the chunked path → fallback:true, status:error, joined excerpt kept', async () => {
+    const nano: INanoService = {
+      ...baseStub(),
+      async checkStatus() { throw new Error('status probe exploded') },
+      async summarize() { throw new Error('outage') },
+    }
+    const long = Array.from({ length: 2500 }, (_, i) => `w${i}`).join(' ')
+    const r = await new SummaryService(nano).resolve(long)
+    expect(r.fallback).toBe(true)
+    expect(r.status).toBe('error')
+    expect(r.summary).toContain('w0')
+    expect(r.summary).toContain('w2499')
+  })
+})

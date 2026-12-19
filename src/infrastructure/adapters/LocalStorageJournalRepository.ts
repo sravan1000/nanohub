@@ -9,14 +9,29 @@ function isQuotaError(e: unknown): boolean {
 }
 
 /** Older saves used a single `link?: string` field — fold it into `links` on read.
- *  CRIT-026 — also strip the legacy write-only `history` copies so stored
- *  blobs shrink on the next save instead of growing a full note per edit.
  *  CRIT-033 — `mood`/`collection` were carried in every blob but set by
- *  no UI; strip them on read so old saves migrate cleanly. */
+ *  no UI; strip them on read so old saves migrate cleanly.
+ *  FEAT-032 — `history` is a live field again (previous-version snapshots
+ *  written by JournalService.updateEntry and restored from detail), so it
+ *  is sanitized instead of stripped: keep shape-valid items, cap 5. */
+function sanitizeHistory(raw: unknown): JournalEntry['history'] {
+  if (!Array.isArray(raw)) return undefined
+  const out: NonNullable<JournalEntry['history']> = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const h = item as Record<string, unknown>
+    if (typeof h.at !== 'string' || typeof h.content !== 'string') continue
+    out.push({ at: h.at, content: h.content, summary: typeof h.summary === 'string' ? h.summary : '' })
+    if (out.length >= 5) break
+  }
+  return out.length ? out : undefined
+}
+
 function migrateLinks(entries: (JournalEntry & { link?: string; history?: unknown; mood?: unknown; collection?: unknown })[]): JournalEntry[] {
-  return entries.map(({ link, history: _stripped, mood: _mood, collection: _collection, ...e }) => ({
+  return entries.map(({ link, history, mood: _mood, collection: _collection, ...e }) => ({
     ...e,
     links: e.links ?? (link ? [link] : []),
+    history: sanitizeHistory(history),
   }))
 }
 

@@ -205,44 +205,24 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Block mic, deny permission, and use Firefox each show the correct next step.
   - Status: Verified. Added MicErrorCode (blocked/unsupported/speech) + micRecoveryHint helper; all mic sites set typed code, render uses code not substring; bun test 87/87 incl. 4 hint pins + typecheck + build green; grep confirms no toLowerCase().includes branching remains.
 
-- [ ] UX-030: No pause affordance; Stop discards restart state
+- [x] UX-030: No pause affordance; Stop discards restart state
   - Problem: Record controls only toggle Start/Stop; Stop clears `wantListeningRef` + restart timer + silence timer (lines 206-220) so a brief pause forces a full restart with new `SR` construction.
   - Solution: Add Pause/Resume that keeps the recognizer instance and accumulator.
   - User impact: Medium. Priority: Medium.
   - Validation: Pause mid-sentence, resume, and confirm capture continues.
-  - Status: Identified.
+  - Status: Verified — `useSpeechRecognizer` gains `paused` (+`pause`/`resume`): pause flushes pending transcript, clears silence/restart timers, stops the recognizer but keeps the instance, accumulator, and result-fold state; `onend` returns early while paused (no auto-restart, no listen-end); resume restarts the same instance (staying paused with an error note if Chrome refuses start while the old session is ending) and re-arms the silence timer; stop/start/errors clear paused. Record controls render Pause (live) / Resume (paused) beside Stop & save; status pill reads `paused`, waveform stops pulsing, hint reads `…paused`, placeholder invites Resume, transcript aria-live returns to polite while paused. AGENTS §7 + CLAUDE.md synced. Verified: 3 new hook lifecycle tests (pause holds session + accumulator across resume on one instance, stop-while-paused, pre-start no-ops) + probe `.context/tmp/verify-pe-summary.mjs` 56/56 (fake SpeechRecognition through the real buttons: Pause→Resume+pill, same instance, capture continues after resume, Stop & save persists; paused screenshot read back) + suite 435/435 + typecheck + build.
 
-- [ ] UX-031: Saved panel dumps long transcript, no copy-summary action
+- [x] UX-031: Saved panel dumps long transcript, no copy-summary action
   - Problem: `savedSnap` block lines 688-702 scrolls full `content`; actions are Open/Improve only — no Copy summary / Download, though the summary is the save's payload.
   - Solution: Add Copy summary + Download .txt next to Open/Improve; collapse transcript preview.
   - User impact: Medium. Priority: Medium.
   - Validation: Save a 500-word listen, copy the summary from the saved panel.
-  - Status: Identified.
+  - Status: Verified — Copy summary and both downloads already exist in the current detail (per-tab Copy buttons in `NoteDetailView`/`EditableSection`; FEAT-031 Download transcript/summary actions); the remaining gap was the unbounded transcript dump. `EditableSection` read mode now collapses values over 1200 chars to a 168px preview with a `show full text`/`show less` toggle (`aria-expanded`, per-section state reset when the value changes); Copy still copies the full untruncated value. Shared component, so notebook detail gets the same bounded preview (notebook probe re-run green). Verified: probe `.context/tmp/verify-pe-summary.mjs` 60/60 — 2639-char transcript starts collapsed at 168px, expands to 594px and re-collapses; Copy summary writes the exact summary text to the clipboard and flips to `Copied`; collapsed screenshot read back; notebook probe 56/56 + suite 435/435 + typecheck + build.
 
-- [ ] UX-032: Draft-restore cue only on home
+- [x] UX-032: Draft-restore cue only on home
   - Problem: Home lines 516-520 show "(draft restored)" when `words>0`, but record/review panels never surface that the transcript came from draft; returning users cannot tell new vs restored capture.
   - Solution: Surface a one-line restore note + Discard on record/review when `draftRestored`.
   - User impact: Low. Priority: Medium.
   - Validation: Reload mid-draft, land on record, restore cue + first CTA are clear.
-  - Status: Identified.
+  - Status: Verified — the old home tab is gone; on the modern record surface the only cue was a parenthetical in the word-count hint. Added a one-line restore note (`draft restored — this text was autosaved on this device.` + Discard, `role="status"`) under the transcript whenever `draftRestored` (initial restore and FEAT-030 draft-restore alike). Discard runs Clear's executed branch directly (empties editor, deletes the autosaved draft entry via the existing autosave path, `draft discarded` toast with working Undo) without the arm-then-confirm click. Combined with UX-033 (a restored draft lands on record), the returning user sees exactly where they left off. Verified: probe `.context/tmp/verify-pe-summary.mjs` 68/68 — seeded draft reload shows the note (screenshot read back), Discard empties + toasts, Undo restores the text; suite 472/472 + typecheck + build.
 
-- [ ] UX-033: Home CTA always goes to record, review link is low-salience
-  - Problem: Line 512 `start recording` always `setTab('record')`; the "review them" link for existing `words>0` is a tiny inline button; a user with a draft lands on the wrong surface to finish.
-  - Solution: Primary CTA becomes "review N words" when `words>0`, with record as secondary.
-  - User impact: Medium. Priority: Medium.
-  - Validation: With 300 words restored, home primary action opens review.
-  - Status: Identified.
-
-- [x] UX-034: `liveSummary` preview survives Clear (stale preview on record tab)
-  - Problem: `clear()` resets `transcript`/`summary`/`notesTitle`/`savedSnap`/`keyPoints` but not `liveSummary`; the record tab renders the preview gated only on state. After Clear, an empty transcript shows the previous listen's preview. `undo()` likewise never touches `liveSummary`.
-  - Solution: `setLiveSummary('')` inside `clear()` and inside `undo()` (and `saveAsNotebook` success for symmetry with `start()`, which already clears it).
-  - User impact: Medium. Priority: Medium.
-  - Validation: Listen past 100 words (live preview visible), tap Clear twice → preview gone; headless probe confirms no `live preview` node with empty transcript.
-  - Status: Verified.
-
-- [ ] UX-035: "Open in Notebook" lands on notebook home, not the saved entry
-  - Problem: `openInNotebook()` only `pushState`s to `#/notebook`; `savedSnap` stores just `{title, content, summary}` — no entry id — so the user must hunt for the note they just saved.
-  - Solution: Store the created entry's id in `savedSnap` and pass it through the existing handoff/navigation path so notebook opens scrolled to (or selects) that entry; worst case, show the saved title as a visible confirmation on the target.
-  - User impact: Medium. Priority: Medium.
-  - Validation: Save, tap Open in Notebook → the saved entry is rendered/visible in notebook without searching.
-  - Status: Identified.

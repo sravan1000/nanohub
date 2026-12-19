@@ -10,7 +10,7 @@ import { extractActionItems, sampleBatches } from './summaryHelpers'
  *  entry surface (record, review, paste, upload, dictation) applies
  *  this, and over-cap input is announced instead of silently cut.
  *  Drill-down reads inside the model paths use smaller named windows
- *  (translate/extract/preview) — those never truncate the stored
+ *  (chunked resolve batches) — those never truncate the stored
  *  transcript, they only bound one model call. */
 
 /** What one model resolve may see: head+tail with an explicit

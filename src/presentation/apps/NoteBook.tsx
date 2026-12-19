@@ -13,6 +13,8 @@ import StatusBanner from '../components/StatusBanner'
 import { PageContainer, PageHeader, SurfaceCard } from '../components/Surface'
 import { useToast, crudToastText } from '../components/Toast'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
+import { hostnameOf } from '../../domain/services/hostname'
+import { notebookFlagCounts } from '../../domain/services/JournalService'
 import { DateSeg, ExportMenu, SearchField, SortSelect, SortTh, type DateChip } from '../components/ListTools'
 import { useJournal } from '../../application/hooks/useJournal'
 import { getContainer } from '../../application/container'
@@ -29,15 +31,6 @@ const NOTEBOOK_TABS: Tab[] = ['add', 'notes']
 
 interface Props {
   onOpenApp: (id: AppId) => void
-}
-
-const hostnameCache = new Map<string, string>()
-function hostnameOf(url: string): string {
-  if (hostnameCache.has(url)) return hostnameCache.get(url)!
-  let r: string
-  try { r = new URL(url).hostname.replace(/^www\./, '') } catch { r = url }
-  hostnameCache.set(url, r)
-  return r
 }
 
 function snippetAround(haystack: string, query: string, window = 40): string | null {
@@ -160,7 +153,20 @@ export default function NoteBook({ onOpenApp }: Props) {
   }
   const dateActive = Boolean(dateFrom || dateTo)
   const [showHidden, setShowHidden] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    // UX-035 — Summary's "Open in NoteBook" deep-links the saved entry here:
+    // open it directly, then consume the slot so a later plain visit to the
+    // notebook doesn't reopen it. Unknown ids (deleted meanwhile) fall back
+    // to the list.
+    try {
+      const id = getContainer().uiStatePrefs.loadUiState().notebookOpenId
+      if (id) {
+        try { getContainer().uiStatePrefs.saveUiState({ notebookOpenId: '' }) } catch { /* best-effort */ }
+        if (j.entries.some((e) => e.id === id)) return id
+      }
+    } catch { /* place-keeping is best-effort */ }
+    return null
+  })
   const [updating, setUpdating] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
   const [updateFlash, setUpdateFlash] = useState<string | null>(null)
@@ -180,6 +186,11 @@ export default function NoteBook({ onOpenApp }: Props) {
   const prevCount = useRef(j.entries.length)
   const saveArmedRef = useRef(false)
   const [clearArmed, setClearArmed] = useState(false)
+  const clearArmTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const disarmClear = () => {
+    setClearArmed(false)
+    if (clearArmTimer.current) { clearTimeout(clearArmTimer.current); clearArmTimer.current = null }
+  }
   const [countText, setCountText] = useState(j.content)
   const noteWords = useMemo(() => countWordsWithoutLinks(countText, j.links), [countText, j.links])
   const linkDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -272,6 +283,17 @@ export default function NoteBook({ onOpenApp }: Props) {
       setSelectedId(null)
       setTab('notes')
       notify('created', crudToastText('created', 'note', latest?.title))
+      // UX-034 — the add textarea unmounts with the tab switch, so the
+      // hook's focus() lands on BODY. Move keyboard focus to the new
+      // note's Open button on the list instead (re-read the remounted
+      // row inside the timeout, same as closeDetail).
+      const createdId = latest?.id
+      if (createdId) {
+        window.setTimeout(() => {
+          const opener = openersRef.current.get(createdId)
+          if (opener && opener.isConnected) opener.focus()
+        }, 0)
+      }
     }
     prevCount.current = j.entries.length
   }, [j.entries, notify])
@@ -298,7 +320,10 @@ export default function NoteBook({ onOpenApp }: Props) {
 
   const canSave = j.content.trim() || j.links.length > 0
   const detected = j.links.length ? j.links.map(hostnameOf) : null
-  const hiddenCount = j.entries.filter((e) => e.archived).length
+  // PERF-035 — one memoized single-pass count for both toolbar badges
+  // (was two full-list filter scans on every render).
+  const flagCounts = useMemo(() => notebookFlagCounts(j.entries), [j.entries])
+  const hiddenCount = flagCounts.hidden
   const [revealCount, setRevealCount] = useState(100)
 
   const visible = useMemo(() => {
@@ -342,7 +367,7 @@ export default function NoteBook({ onOpenApp }: Props) {
     return { snippetById, titleById, summaryById, bodyById, hostByUrl }
   }, [displayNotes, filter])
 
-  const starredCount = j.entries.filter((e) => e.starred).length
+  const starredCount = flagCounts.starred
   const selected = selectedId ? j.entries.find((e) => e.id === selectedId) ?? null : null
 
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null)
@@ -354,10 +379,12 @@ export default function NoteBook({ onOpenApp }: Props) {
   const closeDetail = (id: string | null) => {
     setSelectedId(null)
     if (id) {
-      const opener = openersRef.current.get(id)
-      if (opener && opener.isConnected) {
-        window.setTimeout(() => opener.focus(), 0)
-      }
+      // Re-read the map inside the timeout: returning to the list remounts
+      // rows with fresh buttons, so the pre-close node is detached by then.
+      window.setTimeout(() => {
+        const opener = openersRef.current.get(id)
+        if (opener && opener.isConnected) opener.focus()
+      }, 0)
     }
   }
   useEffect(() => {
@@ -490,6 +517,12 @@ export default function NoteBook({ onOpenApp }: Props) {
 
                 {detected && (
                   <div className="ui-chip-row">
+                    {/* A11Y-033 — announce each detected link batch once, as
+                        the set changes; the per-keystroke word-count chip
+                        stays visual-only to avoid chatter. */}
+                    <span className="sr-only" role="status" aria-live="polite">
+                      {detected.length === 1 ? `link kept: ${detected[0]}` : `${detected.length} links kept: ${detected.join(', ')}`}
+                    </span>
                     {detected.map((site, i) => (
                       <Chip
                         key={j.links[i]}
@@ -526,17 +559,19 @@ export default function NoteBook({ onOpenApp }: Props) {
                     onClick={() => {
                       if (!clearArmed) {
                         setClearArmed(true)
-                        window.setTimeout(() => setClearArmed(false), 3000)
+                        if (clearArmTimer.current) clearTimeout(clearArmTimer.current)
+                        clearArmTimer.current = setTimeout(() => setClearArmed(false), 3000)
                         return
                       }
-                      setClearArmed(false)
+                      disarmClear()
                       j.setContent(''); j.setLinks([]); j.setSummary('')
                     }}
-                    onKeyDown={(e) => { if (e.key === 'Escape' && clearArmed) setClearArmed(false) }}
+                    onKeyDown={(e) => { if (e.key === 'Escape' && clearArmed) disarmClear() }}
+                    onBlur={() => { if (clearArmed) disarmClear() }}
                   >
                     {clearArmed ? 'Tap again to clear' : 'Clear'}
                   </Button>
-                  {clearArmed && <span className="tiny muted" role="status" aria-live="polite">tap again to clear — Escape cancels</span>}
+                  {clearArmed && <span className="tiny muted" role="status" aria-live="polite">tap again to clear — Escape or moving away cancels</span>}
                 </ActionBar>
               </SurfaceCard>
             </div>
@@ -564,7 +599,26 @@ export default function NoteBook({ onOpenApp }: Props) {
                   updateFlash={updateFlash}
                   onSaveTitle={saveTitleEdit}
                   onSaveNote={saveContentEdit}
-                  onCopy={(txt) => void j.copyText(txt)}
+                  onCopy={async (txt) => {
+                    // UX-032 — truthful copy outcome: flash on success,
+                    // error toast when the clipboard refuses the write.
+                    const ok = await j.copyText(txt)
+                    if (ok) {
+                      setUpdateFlash('copied')
+                      window.setTimeout(() => setUpdateFlash(null), 4000)
+                    } else {
+                      notify('error', 'couldn’t copy — select it manually')
+                    }
+                    return ok
+                  }}
+                  onCheckLink={j.checkLink}
+                  onRestoreVersion={async (snap) => {
+                    // FEAT-032 — restoring writes the snapshot as a new edit
+                    // (the service snapshots the current text first, so the
+                    // chain is never lost).
+                    const ok = await j.updateNote(selected.id, snap.content, false, undefined, snap.summary)
+                    if (ok) notify('restored', 'previous version restored')
+                  }}
                   actions={(
                     <>
                       <Button variant="text" className="g-btn g-btn-text" onClick={askAboutSelected}>
@@ -656,7 +710,7 @@ export default function NoteBook({ onOpenApp }: Props) {
                       )}
                       <ExportMenu
                         label="export"
-                        disabled={j.entries.length === 0}
+                        disabled={j.entries.length === 0 || j.exporting}
                         items={[
                           // Ticked notes take over the menu: only the
                           // selected scopes show (no "export" repeated in
@@ -668,10 +722,16 @@ export default function NoteBook({ onOpenApp }: Props) {
                           ] : [
                             { label: 'all notes (JSON)', title: 'Download every note as JSON', disabled: j.entries.length === 0, onClick: () => j.handleExport('json') },
                             { label: 'all notes (markdown)', title: 'Download a readable markdown digest of every note', disabled: j.entries.length === 0, onClick: () => j.handleExport('markdown') },
+                            // FEAT-035 — only while a filter/search/date range
+                            // actually narrows the list (visible != all).
+                            ...(visible.length > 0 && visible.length < j.entries.length ? [
+                              { label: `matches (${visible.length})`, title: 'Download only the notes matching the current filter', onClick: () => j.handleExport('json', { matches: visible }) },
+                            ] : []),
                           ]),
                           { label: `starred notes (${starredCount})`, title: 'Download only your starred notes', disabled: starredCount === 0, onClick: () => j.handleExport('json', { starredOnly: true }) },
                         ]}
                       />
+                      {j.exporting && <span className="tiny muted" role="status">preparing export…</span>}
                     </>
                   )}
                   subToolbar={(visible.length > 0 && (isMobile || selectedForBulk.size > 0)) ? (

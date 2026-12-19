@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, MenuItem, TextField } from '@mui/material'
-import { Bookmark, Download, Mic, Pencil, Square, Trash2 } from 'lucide-react'
+import { Bookmark, Download, Mic, Pause, Pencil, Play, Square, Trash2 } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
-import type { SummaryDraft } from '../../domain/ports/ISummaryDraftRepository'
+import type { SummaryDraftEntry } from '../../domain/ports/ISummaryDraftRepository'
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
-import { countWords, micRecoveryHint, type MicErrorCode } from '../../domain/services/summaryHelpers'
+import { applySpeakerLabels, countWords, draftPreview, micRecoveryHint, recordingMarkdown, recordingTranscriptText, segmentTranscript, wordCountOf, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { getContainer } from '../../application/container'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
@@ -32,15 +32,6 @@ interface Props {
 type Tab = 'record' | 'saved'
 const SUMMARY_TABS: Tab[] = ['record', 'saved']
 
-function noteAsMarkdown(entry: JournalEntry): string {
-  const lines = [`# ${entry.title}`, '']
-  if (entry.tags?.length) lines.push(`Tags: ${entry.tags.join(', ')}`, '')
-  if (entry.summary.trim()) lines.push('## Summary', '', entry.summary.trim(), '')
-  if (entry.actionItems?.trim()) lines.push('## Action items', '', entry.actionItems.trim(), '')
-  lines.push('## Note', '', entry.content.trim(), '')
-  return lines.join('\n')
-}
-
 export default function NanoSummary({ onOpenApp }: Props) {
   const { notify } = useToast()
   const reduced = useReducedMotion()
@@ -56,7 +47,18 @@ export default function NanoSummary({ onOpenApp }: Props) {
     },
   })
 
+  // FEAT-030 — draft list: the newest entry is the active draft restored
+  // into the editor; older entries park in the restore list below.
+  const initialDrafts = useRef<SummaryDraftEntry[] | null>(null)
+  if (initialDrafts.current === null) {
+    try { initialDrafts.current = getContainer().summaryDraftRepo.loadDrafts() } catch { initialDrafts.current = [] }
+  }
+
   const [tab, setTab] = useState<Tab>(() => {
+    // UX-033 — a restored draft waits on the record surface; land there so
+    // finishing it is the first thing seen instead of hiding behind the
+    // persisted saved tab from the last visit.
+    if (initialDrafts.current?.[0]?.transcript.trim()) return 'record'
     try {
       const saved = getContainer().uiStatePrefs.loadUiState().summaryTab
       return saved && (SUMMARY_TABS as string[]).includes(saved) ? (saved as Tab) : 'record'
@@ -67,20 +69,34 @@ export default function NanoSummary({ onOpenApp }: Props) {
   useEffect(() => {
     try { getContainer().uiStatePrefs.saveUiState({ summaryTab: tab }) } catch { /* place-keeping is best-effort */ }
   }, [tab])
-
-  const initialDraft = useRef<SummaryDraft | null>(null)
-  if (initialDraft.current === null) {
-    try { initialDraft.current = getContainer().summaryDraftRepo.loadDraft() } catch { initialDraft.current = null }
-  }
+  const [drafts, setDrafts] = useState<SummaryDraftEntry[]>(() => initialDrafts.current ?? [])
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(() => initialDrafts.current?.[0]?.id ?? null)
+  const activeDraftIdRef = useRef<string | null>(activeDraftId)
+  const setActiveDraft = useCallback((id: string | null) => {
+    activeDraftIdRef.current = id
+    setActiveDraftId(id)
+  }, [])
+  const reloadDrafts = useCallback(() => {
+    try { setDrafts(getContainer().summaryDraftRepo.loadDrafts()) } catch { /* in-memory state stands */ }
+  }, [])
+  const mintDraftId = useCallback(() =>
+    `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, [])
   const [lang, setLang] = useState(() => { try { return getContainer().summarySettingsRepo.loadLang() } catch { return 'en-US' } })
-  useEffect(() => { try { getContainer().summarySettingsRepo.saveLang(lang) } catch {} }, [lang])
+  // ENG-036 — surface a refused language write instead of silently
+  // reverting next launch; the ref keeps mount/no-op saves toast-free.
+  const savedLangRef = useRef(lang)
+  useEffect(() => {
+    if (lang === savedLangRef.current) return
+    if (getContainer().summarySettingsRepo.saveLang(lang)) savedLangRef.current = lang
+    else notify('error', 'couldn’t save that language')
+  }, [lang, notify])
 
-  const [transcript, setTranscript] = useState(() => initialDraft.current?.transcript ?? '')
+  const [transcript, setTranscript] = useState(() => initialDrafts.current?.[0]?.transcript ?? '')
   const applyTranscript = useCallback((next: string) => {
     setTranscript(next)
   }, [])
 
-  const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDraft.current?.transcript.trim()))
+  const [draftRestored, setDraftRestored] = useState(() => Boolean(initialDrafts.current?.[0]?.transcript.trim()))
   const [error, setError] = useState('')
   const [errorCode, setErrorCode] = useState<MicErrorCode | null>(null)
   const clearError = useCallback(() => { setError(''); setErrorCode(null) }, [])
@@ -115,7 +131,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
     let list: JournalEntry[]
     try { list = getContainer().journalService.filterEntries(summaryNotes, savedQuery) } catch { list = summaryNotes }
     list = list.filter((r) => withinDateRange(r.createdAt, { from: dateFrom, to: dateTo }))
-    return sortItems(list, savedSort, (r) => r.createdAt, (r) => r.title, (r) => countWords(r.content))
+    return sortItems(list, savedSort, (r) => r.createdAt, (r) => r.title, (r) => wordCountOf(r))
   }, [summaryNotes, savedQuery, savedSort, dateFrom, dateTo])
 
   const [recReveal, setRecReveal] = useState(100)
@@ -123,8 +139,27 @@ export default function NanoSummary({ onOpenApp }: Props) {
   const shownNotes = visibleNotes.slice(0, recReveal)
 
   const liveRef = useRef<HTMLTextAreaElement | null>(null)
+  // FEAT-029 — chapter index over the live transcript: segments recompute
+  // from the text; tapping one selects its range in the textarea. The
+  // active marker keys on the segment's source offsets, so edits that
+  // shift the text deactivate it automatically.
+  const segments = useMemo(() => segmentTranscript(transcript), [transcript])
+  const [activeSegment, setActiveSegment] = useState<{ start: number; end: number } | null>(null)
+  // FEAT-030 — parked drafts are every saved entry except the active one.
+  const parkedDrafts = drafts.filter((d) => d.id !== activeDraftId)
+  const jumpToSegment = useCallback((start: number, end: number) => {
+    const el = liveRef.current
+    if (!el) return
+    el.focus()
+    // A focused textarea scrolls the caret (and selection) into view.
+    el.setSelectionRange(start, end)
+    setActiveSegment({ start, end })
+  }, [])
   const [announce, setAnnounce] = useState('')
   const transcriptStateRef = useRef(transcript)
+  // PERF-032 — the committed frame's memoized word count, mirrored for
+  // Stop & save so the announce reuses it instead of recounting.
+  const countedWordsRef = useRef<{ text: string; n: number }>({ text: '', n: 0 })
   useEffect(() => { transcriptStateRef.current = transcript })
 
   const openNoteById = useCallback((id: string) => {
@@ -142,7 +177,9 @@ export default function NanoSummary({ onOpenApp }: Props) {
   const saveCurrentListen = useCallback(async (textOverride?: string) => {
     const raw = textOverride ?? transcriptStateRef.current
     const text = raw.trim()
-    const n = countWords(raw)
+    // PERF-032 — reuse the committed frame's count when the saved string
+    // is the one already counted; count fresh only for a different string.
+    const n = countedWordsRef.current.text === raw ? countedWordsRef.current.n : countWords(raw)
     if (!text) {
       setAnnounce(`stopped — ${n} words captured`)
       return false
@@ -172,7 +209,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
     return true
   }, [clearError, j, notify, openNoteById, setMicError, tab])
 
-  const { listening, restarting, supported, start: hookStart, stop: hookStop, flushPending } = useSpeechRecognizer({
+  const { listening, restarting, paused, pause: hookPause, resume: hookResume, supported, start: hookStart, stop: hookStop, flushPending } = useSpeechRecognizer({
     recognizer: getContainer().speechRecognizer,
     lang,
     onTranscript: applyTranscript,
@@ -193,21 +230,88 @@ export default function NanoSummary({ onOpenApp }: Props) {
   }, [hookStop, listening, saveCurrentListen])
 
   const [draftError, setDraftError] = useState('')
-  useEffect(() => {
-    const t = setTimeout(() => {
-      try {
-        const { summaryDraftRepo } = getContainer()
-        if (transcript.trim()) {
-          const res = summaryDraftRepo.saveDraft({ transcript, summary: '', notesTitle: '' })
-          setDraftError(res.ok ? '' : 'couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
-        } else {
-          summaryDraftRepo.clearDraft()
+  // PERF-030 — one flush path for the debounce, tab-hide, and page-close:
+  // reads refs so listeners never act on stale text. The 300ms debounce
+  // alone lost the tail when the tab closed right after the last word.
+  const flushDraftSave = useCallback(() => {
+    const text = transcriptStateRef.current
+    try {
+      const { summaryDraftRepo } = getContainer()
+      if (text.trim()) {
+        const id = activeDraftIdRef.current ?? mintDraftId()
+        const res = summaryDraftRepo.upsertDraft({ id, transcript: text, summary: '', notesTitle: '', updatedAt: Date.now() })
+        if (res.ok) {
+          setActiveDraft(id)
           setDraftError('')
+          reloadDrafts()
+        } else {
+          setDraftError('couldn’t save your draft — this device storage may be full. your words stay here while this tab is open, but they are not saved yet.')
         }
-      } catch { /* storage unavailable */ }
-    }, 300)
+      } else {
+        const id = activeDraftIdRef.current
+        if (id) {
+          summaryDraftRepo.deleteDraft(id)
+          setActiveDraft(null)
+          reloadDrafts()
+        }
+        setDraftError('')
+      }
+    } catch { /* storage unavailable */ }
+  }, [mintDraftId, reloadDrafts, setActiveDraft])
+
+  useEffect(() => {
+    const t = setTimeout(flushDraftSave, 300)
     return () => clearTimeout(t)
-  }, [transcript])
+  }, [transcript, flushDraftSave])
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushDraftSave()
+    }
+    const onPageHide = () => flushDraftSave()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+    }
+  }, [flushDraftSave])
+
+  // FEAT-030 — synchronously park the editor's current text as its draft
+  // entry, so starting a new listen/recording or restoring another draft
+  // never loses unsaved words (the old single slot was just overwritten).
+  const parkCurrentDraft = useCallback(() => {
+    if (!transcriptStateRef.current.trim()) return
+    flushDraftSave()
+  }, [flushDraftSave])
+
+  const restoreDraft = useCallback((entry: SummaryDraftEntry) => {
+    parkCurrentDraft()
+    setActiveDraft(entry.id)
+    setTranscript(entry.transcript)
+    setDraftRestored(true)
+    clearError()
+    window.setTimeout(() => liveRef.current?.focus(), 0)
+    notify('restored', 'draft restored')
+  }, [parkCurrentDraft, setActiveDraft, clearError, notify])
+
+  const discardDraft = useCallback((entry: SummaryDraftEntry) => {
+    try {
+      const res = getContainer().summaryDraftRepo.deleteDraft(entry.id)
+      if (!res.ok) {
+        setDraftError('couldn’t discard that draft — this device storage may be full.')
+        return
+      }
+    } catch { /* storage unavailable */ }
+    reloadDrafts()
+    notify('deleted', 'draft discarded', {
+      actionLabel: 'Undo',
+      onAction: () => {
+        try { getContainer().summaryDraftRepo.upsertDraft(entry) } catch { /* storage unavailable */ }
+        reloadDrafts()
+      },
+    })
+  }, [notify, reloadDrafts])
 
   useEffect(() => {
     const el = liveRef.current
@@ -221,10 +325,14 @@ export default function NanoSummary({ onOpenApp }: Props) {
     setAnnounce('')
     flushPending()
     hookStart(() => {
+      // FEAT-030 — park the previous listen as a restorable draft
+      // instead of silently overwriting the single draft slot.
+      parkCurrentDraft()
+      setActiveDraft(null)
       setTranscript('')
       setDraftRestored(false)
     })
-  }, [hookStart, flushPending, clearError])
+  }, [hookStart, flushPending, clearError, parkCurrentDraft, setActiveDraft])
 
   const restoreClearedDraft = useCallback(() => {
     if (undoDraftRef.current === null) return
@@ -235,13 +343,30 @@ export default function NanoSummary({ onOpenApp }: Props) {
 
   const startNewRecording = () => {
     if (listening) stop()
-    if (transcript.trim()) undoDraftRef.current = transcript
+    // FEAT-030 — park the current text as a restorable draft (the one-shot
+    // in-memory undo ref alone lost it on reload / second new recording).
+    if (transcript.trim()) {
+      parkCurrentDraft()
+      setActiveDraft(null)
+    }
     clearError()
     setTranscript('')
     setDraftRestored(false)
     setSelectedNoteId(null)
     setTab('record')
     window.setTimeout(() => liveRef.current?.focus(), 0)
+  }
+
+  // UX-032 — Discard on the restore note: same executed branch as Clear
+  // (undoable), without the arm-then-confirm dance.
+  const discardRestoredDraft = () => {
+    if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
+    setClearArmed(false)
+    undoDraftRef.current = transcript
+    setTranscript('')
+    clearError()
+    setDraftRestored(false)
+    notify('deleted', 'draft discarded', { actionLabel: 'Undo', onAction: restoreClearedDraft })
   }
 
   const clearDraft = () => {
@@ -350,11 +475,28 @@ export default function NanoSummary({ onOpenApp }: Props) {
     if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
   }, [])
 
-  const exportNote = (entry: JournalEntry) => {
+  // FEAT-031 — review downloads: full transcript .txt + summary-led .md
+  // (domain builders; the old single Export used a local markdown copy).
+  const recordingFileBase = (entry: JournalEntry) => {
     const date = new Date().toISOString().slice(0, 10)
-    const safe = entry.title.replace(/[\\/:*?"<>|]/g, '') || 'untitled'
-    getContainer().chatShare.downloadText(`recording-${date}-${safe || 'recording'}.md`, noteAsMarkdown(entry), 'text/markdown')
-    notify('info', `note “${entry.title}” exported`)
+    const safe = entry.title.replace(/[\\/:*?"<>|]/g, '').trim() || 'recording'
+    return `recording-${date}-${safe}`
+  }
+
+  const downloadTranscript = (entry: JournalEntry) => {
+    getContainer().chatShare.downloadText(`${recordingFileBase(entry)}-transcript.txt`, recordingTranscriptText(entry.content), 'text/plain')
+    notify('info', 'transcript downloaded')
+  }
+
+  const downloadSummaryMd = (entry: JournalEntry) => {
+    getContainer().chatShare.downloadText(`${recordingFileBase(entry)}.md`, recordingMarkdown({
+      title: entry.title,
+      transcript: entry.content,
+      summary: entry.summary,
+      actionItems: entry.actionItems,
+      createdAt: entry.createdAt,
+    }), 'text/markdown')
+    notify('info', 'summary downloaded')
   }
 
   const exportAllSummaryNotes = () => {
@@ -373,7 +515,22 @@ export default function NanoSummary({ onOpenApp }: Props) {
     clearError()
   }
 
+  // FEAT-032 — speaker names for the You/Other turn heuristic; kept as
+  // plain draft state (the names live in the transcript text once applied).
+  const [speakerFirst, setSpeakerFirst] = useState('You')
+  const [speakerSecond, setSpeakerSecond] = useState('Other')
+  const labelSpeakers = () => {
+    const next = applySpeakerLabels(transcript, speakerFirst, speakerSecond)
+    if (next === transcript) {
+      notify('info', 'no turn breaks found — put each speaker on their own line, then label again')
+      return
+    }
+    applyTranscript(next)
+    notify('info', 'speakers labeled — names live in the text, edit them anytime')
+  }
+
   const words = React.useMemo(() => countWords(transcript), [transcript])
+  useEffect(() => { countedWordsRef.current = { text: transcript, n: words } }, [transcript, words])
   const selectedIndex = selectedNote ? visibleNotes.findIndex((x) => x.id === selectedNote.id) : -1
 
   return (
@@ -408,10 +565,10 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   subtitle="speak or paste your meeting notes below — saved straight to your notes with AI title, summary, and action items."
                   actions={(
                     <span className="pill pill-soft">
-                      <span className={listening && !restarting ? 'waveform waveform-live' : 'waveform'} aria-hidden="true">
+                      <span className={listening && !restarting && !paused ? 'waveform waveform-live' : 'waveform'} aria-hidden="true">
                         <span /><span /><span /><span /><span />
                       </span>
-                      {restarting ? 'restarting…' : listening ? 'live' : 'idle'}
+                      {restarting ? 'restarting…' : paused ? 'paused' : listening ? 'live' : 'idle'}
                       {listening ? <span aria-hidden="true">{words > 0 ? `${words}w` : '0w'}</span> : null}
                     </span>
                   )}
@@ -422,10 +579,24 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     <Button variant="contained" className="g-ask-btn" onClick={() => void start()} disabled={!supported} startIcon={<Mic size={16} aria-hidden="true" />}>
                       Start listening
                     </Button>
+                  ) : paused ? (
+                    <>
+                      <Button variant="contained" className="g-ask-btn" onClick={hookResume} aria-label="Resume listening" startIcon={<Play size={16} aria-hidden="true" />}>
+                        Resume
+                      </Button>
+                      <Button variant="contained" color="error" className="g-ask-btn g-ask-btn-danger" onClick={stop} startIcon={<Square size={14} aria-hidden="true" />}>
+                        Stop &amp; save
+                      </Button>
+                    </>
                   ) : (
-                    <Button variant="contained" color="error" className="g-ask-btn g-ask-btn-danger" onClick={stop} startIcon={<Square size={14} aria-hidden="true" />}>
-                      Stop &amp; save
-                    </Button>
+                    <>
+                      <Button variant="contained" className="g-ask-btn" onClick={hookPause} aria-label="Pause listening" startIcon={<Pause size={16} aria-hidden="true" />}>
+                        Pause
+                      </Button>
+                      <Button variant="contained" color="error" className="g-ask-btn g-ask-btn-danger" onClick={stop} startIcon={<Square size={14} aria-hidden="true" />}>
+                        Stop &amp; save
+                      </Button>
+                    </>
                   )}
                   <TextField
                     id="summary-lang-select"
@@ -460,15 +631,105 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   inputRef={liveRef}
                   value={transcript}
                   onChange={(e) => applyTranscript(e.target.value)}
-                  placeholder={listening ? 'listening…' : 'speak or paste a meeting transcript, summary, or notes here…'}
-                  aria-live={listening ? 'off' : 'polite'}
+                  placeholder={paused ? 'paused — tap Resume to keep going…' : listening ? 'listening…' : 'speak or paste a meeting transcript, summary, or notes here…'}
+                  aria-live={listening && !paused ? 'off' : 'polite'}
                   hint={words > 0 ? (
                     <>
-                      <span aria-hidden="true">{words} words captured{draftRestored ? ' (draft restored)' : ''}{listening ? ' …hearing' : ''}</span>
+                      <span aria-hidden="true">{words} words captured{draftRestored ? ' (draft restored)' : ''}{paused ? ' …paused' : listening ? ' …hearing' : ''}</span>
                       {!listening && <span className="sr-only"> — {words} words captured</span>}
                     </>
                   ) : undefined}
                 />
+
+                {draftRestored && (
+                  <div className="draft-restore-note" role="status">
+                    <span>draft restored — this text was autosaved on this device.</span>
+                    <Button
+                      type="button"
+                      variant="text"
+                      className="g-btn g-btn-text"
+                      aria-label="Discard restored draft"
+                      onClick={discardRestoredDraft}
+                    >
+                      Discard
+                    </Button>
+                  </div>
+                )}
+
+                {segments.length >= 2 && (
+                  <div className="segment-index" role="group" aria-label={`transcript chapters, ${segments.length} parts`}>
+                    <span className="segment-index-label tiny" aria-hidden="true">in this transcript</span>
+                    {segments.map((seg, i) => (
+                      <Button
+                        key={`${seg.start}-${seg.end}`}
+                        type="button"
+                        variant="text"
+                        className="bo-chip segment-chip"
+                        aria-pressed={activeSegment !== null && activeSegment.start === seg.start && activeSegment.end === seg.end}
+                        aria-label={`chapter ${i + 1} of ${segments.length}: ${seg.heading}`}
+                        title={seg.heading}
+                        onClick={() => jumpToSegment(seg.start, seg.end)}
+                      >
+                        <span className="segment-chip-text">{seg.heading}</span>
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                {transcript.trim() && !listening && (
+                  <div className="speaker-labels" role="group" aria-label="label speakers">
+                    <span className="speaker-labels-label tiny" aria-hidden="true">speakers</span>
+                    <LabeledField
+                      id="speaker-first-name"
+                      label="first speaker"
+                      size="small"
+                      value={speakerFirst}
+                      onChange={(e) => setSpeakerFirst(e.target.value)}
+                    />
+                    <LabeledField
+                      id="speaker-second-name"
+                      label="second speaker"
+                      size="small"
+                      value={speakerSecond}
+                      onChange={(e) => setSpeakerSecond(e.target.value)}
+                    />
+                    <Button variant="text" className="g-btn g-btn-text" onClick={labelSpeakers}>
+                      label speakers
+                    </Button>
+                  </div>
+                )}
+
+                {parkedDrafts.length > 0 && (
+                  <div className="draft-list" role="group" aria-label="earlier drafts">
+                    <span className="tiny draft-list-label" aria-hidden="true">earlier drafts</span>
+                    {parkedDrafts.map((d) => {
+                      const preview = draftPreview(d.transcript) || 'untitled draft'
+                      return (
+                        <span className="draft-row" key={d.id}>
+                          <span className="draft-preview" title={preview}>{preview}</span>
+                          <Button
+                            type="button"
+                            variant="text"
+                            className="g-btn g-btn-text"
+                            aria-label={`Restore draft: ${preview}`}
+                            onClick={() => restoreDraft(d)}
+                          >
+                            Restore
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="text"
+                            className="g-btn g-btn-text"
+                            aria-label={`Discard draft: ${preview}`}
+                            onClick={() => discardDraft(d)}
+                          >
+                            Discard
+                          </Button>
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
 
                 <ActionBar>
                   <Button
@@ -512,7 +773,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     onPrev: () => { const prev = visibleNotes[selectedIndex - 1]; if (prev) openNoteById(prev.id) },
                     onNext: () => { const next = visibleNotes[selectedIndex + 1]; if (next) openNoteById(next.id) },
                   }}
-                  subtitle={`${selectedNote.starred ? '★ starred • ' : ''}${selectedNote.date} • ${countWords(selectedNote.content)} words`}
+                  subtitle={`${selectedNote.starred ? '★ starred • ' : ''}${selectedNote.date} • ${wordCountOf(selectedNote)} words`}
                   generating={j.generatingIds.has(selectedNote.id)}
                   updating={updating}
                   updateFlash={updateFlash}
@@ -524,14 +785,31 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   ) : undefined}
                   onSaveTitle={saveTitleEdit}
                   onSaveNote={saveContentEdit}
-                  onCopy={(txt) => void j.copyText(txt)}
+                  onCopy={async (txt) => {
+                    // UX-032 — truthful copy outcome (mirrors NoteBook).
+                    const ok = await j.copyText(txt)
+                    if (ok) {
+                      setUpdateFlash('copied')
+                      window.setTimeout(() => setUpdateFlash(null), 4000)
+                    } else {
+                      notify('error', 'couldn’t copy — select it manually')
+                    }
+                    return ok
+                  }}
+                  onRestoreVersion={async (snap) => {
+                    const ok = await j.updateNote(selectedNote.id, snap.content, false, undefined, snap.summary)
+                    if (ok) notify('restored', 'previous version restored')
+                  }}
                   actions={(
                     <>
-                      <Button variant="text" className="g-btn g-btn-text" onClick={() => { try { getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes' }) } catch {} onOpenApp('notebook') }}>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => { if (!getContainer().uiStatePrefs.saveUiState({ notebookTab: 'notes', notebookOpenId: selectedNote.id })) notify('error', 'couldn’t open that note in your notebook — find it in the notes list'); onOpenApp('notebook') }}>
                         Open in NoteBook
                       </Button>
-                      <Button variant="text" className="g-btn g-btn-text" onClick={() => exportNote(selectedNote)} aria-label={`Export ${selectedNote.title}`}>
-                        Export
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => downloadTranscript(selectedNote)} disabled={!selectedNote.content.trim()} aria-label={`Download transcript (.txt) for ${selectedNote.title}`}>
+                        Download transcript
+                      </Button>
+                      <Button variant="text" className="g-btn g-btn-text" onClick={() => downloadSummaryMd(selectedNote)} disabled={!selectedNote.summary.trim() && !selectedNote.actionItems?.trim()} aria-label={`Download summary (.md) for ${selectedNote.title}`}>
+                        Download summary
                       </Button>
                       <Button variant="text" className="g-btn g-btn-text" onClick={() => void regenerateDetail()} disabled={regenerating}>
                         {regenerating ? 'Working…' : 'Regenerate'}
@@ -617,18 +895,18 @@ export default function NanoSummary({ onOpenApp }: Props) {
                               {j.generatingIds.has(rec.id)
                                 ? 'getting ready — title, summary & action items…'
                                 : rec.summary || rec.content}
-                              <span className="bo-only-sm"> · {rec.date} · {countWords(rec.content)} words</span>
+                              <span className="bo-only-sm"> · {rec.date} · {wordCountOf(rec)} words</span>
                             </p>
                             <NoteTagChips tags={rec.tags} />
                           </div>
-                          <span className="bo-cell-num bo-col-sm">{countWords(rec.content)}</span>
+                          <span className="bo-cell-num bo-col-sm">{wordCountOf(rec)}</span>
                           <span className="bo-cell-date bo-col-sm">{rec.date}</span>
                           <div className="bo-row-actions">
                             <RowIconAction
-                              label="Export"
-                              tooltip="Export markdown"
-                              ariaLabel={`Export ${rec.title}`}
-                              onClick={() => exportNote(rec)}
+                              label="Export summary"
+                              tooltip="Download summary (.md)"
+                              ariaLabel={`Download summary (.md) for ${rec.title}`}
+                              onClick={() => downloadSummaryMd(rec)}
                               icon={<Download size={16} aria-hidden="true" />}
                             />
                             <RowIconAction

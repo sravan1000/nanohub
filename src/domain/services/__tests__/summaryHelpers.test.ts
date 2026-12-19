@@ -1,6 +1,7 @@
 // @ts-ignore — bun:test types not in registry, runtime provides it
 import { describe, expect, test } from 'bun:test'
-import { countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown } from '../summaryHelpers'
+import { applySpeakerLabels, countWords, estimateMinutes, extractActionItems, headTailWindow, micRecoveryHint, sampleBatches, savedRecordingStats, recordingMarkdown, segmentTranscript, draftPreview, recordingTranscriptText, wordCountOf } from '../summaryHelpers'
+import { chunkTextByWords, dedupeRepeatedWords } from '../SummaryService'
 
 describe('sampleBatches', () => {
   test('passes short lists through untouched', () => {
@@ -76,17 +77,53 @@ describe('estimateMinutes', () => {
   })
 })
 
-describe('summary helpers — edge pins', () => {
-  test('countWords empty/whitespace', () => {
-    expect(countWords('')).toBe(0)
-    expect(countWords('   ')).toBe(0)
+// TEST-032 — dedupe/chunk boundary pins (the old duplicated edge-pins
+// block lived here; countWords/estimateMinutes cases are owned by their
+// own describes above).
+describe('dedupeRepeatedWords — TEST-032', () => {
+  test('collapses consecutive repeats separated by single spaces', () => {
+    expect(dedupeRepeatedWords('the the cat')).toBe('the cat')
+    expect(dedupeRepeatedWords('a a a b')).toBe('a b')
   })
-  test('estimateMinutes floor 1', () => {
-    expect(estimateMinutes(0)).toBe(1)
+
+  test('case-insensitive: keeps the first occurrence as written', () => {
+    expect(dedupeRepeatedWords('The the cat')).toBe('The cat')
+    expect(dedupeRepeatedWords('Word WORD word next')).toBe('Word next')
+  })
+
+  test('punctuation-adjacent repeats still collapse', () => {
+    expect(dedupeRepeatedWords('hello hello.')).toBe('hello.')
+    expect(dedupeRepeatedWords('word word, next')).toBe('word, next')
+  })
+
+  test('non-consecutive repeats are untouched', () => {
+    expect(dedupeRepeatedWords('a b a b')).toBe('a b a b')
+    expect(dedupeRepeatedWords('no repeats here')).toBe('no repeats here')
+    expect(dedupeRepeatedWords('')).toBe('')
   })
 })
 
-describe('dedupe/chunk pins (TEST-006/007)', () => { test('dedupe and chunk', async () => { expect((await import('../SummaryService')).chunkTextByWords('a b c', 1)).toEqual(['a','b','c']) }) })
+describe('chunkTextByWords — TEST-032', () => {
+  const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ')
+
+  test('exact 900-word boundary stays one chunk; 901 splits 900 + 1', () => {
+    expect(chunkTextByWords(words(900))).toHaveLength(1)
+    const split = chunkTextByWords(words(901))
+    expect(split).toHaveLength(2)
+    expect(split[0]!.split(' ')).toHaveLength(900)
+    expect(split[1]).toBe('w900')
+  })
+
+  test('custom chunk size packs in order', () => {
+    expect(chunkTextByWords('a b c d e', 2)).toEqual(['a b', 'c d', 'e'])
+    expect(chunkTextByWords('a b c', 1)).toEqual(['a', 'b', 'c'])
+  })
+
+  test('empty and whitespace-only input fall back to the raw text as one chunk', () => {
+    expect(chunkTextByWords('')).toEqual([''])
+    expect(chunkTextByWords('   ')).toEqual(['   '])
+  })
+})
 
 describe("micRecoveryHint — UX-029", () => {
   test("blocked shows allow-mic steps", () => { expect(micRecoveryHint("blocked")).toContain("Allow mic in site settings") })
@@ -155,5 +192,164 @@ describe('recordingMarkdown — CRIT-044 (recordings export)', () => {
     expect(md).not.toContain('## Summary')
     expect(md).not.toContain('## Action items')
     expect(md).toContain('only this')
+  })
+})
+
+describe('segmentTranscript — FEAT-029', () => {
+  test('short transcript is one segment titled by its first sentence', () => {
+    const text = 'Budget review opens the meeting. We spent an hour.'
+    const segs = segmentTranscript(text)
+    expect(segs).toHaveLength(1)
+    expect(segs[0]!.heading).toBe('Budget review opens the meeting.')
+    expect(segs[0]!.start).toBe(0)
+    expect(segs[0]!.end).toBe(text.length)
+  })
+
+  test('long transcript splits on sentence boundaries with distinct accurate headings', () => {
+    const part = (n: number) => `Topic ${n} gets a full discussion here. Supporting detail follows for topic ${n} with several more words to bulk the segment out.`
+    const text = [1, 2, 3, 4, 5, 6].map(part).join(' ')
+    const segs = segmentTranscript(text, 220)
+    expect(segs.length).toBeGreaterThanOrEqual(3)
+    const headings = segs.map((s) => s.heading)
+    expect(new Set(headings).size).toBe(headings.length)
+    expect(headings[0]).toContain('Topic 1')
+    for (const s of segs) {
+      expect(text.slice(s.start, s.end)).toBe(s.text)
+      expect(s.heading.length).toBeLessThanOrEqual(64)
+      expect(s.text.trim().length).toBeGreaterThan(0)
+    }
+    for (let i = 1; i < segs.length; i++) {
+      expect(text.slice(segs[i - 1]!.end, segs[i]!.start).trim()).toBe('')
+    }
+  })
+
+  test('text without sentence boundaries still chunks at word boundaries', () => {
+    const text = Array.from({ length: 300 }, () => 'word').join(' ')
+    const segs = segmentTranscript(text, 200)
+    expect(segs.length).toBeGreaterThanOrEqual(3)
+    for (const s of segs) expect(text.slice(s.start, s.end)).toBe(s.text)
+  })
+
+  test('empty and whitespace-only text yield no segments', () => {
+    expect(segmentTranscript('')).toEqual([])
+    expect(segmentTranscript('   \n  ')).toEqual([])
+  })
+})
+
+describe('draftPreview — FEAT-030', () => {
+  test('first non-empty line, whitespace collapsed', () => {
+    expect(draftPreview('\n\n  budget   review notes  \nsecond line')).toBe('budget review notes')
+  })
+
+  test('long first line caps at 80 chars with ellipsis', () => {
+    const long = 'word '.repeat(30).trim()
+    const preview = draftPreview(long)
+    expect(preview.length).toBeLessThanOrEqual(80)
+    expect(preview.endsWith('…')).toBe(true)
+    expect(long.startsWith(preview.slice(0, -1))).toBe(true)
+  })
+
+  test('empty and whitespace-only text preview empty', () => {
+    expect(draftPreview('')).toBe('')
+    expect(draftPreview('  \n  \n')).toBe('')
+  })
+})
+
+describe('recordingTranscriptText — FEAT-031', () => {
+  test('returns the full transcript verbatim, no slicing', () => {
+    const long = 'budget sentence. '.repeat(300) // >5000 chars: past the old 2000-char share slice
+    expect(long.length).toBeGreaterThan(2000)
+    expect(recordingTranscriptText(long)).toBe(long)
+  })
+
+  test('short and empty transcripts pass through unchanged', () => {
+    expect(recordingTranscriptText('short listen')).toBe('short listen')
+    expect(recordingTranscriptText('')).toBe('')
+  })
+})
+
+describe('applySpeakerLabels — FEAT-032', () => {
+  test('alternates custom names per line turn', () => {
+    const out = applySpeakerLabels('Did you ship it?\nYes, yesterday.\nGreat, thanks.', 'Alex', 'Sam')
+    expect(out).toBe('Alex: Did you ship it?\nSam: Yes, yesterday.\nAlex: Great, thanks.')
+  })
+
+  test('defaults to You/Other', () => {
+    expect(applySpeakerLabels('Hello there.\nHi back.')).toBe('You: Hello there.\nOther: Hi back.')
+  })
+
+  test('single flowing line splits into turns only after questions', () => {
+    const out = applySpeakerLabels('Did you ship it? Yes yesterday. Great, thanks?', 'Alex', 'Sam')
+    expect(out).toBe('Alex: Did you ship it?\nSam: Yes yesterday. Great, thanks?')
+  })
+
+  test('existing labels are renamed by order of appearance, never doubled', () => {
+    const out = applySpeakerLabels('Jordan: hi\nMaria: hey\nJordan: again', 'Alex', 'Sam')
+    expect(out).toBe('Alex: hi\nSam: hey\nAlex: again')
+  })
+
+  test('unlabeled continuation lines keep the previous speaker', () => {
+    const out = applySpeakerLabels('Jordan: first part\nsecond part\nMaria: reply', 'Alex', 'Sam')
+    expect(out).toBe('Alex: first part\nsecond part\nSam: reply')
+  })
+
+  test('a monologue with no turn breaks is returned unchanged', () => {
+    const text = 'I walked through the whole plan. Then I summarized it. Nothing else.'
+    expect(applySpeakerLabels(text)).toBe(text)
+  })
+
+  test('empty and whitespace text pass through unchanged', () => {
+    expect(applySpeakerLabels('')).toBe('')
+    expect(applySpeakerLabels('   \n  ')).toBe('   \n  ')
+  })
+
+  test('names are sanitized: colons/newlines stripped, blank falls back', () => {
+    const out = applySpeakerLabels('Ready?\nGo.', ' Al:ex\n ', '')
+    expect(out).toBe('Alex: Ready?\nOther: Go.')
+  })
+})
+
+describe('wordCountOf — PERF-032', () => {
+  test('matches countWords for the same content', () => {
+    expect(wordCountOf({ content: 'one two three' })).toBe(countWords('one two three'))
+    expect(wordCountOf({ content: '' })).toBe(0)
+  })
+
+  test('repeat calls on the same entry object reuse one count', () => {
+    const entry = { content: 'alpha beta gamma delta' }
+    const first = wordCountOf(entry)
+    expect(wordCountOf(entry)).toBe(first)
+    expect(wordCountOf(entry)).toBe(4)
+  })
+
+  test('an edited copy (new object) is counted from its own content', () => {
+    const before = { content: 'one two' }
+    const after = { content: 'one two three four' }
+    expect(wordCountOf(before)).toBe(2)
+    expect(wordCountOf(after)).toBe(4)
+    expect(wordCountOf(before)).toBe(2)
+  })
+
+  test('distinct objects with equal content count equally', () => {
+    expect(wordCountOf({ content: 'same words here' })).toBe(wordCountOf({ content: 'same words here' }))
+  })
+})
+
+describe('recordingMarkdown title escaping — TEST-036', () => {
+  const base = { transcript: 'body', summary: '', actionItems: '', createdAt: '2026-12-19T10:00:00.000Z' }
+
+  test('a title with a newline stays one # heading line', () => {
+    const md = recordingMarkdown({ ...base, title: '# Evil\ntitle' })
+    expect(md.split('\n')[0]).toBe('# # Evil title')
+  })
+
+  test('title whitespace runs collapse to single spaces', () => {
+    const md = recordingMarkdown({ ...base, title: '  a\t  b \n c  ' })
+    expect(md.split('\n')[0]).toBe('# a b c')
+  })
+
+  test('a whitespace-only title still falls back to Untitled recording', () => {
+    const md = recordingMarkdown({ ...base, title: ' \n\t ' })
+    expect(md.split('\n')[0]).toBe('# Untitled recording')
   })
 })

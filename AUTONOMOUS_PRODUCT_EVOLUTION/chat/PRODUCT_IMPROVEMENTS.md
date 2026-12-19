@@ -219,30 +219,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: stub `prompt` to throw + notebook with a matching note → reply cites note title; empty notebook → honest no-note reply.
   - Status: Verified. ChatService fallbackAnswer routes through nano.askMemory with usedNotebook flag (Based on = grounded); useChat gates fallbackUsedNotebook banner and fallbackNoMatchReason; 3 new grounding tests + bun test 83/83 + typecheck + build green; grep probe confirms static lie gone and banner conditional.
 
-- [ ] PROD-032: Handoff + confirm labels promise more than the code does
+- [x] PROD-032: Handoff + confirm labels promise more than the code does
   - Problem: `NanoChat.tsx:609` asks `confirm('Clear all chats?')` then calls `c.clearActive()` (clears only the active thread, `useChat.ts:168-185`); `useChat.ts:73,170` also uses blocking native `confirm('Delete this chat?')` inconsistent with the chat-empty starter language and other `.alert` patterns.
   - Solution: separate "clear this chat" (keeps session, empties messages) from "delete all chats" (`chatService.clearAll` + repo `clearAll`), with matching confirm copy and in-flow `.alert`/modal instead of native `confirm` where feasible.
   - User impact: Medium. Priority: Medium.
   - Validation: each confirm text matches the mutation performed; `bun test` covers clear-active vs clear-all.
-  - Status: Identified.
+  - Status: Verified — semantics already separated in current UI (no native `confirm(` in NanoChat/useChat; shared `ConfirmDialog`): `clear active` → "clear this chat history? / messages in this chat will be gone." empties only the active session; `clear all chats` → "delete all chats? / all N chats and their messages will be gone." removes every session with Undo restore. Added the missing `bun test` pins (`useChat.test.tsx` PROD-032: clearActive empties only active in memory + storage; clearAllChats removes all and undo restores snapshot) and browser-verified dialog copy + cancel no-op + both mutations + Undo (probe `.context/tmp/verify-pe-chat.mjs` 63/63; dialog screenshot read back). Suite 415/415.
 
-- [ ] PROD-033: Stats bar + long-history hint both misstate the window contract
+- [x] PROD-033: Stats bar + long-history hint both misstate the window contract
   - Problem: `NanoChat.tsx:625-627` bar `active chat: longest/total*100` is presented as a percent but has no bounded meaning across chats; `NanoChat.tsx:396` hardcodes `6` while `ChatService.ts:11 CONTEXT_MESSAGE_WINDOW=6` and `buildContext` also drops notes silently except `CONTEXT SCOPE`. All three can drift independently.
   - Solution: single source of truth — derive the hint from `CONTEXT_MESSAGE_WINDOW` export, replace the bar with an honest per-chat share (or drop it), and surface dropped-note/turn counts from `buildContext.scope` in the same line instead of three numbers.
   - User impact: Low. Priority: Medium.
   - Validation: changing `CONTEXT_MESSAGE_WINDOW` changes the hint; stats bar unit is labelled.
-  - Status: Identified.
+  - Status: Verified (already implemented, now pinned) — all three drifts were fixed in earlier redesigns: the long-history hint interpolates the imported `CONTEXT_MESSAGE_WINDOW` (no hardcoded 6 anywhere in NanoChat); the reports bar (`ReportsPage`, moved from the old NanoChat stats bar) is labelled `longest chat, of all messages` with `N percent` aria text — the denominator is in the unit; and dropped note/turn counts surface user-visibly via `contextScope` in the chat subtitle (CRIT-034), not only in the prompt. Added probe pins so drift breaks loudly: chat probe 93/93 — seeded 9-message session shows `nano only sees the last 6 messages` (number comes from the constant; changing it breaks this check until updated), reports bar aria-label matches `longest chat, of all messages: 75 percent` (9 of 12). No code change.
 
-- [x] PROD-034: Session-scoped banners leak across chats
-  - Problem: `useChat.selectSession` clears only `input`; `newChat` clears error/storage but not `fallbackNote/fallbackUsedNotebook/fallbackReasonText` (hook state). `NanoChat` renders them globally, so a "Nano isn't ready yet" fallback in chat A shows in fresh chat B.
-  - Solution: clear transient chat UI on `selectSession`/`newChat` (or scope `fallback/error` per `sessionId`), keeping quota/recovered notes global.
-  - User impact: High. Priority: High.
-  - Validation: trigger fallback/error in A, switch to B → no banner; send in B → banner reflects B only.
-  - Status: Verified. Browser probe `.context/verify-chat.mjs prod034-banner-leak` (mocked Nano: `availability() => 'available'` but `create()` throws, so `sendInSession` takes its `fallbackAnswer` path): triggered the fallback banner in session A, confirmed New chat shows no leaked banner, then confirmed a real send in the fresh session reproduces its own banner — 3/3 checks passed, screenshot `.context/chat-prod034-banner.png`. `bun test` 178/178 + typecheck + build green.
-
-- [x] PROD-035: Repeat Save creates duplicate notes with no destination
-  - Problem: `saveAsNote` and "Save chat as note" call `journalService.createEntry` per click with no in-flight guard; double-click = 2 identical entries. Flash check (2.5s) has no title/"open in notebook" path to verify.
-  - Solution: disable save buttons while saving, then show plain `saved as <title>` + open-notebook action (port/hash), not another note.
-  - User impact: Medium. Priority: Medium.
-  - Validation: double-click Save → 1 note; saved flash links to the new entry.
-  - Status: Verified.

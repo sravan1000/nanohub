@@ -323,3 +323,258 @@ describe('NanoAdapter qwen (Transformers.js, fake pipeline — no network)', () 
     expect(tokenCounts[0]).toBeLessThanOrEqual(256)
   })
 })
+
+describe('NanoAdapter.checkStatus cache — PERF-032', () => {
+  const withWindow = async (win: unknown, run: () => Promise<void>) => {
+    const g = globalThis as any
+    const prev = g.window
+    g.window = win
+    try { await run() } finally {
+      if (prev === undefined) delete g.window
+      else g.window = prev
+    }
+  }
+
+  test('repeated checks within TTL probe availability once', async () => {
+    let calls = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => { calls += 1; return 'available' },
+        create: async () => ({ prompt: async () => 'ok' }),
+      },
+    }, async () => {
+      const svc = new NanoAdapter({ loadSelected: () => 'gemini-nano', saveSelected: () => {} })
+      const a = await svc.checkStatus()
+      const b = await svc.checkStatus()
+      const c = await svc.checkStatus()
+      expect(a.state).toBe('available')
+      expect(b.state).toBe('available')
+      expect(c.state).toBe('available')
+      expect(calls).toBe(1)
+    })
+  })
+
+  test('cache expires after TTL and re-probes', async () => {
+    let calls = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => { calls += 1; return 'available' },
+        create: async () => ({ prompt: async () => 'ok' }),
+      },
+    }, async () => {
+      const svc = new NanoAdapter(
+        { loadSelected: () => 'gemini-nano', saveSelected: () => {} },
+        { statusTtlMs: 20 },
+      )
+      await svc.checkStatus()
+      await svc.checkStatus()
+      expect(calls).toBe(1)
+      await new Promise((r) => setTimeout(r, 35))
+      await svc.checkStatus()
+      expect(calls).toBe(2)
+    })
+  })
+
+  test('model switch invalidates the cached status', async () => {
+    let calls = 0
+    let selected = 'gemini-nano'
+    await withWindow({
+      LanguageModel: {
+        availability: async () => { calls += 1; return 'available' },
+        create: async () => ({ prompt: async () => 'ok' }),
+      },
+    }, async () => {
+      const svc = new NanoAdapter({ loadSelected: () => selected, saveSelected: () => {} })
+      expect((await svc.checkStatus()).state).toBe('available')
+      selected = 'qwen2.5-1.5b'
+      const qwen = await svc.checkStatus()
+      expect(qwen.state).toBe('downloadable')
+      expect(calls).toBe(1)
+    })
+  })
+
+  test('failed prompt invalidates the cache so the next check re-probes honestly', async () => {
+    let calls = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => { calls += 1; return 'available' },
+        create: async () => { throw new Error('session start refused') },
+      },
+    }, async () => {
+      const svc = new NanoAdapter({ loadSelected: () => 'gemini-nano', saveSelected: () => {} })
+      await svc.checkStatus()
+      expect(calls).toBe(1)
+      await expect(svc.prompt('hello')).rejects.toThrow()
+      const after = await svc.checkStatus()
+      expect(after.state).toBe('available')
+      expect(calls).toBe(2)
+    })
+  })
+})
+
+describe('NanoAdapter session reuse — PERF-031', () => {
+  const withWindow = async (win: unknown, run: () => Promise<void>) => {
+    const g = globalThis as any
+    const prev = g.window
+    g.window = win
+    try { await run() } finally {
+      if (prev === undefined) delete g.window
+      else g.window = prev
+    }
+  }
+  const geminiPrefs = { loadSelected: () => 'gemini-nano', saveSelected: () => {} }
+
+  test('sequential prompt calls (the chunk loop) create one session', async () => {
+    let creates = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => { creates += 1; return { prompt: async () => 'ok', destroy: () => {} } },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      for (let i = 0; i < 4; i++) await expect(svc.prompt(`chunk ${i}`)).resolves.toBe('ok')
+      expect(creates).toBe(1)
+    })
+  })
+
+  test('summarize via prompt fallback (no Summarizer) reuses the session', async () => {
+    let creates = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => { creates += 1; return { prompt: async () => 'brief', destroy: () => {} } },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      for (let i = 0; i < 3; i++) await svc.summarize(`note text ${i}`)
+      expect(creates).toBe(1)
+    })
+  })
+
+  test('Summarizer path caches one summarizer per options key', async () => {
+    let creates = 0
+    await withWindow({
+      Summarizer: {
+        create: async () => { creates += 1; return { summarize: async () => 's', destroy: () => {} } },
+      },
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => { throw new Error('prompt fallback must not run') },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      await svc.summarize('one')
+      await svc.summarize('two')
+      await svc.summarize('three')
+      expect(creates).toBe(1)
+      await svc.summarize('four', { length: 'long' })
+      expect(creates).toBe(2)
+    })
+  })
+
+  test('a throwing prompt poisons the cache; the next call recreates (CRIT-052)', async () => {
+    let creates = 0
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => {
+          creates += 1
+          const mine = creates
+          return {
+            prompt: async () => { if (mine === 1) throw new Error('session died'); return 'ok' },
+            destroy: () => {},
+          }
+        },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      await expect(svc.prompt('first')).rejects.toThrow()
+      await expect(svc.prompt('second')).resolves.toBe('ok')
+      expect(creates).toBe(2)
+    })
+  })
+})
+
+describe('NanoAdapter askMemory/checkStatus direct — TEST-032', () => {
+  const withWindow = async (win: unknown, run: () => Promise<void>) => {
+    const g = globalThis as any
+    const prev = g.window
+    g.window = win
+    try { await run() } finally {
+      if (prev === undefined) delete g.window
+      else g.window = prev
+    }
+  }
+  const geminiPrefs = { loadSelected: () => 'gemini-nano', saveSelected: () => {} }
+
+  test('available model → cited answer, fallback:false', async () => {
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => ({ prompt: async () => 'From your banana bread note: flour, sugar, banana, oven.', destroy: () => {} }),
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      const res = await svc.askMemory('banana flour recipe', memories)
+      expect(res.fallback).toBe(false)
+      expect(res.answer).toContain('banana bread note')
+      expect(res.usedNotebook).toBe(true)
+      expect(res.status?.state).toBe('available')
+    })
+  })
+
+  test('available but prompt throws → keyword fallback with error + status attached', async () => {
+    await withWindow({
+      LanguageModel: {
+        availability: async () => 'available',
+        create: async () => { throw new Error('session refused') },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      const res = await svc.askMemory('banana flour recipe', memories)
+      expect(res.fallback).toBe(true)
+      expect(res.answer).toContain('"banana bread" (2026-12-10)')
+      expect(res.error).toContain('session refused')
+      expect(res.status?.state).toBe('available')
+    })
+  })
+
+  test('checkStatus maps every LanguageModel availability value', async () => {
+    const cases: Array<[string, string]> = [
+      ['available', 'available'],
+      ['downloadable', 'downloadable'],
+      ['downloading', 'downloading'],
+      ['unavailable', 'unavailable'],
+      ['something-else', 'unavailable'],
+    ]
+    for (const [availability, expected] of cases) {
+      await withWindow({
+        LanguageModel: {
+          availability: async () => availability,
+          create: async () => ({ prompt: async () => 'ok' }),
+        },
+      }, async () => {
+        const svc = new NanoAdapter(geminiPrefs)
+        expect((await svc.checkStatus()).state).toBe(expected)
+      })
+    }
+  })
+
+  test('checkStatus: availability throwing → error state; no APIs at all → unsupported', async () => {
+    await withWindow({
+      LanguageModel: {
+        availability: async () => { throw new Error('probe exploded') },
+      },
+    }, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      const res = await svc.checkStatus()
+      expect(res.state).toBe('error')
+      expect(res.message).toContain('probe exploded')
+    })
+    await withWindow({}, async () => {
+      const svc = new NanoAdapter(geminiPrefs)
+      expect((await svc.checkStatus()).state).toBe('unsupported')
+    })
+  })
+})

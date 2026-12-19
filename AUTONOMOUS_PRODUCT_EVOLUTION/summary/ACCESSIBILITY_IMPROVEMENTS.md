@@ -219,12 +219,18 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: AT audit shows tab↔panel pairing; arrow moves focus without committing until Enter/Space.
   - Status: Verified. Every `role=tab` carries `aria-controls` paired with its panel `id` (`summary-panel-*`); arrow moves focus only, Enter/Space commits via native `onClick`. bun test 188/188 + typecheck + build green.
 
-- [ ] A11Y-032: Template chips use `aria-pressed` as one-shot actions
+- [x] A11Y-032: Template chips use `aria-pressed` as one-shot actions
   - Problem: Chips lines 552-556 are `button.g-chip[aria-pressed]` that silently set title + template; pressed state persists after the title is edited, so the control asserts a format the user may have left.
   - Solution: Use a radio group for format + separate title input, with `aria-describedby` for the side effect.
   - User impact: Low. Priority: Medium.
   - Validation: Chip selection is a radio with a clear label; editing title does not break pressed semantics.
-  - Status: Identified.
+  - Status: Closed superseded (2026-12-19) — the template chips this task targets no longer exist.
+  `grep -n template src/presentation/apps/NanoSummary.tsx` returns nothing and no `g-chip` template
+  buttons remain (the only `aria-pressed` uses left are legitimate toggle states: the active-segment
+  chapter chip and the two-tap clear arm). The format picker was removed by the shared-UI refresh —
+  the same removal recorded for PROD-033 (summary PRODUCT_IMPROVEMENTS) and FEAT-035 — so there is no
+  chip group left to convert to radios. Recordings still carry a `template` field in storage for old
+  saves, but no control writes it. No code change.
 
 - [x] A11Y-033: Review transcript textarea unlabeled
   - Problem: Record textarea is labelled ("hearing you — live", line 566) but the review textarea lines 592-598 has no `label`/`aria-label`/`id` — placeholder only; AT users hear an unnamed edit field.

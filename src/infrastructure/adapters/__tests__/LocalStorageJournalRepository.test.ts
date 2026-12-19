@@ -139,3 +139,38 @@ describe('LocalStorageJournalRepository backup recovery — CRIT-025', () => {
     expect(repo.getLoadMeta()).toEqual({ corrupt: false, recovered: false, hadBackup: true })
   })
 })
+
+describe('LocalStorageJournalRepository history sanitize — FEAT-032', () => {
+  test('valid history survives load; malformed items drop, cap 5 applied', () => {
+    const repo = new LocalStorageJournalRepository()
+    const storage = (globalThis as any).localStorage as Storage
+    const stored = [{
+      id: 'h1', title: 'Versioned', content: 'current', links: [], summary: 's',
+      date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z',
+      history: [
+        { at: '2026-12-09T00:00:00.000Z', content: 'v1', summary: 's1' },
+        { at: 42, content: 'bad at', summary: '' },
+        { content: 'missing at', summary: '' },
+        'garbage',
+        { at: '2026-12-08T00:00:00.000Z', content: 'v0', summary: 's0' },
+      ],
+    }]
+    storage.setItem('nano-hub:journal:v1', JSON.stringify(stored))
+    const loaded = repo.loadEntries()
+    expect(loaded).toHaveLength(1)
+    expect(loaded[0]!.history).toEqual([
+      { at: '2026-12-09T00:00:00.000Z', content: 'v1', summary: 's1' },
+      { at: '2026-12-08T00:00:00.000Z', content: 'v0', summary: 's0' },
+    ])
+  })
+
+  test('non-array history is dropped entirely', () => {
+    const repo = new LocalStorageJournalRepository()
+    const storage = (globalThis as any).localStorage as Storage
+    storage.setItem('nano-hub:journal:v1', JSON.stringify([{
+      id: 'h2', title: 'T', content: 'c', links: [], summary: '',
+      date: '2026-12-10', createdAt: '2026-12-10T00:00:00.000Z', history: 'nope',
+    }]))
+    expect(repo.loadEntries()[0]!.history).toBeUndefined()
+  })
+})

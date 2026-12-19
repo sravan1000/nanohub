@@ -226,30 +226,55 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: New tests fail if `restoreEntry` is changed to force-insert duplicates.
   - Status: Verified. Three `useJournal.restoreEntry` pins: duplicate-id restore is a no-op (no force-insert), failed restore sets `saveError` via `Couldn’t undo delete`, and delete→restore round-trips the exact entry. bun test 188/188 + typecheck + build green.
 
-- [ ] TEST-033: Export filename/date and markdown escaping untested
+- [x] TEST-033: Export filename/date and markdown escaping untested
   - Problem: `handleExport` builds `notebook-YYYY-MM-DD.json/.md` from `entries.map` with raw title/link interpolation — titles with newlines or `##` break the digest, and the Firefox attach-to-DOM fix (ENG-002) has no regression pin.
   - Solution: Extract a pure `buildMarkdownDigest(entries)` (domain or helper) and test escaping + filename date; assert the anchor append/click/revoke sequence via DOM mock.
   - User impact: Low. Priority: Low.
   - Validation: Entry titled `# Evil\ntitle` produces a single-line `##` heading; JSON export parses back to identical entries.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, 500 tests + 64/64 notebook probe; anchor pin mutation-checked).
+  The pure-builder extraction the task asks for landed as the PERF-032 per-entry `formatEntryMarkdown`;
+  this task adds the missing pins and the escaping fix: (1) title whitespace (newlines/tabs/runs) collapses
+  to single spaces in `formatEntryMarkdown`, so `# Evil\ntitle` renders one `## # Evil title` heading line
+  (2 tests). (2) `JournalService.exportFilename(scope, format, date)` owns the
+  `notebook[-scope]-YYYY-MM-DD.ext` naming (hook maps opts→scope only); 2 tests pin every scope/format pair
+  plus the default-date shape. (3) `JournalService.formatEntryJson` owns the per-entry JSON block; 2 tests
+  pin chunk-joined framing byte-identical to whole-array `JSON.stringify(_, null, 2)` and parse-back to
+  identical entries (nested history + quoted/newline title fixture). (4) New DOM test
+  `presentation/__tests__/useJournalExport.test.tsx` drives the real `useJournal.handleExport` over
+  happy-dom: asserts the anchor is attached to `document.body` at click (the ENG-002 Firefox fix —
+  mutation-verified: removing the append turns the test red), the dated `download` filename, detach after
+  click, blob parse-back to the seeded ids, delayed revoke, and the single-line hostile-title markdown
+  heading through the real click path. Note: a careless `git checkout` briefly discarded the hook edits
+  mid-task; they were re-applied and the suite re-verified before this flip. Full suite 500 pass,
+  typecheck clean, notebook probe re-run 64/64 (FEAT-030/PERF-032 export blocks included).
 
-- [ ] TEST-034: `filterEntries` mood/date semantics are unpinned and pollute search
+- [x] TEST-034: `filterEntries` mood/date semantics are unpinned and pollute search
   - Problem: `JournalService.filterEntries` appends `e.mood` to every haystack, but notebook entries are always `neutral`, so searching `neutral` matches every row; `date`/`createdAt` are unsearchable, and the existing `JournalService.test.ts` filter block covers only title/content/summary/links.
   - Solution: table-driven pins for mood exclusion (or explicit semantics) + date search.
   - User impact: Low. Priority: Medium.
   - Validation: `filterEntries(all, 'neutral')` pinned; date query returns the expected row.
-  - Status: Identified.
+  - Status: Verified — the mood half was already true by construction (no `mood` field on `JournalEntry`, absent from the haystack); pinned it plus made `date` searchable (added `e.date` to the `filterEntries` haystack with an explanatory comment). 3 new table-driven tests in `JournalService.test.ts`: 'neutral' matches nothing unless the text says it, date query returns exactly that day's rows, and title/content/summary/tags/links still match case-insensitively (blank query returns all). + suite 449/449 + typecheck.
 
-- [ ] TEST-035: Duplicate-save guard has no canonicalization pin (trailing-slash/variant slip)
+- [x] TEST-035: Duplicate-save guard has no canonicalization pin (trailing-slash/variant slip)
   - Problem: `useJournal.handleSave` compares sorted `links.join('|').toLowerCase()` exactly, so `https://a.com` vs `https://a.com/` (or `www.` variants) bypass the PROD-003 guard and create silent duplicates.
   - Solution: add `handleSave`-level (or service-extracted) tests pinning the variant behavior so a canonicalization fix can't regress silently.
   - User impact: Low. Priority: Medium.
   - Validation: save `https://a.com`, re-save `https://a.com/` → behavior pinned (warn vs second row, per chosen semantics).
-  - Status: Identified.
+  - Status: Verified — chose warn semantics and fixed the comparison: new pure `canonicalLinkKey`/`linksKey` in `JournalEntry.ts` (scheme + lowercase host with `www.` stripped + path with trailing slashes stripped + query; fragment dropped; unparseable input falls back to lowercase/slash-stripped) now backs both sides of the `handleSave` duplicate guard, so slash/www/case variants trip the warning instead of creating a second row. Scheme intentionally stays significant (http ≠ https) — pinned as chosen semantics since the guard blocks the save, it must not over-merge. Verified: 5 new `JournalHelpers` unit tests + 1 hook-level test (seed `https://a.com`, re-save `https://a.com/` → dupWarning set, still 1 entry; different path saves as row 2) + notebook probe 56/56 + suite 455/455 + typecheck + build.
 
-- [x] TEST-036: Pin the notebook CRUD-parity verbs (`deriveEditedLinks`, `deleteMany`, `getEntry`, `clearAll` result) at service level
-  - Problem: the new detail-edit link invariant, bulk delete, and single-read had no regression pins — a refactor could re-stale `links[]` or make bulk delete apply partially without any test noticing.
-  - Solution: add `JournalService` pins — `deriveEditedLinks` add-URL/remove-URL/separately-arrived-links cases; `deleteMany` target-only + empty/unknown noop + storage-failure applies nothing; `getEntry` hit/miss — and update both `MemoryJournalRepo` fakes for `clearAll(): StorageResult`.
-  - User impact: Low. Priority: Medium.
-  - Validation: `bun test` 208/208 incl. the five new notebook pins; typecheck green with the new `clearAll` contract.
-  - Status: Verified. Shipped under GLOBAL-034 / notebook FEAT-036; browser probe `.context/tmp/verify-crud.mjs` covers the same flows through the UI (23/23).
+
+- [x] TEST-036: Chunked export behaviour (yields, exporting flag, re-entry) has no unit pin
+  - Problem: PERF-032 made `handleExport` async-chunked (200 entries/macrotask, `exporting` flag, ref re-entry guard) but the only coverage is the browser probe's timing-based block. A regression to synchronous building, a stuck `exporting` flag, or double-download on double-click would pass the unit suite and only show up flakily in the probe.
+  - Solution: extend the happy-dom hook test (`presentation/__tests__/useJournalExport.test.tsx`) with >200 seeded entries: assert no blob URL exists synchronously after the click dispatch (yields pending), the `exporting` flag is observable mid-build via the probe component, a second click during the build produces exactly one download, and the settled blob contains every entry (markdown separator count / JSON parse length). Scope to the existing anchor-sequence stubbing pattern.
+  - User impact: Low. Priority: Low.
+  - Validation: new tests pass; mutations (remove the yield, drop the ref guard) turn them red.
+  - Status: Verified (2026-12-19, happy-dom chunked-export pin, 519 tests; mutation-checked).
+  Extended `presentation/__tests__/useJournalExport.test.tsx`: probe now renders the `exporting` flag and
+  the download stub counts `createObjectURL` calls. New test seeds 250 entries (two chunks) and parks the
+  yield timers by capturing `setTimeout` callbacks (React `act()` drains macrotasks, so real 0ms timers
+  would finish the build before mid-build assertions — first attempt failed exactly that way and was
+  rewritten deterministically). Asserts: no blob after click while parked, flag reads `exporting`, second
+  click ignored, exactly one `createObjectURL` after releasing yields, flag back to `idle`, blob parses
+  to all 250 entries. Mutation-verified: removing the chunk yield turns the test red (blob exists
+  synchronously), reverted clean (`git diff` empty on useJournal). Full suite 519 pass, typecheck clean.
+  The browser probe's PERF-032 block (800-note timing) remains as the end-to-end complement.

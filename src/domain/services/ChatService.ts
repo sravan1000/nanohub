@@ -12,6 +12,16 @@ import { rankNotesByRelevance } from './contextRank'
 export const CONTEXT_NOTE_WINDOW = 10
 export const CONTEXT_MESSAGE_WINDOW = 6
 
+/**
+ * FEAT-034 — one message as markdown with its speaker role, the format the
+ * whole-session Export MD has always used (`**You:**` / `**Nano:**`).
+ * Shared by session export and the per-bubble "copy as markdown" so both
+ * can never drift apart.
+ */
+export function messageMarkdown(role: 'user' | 'assistant', content: string): string {
+  return `**${role === 'user' ? 'You' : 'Nano'}:**\n${content}`
+}
+
 export class ChatService {
   constructor(
     private readonly repo: IChatRepository,

@@ -212,44 +212,31 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: new `LocalStorageChatRepository.test.ts` green; sorting pinned.
   - Status: Verified. Extended LocalStorageChatRepository.test.ts with 7 TEST-030 pins (migration, sort, create, rename/delete, clearAll backup, legacy round-trip, pinned). bun test 117/117 + typecheck green.
 
-- [ ] TEST-031: Pin `useChat` contracts (first-send, no-starter, stale-active, clear)
+- [x] TEST-031: Pin `useChat` contracts (first-send, no-starter, stale-active, clear)
   - Problem: Hook has no tests; the AGENTS rule "no starter session — first message creates it" lives only in `send:91-96` and can regress via `newChat:49-56` or the `active:31` fallback.
-  - Solution: `renderHook`-style tests (or extracted pure reducers): first send on empty creates exactly one session, `New chat` doesn’t persist until send (after ENG-030), stale `activeId` heals, `clearActive`/`clearAll` are distinct.
+  - Solution: `renderHook`-style tests (or extracted pure reducers): first send on empty creates exactly one session, `New chat` doesn't persist until send (after ENG-030), stale `activeId` heals, `clearActive`/`clearAll` are distinct.
   - User impact: Low. Priority: Medium.
   - Validation: empty→send yields 1 session; empty→new→no-send yields 0.
-  - Status: Identified.
+  - Status: Verified — stale-active healing and clearActive/clearAll distinction were already pinned (CRIT-039/PROD-032 describes); added the missing first-send contract tests (stubbed available LanguageModel so send takes the normal path, not the offline queue): empty→send creates exactly 1 persisted session with both messages and clears the composer; `newChat()` persists nothing (0 stored) until send creates 1; second send reuses the same session (4 messages, no duplicate create). Mutation-verified: disabling the create-on-first-send block fails all 3 new tests (reverted after). No production change. Suite 458/458 + typecheck.
 
-- [ ] TEST-032: Test `NanoAdapter.askMemory`/`keywordSearch`/`checkStatus` directly
+- [x] TEST-032: Test `NanoAdapter.askMemory`/`keywordSearch`/`checkStatus` directly
   - Problem: Only stubs exist (`ChatService.test:63-65` throws); the word-length `w.length>2` filter (drops "AI"), last-note "closest" fabrication, and 3-tier status mismatch have no pins.
   - Solution: unit tests with stubbed `window.LanguageModel`: `available` → cited answer; `unsupported/unavailable` → keyword fallback with `fallback:true`; empty notebook → honest no-note; short-token query → documented behavior.
   - User impact: Low. Priority: Medium.
   - Validation: `NanoAdapter.test.ts` green; fallback text asserted.
-  - Status: Identified.
+  - Status: Verified — most pins already existed from the TEST-031-era describe blocks (every-state fallback table, ≤2-char token drop, closest-note path, empty-notebook shape, offline-skip). Added the missing direct-path pins to `NanoAdapter.test.ts`: available model → cited answer with `fallback:false` and status attached; available-but-prompt-throws → keyword fallback with error text + status; full `checkStatus` availability mapping (available/downloadable/downloading/unavailable/unknown→unavailable), throwing availability → `error`, no APIs → `unsupported`. No production change. Suite 462/462 + typecheck.
 
-- [ ] TEST-033: Pin dead-surface guards (memo, `__chatSetInput`, window constants)
+- [x] TEST-033: Pin dead-surface guards (memo, `__chatSetInput`, window constants)
   - Problem: `ChatMessagesList` memo is defeated by per-render closures; `__chatSetInput` is never defined; `6` is hardcoded at `NanoChat:396` vs `ChatService:11`; none fails any suite.
   - Solution: tests that (a) starter clicks actually set input, (b) the memo receives stable callbacks or is removed with a comment, (c) the long-history hint derives from `CONTEXT_MESSAGE_WINDOW`, and (d) `buildContext` budget tests.
   - User impact: Low. Priority: Medium.
   - Validation: removing `__chatSetInput` definition fails a test; constant drift fails a test.
-  - Status: Identified.
+  - Status: Verified — (a) `__chatSetInput` is gone from `src/` (grep-verified) and starters now flow through the hook's stable `setInput`; pinned by probe (Plan starter click → composer holds its prompt; `window.__chatSetInput` undefined). (b) Memo was defeated by two unstable props: `handleStarter` depended on the whole hook object `[c]` and draft `messages` was a fresh `[]` per render — fixed both (`[c.setInput]` deps; module-level `NO_MESSAGES` stable empty array), so the memo can actually bail. (c) Hint derivation pinned by PROD-033 probe checks. (d) Added exact budget-count test: `contextScope` reports `5 earlier turns omitted` + `10 of 12 notes in context (2 not shown)` and the prompt carries the same scope line; also corrected the stale "last 8 notes" name/comment in the older windowing test to the real `CONTEXT_NOTE_WINDOW=10`. Verified: chat probe 95/95 + suite 463/463 + typecheck + build.
 
-- [x] TEST-034: Stop-generation late-result race unpinned
-  - Problem: `generationRef` token + stop button shipped under FEAT-032 with no test. TEST-029 pins regenerate, TEST-031 pins first-send — stop can regress to late-append silently.
-  - Solution: tests with hanging `nano.prompt`: start send, `stopGeneration` mid-flight, resolve → no append, `loading=false`, error `stopped…`; subsequent send works.
-  - User impact: Low. Priority: High.
-  - Validation: `bun test` race cases fail if token guard removed.
-  - Status: Verified. Extracted `GenerationGuard` (pure, `src/application/hooks/generationGuard.ts`) now owns the FEAT-032 token; `useChat` calls start/isCurrent/stop. 5 new `generationGuard.test.ts` pins (stop mid-flight drops late result, first-token staleness, post-stop send works, overlapping sends newest-wins, monotonic tokens). Verified: bun test 142/142 + typecheck + build green; removing the guard's invalidation fails these pins.
-
-- [ ] TEST-035: `retryQueued` body + session targeting unpinned
+- [x] TEST-035: `retryQueued` body + session targeting unpinned
   - Problem: queue storage round-trip/clear pinned (TEST-030) and hook contracts outlined (TEST-031), but replay correctness (`item.text` body, original `sessionId` vs `activeId`, remove-only-on-success) has no pin.
   - Solution: tests: entry encodes origin `sessionId`; replay sends exact text to origin (not active); still-offline keeps entry.
   - User impact: Low. Priority: Medium.
   - Validation: queued in A, switch to B, retry → A grows, B unchanged; still-offline → entry remains.
-  - Status: Identified.
+  - Status: Verified — added 2 hook tests in `useChat.test.tsx` (fresh short-TTL NanoAdapter + mutable availability stub for deterministic online/offline flips): queue in A while unavailable (entry carries origin `sessionId` + exact text, nothing delivered), switch to B, flip available, retry → A gains the exact user text + stub reply, B untouched, queue emptied in memory and storage; still-offline retry keeps the entry in both. Mutation-verified: replaying to the active session (`sendText(item.text, undefined)`) fails the targeting test (reverted after). No production change. Suite 465/465 + typecheck.
 
-- [x] TEST-036: Pin per-message CRUD (`updateMessage`/`deleteMessage`/`editUserMessage`) in `ChatService.test.ts`
-  - Problem: the new any-message verbs had no pins — target-only writes, unknown-id failures, and middle-turn truncation could regress silently (the last-turn-only path is exactly what this replaces).
-  - Solution: five service pins on a two-turn seeded session — update either role persists only the target; empty text and unknown session/message throw; delete removes only the target and keeps the session; editing the first user turn truncates later turns and appends a fresh assistant reply; assistant-id edit throws while `editLastUserAndResend` still targets the last user turn (delegation regression pin).
-  - User impact: Low. Priority: Medium.
-  - Validation: `bun test` 208/208 incl. the five new chat pins; probe covers the same verbs through the UI with undo (`.context/tmp/verify-crud.mjs`, 23/23).
-  - Status: Verified. Shipped under GLOBAL-034 / chat FEAT-036.

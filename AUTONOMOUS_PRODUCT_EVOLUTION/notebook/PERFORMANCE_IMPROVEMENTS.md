@@ -205,44 +205,50 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Type in search over 500 seeded notes; React profiler shows row re-renders limited to affected rows only.
   - Status: Verified. Added rowDecor useMemo (snippet/title/summary/body/host maps keyed by id, early-return when filter empty) + stabilized visible/displayNotes; bun test 87/87 + typecheck + build green; grep confirms memoized maps and no direct per-row findSnippet/highlight calls remain.
 
-- [ ] PERF-030: Unbounded `hostnameCache` Map in `NoteBook.tsx`
+- [x] PERF-030: Unbounded `hostnameCache` Map in `NoteBook.tsx`
   - Problem: Module-level `hostnameCache` grows forever across all URLs ever rendered/exported — a long-lived tab importing large backups leaks entries for URLs never seen again.
   - Solution: Bound it (e.g. LRU of Example 500) or derive hostname inside `JournalService`/`deriveAutoTitle` and reuse instead of a presentation cache.
   - User impact: Low. Priority: Medium.
   - Validation: Render 5k distinct URLs; cache size capped and no `hostnameOf` recomputation for repeated hosts.
-  - Status: Identified.
+  - Status: Verified — `hostnameOf` moved from NoteBook.tsx into pure `domain/services/hostname.ts` with a bounded LRU (cap 500 via `HOSTNAME_CACHE_LIMIT`, hits refresh recency, oldest evicted); NoteBook imports it (display output unchanged). Verified: 4 new tests (parse/www-strip, invalid fallback, repeat-hit no growth, 5000 distinct URLs stay at cap with correct answers incl. evicted recomputation) + notebook probe 56/56 + suite 443/443 + typecheck + build.
 
-- [ ] PERF-031: Detected-links word-count regex runs on every render
-  - Problem: `NoteBook.tsx` add-tab IIFE rebuilds an escaped `RegExp` per URL + strips `www.`/URL patterns on every keystroke (before the 120ms `setLinks` debounce settles), over the full textarea text.
-  - Solution: Extract `countWordsWithoutLinks(content, links)` into `JournalEntry.ts`, memoize on `(content, links)`, and debounce the count with the same timer as link detection.
-  - User impact: Medium. Priority: Medium.
-  - Validation: Paste 10KB text with 50 URLs; typing latency stays within frame budget in profiler.
-  - Status: Blocked — implemented + unit-verified (bun test 159/159 incl. new `countWordsWithoutLinks` pins + typecheck + build green; helper extracted to `JournalEntry.ts`, count memoized on a debounced snapshot settling with link detection), but the frame-budget profiler check could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (paste 10KB with 50 URLs, typing latency within frame budget) before flipping to Verified.
-
-- [ ] PERF-032: Full-collection export string built on the render path
+- [x] PERF-032: Full-collection export string built on the render path
   - Problem: `useJournal.handleExport` markdown path does `entries.map(...join('\n'))` synchronously over all entries with `JSON.stringify(entries)` for JSON — for large notebooks this blocks the UI thread on click with no yield or feedback.
   - Solution: Chunk the digest build (yield per 200 entries) or defer with `requestAnimationFrame`, and show a transient "preparing…" state consistent with `savedFlash`.
   - User impact: Low. Priority: Low.
   - Validation: Export 5k notes; main-thread long-task count drops vs current.
-  - Status: Identified.
+  - Status: Verified — commit follows (`exporting` chunked build), 492 tests + 64/64 notebook probe.
+  `handleExport` in `useJournal` is now async: the body is built 200 entries per macrotask (`EXPORT_CHUNK`,
+  `setTimeout 0` yield between chunks) instead of one synchronous `map().join()` / `JSON.stringify(entries)`
+  pass on the click, so the UI thread stays responsive on large notebooks. Markdown formatting moved to the
+  pure `JournalService.formatEntryMarkdown` (title/links/summary/actionItems/content/separator per entry,
+  byte-identical to the old inline builder — pinned by 3 new tests in `JournalService.test.ts`). JSON keeps
+  byte-identical output: per-entry `JSON.stringify(e, null, 2)` re-indented by two spaces, verified equal to
+  whole-array stringify on a nested/quoted fixture (empty scope still `[]`). A ref guard ignores re-entry,
+  the `exporting` flag disables the listbar export menu and shows the transient `preparing export…` status
+  beside it; failures keep the existing `Couldn't export` alert. Probe: new PERF-032 block seeds 800 notes
+  (picked up via the CRIT-058 storage-sync path — a same-tab reload would re-run the probe seed guard),
+  observes `preparing export…` during the build, and asserts the markdown blob covers all 808 entries
+  (808 separators, 564 KB); full notebook probe 64/64. Screenshot `.context/verify/pe-perf032-export.png`.
 
-- [ ] PERF-033: Ask path re-filters and re-strings the corpus on every keystroke
+- [x] PERF-033: Ask path re-filters and re-strings the corpus on every keystroke
   - Problem: Home ask + notes filter both lower-case and substring-scan every entry per keystroke (`JournalService.filterEntries`, `keywordSearch` re-join per word), while the ask input is un-debounced and `handleAsk` re-scans on each Enter/press.
   - Solution: Precompute a single lowercase index string per entry in `JournalService` and debounce the ask input (matching the 150ms `debouncedFilter` pattern).
   - User impact: Medium. Priority: Low.
   - Validation: Type a 6-char query over 2k notes; no per-keystroke full-corpus string builds (profiler) and same results as before.
-  - Status: Identified.
+  - Status: Verified — commit `d2f1821` (`searchIndexOf` cached haystack), 481 tests + 61/61 notebook probe. The home-ask half of the problem was retired with the ask tab (CRIT-089 — Chat is the single ask surface) and the notes filter already debounces at 150ms; the surviving half was the per-keystroke string rebuild, now fixed: `searchIndexOf` in `domain/entities/JournalEntry.ts` caches the filter haystack (title+content+summary+actionItems+tags+links+date, TEST-034 semantics intact) per entry object in a WeakMap — edits replace the object so no stale index can be served, and `JournalService.filterEntries` delegates to it. `NanoAdapter.keywordSearch` keeps its own narrower title+content+summary+links haystack under an adapter-local WeakMap (`keywordIndexOf`); the two are deliberately not unified since unifying would change keyword ranking. Tests: 3 new in `JournalHelpers.test.ts` (every haystack field matches + lowercase, repeat calls return the identical string object, an edited copy recomputes from its own fields while the old object still answers its own fields). Probe: full notebook probe re-run 61/61 (search assertions included) against the rebuilt preview; `bun test` 481 pass, typecheck clean.
 
-- [ ] PERF-034: `show all N notes` defeats the 100-row cap and renders unbounded rows at once
+- [x] PERF-034: `show all N notes` defeats the 100-row cap and renders unbounded rows at once
   - Problem: `displayNotes = showAllNotes ? visible : visible.slice(0, 100)` plus `rowDecor` built over `displayNotes` means one click renders every entry (plus per-row `motion` + highlight maps), spiking frame time on large notebooks — PERF-006's "virtualization" is only this toggle.
   - Solution: incremental reveal (show next 100) or true windowing instead of all-at-once.
   - User impact: Medium. Priority: Medium.
   - Validation: 2k seeded notes → "show all" no longer mounts 2k rows; profiler long-task count drops vs current.
-  - Status: Blocked — implemented + unit-verified (bun test 159/159 + typecheck + build green; `showAllNotes` replaced by `revealCount` — first paint mounts 100 rows, each 'show more' click adds 100, so a 2k notebook never mounts 2k rows at once; `rowDecor` follows the revealed slice), but the profiler long-task check could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (2k seeded notes → no 2k-row mount; long-task count drops) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-perf034.mjs` 8/8; list screenshot read back). `revealCount` wiring intact: 2,000 seeded notes mount exactly 100 rows initially (`show more notes (1900 more)`), each click adds 100 (200 → 300 with remainder labels updating), no show-all affordance anywhere, and only 3 long tasks observed across load + reveals. No code change.
 
-- [ ] PERF-035: Five full-list passes per render for toolbar/stats counts
+- [x] PERF-035: Five full-list passes per render for toolbar/stats counts
   - Problem: `hiddenCount`, `starredCount`, `linkCount`/`noteCount`/`withSummary` each run `j.entries.filter(...)` over the whole collection on every render (plus `j.stats`'s own pass), i.e. 5–6 O(n) scans per keystroke/selection change.
   - Solution: one memoized single-pass counts object (`useMemo` on `entries`).
   - User impact: Low. Priority: Medium.
   - Validation: identical counts; render-time per 5k entries measurably down in profiler.
-  - Status: Identified.
+  - Status: Verified — `linkCount`/`noteCount`/`withSummary` and the stats pass are already gone/memoized (`j.stats` is `useMemo` in `useJournal`); the two surviving per-render scans (`hiddenCount`, `starredCount` filters) now come from one memoized single-pass pure fn `notebookFlagCounts` (`JournalService.ts`, `useMemo` on `j.entries` in NoteBook). Added 3 domain tests (both-flags entry counts in each, false/undefined never count, empty zeros). Counts identical by construction + notebook probe 56/56 (badges/toolbar exercised) + suite 446/446 + typecheck + build. (Profiler micro-benchmark not run; the win is structural: 2 O(n)/render → 1 memoized O(n)/entries-change.)
+

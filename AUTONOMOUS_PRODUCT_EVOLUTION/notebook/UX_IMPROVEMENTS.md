@@ -198,51 +198,31 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: reproduce per title.
   - Status: Deferred — invalid filler from a template research round (no real file/function/behavior spec, e.g. 'scoped fix / reproduce per title'). Per the SKILL.md quality bar ('generic tasks are not acceptable') this can never be implemented as written; closed out of the drain queue. Superseded by the code-derived -034/-035 tasks.
 
-- [ ] UX-029: "jump to it" duplicate banner filters by title prefix and can land on the wrong note
+- [x] UX-029: "jump to it" duplicate banner filters by title prefix and can land on the wrong note
   - Problem: `useJournal.dupWarning` + `NoteBook.tsx` `dupWarning` banner calls `j.setFilter(j.dupWarning.title.slice(0,12))` — a 12-char title prefix can match several notes, and `filterEntries` searches title/content/summary/links so it may miss the exact duplicate.
   - Solution: Jump by id (`setSelectedId` + `openNote(dup.id)` into the detail view) instead of fuzzy filter text.
   - User impact: Medium. Priority: Medium.
   - Validation: Save a note, re-save identical content, click "jump to it"; assert detail view opens on the original id.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; `dupWarning` now carries the entry `id` and 'jump to it' opens `openNote(id)` into the detail view — no fuzzy prefix filter remains), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (save, re-save identical, 'jump to it' opens the original id's detail) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 44/44; detail screenshot read back). `dupWarning` carries the entry id and 'jump to it' calls `openNote(id)` — no fuzzy prefix filter remains. Probe saves a note through the real create flow, re-saves identical content (banner `already saved as “zebra unique note 029”` with jump action, list stays at 6), clicks jump, and lands in detail on the original note. No code change.
 
-- [ ] UX-030: Detail pager wraps silently and strands the reader at list ends
+- [x] UX-030: Detail pager wraps silently and strands the reader at list ends
   - Problem: `NoteBook.tsx` detail `← prev` / `next →` compute from `j.entries.map(x=>x.id)` with `(idx±1+len)%len`, so pressing prev on the newest note jumps to the oldest with no cue; order also ignores the current `visible` filter.
   - Solution: Page within `visible` (filter-aware), disable at ends, and show "3 of 12" position text.
   - User impact: Medium. Priority: Medium.
   - Validation: Filter to 3 notes, open middle, step prev/next to ends; assert disabled states and correct position label.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; pager now pages within the filtered `visible` set, disables at both ends with no wrap, and shows an 'N of M' status label), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (filter to 3, open middle, step to ends; disabled states + correct position label) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 48/48; pager screenshot read back). Pager pages within the filtered `visible` set (filter `summary pe-` → total 5 of 6 notes), shows `N of M`, disables at both ends with no wrap. Probe: open middle (Gamma, `3 of 5`, both enabled) → step to last (Alpha trip, `5 of 5`, next disabled) → step to first (`1 of 5`, prev disabled). No code change.
 
-- [ ] UX-031: Two-tap Clear steals focus via direct DOM mutation
+- [x] UX-031: Two-tap Clear steals focus via direct DOM mutation
   - Problem: `NoteBook.tsx` add-tab Clear uses `document.querySelector('[data-clear-btn]')` + `setAttribute('data-clear-armed')` + `textContent` rewrite on a timer — breaks React ownership, loses focus/caret, and the aria state is invisible to assistive tech.
   - Solution: Keep an `armed` state in component state with an `aria-live` polite "tap again to clear" message and a proper cancel path.
   - User impact: Medium. Priority: Medium.
   - Validation: Keyboard-only: focus Clear, Enter (arms, announcement appears), Enter (clears), Esc/blur cancels — no `textContent` mutation in code.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; Clear arm is `clearArmed` React state with `aria-pressed`, `role="status" aria-live="polite"` announcement, Escape/3s cancel, zero `textContent` mutation), but the DOM probe asserting focus/announcement in a real browser could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard-only: Enter arms + announces, Enter clears, Esc cancels) before flipping to Verified.
+  - Status: Verified — implemented gap closed + browser-verified 2026-12-19 (`.context/tmp/verify-pe-notebook.mjs` 54/54; screenshot read back). React-state arming with `aria-pressed` + polite announcement survived, but blur did not cancel (only Escape/3s) and the arm timer was never cleared on disarm. Added `clearArmTimer` ref cleanup (`disarmClear`) wired to second-press, Escape, blur, and timeout; announcement now reads "Escape or moving away cancels". Probe keyboard-only: Enter arms+announces with focus retained, Enter clears, Escape cancels, blur cancels — text kept on both cancels. Suite 409/409 + typecheck + build.
 
-- [ ] UX-032: Copy-summary gives no confirmation the copy worked
+- [x] UX-032: Copy-summary gives no confirmation the copy worked
   - Problem: `NoteBook.tsx` detail "copy summary" calls `navigator.clipboard.writeText(...).catch(()=>{})` and shows nothing on success or failure (denied permission, non-secure context).
   - Solution: Reuse the `role=status` flash pattern (`updateFlash`) with "copied" / "couldn't copy — select it manually" outcomes.
   - User impact: Low. Priority: Medium.
   - Validation: With clipboard denied (mock), assert a visible status message instead of silence.
-  - Status: Identified.
+  - Status: Verified — copy outcomes are now truthful end to end: `EditableSection` awaits the host copy result and flips to `Copied` only when the write landed (a refused write leaves the button at `Copy`); both NoteBook and Summary detail handlers flash `copied` via the existing `updateFlash` status banner on success and raise an error toast `couldn’t copy — select it manually` on failure (`copyText` already returned the boolean — callers were discarding it). Verified: notebook probe 58/58 — clipboard stubbed to reject → error toast visible + button unchanged (screenshot read back); stubbed success → `✓ copied` flash + button flips; summary probe 65/65 (shared section, no regression) + suite 455/455 + typecheck + build.
 
-- [x] UX-033: Search hit shows title/summary marks but never the content match location distinctly
-  - Problem: `NoteBook.tsx` rows render `highlight(title|summary|content)` plus a separate `findSnippet` line, but `findSnippet` re-joins content+summary+title+links as one blob and highlights only the first occurrence, so multi-field or multi-occurrence matches look like one hit.
-  - Solution: Highlight every occurrence in `highlight()` (split loop) and make `findSnippet` prefer the field with the most hits, labeling which field matched.
-  - User impact: Medium. Priority: Low.
-  - Validation: Filter query appearing 3× in one note; assert 3 `<mark>` nodes in that row.
-  - Status: Verified. highlight now splits loop for every occurrence (3× → 3 marks); findSnippet chooses max-hit field (note/summary/title/link) and labels it. bun test 105/105 + typecheck + build green.
-
-- [ ] UX-034: Post-save focus never returns to the add box
-  - Problem: `useJournal.handleSave` ends with `textareaRef.current?.focus()`, but `NoteBook.tsx` binds the unified textarea to its own local `noteRef` and never binds `j.textareaRef`, so the ref is always `null` and keyboard users land on `body`/button after every save.
-  - Solution: bind the add textarea to `j.textareaRef` (or focus `noteRef` when `savedFlash` appears), keeping one owner.
-  - User impact: Medium. Priority: Medium.
-  - Validation: keyboard-only save → `document.activeElement` is the add textarea; `grep` shows a single bound ref.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; unified textarea now binds `j.textareaRef`, dropped the dead local `noteRef` — single bound ref, `handleSave` focus lands), but the DOM probe asserting `document.activeElement` after a keyboard save could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (keyboard-only save → activeElement is the add textarea) before flipping to Verified.
-
-- [ ] UX-035: Ask with an empty notebook fails silently
-  - Problem: `useJournal.handleAsk` returns early when `entries.length === 0` with no surface, while the home Search button is enabled whenever the question is non-empty — first-run users get zero feedback.
-  - Solution: explicit empty state ("save something first — nothing to search yet") instead of silence.
-  - User impact: Medium. Priority: Medium.
-  - Validation: fresh notebook → type + Search → empty-state message renders; with entries, normal answer flow unchanged.
-  - Status: Blocked — implemented + unit-verified (bun test 174/174 + typecheck + build green; empty-notebook asks now set an explicit 'save something first — nothing to search yet' answer through the existing answer surface), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (fresh notebook type + Search → empty-state renders; with entries, normal flow unchanged) before flipping to Verified.

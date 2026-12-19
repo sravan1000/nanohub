@@ -47,3 +47,14 @@ describe('LocalStorageUiState — CRIT-039', () => {
     expect(new LocalStorageUiState().loadUiState()).toEqual({})
   })
 })
+
+describe('LocalStorageUiState save result — ENG-036', () => {
+  test('a refused write reports false instead of swallowing', () => {
+    const prefs = new LocalStorageUiState()
+    expect(prefs.saveUiState({ chatTab: 'chats' })).toBe(true)
+    ;(globalThis as any).localStorage.setItem = () => { throw new Error('QuotaExceeded') }
+    expect(prefs.saveUiState({ chatTab: 'thread' })).toBe(false)
+    // The earlier successful save is untouched by the refused one.
+    expect(prefs.loadUiState().chatTab).toBe('chats')
+  })
+})

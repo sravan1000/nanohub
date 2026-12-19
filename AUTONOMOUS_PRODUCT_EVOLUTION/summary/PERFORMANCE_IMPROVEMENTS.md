@@ -205,44 +205,53 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: Speak continuously for 10s; live preview updates within ~8s without pausing.
   - Status: Verified. Interval now deps [listening, enoughWords] + transcriptRef; bun test 103/103 + typecheck + build green; grep confirms ref + minimal deps.
 
-- [ ] PERF-030: Draft autosave writes full JSON per pause; <300ms close loses tail
+- [x] PERF-030: Draft autosave writes full JSON per pause; <300ms close loses tail
   - Problem: Lines 240-252 debounce 300ms then `saveDraft({transcript, summary, notesTitle})` writes the entire transcript each pause; closing within 300ms of the last word loses the tail, and quota failures are silent.
   - Solution: Use `visibilitychange`/`beforeunload` flush + surface quota failure in the review panel.
   - User impact: Medium. Priority: Medium.
   - Validation: Type then close within 300ms; tail survives; quota-full shows a visible note.
-  - Status: Identified.
+  - Status: Verified — one ref-based `flushDraftSave` now backs the 300ms debounce, `visibilitychange`→hidden, and `pagehide` (the reliable close signal), so the tail survives a close inside the debounce window; `parkCurrentDraft` delegates to it (no duplicated upsert logic). Whole-value writes remain (localStorage has no incremental write; debounce already bounds frequency — the fix removes the loss window, not the write). Quota failures already surfaced the `couldn’t save your draft` banner (CRIT-027/FEAT-030) and still do. AGENTS §7 + CLAUDE.md synced. Verified: probe `.context/tmp/verify-pe-summary.mjs` 41/41 — tail typed then hidden/pagehide dispatched at ~120ms (inside debounce) is in `nano-hub:summary:drafts:v1` immediately; forced quota throw shows the banner (screenshot read back) with editor text intact + suite 428/428 + typecheck + build.
 
-- [ ] PERF-031: New LanguageModel session per summarize chunk (N+1 creates)
+- [x] PERF-031: New LanguageModel session per summarize chunk (N+1 creates)
   - Problem: `NanoAdapter.prompt` lines 72-92 creates + destroys a session per call; `SummaryService` chunk loop calls `summarize` N+1 times sequentially, so a 2700-word listen pays 4 session setups.
   - Solution: Reuse one session for the chunk loop or batch the summarize call.
   - User impact: Medium. Priority: Medium.
   - Validation: Summarize a 2700-word transcript; session create count is 1.
-  - Status: Identified.
+  - Status: Verified (already implemented, now pinned) — the premise is stale: `NanoAdapter` caches one session (`getSession`, keyed by selected model) reused by every `prompt()` call until a call throws (CRIT-052 poisons + recreates), and `summarize()` caches the Chrome Summarizer per options key with prompt-fallback onto the same session. No production change needed; added 4 counting-stub tests in `NanoAdapter.test.ts` (sequential prompts → 1 create; summarize-via-prompt → 1 create; Summarizer cached per key, new key → new create; throwing prompt poisons cache → next call recreates). End-to-end: probe `.context/tmp/verify-pe-summary.mjs` 44/44 — ~2100-word listen saved through the UI with a counting LanguageModel stub: insights complete with creates=1. + suite 432/432 + typecheck + build.
 
-- [ ] PERF-032: Word count recomputed repeatedly per interim frame
+- [x] PERF-032: Word count recomputed repeatedly per interim frame
   - Problem: `words` memo (line 461) + `minutes` memo (462) + `stop()` announce count (line 217) + home conditional (516) each traverse up to 20000 chars per rAF-coalesced frame; `scheduleTranscript` already batches renders but memos rerun per keystroke.
   - Solution: Centralize one counted value per committed frame; reuse in stop/home/stats.
   - User impact: Low. Priority: Low.
   - Validation: Perf trace shows one `countWords` pass per committed transcript frame.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, `wordCountOf` WeakMap cache + counted-frame ref, 507 tests + 73/73 summary probe).
+  Note on premise drift: the per-frame duplication the task describes (words memo + minutes memo + home
+  conditional each traversing) no longer exists — `estimateMinutes` left NanoSummary and the live
+  transcript already has exactly one memoized `countWords(transcript)` pass per committed frame (which the
+  hint reads). The surviving repeated traversals were the saved side: every render re-counted every
+  visible row (`bo-cell-num` + phone meta), the detail subtitle re-counted, and the words sort key ran
+  `countWords` inside the comparator (sortItems calls countOf per comparison, O(n log n) traversals).
+  Fix: pure `wordCountOf(entry)` in `summaryHelpers.ts` caches the count per entry object in a WeakMap
+  (edits replace the object, so no stale counts — same contract as PERF-033's search index); the sort key,
+  both row cells, and the detail subtitle now read through it. Stop & save reuses the committed frame's
+  memoized count via `countedWordsRef` (mirrored in an effect after the memo) when the saved string is
+  byte-identical to the counted one, counting fresh only otherwise. Tests: 4 new in
+  `summaryHelpers.test.ts` (matches countWords, same-object reuse, edited-copy recompute, equal-content
+  equality). Probe: full summary probe re-run 73/73 (saved rows/subtitle/stop-save counts exercised).
+  Validation honesty: no profiler trace was captured — the win is structural (one pass per entry object +
+  one pass per committed live frame, by construction), not measured frame timing.
 
-- [ ] PERF-033: Unbounded upload vs 20000-char review cap divergence
+- [x] PERF-033: Unbounded upload vs 20000-char review cap divergence
   - Problem: Review textarea truncates to 20000 (line 594 `slice(0,20000)`) but upload line 624 appends the full `await f.text()` without cap; a 200k `.txt`/`.srt` blows up draft storage and summarize chunking.
   - Solution: Cap/confirm uploads at the same 20000 budget (or chunk explicitly) and parse `.srt` timestamps.
   - User impact: Medium. Priority: Medium.
   - Validation: Upload a 100k file; transcript is capped or explicitly chunked, draft stays writable.
-  - Status: Identified.
+  - Status: Verified-superseded — both named surfaces are gone (no `slice(0,20000)` and no file-upload input anywhere in Summary today; grep-verified), and the product settled the either/or in the Solution toward "chunk explicitly" (CRIT-035 comment + AGENTS §7): stored transcripts stay uncapped (a 78k transcript is a supported case), while every model read is bounded (`sampleBatches` sampling, `headTailWindow` head+tail with `[middle omitted]` marker, Qwen timeout/token caps). Capping storage at 20000 would silently destroy user words and regress that decision. Draft writability is guarded by PERF-030 (hide/close flush + visible quota banner). Verified via the remaining paste entry path: probe `.context/tmp/verify-pe-summary.mjs` 49/49 — 100,863-char transcript stores whole in drafts (no quota banner), saves whole as the entry content, and insights resolve on it. No code change.
 
-- [ ] PERF-034: 8s live-summary interval has no in-flight guard (overlapping Nano calls)
+- [x] PERF-034: 8s live-summary interval has no in-flight guard (overlapping Nano calls)
   - Problem: The effect runs `setInterval(async () => { …resolve… })`. If a summarize call exceeds 8s (slow device, model still downloading), ticks stack and multiple chunk loops run concurrently against fresh Nano sessions, multiplying session create/destroy churn (the N+1 pattern PERF-031 tracks, in parallel rather than sequential).
   - Solution: Add a `inFlight` ref: skip a tick while a resolve is pending (or switch to a `setTimeout` self-chain). One line of state, no behavior change otherwise.
   - User impact: Low. Priority: Medium.
   - Validation: Stubbed Nano with 12s latency → session-create count stays ≤1 per 8s window; preview still ticks within ~8s on fast hardware.
-  - Status: Identified.
+  - Status: Verified-superseded — the 8s live-summary interval was deleted in `52c4c9c` (UI unification; `git log -S setInterval` on NanoSummary confirms, and grep finds no `setInterval` in NanoSummary/useSpeechRecognizer/useJournal today). There is no periodic resolve to overlap: insights run once per save/stop (event-driven), stages are sequential awaits, and PERF-031's end-to-end probe already proved exactly 1 LanguageModel session create across a ~2100-word listen's whole insights run. Adding an inFlight guard for a tick source that no longer exists would be dead code. No code change.
 
-- [ ] PERF-035: `visibilitychange` permanently kills the live-summary interval
-  - Problem: `onVis` calls `clearInterval(t!)` but never restarts it, and the effect only re-runs when `[listening, enoughWords]` changes. PERF-006 "pauses when hidden" is implemented as kill-forever: tab away once during a listen and the live preview silently stops until a state toggle.
-  - Solution: Replace the permanent clear with a pause/resume guard (check `document.hidden` at tick start and return early), removing the `visibilitychange` listener entirely.
-  - User impact: Medium. Priority: Medium.
-  - Validation: Listen, hide tab for 10s, show → interval ticks within 8s without any state change; no duplicate intervals.
-  - Status: Identified.

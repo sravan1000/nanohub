@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Chip } from '@mui/material'
+import { Button, Chip } from '@mui/material'
 import { Mic, Tag } from 'lucide-react'
-import { SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
+import { SUMMARY_SOURCE_TAG, type JournalEntry, type JournalHistoryEntry } from '../../domain/entities/JournalEntry'
 import type { EntryInsightStage } from '../../application/hooks/useJournal'
+import type { LinkHealth } from '../../domain/ports/ILinkHealth'
 import ActionBar from './ActionBar'
 import DetailHeader from './DetailHeader'
 import { ActionItemsDisplay, EditableSection, EditableTitle } from './EditableContent'
@@ -84,7 +85,12 @@ interface NoteDetailViewProps {
   alerts?: ReactNode
   onSaveTitle: (nextTitle: string) => Promise<boolean | void> | boolean | void
   onSaveNote: (nextContent: string) => Promise<boolean | void> | boolean | void
-  onCopy: (text: string) => void
+  onCopy: (text: string) => boolean | Promise<boolean> | void
+  // FEAT-031 — optional so surfaces without links (saved recordings)
+  // render no check affordance; only the notebook passes it.
+  onCheckLink?: (url: string) => Promise<LinkHealth>
+  /** FEAT-032 — restore a previous-version snapshot (content+summary). */
+  onRestoreVersion?: (snapshot: JournalHistoryEntry) => void
   actions?: ReactNode
 }
 
@@ -112,9 +118,24 @@ export default function NoteDetailView({
   onSaveTitle,
   onSaveNote,
   onCopy,
+  onCheckLink,
+  onRestoreVersion,
   actions,
 }: NoteDetailViewProps) {
   const [detailTab, setDetailTab] = useState<NoteDetailTab>('note')
+  const [showHistory, setShowHistory] = useState(false)
+  // FEAT-031 — per-link check state, keyed by entry so pager navigation
+  // never shows another note's result. Checks run only on button press.
+  const [linkStatus, setLinkStatus] = useState<Record<string, 'checking' | LinkHealth>>({})
+  const runLinkCheck = async (url: string) => {
+    if (!onCheckLink) return
+    const key = `${entry.id}\0${url}`
+    setLinkStatus((s) => ({ ...s, [key]: 'checking' }))
+    const result = await onCheckLink(url)
+    setLinkStatus((s) => ({ ...s, [key]: result }))
+  }
+  const linkStatusText = (status: 'checking' | LinkHealth) =>
+    status === 'checking' ? 'checking…' : status === 'ok' ? 'link ok' : status === 'moved' ? 'link moved' : "couldn't reach"
 
   return (
     <SurfaceCard className="bo-panel" key={entry.id}>
@@ -175,9 +196,31 @@ export default function NoteDetailView({
             onSave={onSaveNote}
             extraHeader={entry.links.length > 0 ? (
               <div className="ui-link-list">
-                {entry.links.map((url) => (
-                  <a key={url} className="g-link" href={url} target="_blank" rel="noreferrer">{url}</a>
-                ))}
+                {entry.links.map((url) => {
+                  const status = linkStatus[`${entry.id}\0${url}`]
+                  return (
+                    <div key={url} className="ui-link-row">
+                      <a className="g-link" href={url} target="_blank" rel="noreferrer">{url}</a>
+                      {onCheckLink && (
+                        <>
+                          <Button
+                            variant="text"
+                            size="small"
+                            className="bo-chip"
+                            onClick={() => void runLinkCheck(url)}
+                            disabled={status === 'checking'}
+                            aria-label={`Check link ${url}`}
+                          >
+                            check
+                          </Button>
+                          {status && (
+                            <span className="tiny muted" role="status">{linkStatusText(status)}</span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             ) : undefined}
           />
@@ -212,6 +255,46 @@ export default function NoteDetailView({
             onCopy={() => onCopy(entry.actionItems ?? '')}
             renderDisplay={(val) => <ActionItemsDisplay value={val} />}
           />
+        </div>
+      )}
+
+      {onRestoreVersion && entry.history && entry.history.length > 0 && (
+        <div className="history-versions">
+          <Button
+            type="button"
+            variant="text"
+            size="small"
+            className="g-btn g-btn-text g-btn-small"
+            aria-expanded={showHistory}
+            aria-controls="history-versions-list"
+            onClick={() => setShowHistory((v) => !v)}
+          >
+            {showHistory ? 'hide previous versions' : `previous versions (${entry.history.length})`}
+          </Button>
+          {showHistory && (
+            <ul className="history-versions-list" id="history-versions-list">
+              {entry.history.map((v, i) => {
+                const preview = (v.content.split('\n').find((l) => l.trim()) ?? '').replace(/\s+/g, ' ').trim()
+                return (
+                  <li key={`${v.at}-${i}`} className="history-version-row">
+                    <span className="history-version-meta" title={preview}>
+                      {v.at.slice(0, 10)} — {preview.length > 60 ? `${preview.slice(0, 60)}…` : preview}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="text"
+                      size="small"
+                      className="g-btn g-btn-text g-btn-small"
+                      aria-label={`Restore version from ${v.at.slice(0, 10)}`}
+                      onClick={() => onRestoreVersion(v)}
+                    >
+                      Restore
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
       )}
 

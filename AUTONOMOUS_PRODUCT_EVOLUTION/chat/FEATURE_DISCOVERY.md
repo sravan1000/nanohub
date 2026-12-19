@@ -205,12 +205,12 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: pin survives reload; rail counts correctly; `bun test` covers toggle.
   - Status: Verified. Added ChatService.togglePinned + useChat.togglePinned + bubble pin/unpin button; rail shows full lines with show more/less expand; bun test 101/101 incl. 3 toggle pins + typecheck + build green; grep confirms toggle + expand wiring.
 
-- [ ] FEAT-030: Duplicate chat + undo-delete + bulk export
+- [x] FEAT-030: Duplicate chat + undo-delete + bulk export
   - Problem: Only rename/delete exist (`IChatRepository`); delete is irreversible (`confirm` → gone, `LocalStorageChatRepository:69-72`); notebook exports JSON but chats have no all-chats path; users who retry a prompt want a fork, not a loss.
   - Solution: `Duplicate` (copies messages with new id + "copy of" title), undo-delete toast (session restore window), and `Export all chats` as `chats-YYYY-MM-DD.json` alongside per-session MD — all plain-language, no new routes.
   - User impact: Medium. Priority: Medium.
   - Validation: duplicate preserves messages; undo restores in window; export JSON contains all sessions.
-  - Status: Blocked — implemented + unit-verified (bun test 178/178 incl. new duplicate pin asserting fresh message ids + typecheck + build green; `ChatService.duplicateSession` with 'copy of' title, hook undo-delete snapshot toast + restore, 'export all chats' as chats-YYYY-MM-DD.json via the share port), but the behavior-UI probe + screenshot could not run in this sandboxed session: headless Chrome exits as a silent no-op (no screenshot file for file:// targets). Needs a browser re-verify (duplicate preserves messages; undo restores in window; export JSON contains all sessions) before flipping to Verified.
+  - Status: Verified — browser re-verify 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 24/24; chats-list screenshot read back). All three verbs present and exercised through the UI: Duplicate forks with `copy of` title + preserved messages under fresh session/message ids; `export all chats` JSON contains every session; row Delete removes with a deleted+Undo toast whose Undo restores the exact copy. No code change.
 
 - [x] FEAT-031: Clickable link chips inside assistant answers
   - Problem: Notebook harvests every URL (`allUrlsInText`, chips on detail view) but chat bubbles render `m.content` as plain `<p>` (`NanoChat:181`) even when Nano cites links — users must copy-paste.
@@ -226,26 +226,38 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Validation: stop prevents late result from appending; offline send replays when ready.
   - Status: Verified. Added stopGeneration (generation token) + persisted nano-hub:chat:queue:v1 via IChatQueue/LocalStorageChatQueue; NanoChat shows stop + queued (with send queued/clear). bun test 135/135 + typecheck + build green; queue round-trip/clear tests green; stop ignores late result.
 
-- [ ] FEAT-033: Keyboard-navigable session list with announced results
+- [x] FEAT-033: Keyboard-navigable session list with announced results
   - Problem: Chats search (`487-495`) filters but is mouse-only; the tab rail already has `↑/↓` roving focus (`AppTabs:42-51`) — sessions (the most-used list) lack the same affordance, and results aren’t announced.
   - Solution: `↑/↓` + Enter open in the sessions list, `aria-activedescendant` or roving tabindex mirroring `AppTabs`, count announce via `role="status"`, keep existing jump-to-snippet (`532-551`).
   - User impact: Medium. Priority: Medium.
   - Validation: keyboard-only search→open works; AT announces count + position.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 30/30; focus screenshot read back). Chats rows gained ↑/↓ (+Home/End) roving across Open buttons clamped at the ends, Enter activates natively, and each Open label carries `, N of M` position; the existing `role="status"` count announcement (A11Y-033) covers results. AGENTS §7 chat Read row synced. Probe keyboard-only: focus row 1 → ArrowDown/Up moves + clamps → Enter opens the copy → search announces `2 chats found`. Suite 409/409 + typecheck + build.
 
-- [ ] FEAT-034: Per-message "copy as markdown" with speaker
+- [x] FEAT-034: Per-message "copy as markdown" with speaker
   - Problem: `copyMessage` copies raw `m.content` only; pasting loses `**You:**/**Nano:**` roles that Export MD and Save-chat transcript preserve. PROD-003/FEAT-011 cover whole-session only.
   - Solution: second copy affordance per bubble ("copy as markdown") via clipboard port: `**You:**\n…` / `**Nano:**\n…` (+ optional timestamp), plain lowercase hint.
   - User impact: Low. Priority: Low.
   - Validation: assistant copy-as-markdown clipboard starts `**Nano:**`.
-  - Status: Identified.
+  - Status: Verified (2026-12-19, `messageMarkdown` shared helper, 503 tests + 99/99 chat probe + screenshot).
+  The `**You:**`/`**Nano:**` format already used by whole-session Export MD is now the pure domain helper
+  `messageMarkdown(role, content)` in `ChatService.ts`; the session export map calls it (byte-identical
+  output) and the new per-bubble **Copy as markdown** button (file-text icon, `aria-label`/`title`
+  "Copy as markdown") copies through the clipboard port with its own check-icon feedback (`copiedMdId`,
+  separate from plain copy so the two never flash together) and a `copied as markdown` toast. It sits
+  beside plain Copy on assistant bubbles and is the first copy affordance on user bubbles (which had none).
+  Plain raw-content copy is unchanged. No timestamp is added — the task marks it optional and the session
+  export format has none, so per-message copies paste identically into whole-session digests. Tests: 3 new
+  in `ChatService.test.ts` (Nano prefix, You prefix, verbatim multi-line content). Probe: new FEAT-034
+  block stubs `navigator.clipboard`, sends a message, clicks both bubbles' markdown-copy buttons via the
+  real UI and asserts clipboard starts `**Nano:**\n…` / `**You:**\n…` plus the toast; full chat probe
+  99/99. Screenshot `.context/verify/pe-feat034-chat.png` read back (second action icon + toasts).
 
-- [ ] FEAT-035: "Jump to latest" pulse when scrolled up
+- [x] FEAT-035: "Jump to latest" pulse when scrolled up
   - Problem: PERF-002 fix (near-bottom guard) correctly holds viewport, but `bottomRef` alone gives no signal that a reply landed below the fold — history readers miss new answers until manual scroll.
   - Solution: sticky `role="status"` pill "new reply ↓" (count) when `!nearBottom` and messages grew; click scrolls to `bottomRef`.
   - User impact: Medium. Priority: Medium.
   - Validation: scrolled up + send → pill appears, click lands at bottom; at bottom → no pill.
-  - Status: Identified.
+  - Status: Verified — implemented + browser-verified 2026-12-19 (`.context/tmp/verify-pe-chat.mjs` 36/36; pill screenshot read back). `useChat` now finds the thread scroller (extracted `findThreadScroller`/`isNearBottom`), counts message arrivals while scrolled up (`unseenBelow`, reset on session switch / manual scroll-to-bottom / jump), and the near-bottom auto-scroll only yanks when already near. Thread renders a sticky `role="status"` pill (`N new message(s) below`, gentle pulse, reduced-motion off) whose click smooth-scrolls to latest; AGENTS §7 synced. Probe on a seeded 60-message thread: at bottom no pill → scroll top + send → `2 new messages below` → click lands near-bottom and pill clears. Suite 409/409 + typecheck + build.
 
 - [x] FEAT-036: Chat messages are edit-only-at-the-last-turn and undeletable one-by-one; no clear-all-chats in the UI
   - Problem: only the latest user message could be edited (`editLastUserAndResend`); earlier turns and assistant text were immutable, and the only message-level delete was clearing the whole thread. `IChatRepository.clearAll`/`ChatService.clearAll` existed but no UI reached them.
@@ -253,3 +265,17 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - User impact: High. Priority: High.
   - Validation: browser probe with stubbed `window.LanguageModel` — send → edit assistant text persists → delete user bubble → undo restores in place → clear all chats (confirm) empties → undo restores (`.context/verify/crud-chat.png`); service pins in chat TEST-036.
   - Status: Verified. Shipped under GLOBAL-034 (AGENTS.md §7 contract); `bun test` 208/208 + typecheck + build green, probe 23/23, no page errors.
+
+- [x] FEAT-037: User bubbles have no plain copy — only assistant answers can be copied raw
+  - Problem: FEAT-034 added Copy-as-markdown to both roles, but plain `Copy message` still exists only on assistant bubbles; to copy your own question verbatim you must use markdown format (with the `**You:**` prefix) or select the text by hand. The asymmetry is visible in every thread.
+  - Solution: add the same plain Copy button (icon, `copiedId` Check feedback, `copyMessage` handler) to user bubbles beside the markdown-copy button, keeping button order parallel across roles.
+  - User impact: Low. Priority: Low.
+  - Validation: probe — user bubble plain copy puts the raw question text (no prefix) on the stubbed clipboard; assistant plain copy unchanged.
+  - Status: Verified (2026-12-19, plain Copy button on user bubbles, 519 tests + 103/103 chat probe + screenshot).
+  User bubbles now carry the same first two actions as assistant bubbles — plain `Copy message` (raw
+  content, shared `copiedId` Check feedback + `copied to clipboard` toast) then FEAT-034's Copy as
+  markdown — followed by Edit/Delete as before. Failure path is UX-036's error toast (shared handler).
+  Probe: new FEAT-037 block clicks the user bubble's plain copy through the real UI with a stubbed
+  clipboard and asserts the raw question text with no `**You:**` prefix; full chat probe 103/103.
+  Screenshot `.context/verify/pe-feat037-chat.png` read back (`copied to clipboard` toast). §7 chat row
+  already describes per-bubble copy generically (FEAT-034 sync), no doc change needed.

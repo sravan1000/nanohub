@@ -12,6 +12,8 @@ export interface UiState {
   videoTab?: string
   videoDownloadFormat?: string
   chatActiveId?: string
+  /** UX-035 — entry id Summary's "Open in NoteBook" deep-links to; consumed once by NoteBook on open. */
+  notebookOpenId?: string
   chatDraft?: string
   /** CRIT-083 — last reports filter ('all' | app id), same place-keeping slot. */
   reportsFilter?: string
@@ -19,5 +21,8 @@ export interface UiState {
 
 export interface IUiStatePreferences {
   loadUiState(): UiState
-  saveUiState(patch: Partial<UiState>): void
+  /** ENG-036 — false when storage refused the write (quota/private mode).
+   *  Place-keeping callers may ignore it; user-action callers (deep-link
+   *  handoffs) must surface the failure instead of pretending it landed. */
+  saveUiState(patch: Partial<UiState>): boolean
 }

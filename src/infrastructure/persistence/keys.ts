@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   HANDOFF: 'nano-hub:handoff:v1',
   DRAFT: 'nano-hub:journal:draft:v1',
   SUMMARY_DRAFT: 'nano-hub:summary:draft:v1',
+  SUMMARY_DRAFTS: 'nano-hub:summary:drafts:v1',
   SUMMARY_RECORDINGS: 'nano-hub:summary:recordings:v1',
   VIDEO: 'nano-hub:video:v1',
   SUMMARY_LANG: 'nano-hub:summary:lang',

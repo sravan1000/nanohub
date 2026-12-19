@@ -129,7 +129,8 @@ interface EditableSectionProps {
   saving?: boolean
   editAriaLabel?: string
   copyAriaLabel?: string
-  onCopy?: () => void
+  /** UX-032 — return false when the clipboard write failed (no Copied flip). */
+  onCopy?: () => boolean | Promise<boolean> | void
   onSave?: (nextValue: string) => Promise<boolean | void> | boolean | void
   extraHeader?: ReactNode
   renderDisplay?: (value: string) => ReactNode
@@ -163,6 +164,11 @@ export function EditableSection({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value)
   const [copied, setCopied] = useState(false)
+  // UX-031 — long values collapse to a bounded preview instead of dumping
+  // the whole transcript into the panel; Copy still copies everything.
+  const [expanded, setExpanded] = useState(false)
+  const collapsible = value.length > 1200
+  useEffect(() => { setExpanded(false) }, [value])
   const copyTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -173,9 +179,12 @@ export function EditableSection({
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
   }, [])
 
-  const triggerCopy = () => {
+  const triggerCopy = async () => {
     if (!onCopy || !value.trim()) return
-    onCopy()
+    // UX-032 — only claim "Copied" when the write actually landed; on
+    // failure the button stays "Copy" and the host app surfaces why.
+    const ok = await onCopy()
+    if (ok === false) return
     setCopied(true)
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
     copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800)
@@ -270,7 +279,22 @@ export function EditableSection({
       ) : renderDisplay ? (
         renderDisplay(value)
       ) : (
-        <p className="ui-prose">{value}</p>
+        <>
+          <p className={collapsible && !expanded ? 'ui-prose ui-prose-collapsed' : 'ui-prose'}>{value}</p>
+          {collapsible && (
+            <Button
+              type="button"
+              variant="text"
+              size="small"
+              className="g-btn g-btn-text g-btn-small ui-prose-toggle"
+              aria-expanded={expanded}
+              aria-label={expanded ? `Show less of ${label}` : `Show full ${label}`}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? 'show less' : 'show full text'}
+            </Button>
+          )}
+        </>
       )}
     </SurfaceCard>
   )
