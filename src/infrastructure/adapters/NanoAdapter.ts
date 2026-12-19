@@ -5,21 +5,53 @@ import type { JournalEntry } from '../../domain/entities/JournalEntry'
 import type { AskResult, NanoSessionLike, NanoStatus, SummarizeOptions } from '../../domain/entities/NanoTypes'
 import type { ModelAvailability, ModelProbeResult } from '../../domain/entities/Models'
 import { rankNotesByRelevance } from '../../domain/services/contextRank'
+import { detectBrowserProfile } from '../../domain/services/browserDetect'
 
 function isBrowser(): boolean {
   return typeof window !== 'undefined'
 }
 
-// Qwen (open model, Transformers.js) — selected only after its probe passes;
-// the probe is what downloads the weights (cached by the browser afterwards).
+// Local open models via Transformers.js — selected only after their probe
+// passes; the probe is what downloads the weights (cached by the browser).
 export const QWEN_MODEL_ID = 'qwen2.5-1.5b'
-const QWEN_HF_ID = 'onnx-community/Qwen2.5-1.5B-Instruct'
+export const QWEN_MINI_MODEL_ID = 'qwen2.5-0.5b'
+export const SMOLLM2_MINI_MODEL_ID = 'smollm2-360m'
+export const EDGE_PHI_MODEL_ID = 'edge-phi'
+export const FIREFOX_AI_MODEL_ID = 'firefox-ai'
+
+interface LocalModelSpec {
+  id: string
+  hfId: string
+  shortName: string
+  defaultTimeoutMs: number
+}
+
+const LOCAL_MODEL_SPECS: Record<string, LocalModelSpec> = {
+  [SMOLLM2_MINI_MODEL_ID]: {
+    id: SMOLLM2_MINI_MODEL_ID,
+    hfId: 'onnx-community/SmolLM2-360M-Instruct',
+    shortName: 'smollm2 mini',
+    defaultTimeoutMs: 90000,
+  },
+  [QWEN_MINI_MODEL_ID]: {
+    id: QWEN_MINI_MODEL_ID,
+    hfId: 'onnx-community/Qwen2.5-0.5B-Instruct',
+    shortName: 'qwen mini',
+    defaultTimeoutMs: 110000,
+  },
+  [QWEN_MODEL_ID]: {
+    id: QWEN_MODEL_ID,
+    hfId: 'onnx-community/Qwen2.5-1.5B-Instruct',
+    shortName: 'qwen',
+    defaultTimeoutMs: 120000,
+  },
+}
+
 const QWEN_SYSTEM_PROMPT =
   'You are a helpful assistant for a personal daily journal and automation hub. Be concise, friendly, memory-aware. Use context provided by user. Keep answers under 120 words unless asked longer.'
 // Generation (not the first-time download) must always settle: callers keep
 // excerpt/keyword fallbacks, so a slow device degrades instead of hanging
 // the UI on "being prepared…" forever.
-const QWEN_DEFAULT_GENERATE_TIMEOUT_MS = 120000
 
 // PERF-033 — keywordSearch's per-entry lowercase haystack, cached per entry
 // object (WeakMap: edited entries are new objects, so no stale hits; the
@@ -92,56 +124,80 @@ export class NanoAdapter implements INanoService, IModelProbe {
   // invalidate immediately.
   private statusCache: { key: string; value: NanoStatus; expiresAt: number } | null = null
   private cachedSummarizer: { key: string; summarizer: { summarize(text: string): Promise<string>; destroy?: () => void } } | null = null
-  // Qwen pipeline is a process-wide singleton created on demand (probe or
-  // first prompt after selection); concurrent loads share one promise.
-  private qwenPipeline: QwenPipelineFn | null = null
-  private qwenLoading: Promise<QwenPipelineFn> | null = null
+  // Transformers.js pipelines are process-wide singletons keyed by model id;
+  // concurrent loads for the same model share one promise.
+  private localPipelines = new Map<string, QwenPipelineFn>()
+  private localLoading = new Map<string, Promise<QwenPipelineFn>>()
 
   constructor(
     private readonly modelPrefs?: IModelPreferences,
     private readonly deps: NanoAdapterDeps = {},
   ) {}
 
-  private usesQwen(): boolean {
-    try {
-      return this.modelPrefs?.loadSelected() === QWEN_MODEL_ID
-    } catch {
-      return false
-    }
+  private activeLocalSpec(): LocalModelSpec | null {
+    return LOCAL_MODEL_SPECS[this.selectedModelKey()] ?? null
   }
 
-  private async getQwenPipeline(onProgress?: (percent: number) => void): Promise<QwenPipelineFn> {
-    if (this.qwenPipeline) return this.qwenPipeline
-    if (!this.qwenLoading) {
-      const loader = this.deps.loadQwenPipeline ?? ((p?: (percent: number) => void) => this.defaultLoadQwenPipeline(p))
-      this.qwenLoading = loader(onProgress)
-        .then((fn) => {
-          this.qwenPipeline = fn
-          return fn
-        })
-        .finally(() => {
-          this.qwenLoading = null
-        })
+  private usesQwen(): boolean {
+    return this.activeLocalSpec() !== null
+  }
+
+  private getBuiltInLanguageModel(): typeof window.LanguageModel | null {
+    if (!isBrowser()) return null
+    if (window.LanguageModel) return window.LanguageModel
+    const edgeLegacy = window.ai?.languageModel
+    if (edgeLegacy?.create && (edgeLegacy.availability || edgeLegacy.capabilities)) {
+      return {
+        availability: async () => {
+          if (edgeLegacy.availability) return edgeLegacy.availability()
+          const caps = await edgeLegacy.capabilities?.()
+          if (caps?.available === 'readily') return 'available'
+          if (caps?.available === 'after-download') return 'downloadable'
+          return 'unavailable'
+        },
+        create: (opts: Record<string, unknown>) => edgeLegacy.create(opts),
+      }
     }
-    return this.qwenLoading
+    return null
+  }
+
+  private async getLocalPipeline(modelId: string, onProgress?: (percent: number) => void): Promise<QwenPipelineFn> {
+    const cached = this.localPipelines.get(modelId)
+    if (cached) return cached
+    const existing = this.localLoading.get(modelId)
+    if (existing) return existing
+    const spec = LOCAL_MODEL_SPECS[modelId] ?? LOCAL_MODEL_SPECS[QWEN_MODEL_ID]!
+    const loader = this.deps.loadQwenPipeline ?? ((p?: (percent: number) => void) => this.defaultLoadLocalPipeline(spec, p))
+    const promise = loader(onProgress)
+      .then((fn) => {
+        this.localPipelines.set(modelId, fn)
+        return fn
+      })
+      .finally(() => {
+        this.localLoading.delete(modelId)
+      })
+    this.localLoading.set(modelId, promise)
+    return promise
   }
 
   private async qwenGenerateText(
     prompt: string,
-    opts: { systemPrompt?: string; maxNewTokens?: number; timeoutMs?: number; onProgress?: (percent: number) => void } = {},
+    opts: { modelId?: string; systemPrompt?: string; maxNewTokens?: number; timeoutMs?: number; onProgress?: (percent: number) => void } = {},
   ): Promise<string> {
+    const modelId = opts.modelId ?? this.activeLocalSpec()?.id ?? QWEN_MODEL_ID
+    const spec = LOCAL_MODEL_SPECS[modelId] ?? LOCAL_MODEL_SPECS[QWEN_MODEL_ID]!
     try {
-      const generate = await this.getQwenPipeline(opts.onProgress)
+      const generate = await this.getLocalPipeline(modelId, opts.onProgress)
       const messages: QwenMessage[] = [
         { role: 'system', content: opts.systemPrompt ?? QWEN_SYSTEM_PROMPT },
         { role: 'user', content: prompt },
       ]
       // Bound generation only — the pipeline load above may legitimately
       // download for minutes on first use and stays outside this race.
-      const timeoutMs = opts.timeoutMs ?? QWEN_DEFAULT_GENERATE_TIMEOUT_MS
+      const timeoutMs = opts.timeoutMs ?? spec.defaultTimeoutMs
       let timer: ReturnType<typeof setTimeout> | null = null
       const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('qwen generation timeout')), timeoutMs)
+        timer = setTimeout(() => reject(new Error(`${spec.shortName} generation timeout`)), timeoutMs)
       })
       let output: unknown
       try {
@@ -153,18 +209,18 @@ export class NanoAdapter implements INanoService, IModelProbe {
         if (timer) clearTimeout(timer)
       }
       const text = extractQwenText(output)
-      if (!text) throw new Error('qwen returned no text')
+      if (!text) throw new Error(`${spec.shortName} returned no text`)
       return text
     } catch (e) {
       // A failed load/generate poisons the singleton — next call retries clean.
-      this.qwenPipeline = null
+      this.localPipelines.delete(modelId)
       throw e
     }
   }
 
   // Lazy by design: the library (and its WASM runtime) stay out of the
-  // initial bundle until someone tests or uses Qwen.
-  private async defaultLoadQwenPipeline(onProgress?: (percent: number) => void): Promise<QwenPipelineFn> {
+  // initial bundle until someone tests or uses a local Transformers.js model.
+  private async defaultLoadLocalPipeline(spec: LocalModelSpec, onProgress?: (percent: number) => void): Promise<QwenPipelineFn> {
     const { pipeline } = await import('@huggingface/transformers')
     const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator
     const progress_callback = (info: { status?: string; progress?: number }) => {
@@ -175,13 +231,14 @@ export class NanoAdapter implements INanoService, IModelProbe {
     const attempts: Array<{ device: 'webgpu' | 'wasm'; dtype: 'q4f16' | 'q4' }> = hasGpu
       ? [
           { device: 'webgpu', dtype: 'q4f16' },
+          { device: 'webgpu', dtype: 'q4' },
           { device: 'wasm', dtype: 'q4' },
         ]
       : [{ device: 'wasm', dtype: 'q4' }]
     let lastError: unknown = null
     for (const attempt of attempts) {
       try {
-        const pipe = await pipeline('text-generation', QWEN_HF_ID, {
+        const pipe = await pipeline('text-generation', spec.hfId, {
           device: attempt.device,
           dtype: attempt.dtype,
           progress_callback,
@@ -192,7 +249,7 @@ export class NanoAdapter implements INanoService, IModelProbe {
         lastError = e
       }
     }
-    throw lastError instanceof Error ? lastError : new Error('qwen could not start here')
+    throw lastError instanceof Error ? lastError : new Error(`${spec.shortName} could not start here`)
   }
 
   private selectedModelKey(): string {
@@ -247,23 +304,57 @@ export class NanoAdapter implements INanoService, IModelProbe {
   }
 
   private async checkStatusUncached(): Promise<NanoStatus> {
-    if (this.usesQwen()) {
-      if (this.qwenPipeline) return { state: 'available', message: 'qwen is answering on this device', api: 'transformers' }
+    const localSpec = this.activeLocalSpec()
+    if (localSpec) {
+      if (this.localPipelines.has(localSpec.id)) {
+        return { state: 'available', message: `${localSpec.shortName} is answering on this device`, api: 'transformers' }
+      }
       if (!isBrowser() && !this.deps.loadQwenPipeline) return { state: 'unsupported', message: 'SSR', api: 'none' }
-      return { state: 'downloadable', message: 'qwen downloads once on its first test, then answers here', api: 'transformers' }
+      return { state: 'downloadable', message: `${localSpec.shortName} downloads once on its first test, then answers here`, api: 'transformers' }
     }
     if (!isBrowser()) return { state: 'unsupported', message: 'SSR', api: 'none' }
 
-    if (window.LanguageModel) {
+    const selected = this.selectedModelKey()
+    const profile = detectBrowserProfile()
+    const lm = this.getBuiltInLanguageModel()
+
+    if (selected === FIREFOX_AI_MODEL_ID) {
+      if (lm) {
+        try {
+          const availability = await lm.availability()
+          if (availability === 'available') return { state: 'available', message: 'Firefox built-in AI is available on this device', api: 'firefox-ai' }
+          if (availability === 'downloadable') return { state: 'downloadable', message: 'Firefox built-in AI is downloadable', api: 'firefox-ai' }
+          if (availability === 'downloading') return { state: 'downloading', message: 'Firefox built-in AI is downloading...', api: 'firefox-ai' }
+        } catch { /* fall through */ }
+      }
+      if (window.browser?.trial?.ml?.checkIfEngineIsReady) {
+        try {
+          const ready = await window.browser.trial.ml.checkIfEngineIsReady()
+          return ready
+            ? { state: 'available', message: 'Firefox local ML engine is ready', api: 'firefox-ai' }
+            : { state: 'downloadable', message: 'Firefox local ML engine can be initialized', api: 'firefox-ai' }
+        } catch { /* fall through */ }
+      }
+      return {
+        state: 'unsupported',
+        message: 'Firefox does not expose its built-in ML engine to regular web pages yet. Pick smollm2 mini or qwen mini to run right in Firefox.',
+        api: 'none',
+      }
+    }
+
+    if (lm) {
       try {
-        const availability = await window.LanguageModel.availability()
+        const availability = await lm.availability()
+        const isEdge = selected === EDGE_PHI_MODEL_ID || profile.family === 'edge'
+        const apiName = isEdge ? 'edge-phi' : 'LanguageModel'
+        const label = isEdge ? 'Phi-4-mini (Edge)' : 'Gemini Nano (Chrome)'
         if (availability === 'available')
-          return { state: 'available', message: 'Gemini Nano is available on this device (Chrome)', api: 'LanguageModel' }
+          return { state: 'available', message: `${label} is available on this device`, api: apiName }
         if (availability === 'downloadable')
-          return { state: 'downloadable', message: 'Nano is downloadable - create a session to trigger download', api: 'LanguageModel' }
+          return { state: 'downloadable', message: `${label} is downloadable - create a session to trigger download`, api: apiName }
         if (availability === 'downloading')
-          return { state: 'downloading', message: 'Nano model is downloading...', api: 'LanguageModel' }
-        return { state: 'unavailable', message: 'Nano not available on this Chrome/build', api: 'LanguageModel' }
+          return { state: 'downloading', message: `${label} is downloading...`, api: apiName }
+        return { state: 'unavailable', message: `${label} is not available on this browser build`, api: apiName }
       } catch (e: unknown) {
         return { state: 'error', message: e instanceof Error ? e.message : String(e), api: 'LanguageModel' }
       }
@@ -289,39 +380,49 @@ export class NanoAdapter implements INanoService, IModelProbe {
       }
     }
 
+    if (profile.family === 'chrome-mobile') {
+      return {
+        state: 'unsupported',
+        message: 'Gemini Nano is not available on mobile Chrome yet. Pick smollm2 mini or qwen mini for on-device AI on your phone.',
+        api: 'none',
+      }
+    }
+
     return {
       state: 'unsupported',
-      message: 'Chrome Built-in AI not found. Use Chrome 127+ with Gemini Nano enabled: chrome://flags/#optimization-guide-on-device-model',
+      message: 'Built-in browser AI not found. Use Chrome desktop, Microsoft Edge (Phi-4-mini), or pick smollm2 mini / qwen mini to run on-device in any browser.',
       api: 'none',
     }
   }
 
   async createSession(): Promise<NanoSessionLike> {
-    if (this.usesQwen()) {
+    const localSpec = this.activeLocalSpec()
+    if (localSpec) {
       // The pipeline is a shared singleton — destroy() must not dispose it
       // out from under later prompts, so it is intentionally a no-op.
       return {
-        prompt: async (prompt: string) => this.qwenGenerateText(String(prompt ?? '')),
+        prompt: async (prompt: string) => this.qwenGenerateText(String(prompt ?? ''), { modelId: localSpec.id }),
         destroy: () => {},
       }
     }
-    if (window.LanguageModel) {
+    const lm = this.getBuiltInLanguageModel()
+    if (lm) {
       const systemPrompt =
         'You are Nano, a helpful on-device assistant for a personal daily journal and automation hub. Be concise, friendly, memory-aware. Use context provided by user. Keep answers under 120 words unless asked longer.'
       try {
-        return await window.LanguageModel.create({
+        return await lm.create({
           systemPrompt,
           expectedInputs: [{ type: 'text', languages: ['en'] }],
           expectedOutputs: [{ type: 'text', languages: ['en'] }],
         })
       } catch {
-        // Chrome builds differ on create-option validation; a rejected
+        // Browser builds differ on create-option validation; a rejected
         // full-options create must not sink every call when a plainer
         // session works. Ladder: systemPrompt-only, then bare.
         try {
-          return await window.LanguageModel.create({ systemPrompt })
+          return await lm.create({ systemPrompt })
         } catch {
-          return window.LanguageModel.create({})
+          return lm.create({})
         }
       }
     }
@@ -330,7 +431,7 @@ export class NanoAdapter implements INanoService, IModelProbe {
         systemPrompt: 'You are Nano, a helpful on-device assistant for a journal.',
       })
     }
-    throw new Error('No Nano session API found. Nano may not be enabled.')
+    throw new Error('No built-in browser AI session API found on this device.')
   }
 
   /**
@@ -473,10 +574,19 @@ export class NanoAdapter implements INanoService, IModelProbe {
       const prompt = `User asks: "${question}"\n\nAnswer ONLY using these notes/links below (do not invent). If not found, say "Not in your notebook" and give closest.\n\nNOTEBOOK:\n${context}\n\n${contextScope}\n\nAnswer concisely, friendly, and cite the note title or link when relevant. If the context scope was truncated, answer only from the shown notes and note that older notes exist beyond this context.`
       const answer = await this.prompt(prompt)
       // Grounded in the notebook whenever context was supplied.
+      const selected = this.selectedModelKey()
       const status: NanoStatus = {
         state: 'available',
         message: 'answered on this device',
-        api: this.usesQwen() ? 'transformers' : isBrowser() && (window as any).LanguageModel ? 'LanguageModel' : 'window.ai',
+        api: this.usesQwen()
+          ? 'transformers'
+          : selected === EDGE_PHI_MODEL_ID
+            ? 'edge-phi'
+            : selected === FIREFOX_AI_MODEL_ID
+              ? 'firefox-ai'
+              : this.getBuiltInLanguageModel()
+                ? 'LanguageModel'
+                : 'window.ai',
       }
       return { answer, fallback: false, usedNotebook: ranked.length > 0, status, contextScope: memories.length > ranked.length ? contextScope : undefined }
     } catch (e: unknown) {
@@ -519,16 +629,41 @@ export class NanoAdapter implements INanoService, IModelProbe {
 
   async modelAvailability(id: string): Promise<ModelAvailability> {
     if (id === 'offline-basics') return 'available'
-    if (id === QWEN_MODEL_ID) {
-      if (this.qwenPipeline) return 'available'
+    if (LOCAL_MODEL_SPECS[id]) {
+      if (this.localPipelines.has(id)) return 'available'
       if (this.deps.loadQwenPipeline) return 'downloadable'
       if (!isBrowser() || typeof WebAssembly === 'undefined') return 'not-here'
       return 'downloadable'
     }
-    if (id !== 'gemini-nano') return 'not-here'
-    const state = (await this.checkStatus()).state
-    if (state === 'available') return 'available'
-    if (state === 'downloadable' || state === 'downloading') return 'downloadable'
+    if (id === FIREFOX_AI_MODEL_ID) {
+      if (!isBrowser()) return 'not-here'
+      const lm = this.getBuiltInLanguageModel()
+      if (lm) {
+        try {
+          const av = await lm.availability()
+          if (av === 'available') return 'available'
+          if (av === 'downloadable' || av === 'downloading') return 'downloadable'
+        } catch { /* ignore */ }
+      }
+      if (window.browser?.trial?.ml?.checkIfEngineIsReady) {
+        try {
+          return (await window.browser.trial.ml.checkIfEngineIsReady()) ? 'available' : 'downloadable'
+        } catch { /* ignore */ }
+      }
+      return 'not-here'
+    }
+    if (id === EDGE_PHI_MODEL_ID || id === 'gemini-nano') {
+      const lm = this.getBuiltInLanguageModel()
+      if (!lm) return 'not-here'
+      try {
+        const av = await lm.availability()
+        if (av === 'available') return 'available'
+        if (av === 'downloadable' || av === 'downloading') return 'downloadable'
+        return 'not-here'
+      } catch {
+        return 'not-here'
+      }
+    }
     return 'not-here'
   }
 
@@ -536,23 +671,25 @@ export class NanoAdapter implements INanoService, IModelProbe {
     // PERF-032 — a settings test re-probes reality (download state may
     // have changed); never serve it a cached availability answer.
     this.statusCache = null
-    if (id === QWEN_MODEL_ID) {
+    const localSpec = LOCAL_MODEL_SPECS[id]
+    if (localSpec) {
       // The probe IS the download: weights fetch + cache on first test,
       // and ModelService only persists the selection when this passes.
       if (!this.deps.loadQwenPipeline && (!isBrowser() || typeof WebAssembly === 'undefined')) {
-        return { ok: false, detail: 'qwen needs a browser window — open this page in chrome, safari, or firefox.' }
+        return { ok: false, detail: `${localSpec.shortName} needs a browser window — open this page in chrome, safari, edge, or firefox.` }
       }
-      onProgress?.('downloading qwen… the first time takes a few minutes on a normal connection.')
+      onProgress?.(`downloading ${localSpec.shortName}… the first time takes a minute or two on a normal connection.`)
       try {
         const reply = await this.qwenGenerateText('Reply with the word: ok', {
+          modelId: localSpec.id,
           maxNewTokens: 16,
-          onProgress: (percent) => onProgress?.(`downloading qwen… ${percent}% — keep this tab open.`),
+          onProgress: (percent) => onProgress?.(`downloading ${localSpec.shortName}… ${percent}% — keep this tab open.`),
         })
         return reply.trim().length > 0
-          ? { ok: true, detail: 'works — qwen downloaded and answered on this device.' }
-          : { ok: false, detail: 'qwen downloaded but did not answer. try again.' }
+          ? { ok: true, detail: `works — ${localSpec.shortName} downloaded and answered on this device.` }
+          : { ok: false, detail: `${localSpec.shortName} downloaded but did not answer. try again.` }
       } catch {
-        return { ok: false, detail: 'qwen could not download or start here. check your connection and try again, or pick offline basics.' }
+        return { ok: false, detail: `${localSpec.shortName} could not download or start here. check your connection and try again, or pick offline basics.` }
       }
     }
     if (id === 'offline-basics') {
@@ -566,17 +703,78 @@ export class NanoAdapter implements INanoService, IModelProbe {
         ? { ok: true, detail: 'works — simple matching over your notes (built-in self-check, no model call).' }
         : { ok: false, detail: 'built-in matching did not answer as expected. try again.' }
     }
+    if (id === FIREFOX_AI_MODEL_ID) {
+      const lm = this.getBuiltInLanguageModel()
+      if (!lm && !window.browser?.trial?.ml?.createEngine) {
+        return { ok: false, detail: 'firefox built-in ai is not exposed to web pages here yet. pick smollm2 mini or qwen mini — both run right inside firefox.' }
+      }
+      if (lm) {
+        try {
+          const av = await lm.availability()
+          if (av !== 'available') {
+            return { ok: false, detail: 'firefox built-in ai is not ready on this device yet. pick smollm2 mini or qwen mini instead.' }
+          }
+          const session = await this.createSession()
+          try {
+            const reply = (session.promptStreaming || session.prompt) ? await this.readSessionReply(session, 'Reply with the word: ok') : ''
+            return reply.trim().length > 0
+              ? { ok: true, detail: 'works — firefox built-in ai answered on this device.' }
+              : { ok: false, detail: 'firefox built-in ai did not answer. try again.' }
+          } finally {
+            try { session.destroy?.() } catch { /* noop */ }
+          }
+        } catch {
+          return { ok: false, detail: 'firefox built-in ai could not start here. pick smollm2 mini or qwen mini.' }
+        }
+      }
+      return { ok: false, detail: 'firefox built-in ai needs the local runtime enabled. pick smollm2 mini or qwen mini to run right now.' }
+    }
+    if (id === EDGE_PHI_MODEL_ID) {
+      const lm = this.getBuiltInLanguageModel()
+      if (!lm) {
+        return { ok: false, detail: 'phi-4-mini is not available in this browser yet. open this app in microsoft edge desktop, or pick smollm2 mini.' }
+      }
+      try {
+        const availability = await lm.availability()
+        if (availability === 'downloadable' || availability === 'downloading') {
+          return { ok: false, detail: 'phi-4-mini is still downloading in edge — try again shortly, or pick smollm2 mini.' }
+        }
+        if (availability !== 'available') {
+          return { ok: false, detail: 'phi-4-mini is not available on this edge build yet. pick smollm2 mini or offline basics.' }
+        }
+        const session = await this.createSession()
+        try {
+          const reply = (session.promptStreaming || session.prompt)
+            ? await this.readSessionReply(session, 'Reply with the word: ok')
+            : ''
+          return reply.trim().length > 0
+            ? { ok: true, detail: 'works — phi-4-mini answered on this device.' }
+            : { ok: false, detail: 'phi-4-mini did not answer. try again.' }
+        } finally {
+          try { session.destroy?.() } catch { /* noop */ }
+        }
+      } catch {
+        return { ok: false, detail: 'phi-4-mini could not start here. try again, or pick smollm2 mini.' }
+      }
+    }
     if (id !== 'gemini-nano') return { ok: false, detail: 'that model is not here.' }
-    if (!isBrowser() || !window.LanguageModel) {
-      return { ok: false, detail: 'gemini nano is not available in this browser. try chrome, or pick offline basics.' }
+    const lm = this.getBuiltInLanguageModel()
+    if (!lm) {
+      const isMobileChrome = detectBrowserProfile().family === 'chrome-mobile'
+      return {
+        ok: false,
+        detail: isMobileChrome
+          ? 'gemini nano is not available in mobile chrome yet. pick smollm2 mini or qwen mini — both run on your phone.'
+          : 'gemini nano is not available in this browser. try chrome desktop, edge (phi-4-mini), or pick smollm2 mini.',
+      }
     }
     try {
-      const availability = await window.LanguageModel.availability()
+      const availability = await lm.availability()
       if (availability === 'downloadable' || availability === 'downloading') {
-        return { ok: false, detail: 'gemini nano is still downloading on this device — try again in a bit, or pick offline basics.' }
+        return { ok: false, detail: 'gemini nano is still downloading on this device — try again in a bit, or pick smollm2 mini.' }
       }
       if (availability !== 'available') {
-        return { ok: false, detail: 'gemini nano is not available on this device yet. try chrome, or pick offline basics.' }
+        return { ok: false, detail: 'gemini nano is not available on this device yet. try chrome desktop, or pick smollm2 mini.' }
       }
       // CRIT-049 — probe through the real session path (createSession:
       // systemPrompt + expected inputs/outputs, streaming prompt), the
@@ -595,7 +793,7 @@ export class NanoAdapter implements INanoService, IModelProbe {
         try { session.destroy?.() } catch { /* noop */ }
       }
     } catch {
-      return { ok: false, detail: 'gemini nano could not start here. try again, or pick offline basics.' }
+      return { ok: false, detail: 'gemini nano could not start here. try again, or pick smollm2 mini.' }
     }
   }
 }

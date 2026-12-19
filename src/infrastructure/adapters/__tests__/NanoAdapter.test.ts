@@ -578,3 +578,55 @@ describe('NanoAdapter askMemory/checkStatus direct — TEST-032', () => {
     })
   })
 })
+
+describe('NanoAdapter multi-browser & mobile models', () => {
+  test('smollm2-360m and qwen2.5-0.5b probe and cache cleanly via local loader', async () => {
+    const fakeFn = async () => [{ generated_text: [{ role: 'assistant', content: 'ok' }] }]
+    const svc = new NanoAdapter(undefined, { loadQwenPipeline: async () => fakeFn })
+    expect(await svc.modelAvailability('smollm2-360m')).toBe('downloadable')
+    const r1 = await svc.probeModel('smollm2-360m')
+    expect(r1.ok).toBe(true)
+    expect(r1.detail).toContain('smollm2 mini')
+    expect(await svc.modelAvailability('smollm2-360m')).toBe('available')
+
+    const r2 = await svc.probeModel('qwen2.5-0.5b')
+    expect(r2.ok).toBe(true)
+    expect(r2.detail).toContain('qwen mini')
+    expect(await svc.modelAvailability('qwen2.5-0.5b')).toBe('available')
+  })
+
+  test('edge-phi supports window.ai.languageModel legacy shape', async () => {
+    const orig = (globalThis as any).window
+    ;(globalThis as any).window = {
+      ai: {
+        languageModel: {
+          availability: async () => 'available',
+          create: async () => ({ prompt: async () => 'ok' }),
+        },
+      },
+    }
+    try {
+      const svc = new NanoAdapter({ loadSelected: () => 'edge-phi', saveSelected: () => {} })
+      expect(await svc.modelAvailability('edge-phi')).toBe('available')
+      const res = await svc.probeModel('edge-phi')
+      expect(res.ok).toBe(true)
+      expect(res.detail).toContain('phi-4-mini')
+    } finally {
+      ;(globalThis as any).window = orig
+    }
+  })
+
+  test('firefox-ai fails honestly without exposed web API and points to local models', async () => {
+    const orig = (globalThis as any).window
+    ;(globalThis as any).window = {}
+    try {
+      const svc = new NanoAdapter({ loadSelected: () => 'firefox-ai', saveSelected: () => {} })
+      expect(await svc.modelAvailability('firefox-ai')).toBe('not-here')
+      const res = await svc.probeModel('firefox-ai')
+      expect(res.ok).toBe(false)
+      expect(res.detail).toContain('smollm2 mini')
+    } finally {
+      ;(globalThis as any).window = orig
+    }
+  })
+})

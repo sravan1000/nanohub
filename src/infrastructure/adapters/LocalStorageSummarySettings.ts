@@ -47,4 +47,57 @@ export class LocalStorageSummarySettings implements ISummarySettingsRepository {
       // noop — private mode
     }
   }
+
+  loadSilenceTimeoutMs(): number {
+    try {
+      const raw = Number(localStorage.getItem(STORAGE_KEYS.SUMMARY_SILENCE_MS))
+      if ([15000, 30000, 60000, 120000, 300000].includes(raw)) return raw
+      return 30000
+    } catch {
+      return 30000
+    }
+  }
+
+  saveSilenceTimeoutMs(ms: number): boolean {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SUMMARY_SILENCE_MS, String(ms))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  loadAutoListen(): boolean {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.SUMMARY_AUTO_LISTEN) === '1'
+    } catch {
+      return false
+    }
+  }
+
+  saveAutoListen(enabled: boolean): boolean {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SUMMARY_AUTO_LISTEN, enabled ? '1' : '0')
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  loadAutoStartOnTimer(): boolean {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.SUMMARY_AUTO_START) === '1'
+    } catch {
+      return false
+    }
+  }
+
+  saveAutoStartOnTimer(enabled: boolean): boolean {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SUMMARY_AUTO_START, enabled ? '1' : '0')
+      return true
+    } catch {
+      return false
+    }
+  }
 }

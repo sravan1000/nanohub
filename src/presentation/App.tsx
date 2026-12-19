@@ -157,7 +157,7 @@ function ModelGate({ onChooseModel, onModelSelected }: { onChooseModel: () => vo
             kicker="one step first"
             headingAs="h1"
             title="first, choose your model"
-            subtitle="your apps need a model to think with. start now with offline basics, or pick gemini nano in settings."
+            subtitle="your apps need a model to think with. start now with offline basics, or pick smollm2 mini, qwen, or built-in browser ai in settings."
           />
           {detail && <StatusBanner tone="error">{detail}</StatusBanner>}
           <ActionBar>
@@ -278,6 +278,20 @@ export default function App() {
             onInstall={() => { void install.promptInstall() }}
             onDrawerOpenChange={setDrawerOpen}
           />
+          {(!install.isOnline || install.updateAvailable) && (
+            <div className="app-status-strip" role="status" aria-live="polite">
+              <span>
+                {!install.isOnline
+                  ? 'you are offline — notes and recordings still save on this device.'
+                  : 'a new version of nano hub is ready.'}
+              </span>
+              {install.updateAvailable && (
+                <Button size="small" variant="contained" onClick={install.applyUpdate}>
+                  Reload
+                </Button>
+              )}
+            </div>
+          )}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={viewKey}

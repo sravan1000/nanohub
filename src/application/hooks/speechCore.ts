@@ -6,6 +6,36 @@
 
 export const MAX_RESTARTS = 10
 export const SILENCE_AUTO_STOP_MS = 300000
+export const DEFAULT_AUTO_STOP_MS = 30000
+export const SILENCE_COUNTDOWN_WINDOW_MS = 10000
+export const MEETING_DETECT_MIN_WORDS = 8
+export const MEETING_DETECT_COUNTDOWN_S = 10
+export const MEETING_DETECT_COOLDOWN_MS = 60000
+
+export const AUTO_STOP_OPTIONS = [
+  { ms: 15000, label: '15s' },
+  { ms: 30000, label: '30s' },
+  { ms: 60000, label: '1 min' },
+  { ms: 120000, label: '2 min' },
+  { ms: 300000, label: '5 min' },
+] as const
+
+export function normalizeSilenceTimeoutMs(ms: number | undefined): number {
+  if (typeof ms === 'number' && AUTO_STOP_OPTIONS.some((o) => o.ms === ms)) return ms
+  return SILENCE_AUTO_STOP_MS
+}
+
+/** Whether passive auto-listen should raise the "Meeting detected" 10s prompt. */
+export function shouldTriggerMeetingPrompt(
+  wordCount: number,
+  promptActive: boolean,
+  cooldownUntil: number,
+  now: number,
+): boolean {
+  if (promptActive) return false
+  if (now < cooldownUntil) return false
+  return wordCount >= MEETING_DETECT_MIN_WORDS
+}
 
 /** Backoff before the automatic restart: 250ms per restart, capped at 1500ms. */
 export function restartDelay(restarts: number): number {

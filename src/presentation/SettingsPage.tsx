@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, CircularProgress } from '@mui/material'
-import { ArrowRight, Bot, Check, Cpu, Database, Download, Feather, PanelBottom, PanelLeft, PanelRight, Settings, Sparkles, Sun, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Bell, Bot, Check, Compass, Cpu, Database, Download, Feather, Globe, PanelBottom, PanelLeft, PanelRight, RefreshCw, Settings, ShieldCheck, Smartphone, Sparkles, Sun, WifiOff, X, type LucideIcon } from 'lucide-react'
 import AppTabs from './components/AppTabs'
 import MeterBar from './components/MeterBar'
 import OptionSelector from './components/OptionSelector'
@@ -11,6 +11,7 @@ import type { InstallPromptState } from '../application/hooks/useInstallPrompt'
 import { useTheme } from './components/ThemeProvider'
 import { useToast } from './components/Toast'
 import { modelTitle } from '../domain/entities/Models'
+import { detectBrowserProfile } from '../domain/services/browserDetect'
 import type { ThemePreference as AppearancePreference } from '../domain/ports/IThemePreferences'
 import type { NavPosition } from '../domain/ports/INavPreferences'
 import { formatStorageBytes, summarizeStorageUsage } from '../domain/services/storageUsage'
@@ -37,6 +38,10 @@ const THEME_OPTIONS: Array<{ id: AppearancePreference; label: string; desc: stri
 
 const MODEL_ICONS: Record<string, LucideIcon> = {
   'gemini-nano': Sparkles,
+  'edge-phi': Globe,
+  'firefox-ai': Compass,
+  'smollm2-360m': Smartphone,
+  'qwen2.5-0.5b': Smartphone,
   'qwen2.5-1.5b': Bot,
   'offline-basics': Feather,
 }
@@ -107,6 +112,7 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
   }
 
   const selectedTitle = modelTitle(selectedModelId)
+  const browserProfile = detectBrowserProfile()
   const { totalBytes, percent } = summarizeStorageUsage(storageEntries)
 
   return (
@@ -177,37 +183,127 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
                 </p>
 
                 {installState && (
-                  <SurfaceCard inset className="install-card" style={{ marginTop: 24 }}>
-                    <div className="install-card-body">
-                      <p className="g-label" style={{ margin: '0 0 4px' }}>install as an app</p>
-                      <p className="muted small" style={{ margin: 0 }}>
-                        {installState.isInstalled
-                          ? 'nano hub is installed on this device and opens in its own window.'
-                          : installState.canInstall
-                            ? 'add nano hub to your desktop or home screen for full-screen access.'
-                            : installState.hint === 'ios-safari'
-                              ? 'in safari, tap share, then choose "add to home screen".'
-                              : 'open your browser menu and choose "install app" or "add to dock / home screen".'}
-                      </p>
+                  <SurfaceCard inset className="install-card pwa-card" style={{ marginTop: 24 }}>
+                    <div className="install-card-head">
+                      <div className="install-card-body">
+                        <p className="g-label" style={{ margin: '0 0 4px' }}>install &amp; background</p>
+                        <p className="muted small" style={{ margin: 0 }}>
+                          {installState.isInstalled
+                            ? 'nano hub is installed on this device and opens in its own window.'
+                            : installState.canInstall
+                              ? 'add nano hub to your desktop or home screen for full-screen access and smoother background recording.'
+                              : installState.hint === 'ios-safari'
+                                ? 'in safari, tap share, then choose "add to home screen".'
+                                : 'open your browser menu and choose "install app" or "add to dock / home screen".'}
+                        </p>
+                      </div>
+                      {installState.isInstalled ? (
+                        <span className="pill pill-soft" aria-label="Installed">
+                          <Check size={14} aria-hidden="true" /> installed
+                        </span>
+                      ) : installState.canInstall ? (
+                        <Button
+                          type="button"
+                          variant="contained"
+                          onClick={async () => {
+                            const outcome = await installState.promptInstall()
+                            if (outcome === 'accepted') notify('created', 'nano hub installed — open it anytime from your apps.')
+                          }}
+                          startIcon={<Download size={16} aria-hidden="true" />}
+                          sx={{ flexShrink: 0 }}
+                        >
+                          install app
+                        </Button>
+                      ) : null}
                     </div>
-                    {installState.isInstalled ? (
-                      <span className="pill pill-soft" aria-label="Installed">
-                        <Check size={14} aria-hidden="true" /> installed
-                      </span>
-                    ) : installState.canInstall ? (
-                      <Button
-                        type="button"
-                        variant="contained"
-                        onClick={async () => {
-                          const outcome = await installState.promptInstall()
-                          if (outcome === 'accepted') notify('created', 'nano hub installed — open it anytime from your apps.')
-                        }}
-                        startIcon={<Download size={16} aria-hidden="true" />}
-                        sx={{ flexShrink: 0 }}
-                      >
-                        install app
-                      </Button>
-                    ) : null}
+
+                    <div className="pwa-status-grid">
+                      <div className="pwa-status-row">
+                        <span className="small muted">
+                          {installState.isOnline ? 'network' : 'network (offline)'}
+                        </span>
+                        <span className="pill pill-soft">
+                          {installState.isOnline
+                            ? <><Check size={13} aria-hidden="true" /> {installState.offlineReady ? 'offline ready' : 'online'}</>
+                            : <><WifiOff size={13} aria-hidden="true" /> offline</>}
+                        </span>
+                      </div>
+
+                      <div className="pwa-status-row">
+                        <span className="small muted">storage protection</span>
+                        {installState.persistentStorage === 'granted' ? (
+                          <span className="pill pill-soft"><ShieldCheck size={13} aria-hidden="true" /> protected</span>
+                        ) : installState.persistentStorage === 'unsupported' ? (
+                          <span className="tiny muted">managed by browser</span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="text"
+                            size="small"
+                            className="g-btn g-btn-text"
+                            onClick={async () => {
+                              const ok = await installState.requestPersistentStorage()
+                              notify(ok ? 'created' : 'info', ok ? 'storage protected from cleanup' : 'browser kept standard storage policy')
+                            }}
+                          >
+                            Protect storage
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="pwa-status-row">
+                        <span className="small muted">meeting alerts</span>
+                        {installState.notificationPermission === 'granted' ? (
+                          <span className="pill pill-soft"><Bell size={13} aria-hidden="true" /> allowed</span>
+                        ) : installState.notificationPermission === 'denied' ? (
+                          <span className="tiny muted">blocked in browser</span>
+                        ) : installState.notificationPermission === 'unsupported' ? (
+                          <span className="tiny muted">not supported here</span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="text"
+                            size="small"
+                            className="g-btn g-btn-text"
+                            onClick={async () => {
+                              const perm = await installState.requestNotifications()
+                              if (perm === 'granted') notify('created', 'meeting alerts enabled')
+                              else if (perm === 'denied') notify('info', 'alerts stay off — you can allow them in site settings')
+                            }}
+                          >
+                            Enable alerts
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="pwa-status-row">
+                        <span className="small muted">app updates</span>
+                        {installState.updateAvailable ? (
+                          <Button
+                            type="button"
+                            variant="contained"
+                            size="small"
+                            startIcon={<RefreshCw size={14} aria-hidden="true" />}
+                            onClick={installState.applyUpdate}
+                          >
+                            Reload to update
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="text"
+                            size="small"
+                            className="g-btn g-btn-text"
+                            onClick={async () => {
+                              const found = await installState.checkForUpdates()
+                              notify('info', found ? 'new version ready — reload to update' : 'you are on the latest version')
+                            }}
+                          >
+                            Check for updates
+                          </Button>
+                        )}
+                      </div>
+                    </div>
                   </SurfaceCard>
                 )}
               </SurfaceCard>
@@ -221,18 +317,31 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
                   title="model"
                   subtitle="your apps think with the model you pick. test one once — only a passing test selects it."
                 />
+                <SurfaceCard inset className="model-browser-note" style={{ marginBottom: 16 }}>
+                  <p className="small" style={{ margin: 0 }}>
+                    <strong>{browserProfile.label}:</strong> {browserProfile.note}
+                  </p>
+                </SurfaceCard>
                 <div className="model-list">
                   {models.map((m) => {
                     const Icon = MODEL_ICONS[m.id] ?? Cpu
                     const isSelected = selectedModelId === m.id
                     const isTesting = testingId === m.id
+                    const isRecommended = browserProfile.recommendedModelIds.includes(m.id)
                     const result = results[m.id]
                     return (
-                      <div key={m.id} className={isSelected ? 'model-card is-selected' : 'model-card'}>
+                      <div key={m.id} className={`${isSelected ? 'model-card is-selected' : 'model-card'}${isRecommended && !isSelected ? ' is-recommended' : ''}`}>
                         <span className="app-icon model-icon" aria-hidden="true"><Icon size={19} /></span>
                         <div className="flex-1 model-card-body">
                           <div className="model-card-top">
                             <strong>{m.title}</strong>
+                            <span className="model-badges">
+                              {isRecommended && <span className="pill pill-soft model-badge-rec">recommended</span>}
+                              {m.sizeHint && <span className="pill pill-soft model-badge">{m.sizeHint}</span>}
+                              {m.badges?.map((b) => (
+                                <span key={b} className="pill pill-soft model-badge">{b}</span>
+                              ))}
+                            </span>
                           </div>
                           <p className="model-desc">{m.desc}</p>
                           {result && (

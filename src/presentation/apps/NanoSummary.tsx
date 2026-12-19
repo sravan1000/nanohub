@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, MenuItem, TextField } from '@mui/material'
-import { Bookmark, Download, Mic, Pause, Pencil, Play, Square, Trash2 } from 'lucide-react'
+import { Bookmark, Download, Ear, Mic, Pause, Pencil, Play, Square, Trash2, VolumeX } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
@@ -9,8 +9,12 @@ import type { SummaryDraftEntry } from '../../domain/ports/ISummaryDraftReposito
 import { dateRangePreset, nextSort, sortItems, withinDateRange, type SortSpec } from '../../domain/services/dateRange'
 import { applySpeakerLabels, countWords, draftPreview, micRecoveryHint, recordingMarkdown, recordingTranscriptText, segmentTranscript, wordCountOf, type MicErrorCode } from '../../domain/services/summaryHelpers'
 import { getContainer } from '../../application/container'
+import { AUTO_STOP_OPTIONS, DEFAULT_AUTO_STOP_MS } from '../../application/hooks/speechCore'
 import { useJournal } from '../../application/hooks/useJournal'
+import { useMediaSession } from '../../application/hooks/useMediaSession'
+import { useMeetingDetector } from '../../application/hooks/useMeetingDetector'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
+import { useWakeLock } from '../../application/hooks/useWakeLock'
 import ActionBar, { RowIconAction } from '../components/ActionBar'
 import AppHelp from '../components/AppHelp'
 import AppIcon from '../components/AppIcon'
@@ -82,6 +86,15 @@ export default function NanoSummary({ onOpenApp }: Props) {
   const mintDraftId = useCallback(() =>
     `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, [])
   const [lang, setLang] = useState(() => { try { return getContainer().summarySettingsRepo.loadLang() } catch { return 'en-US' } })
+  const [silenceTimeoutMs, setSilenceTimeoutMs] = useState<number>(() => {
+    try { return getContainer().summarySettingsRepo.loadSilenceTimeoutMs?.() ?? DEFAULT_AUTO_STOP_MS } catch { return DEFAULT_AUTO_STOP_MS }
+  })
+  const [autoListen, setAutoListen] = useState<boolean>(() => {
+    try { return getContainer().summarySettingsRepo.loadAutoListen?.() ?? false } catch { return false }
+  })
+  const [autoStartOnTimer, setAutoStartOnTimer] = useState<boolean>(() => {
+    try { return getContainer().summarySettingsRepo.loadAutoStartOnTimer?.() ?? false } catch { return false }
+  })
   // ENG-036 — surface a refused language write instead of silently
   // reverting next launch; the ref keeps mount/no-op saves toast-free.
   const savedLangRef = useRef(lang)
@@ -90,6 +103,25 @@ export default function NanoSummary({ onOpenApp }: Props) {
     if (getContainer().summarySettingsRepo.saveLang(lang)) savedLangRef.current = lang
     else notify('error', 'couldn’t save that language')
   }, [lang, notify])
+  const updateSilenceTimeout = useCallback((ms: number) => {
+    setSilenceTimeoutMs(ms)
+    try { getContainer().summarySettingsRepo.saveSilenceTimeoutMs?.(ms) } catch { /* best-effort */ }
+  }, [])
+  const toggleAutoListen = useCallback(() => {
+    setAutoListen((prev) => {
+      const next = !prev
+      try { getContainer().summarySettingsRepo.saveAutoListen?.(next) } catch { /* best-effort */ }
+      if (next) notify('info', 'auto-listen on — we will alert you when talking starts')
+      return next
+    })
+  }, [notify])
+  const toggleAutoStartOnTimer = useCallback(() => {
+    setAutoStartOnTimer((prev) => {
+      const next = !prev
+      try { getContainer().summarySettingsRepo.saveAutoStartOnTimer?.(next) } catch { /* best-effort */ }
+      return next
+    })
+  }, [])
 
   const [transcript, setTranscript] = useState(() => initialDrafts.current?.[0]?.transcript ?? '')
   const applyTranscript = useCallback((next: string) => {
@@ -174,7 +206,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
   const [clearArmed, setClearArmed] = useState(false)
   const undoDraftRef = useRef<string | null>(null)
 
-  const saveCurrentListen = useCallback(async (textOverride?: string) => {
+  const saveCurrentListen = useCallback(async (textOverride?: string, reason: 'manual' | 'silence' = 'manual') => {
     const raw = textOverride ?? transcriptStateRef.current
     const text = raw.trim()
     // PERF-032 — reuse the committed frame's count when the saved string
@@ -198,27 +230,40 @@ export default function NanoSummary({ onOpenApp }: Props) {
       return false
     }
     const createdId = res.entry.id
-    notify('created', 'meeting recorded', {
+    notify('created', reason === 'silence' ? 'quiet pause — meeting auto-saved' : 'meeting recorded', {
       actionLabel: 'View',
       onAction: () => openNoteById(createdId),
     })
-    setAnnounce(`meeting recorded — ${n} words`)
+    setAnnounce(`${reason === 'silence' ? 'meeting auto-saved' : 'meeting recorded'} — ${n} words`)
     setTranscript('')
     setDraftRestored(false)
     if (tab === 'record') window.setTimeout(() => liveRef.current?.focus(), 0)
     return true
   }, [clearError, j, notify, openNoteById, setMicError, tab])
 
-  const { listening, restarting, paused, pause: hookPause, resume: hookResume, supported, start: hookStart, stop: hookStop, flushPending } = useSpeechRecognizer({
+  const {
+    listening,
+    restarting,
+    paused,
+    silenceRemainingSec,
+    keepListening,
+    pause: hookPause,
+    resume: hookResume,
+    supported,
+    start: hookStart,
+    stop: hookStop,
+    flushPending,
+  } = useSpeechRecognizer({
     recognizer: getContainer().speechRecognizer,
     lang,
     onTranscript: applyTranscript,
     onError: setMicError,
     tab,
+    silenceTimeoutMs,
     onSilenceStop: (finalText) => {
       const text = finalText.trim() ? finalText : transcriptStateRef.current
       transcriptStateRef.current = text
-      void saveCurrentListen(text)
+      void saveCurrentListen(text, 'silence')
     },
   })
 
@@ -320,7 +365,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
     if (nearBottom) el.scrollTop = el.scrollHeight
   }, [transcript, listening])
 
-  const start = useCallback(() => {
+  const start = useCallback((seedText = '') => {
     clearError()
     setAnnounce('')
     flushPending()
@@ -329,10 +374,56 @@ export default function NanoSummary({ onOpenApp }: Props) {
       // instead of silently overwriting the single draft slot.
       parkCurrentDraft()
       setActiveDraft(null)
-      setTranscript('')
+      setTranscript(seedText.trim())
       setDraftRestored(false)
-    })
+    }, seedText)
   }, [hookStart, flushPending, clearError, parkCurrentDraft, setActiveDraft])
+
+  const meeting = useMeetingDetector({
+    recognizer: getContainer().speechRecognizer,
+    lang,
+    enabled: autoListen && tab === 'record' && supported,
+    isRecording: listening,
+    autoStartOnTimer,
+    onStartRecording: (capturedText) => {
+      setAnnounce('meeting detected — recording started')
+      start(capturedText)
+    },
+    onError: (msg) => {
+      setAutoListen(false)
+      try { getContainer().summarySettingsRepo.saveAutoListen?.(false) } catch { /* noop */ }
+      setMicError(msg, 'blocked')
+    },
+  })
+
+  // Keep mobile screen awake while actively recording or watching for a meeting.
+  const wakeLockActive = useWakeLock((listening && !paused) || (autoListen && meeting.watching))
+
+  // Wire OS / mobile lock-screen media controls while recording.
+  useMediaSession({
+    active: listening,
+    paused,
+    title: paused ? 'Recording paused' : 'Listening to meeting…',
+    subtitle: 'nano hub summary',
+    onPause: hookPause,
+    onResume: hookResume,
+    onStop: stop,
+  })
+
+  // Surface live recording / detection state in the tab/window title.
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    if (listening && !paused) {
+      document.title = '● listening — nano hub'
+    } else if (meeting.detected) {
+      document.title = `◐ meeting detected (${meeting.detected.secondsLeft}s) — nano hub`
+    } else if (paused) {
+      document.title = '❚❚ paused — nano hub'
+    } else {
+      document.title = 'nano hub'
+    }
+    return () => { document.title = 'nano hub' }
+  }, [listening, paused, meeting.detected])
 
   const restoreClearedDraft = useCallback(() => {
     if (undoDraftRef.current === null) return
@@ -574,6 +665,51 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   )}
                 />
 
+                {meeting.detected && (
+                  <div className="meeting-alert-card" role="alertdialog" aria-labelledby="meeting-detected-title" aria-live="assertive">
+                    <div className="meeting-alert-head">
+                      <span className="meeting-alert-dot" aria-hidden="true" />
+                      <strong id="meeting-detected-title">meeting detected</strong>
+                      <span className="meeting-alert-timer" aria-label={`${meeting.detected.secondsLeft} seconds remaining`}>
+                        {meeting.detected.secondsLeft}s
+                      </span>
+                    </div>
+                    <p className="muted small meeting-alert-preview">
+                      {meeting.detected.capturedText
+                        ? `“${meeting.detected.capturedText.slice(0, 140)}${meeting.detected.capturedText.length > 140 ? '…' : ''}”`
+                        : 'conversation heard — want to record and auto-save it?'}
+                    </p>
+                    <div className="meeting-countdown-track" aria-hidden="true">
+                      <div
+                        className="meeting-countdown-fill"
+                        style={{ width: `${Math.max(0, Math.min(100, (meeting.detected.secondsLeft / meeting.detected.totalSeconds) * 100))}%` }}
+                      />
+                    </div>
+                    <div className="meeting-alert-actions">
+                      <Button variant="contained" onClick={meeting.recordNow} startIcon={<Mic size={16} aria-hidden="true" />}>
+                        Record now
+                      </Button>
+                      <Button variant="outlined" onClick={meeting.ignore} startIcon={<VolumeX size={15} aria-hidden="true" />}>
+                        Ignore
+                      </Button>
+                      <span className="tiny muted meeting-alert-hint">
+                        {autoStartOnTimer ? 'auto-starts at 0s' : 'ignores at 0s'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {listening && !paused && silenceRemainingSec !== null && (
+                  <div className="silence-bar" role="status" aria-live="polite">
+                    <span className="small">
+                      quiet — stopping &amp; auto-saving in <strong>{silenceRemainingSec}s</strong>…
+                    </span>
+                    <Button type="button" variant="text" className="g-btn g-btn-text" onClick={keepListening}>
+                      Keep listening
+                    </Button>
+                  </div>
+                )}
+
                 <ActionBar className="summary-controls">
                   {!listening ? (
                     <Button variant="contained" className="g-ask-btn" onClick={() => void start()} disabled={!supported} startIcon={<Mic size={16} aria-hidden="true" />}>
@@ -598,6 +734,31 @@ export default function NanoSummary({ onOpenApp }: Props) {
                       </Button>
                     </>
                   )}
+                  <Button
+                    type="button"
+                    variant={autoListen ? 'contained' : 'outlined'}
+                    color={autoListen ? 'success' : 'primary'}
+                    className="summary-auto-btn"
+                    onClick={toggleAutoListen}
+                    disabled={!supported}
+                    aria-pressed={autoListen}
+                    startIcon={<Ear size={16} aria-hidden="true" />}
+                  >
+                    {autoListen ? (meeting.watching ? 'Auto-listen on' : 'Auto-listen ready') : 'Auto-listen'}
+                  </Button>
+                  <TextField
+                    id="summary-silence-select"
+                    select
+                    size="small"
+                    value={String(silenceTimeoutMs)}
+                    onChange={(e) => updateSilenceTimeout(Number(e.target.value))}
+                    style={{ width: 'auto' }}
+                    slotProps={{ select: { 'aria-label': 'Auto-save after silence' } }}
+                  >
+                    {AUTO_STOP_OPTIONS.map((opt) => (
+                      <MenuItem key={opt.ms} value={String(opt.ms)}>Auto-save: {opt.label}</MenuItem>
+                    ))}
+                  </TextField>
                   <TextField
                     id="summary-lang-select"
                     select
@@ -614,6 +775,26 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     <MenuItem value="fr-FR">French</MenuItem>
                   </TextField>
                 </ActionBar>
+
+                {(autoListen || wakeLockActive) && (
+                  <div className="summary-auto-bar tiny muted">
+                    {autoListen && (
+                      <label className="summary-auto-check">
+                        <input
+                          type="checkbox"
+                          checked={autoStartOnTimer}
+                          onChange={toggleAutoStartOnTimer}
+                        />
+                        <span>auto-start recording when 10s prompt ends</span>
+                      </label>
+                    )}
+                    {wakeLockActive && (
+                      <span className="pill pill-soft" aria-label="Screen kept awake while listening">
+                        screen kept awake
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {error && (
                   <StatusBanner tone="error">
