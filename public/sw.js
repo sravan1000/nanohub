@@ -7,7 +7,12 @@
 // changed, so long-lived tabs must not keep serving the v2 bundle).
 // v4 — purge v3 shells (mobile drawer navigation, thumb-friendly screens,
 // and installable desktop/mobile web app manifest + icons).
-const CACHE_NAME = 'nano-hub-shell-v4'
+// v5 — purge v4 shells (multi-browser/mobile AI models, auto-listen meeting
+// detector, silence auto-save, background wake-lock/media-session, and
+// graceful in-app SW updates).
+// v6 — purge v5 shells (global app-wide auto-listen, spoken "don't do it"
+// cancel, Settings Auto-listen setup checklist, SW notification actions).
+const CACHE_NAME = 'nano-hub-shell-v6'
 const SHELL_URLS = [
   '/',
   '/index.html',
@@ -21,7 +26,36 @@ const SHELL_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)).then(() => self.skipWaiting()),
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)),
+  )
+})
+
+self.addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || typeof data !== 'object') return
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  } else if (data.type === 'GET_VERSION' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ cache: CACHE_NAME })
+  }
+})
+
+self.addEventListener('notificationclick', (event) => {
+  const action = event.action || 'focus'
+  event.notification.close()
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const target = clients[0]
+      if (target) {
+        target.postMessage({ type: 'MEETING_ACTION', action })
+        if ('focus' in target && action !== 'ignore') return target.focus()
+        return undefined
+      }
+      if (action !== 'ignore' && self.clients.openWindow) {
+        return self.clients.openWindow('/#/summary')
+      }
+      return undefined
+    }),
   )
 })
 
@@ -32,7 +66,13 @@ self.addEventListener('activate', (event) => {
       // Only our own shell caches: deleting every other cache would wipe
       // Transformers.js model weights ('transformers-cache') on update.
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('nano-hub-shell-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: false }))
+      .then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: 'SW_UPDATED', cache: CACHE_NAME })
+        }
+      }),
   )
 })
 

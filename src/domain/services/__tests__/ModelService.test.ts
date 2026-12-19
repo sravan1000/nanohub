@@ -88,7 +88,15 @@ describe('ModelService — test once, then selected', () => {
     const { prefs, read } = fakePrefs()
     const { probe } = fakeProbe({})
     const svc = new ModelService(probe, prefs)
-    expect(svc.listModels().map((m) => m.id)).toEqual(['gemini-nano', 'qwen2.5-1.5b', 'offline-basics'])
+    expect(svc.listModels().map((m) => m.id)).toEqual([
+      'gemini-nano',
+      'edge-phi',
+      'firefox-ai',
+      'smollm2-360m',
+      'qwen2.5-0.5b',
+      'qwen2.5-1.5b',
+      'offline-basics',
+    ])
     expect(read()).toBeNull()
     expect(svc.getSelectedModelId()).toBeNull()
   })

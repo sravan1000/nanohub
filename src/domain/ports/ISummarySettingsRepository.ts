@@ -10,4 +10,10 @@ export interface ISummarySettingsRepository {
   loadTemplate(): string
   saveTemplate(template: string): void
   saveHandoff(payload: { text: string; from: string }): void
+  loadSilenceTimeoutMs?(): number
+  saveSilenceTimeoutMs?(ms: number): boolean
+  loadAutoListen?(): boolean
+  saveAutoListen?(enabled: boolean): boolean
+  loadAutoStartOnTimer?(): boolean
+  saveAutoStartOnTimer?(enabled: boolean): boolean
 }

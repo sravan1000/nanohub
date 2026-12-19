@@ -3,7 +3,13 @@ import type { ISpeechRecognizer, SpeechRecognizerLike } from '../../domain/ports
 import { countWords } from '../../domain/services/summaryHelpers'
 import type { MicErrorCode } from '../../domain/services/summaryHelpers'
 // TEST-034 — decisions are pinned in speechCore; the hook only calls them.
-import { SILENCE_AUTO_STOP_MS, foldResults, restartDelay, shouldRestart } from './speechCore'
+import {
+  SILENCE_AUTO_STOP_MS,
+  SILENCE_COUNTDOWN_WINDOW_MS,
+  foldResults,
+  restartDelay,
+  shouldRestart,
+} from './speechCore'
 
 // ENG-030 — recorder state machine extracted from NanoSummary so the
 // component only renders state. Testable with a fake ISpeechRecognizer.
@@ -15,19 +21,32 @@ export interface UseSpeechRecognizerOptions {
   tab: string
   /** Fired when the silence auto-stop ends a listen (final transcript included) so the caller can save it like an explicit stop. */
   onSilenceStop?: (finalTranscript: string) => void
+  /** Configurable silence window (defaults to SILENCE_AUTO_STOP_MS = 5 min). */
+  silenceTimeoutMs?: number
 }
 
-export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, tab, onSilenceStop }: UseSpeechRecognizerOptions) {
+export function useSpeechRecognizer({
+  recognizer,
+  lang,
+  onTranscript,
+  onError,
+  tab,
+  onSilenceStop,
+  silenceTimeoutMs = SILENCE_AUTO_STOP_MS,
+}: UseSpeechRecognizerOptions) {
   const onSilenceStopRef = useRef(onSilenceStop)
   const onTranscriptRef = useRef(onTranscript)
   const onErrorRef = useRef(onError)
+  const silenceTimeoutRef = useRef(silenceTimeoutMs)
   useEffect(() => {
     onSilenceStopRef.current = onSilenceStop
     onTranscriptRef.current = onTranscript
     onErrorRef.current = onError
+    silenceTimeoutRef.current = silenceTimeoutMs
   })
   const [listening, setListening] = useState(false)
   const [restarting, setRestarting] = useState(false)
+  const [silenceRemainingSec, setSilenceRemainingSec] = useState<number | null>(null)
   // UX-030 — paused holds the session: recognizer stopped but the instance
   // and accumulator survive; resume restarts the same instance. While
   // paused, onend must not auto-restart (pausedRef guard below).
@@ -37,12 +56,20 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
   const wantListeningRef = useRef(false)
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const silenceDeadlineRef = useRef<number>(0)
   const restartsRef = useRef(0)
   const finalAccumRef = useRef('')
   const seenResultsRef = useRef(0)
   const lastFoldedRef = useRef(-1)
   const pendingTextRef = useRef<string | null>(null)
   const rafRef = useRef<number | null>(null)
+
+  const clearSilenceTimers = useCallback(() => {
+    if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
+    if (countdownTimerRef.current) { clearInterval(countdownTimerRef.current); countdownTimerRef.current = null }
+    setSilenceRemainingSec(null)
+  }, [])
 
   const scheduleTranscript = useCallback((text: string) => {
     pendingTextRef.current = text
@@ -70,7 +97,7 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
     const wasListening = wantListeningRef.current
     pausedRef.current = false
     setPaused(false)
-    if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
+    clearSilenceTimers()
     const flushed = flushPending()
     wantListeningRef.current = false
     if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
@@ -79,40 +106,59 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
     setListening(false)
     if (wasListening) {
       const n = countWords(currentTranscript)
-      // Announce via onError channel is not ideal; caller handles announce.
-      // We just expose that the final count is available via the callback
-      // side-effect of onTranscript already.
       void n
     }
-    // rAF delivery clears the pending slot, so long after the last result
-    // flushPending is empty — the accumulated finals are the transcript.
-    // (An empty-string flush also falls through: it means finals were ''
-    // at schedule time, never a longer transcript than the accumulator.)
     return flushed || (finalAccumRef.current || currentTranscript)
-  }, [flushPending])
+  }, [clearSilenceTimers, flushPending])
 
-  // ENG-035 — silence means silence: every final result is speech, so
-  // re-arm the auto-stop timer (a 6-min meeting must not cut at 5 min).
-  // While paused the timer is cleared and this guard is belt-and-braces.
+  // ENG-035 — silence means silence: every final or active interim speech
+  // re-arms the auto-stop timer. In the last 10 seconds we surface a live
+  // countdown so users see "auto-saving in 8s…" and can tap Keep listening.
   const rearmSilence = useCallback(() => {
-    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+    clearSilenceTimers()
+    const ms = Math.max(5000, silenceTimeoutRef.current || SILENCE_AUTO_STOP_MS)
+    silenceDeadlineRef.current = Date.now() + ms
     silenceTimerRef.current = setTimeout(() => {
       if (!wantListeningRef.current || pausedRef.current) return
       const finalText = stop()
       onSilenceStopRef.current?.(finalText)
-    }, SILENCE_AUTO_STOP_MS)
-  }, [stop])
+    }, ms)
+    countdownTimerRef.current = setInterval(() => {
+      if (!wantListeningRef.current || pausedRef.current) {
+        clearSilenceTimers()
+        return
+      }
+      const leftMs = silenceDeadlineRef.current - Date.now()
+      if (leftMs <= 0) {
+        setSilenceRemainingSec(0)
+      } else if (leftMs <= Math.min(SILENCE_COUNTDOWN_WINDOW_MS, ms)) {
+        setSilenceRemainingSec(Math.ceil(leftMs / 1000))
+      } else {
+        setSilenceRemainingSec(null)
+      }
+    }, 500)
+  }, [clearSilenceTimers, stop])
+
+  const keepListening = useCallback(() => {
+    if (!wantListeningRef.current || pausedRef.current) return
+    rearmSilence()
+  }, [rearmSilence])
+
+  // Re-arm immediately if the user adjusts the silence timeout while live.
+  useEffect(() => {
+    if (wantListeningRef.current && !pausedRef.current) rearmSilence()
+  }, [silenceTimeoutMs, rearmSilence])
 
   const pause = useCallback(() => {
     if (!wantListeningRef.current || pausedRef.current) return
     flushPending()
-    if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
+    clearSilenceTimers()
     if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
     pausedRef.current = true
     setPaused(true)
     setRestarting(false)
     try { recRef.current?.stop() } catch { /* noop */ }
-  }, [flushPending])
+  }, [clearSilenceTimers, flushPending])
 
   const resume = useCallback(() => {
     if (!wantListeningRef.current || !pausedRef.current) return
@@ -132,7 +178,7 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
     rearmSilence()
   }, [rearmSilence])
 
-  const start = useCallback((reset: () => void) => {
+  const start = useCallback((reset: () => void, seedText = '') => {
     reset()
     if (!recognizer.isSupported()) {
       onErrorRef.current('Web Speech not in this browser — Chrome/Edge should work. You can still paste a transcript below and summarize it.', 'unsupported')
@@ -162,7 +208,7 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
         for (const t of fold.newFinals) {
           finalAccumRef.current = (finalAccumRef.current + ' ' + t).trim()
         }
-        if (fold.newFinals.length > 0) rearmSilence()
+        if (fold.newFinals.length > 0 || fold.interim.length > 0) rearmSilence()
         lastFoldedRef.current = fold.newLastFolded
         seenResultsRef.current = results.length
         scheduleTranscript(fold.interim ? (finalAccumRef.current + ' ' + fold.interim).trim() : finalAccumRef.current)
@@ -219,7 +265,8 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       }
       recRef.current = rec
       restartsRef.current = 0
-      finalAccumRef.current = ''
+      finalAccumRef.current = seedText.trim()
+      if (finalAccumRef.current) onTranscriptRef.current(finalAccumRef.current)
       seenResultsRef.current = 0
       lastFoldedRef.current = -1
       pausedRef.current = false
@@ -247,11 +294,24 @@ export function useSpeechRecognizer({ recognizer, lang, onTranscript, onError, t
       flushPending()
       wantListeningRef.current = false
       if (silenceTimerRef.current) { clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null }
+      if (countdownTimerRef.current) { clearInterval(countdownTimerRef.current); countdownTimerRef.current = null }
       if (restartTimerRef.current) { clearTimeout(restartTimerRef.current); restartTimerRef.current = null }
       try { recRef.current?.stop() } catch { /* noop */ }
       recRef.current = null
     }
   }, [flushPending])
 
-  return { listening, restarting, paused, pause, resume, start, stop, supported: recognizer.isSupported(), flushPending }
+  return {
+    listening,
+    restarting,
+    paused,
+    silenceRemainingSec,
+    keepListening,
+    pause,
+    resume,
+    start,
+    stop,
+    supported: recognizer.isSupported(),
+    flushPending,
+  }
 }

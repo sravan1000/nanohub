@@ -3,7 +3,7 @@ export type NanoState = 'available' | 'downloadable' | 'downloading' | 'unavaila
 export interface NanoStatus {
   state: NanoState
   message: string
-  api?: 'LanguageModel' | 'window.ai' | 'Summarizer' | 'transformers' | 'none'
+  api?: 'LanguageModel' | 'window.ai' | 'Summarizer' | 'edge-phi' | 'firefox-ai' | 'transformers' | 'none'
 }
 
 export interface SummarizeOptions {
@@ -45,7 +45,21 @@ declare global {
     ai?: {
       canCreateTextSession?: () => Promise<'readily' | 'after-download' | 'no'>
       createTextSession?: (options: Record<string, unknown>) => Promise<NanoSessionLike>
+      languageModel?: {
+        availability?: () => Promise<'available' | 'downloadable' | 'downloading' | 'unavailable'>
+        capabilities?: () => Promise<{ available?: 'readily' | 'after-download' | 'no' }>
+        create: (options?: Record<string, unknown>) => Promise<NanoSessionLike>
+      }
       LanguageModel?: unknown
+    }
+    /** Optional Firefox WebExtension trial ML bridge when exposed. */
+    browser?: {
+      trial?: {
+        ml?: {
+          checkIfEngineIsReady?: () => Promise<boolean>
+          createEngine?: (options?: Record<string, unknown>) => Promise<{ run?: (input: unknown) => Promise<unknown> }>
+        }
+      }
     }
   }
 }
