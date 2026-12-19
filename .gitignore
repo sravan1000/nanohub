@@ -26,3 +26,12 @@ dist-ssr
 .bun
 bun.lockb
 .env*
+!.env.example
+
+# Local agent workspace (screenshots, throwaway probes)
+.context/
+
+# Browser tests
+test-results/
+playwright-report/
+coverage/
