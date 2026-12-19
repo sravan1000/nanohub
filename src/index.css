@@ -290,7 +290,7 @@ button:disabled { cursor: not-allowed; }
   background: transparent; border: none; border-radius: 8px;
 }
 
-/* — Hub home: editorial hero + app index — */
+/* — Hub home: editorial hero only (app index lives on Explore) — */
 .hub-hero { padding: 24px 0 32px; max-width: 760px; }
 @media (min-width: 880px) { .hub-hero { padding: 36px 0 40px; } }
 .hub-kicker {
@@ -325,7 +325,7 @@ button:disabled { cursor: not-allowed; }
 .waveform-live span:nth-child(5) { animation-delay: .48s; }
 @keyframes wave-pulse { 0%, 100% { transform: scaleY(.55); } 50% { transform: scaleY(1.3); } }
 
-/* — App index rows (Home & Explore share the exact same SurfaceCard + rows) — */
+/* — App index rows (Explore page only — home has no app preview) — */
 .ui-app-index-card { padding: 4px 0 !important; overflow: hidden; }
 .app-index { display: flex; flex-direction: column; }
 .app-row {
