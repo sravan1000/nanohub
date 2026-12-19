@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button, Chip } from '@mui/material'
 import { Mic, Tag } from 'lucide-react'
-import { SUMMARY_SOURCE_TAG, type JournalEntry, type JournalHistoryEntry } from '../../domain/entities/JournalEntry'
+import { safeImportLinks, SUMMARY_SOURCE_TAG, type JournalEntry, type JournalHistoryEntry } from '../../domain/entities/JournalEntry'
 import type { EntryInsightStage } from '../../application/hooks/useJournal'
 import type { LinkHealth } from '../../domain/ports/ILinkHealth'
 import ActionBar from './ActionBar'
@@ -198,10 +198,19 @@ export default function NoteDetailView({
               <div className="ui-link-list">
                 {entry.links.map((url) => {
                   const status = linkStatus[`${entry.id}\0${url}`]
+                  // Render-side href guard (defense in depth beyond the
+                  // derivation/import/load allowlists): a stored
+                  // non-http(s) "link" renders as plain text, never a
+                  // clickable href, and gets no link-check fetch.
+                  const isSafeLink = safeImportLinks([url]).length > 0
                   return (
                     <div key={url} className="ui-link-row">
-                      <a className="g-link" href={url} target="_blank" rel="noreferrer">{url}</a>
-                      {onCheckLink && (
+                      {isSafeLink ? (
+                        <a className="g-link" href={url} target="_blank" rel="noreferrer">{url}</a>
+                      ) : (
+                        <span className="g-link">{url}</span>
+                      )}
+                      {isSafeLink && onCheckLink && (
                         <>
                           <Button
                             variant="text"
