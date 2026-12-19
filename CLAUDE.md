@@ -1,4 +1,4 @@
-# Nano Hub — CLAUDE.md
+# nano hub — CLAUDE.md
 > Read `AGENTS.md` first. This file is the short Claude mirror — both must be updated together.
 
 Private local hub with four apps live (NoteBook, Chat, Summary, Export). If you add or change behavior, keep the hexagonal boundaries and docs in sync.

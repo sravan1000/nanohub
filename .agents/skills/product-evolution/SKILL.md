@@ -1,13 +1,13 @@
 ---
 name: product-evolution
-description: Use when asked to find or work through product/UX/engineering/test/accessibility/performance improvements for Nano Hub, run a "product evolution" cycle, continue the improvement backlog, or audit any of the sub-apps (NoteBook, Chat, Summary, Export) for gaps — maintains AUTONOMOUS_PRODUCT_EVOLUTION/ as a permanent, append-only backlog and keeps draining every unchecked task in every file (one task per commit, never halting after a single task), then researching all categories again and appending fresh tasks whenever the backlog empties, repeating until explicitly stopped.
+description: Use when asked to find or work through product/UX/engineering/test/accessibility/performance improvements for nano hub, run a "product evolution" cycle, continue the improvement backlog, or audit any of the sub-apps (NoteBook, Chat, Summary, Export) for gaps — maintains AUTONOMOUS_PRODUCT_EVOLUTION/ as a permanent, append-only backlog and keeps draining every unchecked task in every file (one task per commit, never halting after a single task), then researching all categories again and appending fresh tasks whenever the backlog empties, repeating until explicitly stopped.
 ---
 
 # Product Evolution
 
 ## Overview
 
-A structured way to keep discovering and implementing improvements to Nano Hub without scope-creeping past this project's own rules. This is a standing loop, not a single task: research every category for all three sub-apps, then drain the backlog completely — implement one task, verify it, check the box, commit, push, and immediately pick the next unchecked task in the same turn — until every unchecked task in every file under `AUTONOMOUS_PRODUCT_EVOLUTION/` is verified. "One at a time" governs commit granularity only (one task per commit, never batched) — it never means do one task and stop. Once every task in every file is verified, research all categories again, append whatever's newly found, and drain those too. Repeat for as long as you're running; an empty backlog is a refill trigger, never a done signal.
+A structured way to keep discovering and implementing improvements to nano hub without scope-creeping past this project's own rules. This is a standing loop, not a single task: research every category for all three sub-apps, then drain the backlog completely — implement one task, verify it, check the box, commit, push, and immediately pick the next unchecked task in the same turn — until every unchecked task in every file under `AUTONOMOUS_PRODUCT_EVOLUTION/` is verified. "One at a time" governs commit granularity only (one task per commit, never batched) — it never means do one task and stop. Once every task in every file is verified, research all categories again, append whatever's newly found, and drain those too. Repeat for as long as you're running; an empty backlog is a refill trigger, never a done signal.
 
 **Core principle:** the backlog is a permanent historical record (never delete/uncheck/regenerate), but every idea added to it must already satisfy this project's CLAUDE.md/AGENTS.md rules — don't backlog something you'd have to revert later.
 
