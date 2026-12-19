@@ -80,14 +80,11 @@ function Home({ onExplore, onOpenApp }: { onExplore: () => void; onOpenApp: (id:
           </ActionBar>
         </section>
 
-        <section aria-label="Your apps preview">
-          <AppIndexList onOpenApp={onOpenApp} ariaLabel="Your apps preview" />
-          <p className="hub-foot">
-            <span>notes, chats, recordings and exports stay in this browser.</span>
-            <span aria-hidden="true">·</span>
-            <span>pick a model in settings to begin.</span>
-          </p>
-        </section>
+        <p className="hub-foot">
+          <span>notes, chats, recordings and exports stay in this browser.</span>
+          <span aria-hidden="true">·</span>
+          <span>pick a model in settings to begin.</span>
+        </p>
       </PageContainer>
     </motion.div>
   )

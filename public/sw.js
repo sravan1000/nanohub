@@ -3,7 +3,9 @@
 // are cache-first; navigation / HTML is network-first with cache fallback.
 // v2 — purge shells cached by v1 (pre-fix bundles kept serving from the
 // cache-first asset path in long-lived tabs).
-const CACHE_NAME = 'nano-hub-shell-v2'
+// v3 — purge v2 shells (home dropped its duplicate app preview; the shell
+// changed, so long-lived tabs must not keep serving the v2 bundle).
+const CACHE_NAME = 'nano-hub-shell-v3'
 const SHELL_URLS = ['/', '/index.html', '/favicon.svg']
 
 self.addEventListener('install', (event) => {

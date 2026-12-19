@@ -11,7 +11,8 @@ interface AppIndexListProps {
 }
 
 /**
- * Shared numbered app directory rows used identically on Home and Explore.
+ * Numbered app directory rows for the Explore page (`#/apps`) — the single
+ * app directory. Home carries no duplicate preview; `explore apps` leads here.
  */
 export default function AppIndexList({ apps = APPS, onOpenApp, ariaLabel = 'Your apps' }: AppIndexListProps) {
   return (
