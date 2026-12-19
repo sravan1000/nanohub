@@ -1,0 +1,40 @@
+AGENTS.md
+  h_09f63a8dabfb49 15,58
+CLAUDE.md
+  h_09f63a8dabfb49 39-40
+index.html
+  h_09f63a8dabfb49 18-19,23-26
+public/favicon.svg
+  h_09f63a8dabfb49 1-6
+public/manifest.webmanifest
+  h_09f63a8dabfb49 1-70
+public/sw.js
+  h_09f63a8dabfb49 8-20
+src/application/hooks/useInstallPrompt.ts
+  h_09f63a8dabfb49 1-97
+src/index.css
+  h_09f63a8dabfb49 94,112-115,118-119,124-126,128-133,155,159-161,185-188,203-207,388,391-394,438-440,501,503,540-543,554-557,593-595,614,704,721,766-769,776-780,793-794,799,803-806,817-818,828,831-859,861-863,867,870-877,884-885,887-889,894-895,898-1011,1170,1216-1218,1229
+src/presentation/App.tsx
+  h_09f63a8dabfb49 22,235,237,266,273,277-279,300
+src/presentation/ReportsPage.tsx
+  h_09f63a8dabfb49 89
+src/presentation/SettingsPage.tsx
+  h_09f63a8dabfb49 4,10,23,27-29,60,178-212
+src/presentation/components/GlobalNav.tsx
+  h_09f63a8dabfb49 1-2,7,9-10,15-16,24-29,32-39,41,51-61,88,92-94,97-99,102-109,117,121-123,125-163,166,173,176-188,207-220,222-314,316-318,320-321,323-358
+src/presentation/components/__tests__/GlobalNav.test.tsx
+  h_09f63a8dabfb49 1-137
+vercel.json
+  h_09f63a8dabfb49 16-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f80768c6cef8c4e9305321fe57f494e8736c0e95",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
