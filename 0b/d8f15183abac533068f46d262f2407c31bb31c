@@ -1,0 +1,30 @@
+.github/dependabot.yml
+  h_09f63a8dabfb49 1-18
+.github/workflows/codeql.yml
+  h_09f63a8dabfb49 1-32
+docs/SECURITY_MODEL.md
+  h_09f63a8dabfb49 1-136
+src/domain/entities/Pptx.ts
+  h_09f63a8dabfb49 34-37
+src/domain/entities/__tests__/Pptx.test.ts
+  h_09f63a8dabfb49 68-75
+src/infrastructure/adapters/LocalStorageJournalRepository.ts
+  h_09f63a8dabfb49 1,31-42
+src/infrastructure/adapters/__tests__/LocalStorageJournalRepository.test.ts
+  h_09f63a8dabfb49 72-83
+src/presentation/components/NoteDetailView.tsx
+  h_09f63a8dabfb49 4,201-205,208-213
+vercel.json
+  h_09f63a8dabfb49 18-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0bd8f15183abac533068f46d262f2407c31bb31c",
+  "prompts": {},
+  "humans": {
+    "h_09f63a8dabfb49": {
+      "author": "sravan1000 <edu.sravan1000@gmail.com>"
+    }
+  }
+}
