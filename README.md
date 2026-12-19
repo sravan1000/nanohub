@@ -1,6 +1,6 @@
 # nano hub
 
-[![CI](https://github.com/sravan1000/autopost/actions/workflows/ci.yml/badge.svg)](https://github.com/sravan1000/autopost/actions/workflows/ci.yml)
+[![CI](https://github.com/sravan1000/nanohub/actions/workflows/ci.yml/badge.svg)](https://github.com/sravan1000/nanohub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Bun](https://img.shields.io/badge/bun-1.3.9-fbf0df?logo=bun)](https://bun.sh)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -36,8 +36,8 @@ Prerequisites: [Bun](https://bun.sh) 1.3.9+ (the package manager and test
 runner). No environment variables are needed — see [.env.example](./.env.example).
 
 ```bash
-git clone https://github.com/sravan1000/autopost.git
-cd autopost
+git clone https://github.com/sravan1000/nanohub.git
+cd nanohub
 bun install --frozen-lockfile
 bun run dev        # http://127.0.0.1:5173
 ```
@@ -47,7 +47,7 @@ passing test selects it — see [Browsers & models](#browsers--models) below.
 
 ```bash
 bun run typecheck  # tsc --noEmit (strict)
-bun test           # 551 unit/service tests (happy-dom)
+bun test           # 554 unit/service/component tests (happy-dom)
 bun run build      # vite build + deploy obfuscation → dist/
 bun run build:plain  # vite build only, no obfuscation
 bun run preview    # serve the production build
@@ -110,16 +110,16 @@ undoable. Details and the storage-key map: **[docs/ARCHITECTURE.md](./docs/ARCHI
 Three tiers, all in CI:
 
 ```bash
-bun test               # unit + service + component tests (551, happy-dom)
+bun test               # unit + service + component tests (554, happy-dom)
 bun run test:browser   # Playwright: Chromium, Firefox, WebKit, mobile Chromium
 bun run verify:e2e     # legacy full-CRUD puppeteer harness (macOS Chrome or $CHROME_PATH)
 ```
 
 The browser tier proves model usage **per browser engine**: the model gate,
-an honestly-failing Gemini probe where the Prompt API is absent, a passing
+an honestly failing Gemini probe where the Prompt API is absent, a passing
 stubbed-Nano probe in Chromium, offline-basics selection everywhere, and a
-notebook create → search → delete → undo smoke through the real UI.
-First run needs the browsers downloaded:
+notebook create → search → delete → undo smoke test through the real UI.
+The first run requires downloading the browsers:
 `bun run test:browser:install`. More in **[docs/TESTING.md](./docs/TESTING.md)**.
 
 ## Deploy
@@ -137,7 +137,7 @@ service-worker app shell for offline reloads (`public/sw.js`).
   the Settings → storage tab shows sizes against the ~5 MB browser quota).
 - Downloadable models are fetched once from Hugging Face into the browser
   cache and then run locally; inference never leaves the device.
-- Export clear-all, delete, and undo cover every collection — deleting in
+- Clear-all, delete, and undo cover every collection — deleting in
   the app deletes it here, completely.
 
 - Threat model, CSP/security-header rationale, and supply-chain posture

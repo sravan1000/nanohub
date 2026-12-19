@@ -1,6 +1,6 @@
 ---
 name: product-evolution
-description: Use when asked to find or work through product/UX/engineering/test/accessibility/performance improvements for Nano Hub, run a "product evolution" cycle, continue the improvement backlog, or audit one of the three sub-apps (NoteBook, Chat, Summary) for gaps — maintains AUTONOMOUS_PRODUCT_EVOLUTION/ as a permanent, append-only backlog and keeps draining every unchecked task in every file (one task per commit, never halting after a single task), then researching all categories again and appending fresh tasks whenever the backlog empties, repeating until explicitly stopped.
+description: Use when asked to find or work through product/UX/engineering/test/accessibility/performance improvements for Nano Hub, run a "product evolution" cycle, continue the improvement backlog, or audit any of the sub-apps (NoteBook, Chat, Summary, Export) for gaps — maintains AUTONOMOUS_PRODUCT_EVOLUTION/ as a permanent, append-only backlog and keeps draining every unchecked task in every file (one task per commit, never halting after a single task), then researching all categories again and appending fresh tasks whenever the backlog empties, repeating until explicitly stopped.
 ---
 
 # Product Evolution
@@ -11,13 +11,14 @@ A structured way to keep discovering and implementing improvements to Nano Hub w
 
 **Core principle:** the backlog is a permanent historical record (never delete/uncheck/regenerate), but every idea added to it must already satisfy this project's CLAUDE.md/AGENTS.md rules — don't backlog something you'd have to revert later.
 
-## Scope: three sub-apps, not a multi-repo workspace
+## Scope: four sub-apps, not a multi-repo workspace
 
-This is one repo, one deploy, one hexagonal core — not several independent products. But it ships three distinct user-facing sub-apps under `src/presentation/apps/`, and each has its own tabs, jobs, and users. Track them **separately**:
+This is one repo, one deploy, one hexagonal core — not several independent products. It ships four distinct user-facing sub-apps under `src/presentation/apps/`, each with its own tabs, jobs, and users. Track them **separately** (the original three backlog directories already exist; add `export/` only when seeding Export tasks):
 
-- `notebook` — `NoteBook.tsx` (home/add/notes/stats)
-- `chat` — `NanoChat.tsx` (home/chat/chats/stats)
-- `summary` — `NanoSummary.tsx` (home/record/review/stats)
+- `notebook` — `NoteBook.tsx` (`notes` tab; add surface via rail Create)
+- `chat` — `NanoChat.tsx` (`thread/chats`)
+- `summary` — `NanoSummary.tsx` (`record/review/saved`)
+- `export` — `NanoExport.tsx` (`board` kanban + wizard via rail Create)
 
 Shared hexagonal code (`domain/`, `application/`, infrastructure adapters) and hub-level product surface (`App.tsx`, home, explore) are cross-cutting — file improvements to them under whichever sub-app they most affect, or add a `shared/` directory alongside the three if a task genuinely spans all of them. Don't invent a 4th "app" for the hub shell.
 
@@ -53,7 +54,7 @@ For each of the three sub-apps, read its actual code (`src/presentation/apps/*.t
 
 Before a new idea goes into any checklist, check it against `CLAUDE.md`/`AGENTS.md`. If it contradicts a hard rule, either **skip it** or **reframe it** so it no longer does. This project's rules that most often collide with generic "improvement" instincts:
 
-- No stats, benefit cards, or `NanoStatus` on the hub (`#/`) or explore (`#/apps`) screens — stats only live inside each sub-app's own `stats` tab.
+- No stats, benefit cards, or `NanoStatus` on the hub (`#/`) or explore (`#/apps`) screens — counts live on the common `#/reports` page (per-app stats tabs were retired by CRIT-076/101).
 - No gamification anywhere (streaks, badges, points, levels).
 - Product-facing copy stays user-perspective only — no dev jargon (`On-device`, `Bun + TS`, `Hexagonal`, model/API names) in anything a user reads. That rule does not apply to code comments, docs, or internal error logs.
 - `domain/` never imports `application/`, `infrastructure/`, `presentation/`, or `react`; adapters are the only place touching `localStorage`/`window.LanguageModel`.

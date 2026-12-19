@@ -1,6 +1,6 @@
 ---
 name: critique
-description: Use when asked to critique, audit, or question Nano Hub and all of its apps (hub, NoteBook, Chat, Summary, settings, reports) from a product and quality-review angle — bad choices, bad UI/UX, navigation chrome (back/home/help/gear/tab controls), common-vs-per-app surfaces, storage, performance, correctness — and record every finding, question, and doubt in AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md for the product-evolution agent to work through, each with a Decision (adopt/remove/rename/keep). Trigger phrases include "run critique", "critique all apps", "question our choices", "quality review", "product critique", "why do we need this button/tab", "should this be one common surface", "should be a dropdown", "remove this button", "put it in a 3-dot menu", "check all apps".
+description: Use when asked to critique, audit, or question Nano Hub and all of its apps (hub, NoteBook, Chat, Summary, Export, settings, reports) from a product and quality-review angle — bad choices, bad UI/UX, navigation chrome (back/home/help/gear/tab controls), common-vs-per-app surfaces, storage, performance, correctness — and record every finding, question, and doubt in AUTONOMOUS_PRODUCT_EVOLUTION/CRITIQUE.md for the product-evolution agent to work through, each with a Decision (adopt/remove/rename/keep). Trigger phrases include "run critique", "critique all apps", "question our choices", "quality review", "product critique", "why do we need this button/tab", "should this be one common surface", "should be a dropdown", "remove this button", "put it in a 3-dot menu", "check all apps".
 ---
 
 # Critique — Product + Quality Review (all apps)
@@ -51,6 +51,8 @@ Review all of it, every run:
 - **Chat** — `src/presentation/apps/NanoChat.tsx` (`thread/chats`)
 - **Summary** — `src/presentation/apps/NanoSummary.tsx`
   (`record/review/saved`)
+- **Export** — `src/presentation/apps/NanoExport.tsx`
+  (`board` kanban + wizard via rail Create)
 - **Shared layers** — `domain/` services/entities, `application/` hooks +
   container, `infrastructure/adapters/` (every localStorage key, every
   browser-API adapter), `index.css` design system, build/deploy shape.
@@ -334,7 +336,7 @@ items like any other backlog file:
 | Filtering findings against AGENTS.md before writing | That's product-evolution's filter. Critique that silently obeys the rules can never question them — bucket honest rule-challenges as `Owner decision` instead. |
 | Restating code you didn't open | Every item needs Evidence from a file you read or a screen you saw. Search output locates candidates; only opened code/screens count as evidence. |
 | Duplicating backlog items from the per-app files | Reference the existing ID (`see notebook/UX-0NN`) and add only the product/quality *doubt* the backlog item doesn't carry. |
-| Critiquing only the three sub-apps | The shell (hub, gate, nav, settings, storage shape) is where cross-app inconsistency breeds — it gets its own section every run. |
+| Critiquing only the sub-apps | The shell (hub, gate, nav, settings, storage shape) is where cross-app inconsistency breeds — it gets its own section every run. |
 | Auditing features but not controls | Tabs and panels get reviewed while the buttons around them (rail back, per-app home, duplicate gear/help affordances) inherit §1 unquestioned for years. Inventory the chrome and judge each control, keeps included. |
 | Logging a question with no decision | "Should X exist?" with no verdict hands the fixing agent a riddle, not a task. Every item states Decision + preferred option; owner questions especially. |
 | Siloed answers to repeated surfaces | Three per-app stats tabs (or lists, or settings) reviewed separately never raises the common-surface-with-filter option. Run the common-surface check on every repeated surface. |

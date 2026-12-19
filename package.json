@@ -4,13 +4,13 @@
   "description": "nano hub — your private memory that quietly grows with you. on-device AI notes, chat, meeting summaries, and exports that run entirely in your browser.",
   "license": "MIT",
   "author": "sravan1000",
-  "homepage": "https://github.com/sravan1000/autopost#readme",
+  "homepage": "https://github.com/sravan1000/nanohub#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sravan1000/autopost.git"
+    "url": "git+https://github.com/sravan1000/nanohub.git"
   },
   "bugs": {
-    "url": "https://github.com/sravan1000/autopost/issues"
+    "url": "https://github.com/sravan1000/nanohub/issues"
   },
   "keywords": [
     "on-device-ai",

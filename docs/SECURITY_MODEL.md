@@ -124,7 +124,7 @@ host — see `docs/ARCHITECTURE.md` deploy notes). Directives worth knowing:
 - XSS resistance is layered (React escaping + allowlists + CSP) but a
   future unsafe sink reopens it; CodeQL and review must keep the "no
   innerHTML sinks" invariant.
-- Model quality/safety of downloadable weights is upstream's (Hugging Face
+- Model quality/safety of downloadable weights belongs to upstream (Hugging Face
   repos pinned in `NanoAdapter.ts`); the app constrains prompts to your own
   notes and falls back honestly when a model misbehaves.
 
