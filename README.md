@@ -27,16 +27,29 @@ video, slides, or a podcast episode — all with AI that runs **on this device**
   transcription and optional auto-listen, then save directly to your notes with
   automatic titles, summaries, and action items.
 
+## Try it live
+
+No install required — open the live preview in your browser (go to **Settings → model** first to test and select a local model):
+
+- **Live app:** <https://nanohub-app.vercel.app/>
+- **NoteBook:** <https://nanohub-app.vercel.app/#/notebook>
+- **Chat:** <https://nanohub-app.vercel.app/#/chat>
+- **Summary:** <https://nanohub-app.vercel.app/#/summary>
+- **Export:** <https://nanohub-app.vercel.app/#/export>
+- **Apps directory:** <https://nanohub-app.vercel.app/#/apps>
+- **Reports:** <https://nanohub-app.vercel.app/#/reports>
+- **Settings (model, theme, storage):** <https://nanohub-app.vercel.app/#/settings>
+
 ![nano hub home](docs/screenshots/home.png)
 
 ## Apps & workflows
 
 | App | End-to-end flow |
 | --- | --- |
-| **NoteBook** | Write notes or paste any links → save → **auto title**, **auto summary**, and **auto action items** generate in the background. Search, star, sort, filter by date, keep edit history, and import/export (JSON/Markdown). |
-| **Chat** | Ask questions grounded in your saved notes (with citations). Edit or delete any message, rename/duplicate sessions, and **save any answer or full chat straight to NoteBook**. |
-| **Summary** | Speak live (or turn on **auto-listen** to detect talking automatically) or paste/upload a transcript → on save, it saves **straight to NoteBook** tagged **`from Nano Summary`**, with **auto title**, **auto summary**, and **auto action items** generated in the background. Pause/resume, speaker labels, chapter index, and `.txt`/Markdown downloads. |
-| **Export** | Pick saved NoteBook notes (including chats or summaries you saved to notes) → choose a format → review & refine the script → generate on a `scripting → approval → generation → ready` board: **Video** (`landscape` / `youtube` 16:9, `reel` 9:16, `post` 1:1; `720p / 1080p / 4k`; `calm / bold / clean` looks; captions; encoded in **MP4, WebM, MOV, MKV, or AVI** where supported), **Slides** (`.pptx` with optional speaker notes), or **Podcast** (episode script + timed `.srt` subtitles + device voice playback). |
+| **NoteBook** ([open](https://nanohub-app.vercel.app/#/notebook)) | Write notes or paste any links → save → **auto title**, **auto summary**, and **auto action items** generate in the background. Search, star, sort, filter by date, keep edit history, and import/export (JSON/Markdown). |
+| **Chat** ([open](https://nanohub-app.vercel.app/#/chat)) | Ask questions grounded in your saved notes (with citations). Edit or delete any message, rename/duplicate sessions, and **save any answer or full chat straight to NoteBook**. |
+| **Summary** ([open](https://nanohub-app.vercel.app/#/summary)) | Speak live (or turn on **auto-listen** to detect talking automatically) or paste/upload a transcript → on save, it saves **straight to NoteBook** tagged **`from Nano Summary`**, with **auto title**, **auto summary**, and **auto action items** generated in the background. Pause/resume, speaker labels, chapter index, and `.txt`/Markdown downloads. |
+| **Export** ([open](https://nanohub-app.vercel.app/#/export)) | Pick saved NoteBook notes (including chats or summaries you saved to notes) → choose a format → review & refine the script → generate on a `scripting → approval → generation → ready` board: **Video** (`landscape` / `youtube` 16:9, `reel` 9:16, `post` 1:1; `720p / 1080p / 4k`; `calm / bold / clean` looks; captions; encoded in **MP4, WebM, MOV, MKV, or AVI** where supported), **Slides** (`.pptx` with optional speaker notes), or **Podcast** (episode script + timed `.srt` subtitles + device voice playback). |
 
 Every collection follows the same back-office contract: full
 create/read/update/delete, search/sort/date filtering, a visible toast for
