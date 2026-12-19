@@ -10,7 +10,9 @@
 // v5 — purge v4 shells (multi-browser/mobile AI models, auto-listen meeting
 // detector, silence auto-save, background wake-lock/media-session, and
 // graceful in-app SW updates).
-const CACHE_NAME = 'nano-hub-shell-v5'
+// v6 — purge v5 shells (global app-wide auto-listen, spoken "don't do it"
+// cancel, Settings Auto-listen setup checklist, SW notification actions).
+const CACHE_NAME = 'nano-hub-shell-v6'
 const SHELL_URLS = [
   '/',
   '/index.html',
@@ -36,6 +38,25 @@ self.addEventListener('message', (event) => {
   } else if (data.type === 'GET_VERSION' && event.ports && event.ports[0]) {
     event.ports[0].postMessage({ cache: CACHE_NAME })
   }
+})
+
+self.addEventListener('notificationclick', (event) => {
+  const action = event.action || 'focus'
+  event.notification.close()
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const target = clients[0]
+      if (target) {
+        target.postMessage({ type: 'MEETING_ACTION', action })
+        if ('focus' in target && action !== 'ignore') return target.focus()
+        return undefined
+      }
+      if (action !== 'ignore' && self.clients.openWindow) {
+        return self.clients.openWindow('/#/summary')
+      }
+      return undefined
+    }),
+  )
 })
 
 self.addEventListener('activate', (event) => {

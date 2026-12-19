@@ -86,9 +86,13 @@ export class LocalStorageSummarySettings implements ISummarySettingsRepository {
 
   loadAutoStartOnTimer(): boolean {
     try {
-      return localStorage.getItem(STORAGE_KEYS.SUMMARY_AUTO_START) === '1'
+      const val = localStorage.getItem(STORAGE_KEYS.SUMMARY_AUTO_START)
+      // Default ON so once a user explicitly enables Auto-listen, voice
+      // detection starts transcribing after the 10s countdown unless cancelled.
+      if (val === null) return true
+      return val === '1'
     } catch {
-      return false
+      return true
     }
   }
 

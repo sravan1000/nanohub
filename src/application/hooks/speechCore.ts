@@ -8,9 +8,16 @@ export const MAX_RESTARTS = 10
 export const SILENCE_AUTO_STOP_MS = 300000
 export const DEFAULT_AUTO_STOP_MS = 30000
 export const SILENCE_COUNTDOWN_WINDOW_MS = 10000
-export const MEETING_DETECT_MIN_WORDS = 8
+export const MEETING_DETECT_MIN_WORDS = 4
 export const MEETING_DETECT_COUNTDOWN_S = 10
 export const MEETING_DETECT_COOLDOWN_MS = 60000
+
+const CANCEL_PHRASE_RE = /\b(don'?t\s+do\s+it|do\s+not\s+do\s+it|don'?t\s+record|do\s+not\s+record|don'?t\s+listen|stop\s+recording|cancel\s+recording|cancel\s+that|ignore\s+this|not\s+now|never\s+mind)\b/i
+
+/** True when the speaker explicitly asks to cancel during the 10s voice-detected countdown. */
+export function isCancelVoiceCommand(text: string): boolean {
+  return CANCEL_PHRASE_RE.test(text.trim())
+}
 
 export const AUTO_STOP_OPTIONS = [
   { ms: 15000, label: '15s' },

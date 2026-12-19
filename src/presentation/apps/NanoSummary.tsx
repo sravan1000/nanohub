@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button, MenuItem, TextField } from '@mui/material'
-import { Bookmark, Download, Ear, Mic, Pause, Pencil, Play, Square, Trash2, VolumeX } from 'lucide-react'
+import { Bookmark, Download, Ear, Mic, Pause, Pencil, Play, Square, Trash2 } from 'lucide-react'
 import { APPS, type AppId } from '../../domain/entities/AppConfig'
 import { userFacingError } from '../../domain/entities/fallbackReason'
 import { allUrlsInText, isSummaryNote, SUMMARY_SOURCE_TAG, type JournalEntry } from '../../domain/entities/JournalEntry'
@@ -12,9 +12,9 @@ import { getContainer } from '../../application/container'
 import { AUTO_STOP_OPTIONS, DEFAULT_AUTO_STOP_MS } from '../../application/hooks/speechCore'
 import { useJournal } from '../../application/hooks/useJournal'
 import { useMediaSession } from '../../application/hooks/useMediaSession'
-import { useMeetingDetector } from '../../application/hooks/useMeetingDetector'
 import { useSpeechRecognizer } from '../../application/hooks/useSpeechRecognizer'
 import { useWakeLock } from '../../application/hooks/useWakeLock'
+import { useAutoListen } from '../components/AutoListenProvider'
 import ActionBar, { RowIconAction } from '../components/ActionBar'
 import AppHelp from '../components/AppHelp'
 import AppIcon from '../components/AppIcon'
@@ -85,43 +85,63 @@ export default function NanoSummary({ onOpenApp }: Props) {
   }, [])
   const mintDraftId = useCallback(() =>
     `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, [])
-  const [lang, setLang] = useState(() => { try { return getContainer().summarySettingsRepo.loadLang() } catch { return 'en-US' } })
-  const [silenceTimeoutMs, setSilenceTimeoutMs] = useState<number>(() => {
+  const autoCtx = useAutoListen()
+  const [localLang, setLocalLang] = useState(() => { try { return getContainer().summarySettingsRepo.loadLang() } catch { return 'en-US' } })
+  const [localSilenceMs, setLocalSilenceMs] = useState<number>(() => {
     try { return getContainer().summarySettingsRepo.loadSilenceTimeoutMs?.() ?? DEFAULT_AUTO_STOP_MS } catch { return DEFAULT_AUTO_STOP_MS }
   })
-  const [autoListen, setAutoListen] = useState<boolean>(() => {
+  const [localAutoListen, setLocalAutoListen] = useState<boolean>(() => {
     try { return getContainer().summarySettingsRepo.loadAutoListen?.() ?? false } catch { return false }
   })
-  const [autoStartOnTimer, setAutoStartOnTimer] = useState<boolean>(() => {
-    try { return getContainer().summarySettingsRepo.loadAutoStartOnTimer?.() ?? false } catch { return false }
+  const [localAutoStart, setLocalAutoStart] = useState<boolean>(() => {
+    try { return getContainer().summarySettingsRepo.loadAutoStartOnTimer?.() ?? true } catch { return true }
   })
+  const lang = autoCtx ? autoCtx.lang : localLang
+  const silenceTimeoutMs = autoCtx ? autoCtx.silenceTimeoutMs : localSilenceMs
+  const autoListen = autoCtx ? autoCtx.autoListen : localAutoListen
+  const autoStartOnTimer = autoCtx ? autoCtx.autoStartOnTimer : localAutoStart
+  const setLang = useCallback((next: string) => {
+    if (autoCtx) autoCtx.setLang(next)
+    else setLocalLang(next)
+  }, [autoCtx])
   // ENG-036 — surface a refused language write instead of silently
   // reverting next launch; the ref keeps mount/no-op saves toast-free.
   const savedLangRef = useRef(lang)
   useEffect(() => {
-    if (lang === savedLangRef.current) return
+    if (autoCtx || lang === savedLangRef.current) return
     if (getContainer().summarySettingsRepo.saveLang(lang)) savedLangRef.current = lang
     else notify('error', 'couldn’t save that language')
-  }, [lang, notify])
+  }, [autoCtx, lang, notify])
   const updateSilenceTimeout = useCallback((ms: number) => {
-    setSilenceTimeoutMs(ms)
-    try { getContainer().summarySettingsRepo.saveSilenceTimeoutMs?.(ms) } catch { /* best-effort */ }
-  }, [])
+    if (autoCtx) autoCtx.setSilenceTimeoutMs(ms)
+    else {
+      setLocalSilenceMs(ms)
+      try { getContainer().summarySettingsRepo.saveSilenceTimeoutMs?.(ms) } catch { /* best-effort */ }
+    }
+  }, [autoCtx])
   const toggleAutoListen = useCallback(() => {
-    setAutoListen((prev) => {
+    if (autoCtx) {
+      void autoCtx.setAutoListen(!autoCtx.autoListen)
+      return
+    }
+    setLocalAutoListen((prev) => {
       const next = !prev
       try { getContainer().summarySettingsRepo.saveAutoListen?.(next) } catch { /* best-effort */ }
       if (next) notify('info', 'auto-listen on — we will alert you when talking starts')
       return next
     })
-  }, [notify])
+  }, [autoCtx, notify])
   const toggleAutoStartOnTimer = useCallback(() => {
-    setAutoStartOnTimer((prev) => {
+    if (autoCtx) {
+      autoCtx.setAutoStartOnTimer(!autoCtx.autoStartOnTimer)
+      return
+    }
+    setLocalAutoStart((prev) => {
       const next = !prev
       try { getContainer().summarySettingsRepo.saveAutoStartOnTimer?.(next) } catch { /* best-effort */ }
       return next
     })
-  }, [])
+  }, [autoCtx])
 
   const [transcript, setTranscript] = useState(() => initialDrafts.current?.[0]?.transcript ?? '')
   const applyTranscript = useCallback((next: string) => {
@@ -379,25 +399,30 @@ export default function NanoSummary({ onOpenApp }: Props) {
     }, seedText)
   }, [hookStart, flushPending, clearError, parkCurrentDraft, setActiveDraft])
 
-  const meeting = useMeetingDetector({
-    recognizer: getContainer().speechRecognizer,
-    lang,
-    enabled: autoListen && tab === 'record' && supported,
-    isRecording: listening,
-    autoStartOnTimer,
-    onStartRecording: (capturedText) => {
-      setAnnounce('meeting detected — recording started')
-      start(capturedText)
-    },
-    onError: (msg) => {
-      setAutoListen(false)
-      try { getContainer().summarySettingsRepo.saveAutoListen?.(false) } catch { /* noop */ }
-      setMicError(msg, 'blocked')
-    },
-  })
+  // Report active manual recording to the global AutoListenProvider so the
+  // passive detector never competes for the microphone. Depend on the stable
+  // setter (not the whole context object) so provider re-renders never pulse
+  // summaryRecording off and back on mid-recording.
+  const setSummaryRecording = autoCtx?.setSummaryRecording
+  useEffect(() => {
+    setSummaryRecording?.(listening)
+    return () => setSummaryRecording?.(false)
+  }, [setSummaryRecording, listening])
 
-  // Keep mobile screen awake while actively recording or watching for a meeting.
-  const wakeLockActive = useWakeLock((listening && !paused) || (autoListen && meeting.watching))
+  // If the global voice-detected prompt triggered from another page (or here),
+  // consume the captured opening words and start live transcription immediately.
+  const pendingSeed = autoCtx?.pendingSeed ?? null
+  const consumePendingSeed = autoCtx?.consumePendingSeed
+  useEffect(() => {
+    if (pendingSeed === null || !consumePendingSeed || listening) return
+    const seed = consumePendingSeed()
+    if (seed === null) return
+    setTab('record')
+    start(seed)
+  }, [pendingSeed, consumePendingSeed, listening, start])
+
+  // Keep mobile screen awake while actively recording.
+  const wakeLockActive = useWakeLock(listening && !paused)
 
   // Wire OS / mobile lock-screen media controls while recording.
   useMediaSession({
@@ -410,20 +435,19 @@ export default function NanoSummary({ onOpenApp }: Props) {
     onStop: stop,
   })
 
-  // Surface live recording / detection state in the tab/window title.
+  // Surface live recording state in the tab/window title.
   useEffect(() => {
     if (typeof document === 'undefined') return
     if (listening && !paused) {
       document.title = '● listening — nano hub'
-    } else if (meeting.detected) {
-      document.title = `◐ meeting detected (${meeting.detected.secondsLeft}s) — nano hub`
-    } else if (paused) {
-      document.title = '❚❚ paused — nano hub'
-    } else {
-      document.title = 'nano hub'
+      return () => { document.title = 'nano hub' }
     }
-    return () => { document.title = 'nano hub' }
-  }, [listening, paused, meeting.detected])
+    if (paused) {
+      document.title = '❚❚ paused — nano hub'
+      return () => { document.title = 'nano hub' }
+    }
+    return undefined
+  }, [listening, paused])
 
   const restoreClearedDraft = useCallback(() => {
     if (undoDraftRef.current === null) return
@@ -665,40 +689,6 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   )}
                 />
 
-                {meeting.detected && (
-                  <div className="meeting-alert-card" role="alertdialog" aria-labelledby="meeting-detected-title" aria-live="assertive">
-                    <div className="meeting-alert-head">
-                      <span className="meeting-alert-dot" aria-hidden="true" />
-                      <strong id="meeting-detected-title">meeting detected</strong>
-                      <span className="meeting-alert-timer" aria-label={`${meeting.detected.secondsLeft} seconds remaining`}>
-                        {meeting.detected.secondsLeft}s
-                      </span>
-                    </div>
-                    <p className="muted small meeting-alert-preview">
-                      {meeting.detected.capturedText
-                        ? `“${meeting.detected.capturedText.slice(0, 140)}${meeting.detected.capturedText.length > 140 ? '…' : ''}”`
-                        : 'conversation heard — want to record and auto-save it?'}
-                    </p>
-                    <div className="meeting-countdown-track" aria-hidden="true">
-                      <div
-                        className="meeting-countdown-fill"
-                        style={{ width: `${Math.max(0, Math.min(100, (meeting.detected.secondsLeft / meeting.detected.totalSeconds) * 100))}%` }}
-                      />
-                    </div>
-                    <div className="meeting-alert-actions">
-                      <Button variant="contained" onClick={meeting.recordNow} startIcon={<Mic size={16} aria-hidden="true" />}>
-                        Record now
-                      </Button>
-                      <Button variant="outlined" onClick={meeting.ignore} startIcon={<VolumeX size={15} aria-hidden="true" />}>
-                        Ignore
-                      </Button>
-                      <span className="tiny muted meeting-alert-hint">
-                        {autoStartOnTimer ? 'auto-starts at 0s' : 'ignores at 0s'}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
                 {listening && !paused && silenceRemainingSec !== null && (
                   <div className="silence-bar" role="status" aria-live="polite">
                     <span className="small">
@@ -744,7 +734,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
                     aria-pressed={autoListen}
                     startIcon={<Ear size={16} aria-hidden="true" />}
                   >
-                    {autoListen ? (meeting.watching ? 'Auto-listen on' : 'Auto-listen ready') : 'Auto-listen'}
+                    {autoListen ? (autoCtx?.watching ? 'Auto-listen on' : 'Auto-listen ready') : 'Auto-listen'}
                   </Button>
                   <TextField
                     id="summary-silence-select"
@@ -776,6 +766,17 @@ export default function NanoSummary({ onOpenApp }: Props) {
                   </TextField>
                 </ActionBar>
 
+                {autoListen && autoCtx && autoCtx.micPermission !== 'granted' && (
+                  <StatusBanner tone="warning">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                      <span>allow microphone access so auto-listen can hear when you start talking.</span>
+                      <Button size="small" variant="contained" onClick={() => void autoCtx.requestMicrophone()}>
+                        Allow microphone
+                      </Button>
+                    </div>
+                  </StatusBanner>
+                )}
+
                 {(autoListen || wakeLockActive) && (
                   <div className="summary-auto-bar tiny muted">
                     {autoListen && (
@@ -785,7 +786,7 @@ export default function NanoSummary({ onOpenApp }: Props) {
                           checked={autoStartOnTimer}
                           onChange={toggleAutoStartOnTimer}
                         />
-                        <span>auto-start recording when 10s prompt ends</span>
+                        <span>auto-start transcription after 10s countdown (say &ldquo;don&apos;t do it&rdquo; to skip)</span>
                       </label>
                     )}
                     {wakeLockActive && (

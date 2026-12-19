@@ -11,6 +11,7 @@ const NanoExport = lazy(() => import('./apps/NanoExport'))
 import AppIndexList from './components/AppIndexList'
 import ActionBar from './components/ActionBar'
 import GlobalNav from './components/GlobalNav'
+import { AutoListenProvider } from './components/AutoListenProvider'
 import StatusBanner from './components/StatusBanner'
 import { PageContainer, PageHeader, SurfaceCard } from './components/Surface'
 import { ToastProvider } from './components/Toast'
@@ -263,6 +264,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
+        <AutoListenProvider onOpenSummary={() => openApp('summary')}>
         <div className={`app-shell pos-${navPosition}${isHubView ? '' : ' app-shell-in-app'}${navCollapsed ? ' nav-collapsed' : ''}${navHidden && !navCollapsed && !drawerOpen ? ' nav-hidden' : ''}`}>
           <GlobalNav
             view={view}
@@ -327,6 +329,7 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
         </div>
+        </AutoListenProvider>
       </ToastProvider>
     </ThemeProvider>
   )

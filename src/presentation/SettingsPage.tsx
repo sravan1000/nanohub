@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Button, CircularProgress } from '@mui/material'
-import { ArrowRight, Bell, Bot, Check, Compass, Cpu, Database, Download, Feather, Globe, PanelBottom, PanelLeft, PanelRight, RefreshCw, Settings, ShieldCheck, Smartphone, Sparkles, Sun, WifiOff, X, type LucideIcon } from 'lucide-react'
+import { Button, CircularProgress, MenuItem, TextField } from '@mui/material'
+import { ArrowRight, Bell, Bot, Check, Compass, Cpu, Database, Download, Ear, Feather, Globe, Mic, PanelBottom, PanelLeft, PanelRight, RefreshCw, Settings, ShieldCheck, Smartphone, Sparkles, Sun, WifiOff, X, type LucideIcon } from 'lucide-react'
 import AppTabs from './components/AppTabs'
+import { useAutoListen } from './components/AutoListenProvider'
 import MeterBar from './components/MeterBar'
 import OptionSelector from './components/OptionSelector'
 import { PageContainer, PageHeader, SurfaceCard } from './components/Surface'
 import { getContainer } from '../application/container'
+import { AUTO_STOP_OPTIONS } from '../application/hooks/speechCore'
 import type { InstallPromptState } from '../application/hooks/useInstallPrompt'
 import { useTheme } from './components/ThemeProvider'
 import { useToast } from './components/Toast'
@@ -66,10 +68,11 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
   const reduced = useReducedMotion()
   const { preference, resolved, setPreference } = useTheme()
   const { notify } = useToast()
+  const autoCtx = useAutoListen()
   const [selectedModelId, setSelectedModelId] = useState<string | null>(loadSelectedModel)
   const [testingId, setTestingId] = useState<string | null>(null)
   const [results, setResults] = useState<Record<string, { ok: boolean; detail: string }>>({})
-  const [section, setSection] = useState<'appearance' | 'model' | 'storage'>(() => (loadSelectedModel() ? 'appearance' : 'model'))
+  const [section, setSection] = useState<'appearance' | 'model' | 'auto-listen' | 'storage'>(() => (loadSelectedModel() ? 'appearance' : 'model'))
   const [storageEntries] = useState(loadStorageUsage)
 
   const models = (() => {
@@ -131,7 +134,7 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
           subtitle="appearance, model, and storage on this device."
           icon={<Settings size={18} aria-hidden="true" />}
           value={section}
-          onChange={(id) => setSection(id as 'appearance' | 'model' | 'storage')}
+          onChange={(id) => setSection(id as 'appearance' | 'model' | 'auto-listen' | 'storage')}
           tabs={[
             { id: 'appearance', label: 'appearance', icon: Sun },
             {
@@ -139,6 +142,12 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
               label: 'model',
               icon: Cpu,
               badge: selectedModelId ? <Check size={14} aria-hidden="true" /> : undefined,
+            },
+            {
+              id: 'auto-listen',
+              label: 'auto-listen',
+              icon: Ear,
+              badge: autoCtx?.autoListen ? <Check size={14} aria-hidden="true" /> : undefined,
             },
             { id: 'storage', label: 'storage', icon: Database },
           ]}
@@ -388,6 +397,156 @@ export default function SettingsPage({ onOpenApps, onModelSelected, navPosition,
                       go to your apps
                     </Button>
                   </SurfaceCard>
+                )}
+              </SurfaceCard>
+            </div>
+          )}
+
+          {section === 'auto-listen' && (
+            <div className="tab-panel" id="settings-panel-auto-listen" role="tabpanel" aria-labelledby="settings-tab-auto-listen">
+              <SurfaceCard className="bo-panel">
+                <PageHeader
+                  title="auto-listen"
+                  subtitle="keep nano hub open or installed — when you start talking anywhere in the app, it warns you for 10 seconds, then transcribes and auto-saves your notes."
+                  actions={autoCtx && (
+                    <Button
+                      type="button"
+                      variant={autoCtx.autoListen ? 'contained' : 'outlined'}
+                      color={autoCtx.autoListen ? 'success' : 'primary'}
+                      onClick={() => void autoCtx.setAutoListen(!autoCtx.autoListen)}
+                      aria-pressed={autoCtx.autoListen}
+                      startIcon={<Ear size={16} aria-hidden="true" />}
+                    >
+                      {autoCtx.autoListen ? 'Turn off' : 'Turn on'}
+                    </Button>
+                  )}
+                />
+
+                {!autoCtx ? (
+                  <p className="muted small">open summary to manage auto-listen settings.</p>
+                ) : (
+                  <>
+                    <SurfaceCard inset className="autolisten-checklist">
+                      <p className="g-label" style={{ margin: '0 0 10px' }}>setup checklist (what to do)</p>
+
+                      <div className="autolisten-step">
+                        <div className="autolisten-step-body">
+                          <strong>1. allow microphone access</strong>
+                          <p className="muted small" style={{ margin: '2px 0 0' }}>
+                            {autoCtx.micPermission === 'granted'
+                              ? 'done — nano hub can listen for when you start speaking.'
+                              : autoCtx.micPermission === 'denied'
+                                ? 'blocked — click the lock/tune icon in your address bar (or App Info → Permissions → Microphone on your phone), set Microphone to Allow, then reload.'
+                                : autoCtx.micPermission === 'unsupported'
+                                  ? 'microphone access is not available in this browser.'
+                                  : 'tap Allow microphone so your browser grants permission once.'}
+                          </p>
+                        </div>
+                        {autoCtx.micPermission === 'granted' ? (
+                          <span className="pill pill-soft"><Check size={14} aria-hidden="true" /> allowed</span>
+                        ) : autoCtx.micPermission === 'unsupported' ? (
+                          <span className="tiny muted">unavailable</span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="contained"
+                            size="small"
+                            startIcon={<Mic size={15} aria-hidden="true" />}
+                            onClick={async () => {
+                              const next = await autoCtx.requestMicrophone()
+                              if (next === 'granted') notify('created', 'microphone allowed — you can turn on auto-listen.')
+                              else if (next === 'denied') notify('error', 'microphone is still blocked — allow it in site/app permissions.')
+                            }}
+                          >
+                            Allow microphone
+                          </Button>
+                        )}
+                      </div>
+
+                      {installState && (
+                        <div className="autolisten-step">
+                          <div className="autolisten-step-body">
+                            <strong>2. allow notifications</strong>
+                            <p className="muted small" style={{ margin: '2px 0 0' }}>
+                              {installState.notificationPermission === 'granted'
+                                ? 'done — you will get a "Voice detected — starting in 10s" alert even if the window is minimized.'
+                                : installState.notificationPermission === 'denied'
+                                  ? 'blocked — allow Notifications in site/app settings if you want background pop-ups.'
+                                  : installState.notificationPermission === 'unsupported'
+                                    ? 'notifications are not supported here; you will still see the in-app banner.'
+                                    : 'recommended so you see the 10-second countdown even when working in another app.'}
+                            </p>
+                          </div>
+                          {installState.notificationPermission === 'granted' ? (
+                            <span className="pill pill-soft"><Bell size={14} aria-hidden="true" /> allowed</span>
+                          ) : installState.notificationPermission === 'denied' || installState.notificationPermission === 'unsupported' ? (
+                            <span className="tiny muted">{installState.notificationPermission === 'denied' ? 'blocked' : 'optional'}</span>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outlined"
+                              size="small"
+                              startIcon={<Bell size={15} aria-hidden="true" />}
+                              onClick={async () => {
+                                const perm = await installState.requestNotifications()
+                                if (perm === 'granted') notify('created', 'notifications enabled for voice alerts.')
+                              }}
+                            >
+                              Allow notifications
+                            </Button>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="autolisten-step">
+                        <div className="autolisten-step-body">
+                          <strong>3. browser speech engine</strong>
+                          <p className="muted small" style={{ margin: '2px 0 0' }}>
+                            {autoCtx.supported
+                              ? 'ready — this browser supports continuous voice transcription.'
+                              : 'not available in this browser. open nano hub in chrome or edge to use auto-listen.'}
+                          </p>
+                        </div>
+                        <span className="pill pill-soft">
+                          {autoCtx.supported ? <><Check size={14} aria-hidden="true" /> ready</> : <><X size={14} aria-hidden="true" /> unsupported</>}
+                        </span>
+                      </div>
+                    </SurfaceCard>
+
+                    <div className="autolisten-controls">
+                      <label className="summary-auto-check">
+                        <input
+                          type="checkbox"
+                          checked={autoCtx.autoStartOnTimer}
+                          onChange={(e) => autoCtx.setAutoStartOnTimer(e.target.checked)}
+                        />
+                        <span className="small">auto-start transcription when the 10s countdown finishes (default on)</span>
+                      </label>
+
+                      <TextField
+                        id="settings-silence-select"
+                        select
+                        size="small"
+                        label="auto-save after quiet pause"
+                        value={String(autoCtx.silenceTimeoutMs)}
+                        onChange={(e) => autoCtx.setSilenceTimeoutMs(Number(e.target.value))}
+                        style={{ minWidth: 200 }}
+                      >
+                        {AUTO_STOP_OPTIONS.map((opt) => (
+                          <MenuItem key={opt.ms} value={String(opt.ms)}>{opt.label}</MenuItem>
+                        ))}
+                      </TextField>
+                    </div>
+
+                    <SurfaceCard inset className="autolisten-how">
+                      <p className="g-label" style={{ margin: '0 0 6px' }}>how it works</p>
+                      <ol className="autolisten-how-list small muted">
+                        <li>Keep nano hub open (in its installed app window or browser tab).</li>
+                        <li>Start speaking normally. After a few words, you get a <strong>&ldquo;voice detected — starting transcription in 10s&rdquo;</strong> banner and notification.</li>
+                        <li>Say <strong>&ldquo;don&apos;t do it&rdquo;</strong> or tap <strong>Don&apos;t do it</strong> to stop. Otherwise it transcribes automatically and saves a summarized note after your quiet pause.</li>
+                      </ol>
+                    </SurfaceCard>
+                  </>
                 )}
               </SurfaceCard>
             </div>

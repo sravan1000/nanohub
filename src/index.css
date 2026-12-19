@@ -1408,6 +1408,71 @@ button:disabled { cursor: not-allowed; }
   .summary-auto-btn { width: auto; }
 }
 
+/* — Global floating voice-detected prompt + Settings auto-listen checklist — */
+.voice-float-prompt {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1400;
+  width: min(400px, calc(100vw - 24px));
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--live);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.autolisten-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.autolisten-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.autolisten-step:first-of-type {
+  padding-top: 0;
+  border-top: none;
+}
+.autolisten-step-body {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.autolisten-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.autolisten-how-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+@media (max-width: 719px) {
+  .voice-float-prompt {
+    left: 12px;
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+}
+
 /* — Motion opt-out honoured everywhere — */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

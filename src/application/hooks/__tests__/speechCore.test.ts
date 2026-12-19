@@ -6,6 +6,7 @@ import {
   MEETING_DETECT_MIN_WORDS,
   SILENCE_AUTO_STOP_MS,
   foldResults,
+  isCancelVoiceCommand,
   isSilenceDue,
   normalizeSilenceTimeoutMs,
   restartDelay,
@@ -86,5 +87,13 @@ describe('speechCore — silence condition (TEST-034)', () => {
     expect(shouldTriggerMeetingPrompt(MEETING_DETECT_MIN_WORDS + 5, true, 0, now)).toBe(false)
     expect(shouldTriggerMeetingPrompt(MEETING_DETECT_MIN_WORDS + 5, false, now + 5000, now)).toBe(false)
     expect(shouldTriggerMeetingPrompt(MEETING_DETECT_MIN_WORDS + 5, false, now - 1, now)).toBe(true)
+  })
+
+  test('isCancelVoiceCommand matches natural spoken cancel phrases', () => {
+    expect(isCancelVoiceCommand("don't do it")).toBe(true)
+    expect(isCancelVoiceCommand('please do not record this')).toBe(true)
+    expect(isCancelVoiceCommand('never mind')).toBe(true)
+    expect(isCancelVoiceCommand('cancel recording')).toBe(true)
+    expect(isCancelVoiceCommand('let us review the quarterly roadmap')).toBe(false)
   })
 })

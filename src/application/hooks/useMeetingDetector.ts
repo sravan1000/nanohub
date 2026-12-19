@@ -5,6 +5,7 @@ import {
   MEETING_DETECT_COOLDOWN_MS,
   MEETING_DETECT_COUNTDOWN_S,
   foldResults,
+  isCancelVoiceCommand,
   restartDelay,
   shouldRestart,
   shouldTriggerMeetingPrompt,
@@ -30,33 +31,39 @@ export interface UseMeetingDetectorOptions {
   autoStartOnTimer?: boolean
   /** Called when the user taps Record now (or timer auto-starts), with captured opening words. */
   onStartRecording: (capturedText: string) => void
+  /** Optional callback when the user cancels by voice ("don't do it") or button. */
+  onCancelled?: (byVoice: boolean) => void
   /** Optional error callback (e.g. mic blocked). */
   onError?: (msg: string) => void
 }
 
 /**
  * Passive conversation watcher: when enabled and idle, listens lightly via
- * Web Speech and raises a "Meeting detected" prompt with a 10-second timer
- * once sustained speech crosses the threshold. Tapping "Record now" hands
- * all captured opening words directly into the live recording so nothing is lost.
+ * Web Speech and raises a "Voice detected — starting transcription in 10s"
+ * prompt + OS notification once speech crosses the threshold. Saying
+ * "don't do it" (or tapping Don't do it) stops and enters cooldown;
+ * otherwise it starts recording and preserves every opening word.
  */
 export function useMeetingDetector({
   recognizer,
   lang,
   enabled,
   isRecording,
-  autoStartOnTimer = false,
+  autoStartOnTimer = true,
   onStartRecording,
+  onCancelled,
   onError,
 }: UseMeetingDetectorOptions) {
   const [detected, setDetected] = useState<DetectedMeeting | null>(null)
   const [watching, setWatching] = useState(false)
 
   const onStartRef = useRef(onStartRecording)
+  const onCancelledRef = useRef(onCancelled)
   const onErrorRef = useRef(onError)
   const autoStartRef = useRef(autoStartOnTimer)
   useEffect(() => {
     onStartRef.current = onStartRecording
+    onCancelledRef.current = onCancelled
     onErrorRef.current = onError
     autoStartRef.current = autoStartOnTimer
   })
@@ -104,13 +111,18 @@ export function useMeetingDetector({
     seenResultsRef.current = 0
   }, [])
 
-  const ignore = useCallback(() => {
+  const ignoreInternal = useCallback((byVoice: boolean) => {
     clearCountdown()
     promptOpenRef.current = false
     cooldownUntilRef.current = Date.now() + MEETING_DETECT_COOLDOWN_MS
     resetBuffer()
     setDetected(null)
+    onCancelledRef.current?.(byVoice)
   }, [clearCountdown, resetBuffer])
+
+  const ignore = useCallback(() => {
+    ignoreInternal(false)
+  }, [ignoreInternal])
 
   const recordNow = useCallback(() => {
     const captured = getCapturedText()
@@ -123,19 +135,62 @@ export function useMeetingDetector({
   }, [clearCountdown, getCapturedText, resetBuffer, stopPassive])
 
   const notifyBackground = useCallback((preview: string) => {
-    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
-    try {
-      const n = new Notification('Meeting detected — nano hub', {
-        body: preview ? `"${preview.slice(0, 90)}" — tap to record now.` : 'Tap to start recording this conversation.',
-        tag: 'nano-hub-meeting-detected',
-      })
-      n.onclick = () => {
-        try { window.focus() } catch { /* noop */ }
-        n.close()
-      }
-    } catch { /* notification blocked */ }
+    const title = 'Voice detected — starting in 10s'
+    const body = preview
+      ? `"${preview.slice(0, 80)}" — tap Don't do it to skip, or say "don't do it".`
+      : 'Starting transcription in 10 seconds. Say or tap "Don\'t do it" to stop.'
+
+    const showFallback = () => {
+      try {
+        const n = new Notification(title, {
+          body,
+          tag: 'nano-hub-meeting-detected',
+          requireInteraction: true,
+        })
+        n.onclick = () => {
+          try { window.focus() } catch { /* noop */ }
+          n.close()
+        }
+      } catch { /* notification blocked */ }
+    }
+
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration?.()
+        .then((reg) => {
+          if (reg?.showNotification) {
+            return reg.showNotification(title, {
+              body,
+              icon: '/icons/icon-192.png',
+              badge: '/icons/icon-192.png',
+              tag: 'nano-hub-meeting-detected',
+              requireInteraction: true,
+              actions: [
+                { action: 'record', title: 'Start now' },
+                { action: 'ignore', title: "Don't do it" },
+              ],
+            } as NotificationOptions)
+          }
+          showFallback()
+        })
+        .catch(() => showFallback())
+    } else {
+      showFallback()
+    }
   }, [])
+
+  // Handle Start now / Don't do it clicks coming from the OS notification via sw.js.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; action?: string } | undefined
+      if (!data || data.type !== 'MEETING_ACTION') return
+      if (data.action === 'ignore') ignoreInternal(false)
+      else if (data.action === 'record') recordNow()
+    }
+    navigator.serviceWorker.addEventListener?.('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener?.('message', onMessage)
+  }, [ignoreInternal, recordNow])
 
   const openPrompt = useCallback((capturedText: string) => {
     if (promptOpenRef.current) return
@@ -223,6 +278,12 @@ export function useMeetingDetector({
       const full = getCapturedText()
       const words = countWords(full)
       if (promptOpenRef.current) {
+        // Hands-free cancel: if the user says "don't do it" during the 10s countdown, stop cleanly.
+        const latestChunk = fold.interim || fold.newFinals[fold.newFinals.length - 1] || ''
+        if (isCancelVoiceCommand(latestChunk) || isCancelVoiceCommand(full)) {
+          ignoreInternal(true)
+          return
+        }
         setDetected((prev) => (prev ? { ...prev, capturedText: full } : prev))
       } else if (shouldTriggerMeetingPrompt(words, promptOpenRef.current, cooldownUntilRef.current, Date.now())) {
         openPrompt(full)

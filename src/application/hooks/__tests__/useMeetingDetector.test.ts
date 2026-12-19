@@ -119,4 +119,47 @@ describe('useMeetingDetector — 10s meeting prompt and handoff', () => {
 
     await act(async () => { root.unmount() })
   })
+
+  test('saying "don\'t do it" during countdown cancels hands-free', async () => {
+    const port = new FakePort()
+    const cancelled: boolean[] = []
+    let latest: ReturnType<typeof useMeetingDetector> | null = null
+
+    function Harness() {
+      latest = useMeetingDetector({
+        recognizer: port,
+        lang: 'en-US',
+        enabled: true,
+        isRecording: false,
+        onStartRecording: () => {},
+        onCancelled: (byVoice) => cancelled.push(byVoice),
+      })
+      return null
+    }
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => { root.render(createElement(Harness)) })
+
+    await act(async () => {
+      port.last!.onresult?.({
+        results: [{ isFinal: true, 0: { transcript: 'hey let us talk about launch' } }],
+      })
+    })
+    expect(latest!.detected).not.toBeNull()
+
+    await act(async () => {
+      port.last!.onresult?.({
+        results: [
+          { isFinal: true, 0: { transcript: 'hey let us talk about launch' } },
+          { isFinal: false, 0: { transcript: "don't do it" } },
+        ],
+      })
+    })
+    expect(latest!.detected).toBeNull()
+    expect(cancelled).toEqual([true])
+
+    await act(async () => { root.unmount() })
+  })
 })
