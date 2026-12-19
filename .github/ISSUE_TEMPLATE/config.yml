@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Browsers & models docs
-    url: https://github.com/sravan1000/autopost/blob/main/docs/BROWSERS_AND_MODELS.md
+    url: https://github.com/sravan1000/nanohub/blob/main/docs/BROWSERS_AND_MODELS.md
     about: Per-browser capability matrix and how each model is tested on-device
   - name: Architecture & testing docs
-    url: https://github.com/sravan1000/autopost/blob/main/docs/ARCHITECTURE.md
+    url: https://github.com/sravan1000/nanohub/blob/main/docs/ARCHITECTURE.md
     about: Layer rules, storage keys, and the three test tiers

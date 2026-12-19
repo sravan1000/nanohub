@@ -7,7 +7,6 @@
   "devCommand": "bun run dev",
   "git": {
     "deploymentEnabled": {
-      "sravan1000/google-nano-browser-workflows": true,
       "main": true,
       "*": true
     }

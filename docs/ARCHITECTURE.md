@@ -112,4 +112,4 @@ the hub installable on desktop and mobile.
   `bun install`, `bun run build`, output `dist`. Any static host works —
   hash routing needs no rewrites.
 - `@/` aliases to `src/` in `vite.config.ts`; Transformers.js is excluded
-  from dev prebundling so Vite doesn't try to optimize its WASM runtime.
+  from dev pre-bundling so Vite doesn't try to optimize its WASM runtime.
