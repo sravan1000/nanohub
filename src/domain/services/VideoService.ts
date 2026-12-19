@@ -56,7 +56,7 @@ export interface ScriptingResult {
   error?: string
 }
 
-export function exportSlug(title: string): string {
+function exportSlug(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'export'
 }
 

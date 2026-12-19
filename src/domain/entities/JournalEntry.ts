@@ -44,7 +44,7 @@ export function isSummaryNote(entry: Pick<JournalEntry, 'tags'>): boolean {
   return Boolean(entry.tags?.some((t) => t === SUMMARY_SOURCE_TAG || /summary/i.test(t)))
 }
 
-export function createJournalEntryId(): string {
+function createJournalEntryId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 }
 
@@ -55,7 +55,7 @@ const URL_RE = /(https?:\/\/[^\s)"']+|www\.[^\s)"']+)/gi
 const BARE_DOMAIN_PATH_RE = /\b(?:[a-zA-Z0-9-]+\.)+(?:com|org|net|io|dev|app|ai|co|site|blog|me|us|uk|de|fr|in|jp|cn|ru|info|edu|gov|xyz|online|store|tech|sh|gg|ly|to|it|es|nl|se|ch|tv|fm)\/[^\s)"']+/gi
 
 /** Every URL in the text, in order, deduplicated — not just the first one. */
-export function stripTrailingPunct(url: string): string {
+function stripTrailingPunct(url: string): string {
   return url.replace(/[.,!?;:#]+$/, '')
 }
 // ENG-033 — scheme + host are case-insensitive, so one lowercase pass here

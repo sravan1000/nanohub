@@ -8,7 +8,7 @@ import { useStorageSync } from './useStorageSync'
 // STORAGE_KEYS access via container only (hexagonal)
 
 /** PERF-032 — entries formatted per macrotask during export. */
-export const EXPORT_CHUNK = 200
+const EXPORT_CHUNK = 200
 
 
 export type EntryInsightStage = 'title' | 'summary' | 'actions' | 'done'

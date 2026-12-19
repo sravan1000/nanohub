@@ -130,7 +130,6 @@ export function useVideos(options?: UseVideosOptions) {
       else startScriptJob(video)
     }
     // mount-only resume; starters are stable
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Render-stage progress persists silently each tick (no event), so

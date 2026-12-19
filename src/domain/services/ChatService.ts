@@ -9,7 +9,7 @@ import { rankNotesByRelevance } from './contextRank'
 // (shared policy with askMemory, contextRank.ts), not recency-sliced, and
 // truncation is reported in the prompt AND surfaced to the user via the
 // returned contextScope, rather than hidden.
-export const CONTEXT_NOTE_WINDOW = 10
+const CONTEXT_NOTE_WINDOW = 10
 export const CONTEXT_MESSAGE_WINDOW = 6
 
 /**

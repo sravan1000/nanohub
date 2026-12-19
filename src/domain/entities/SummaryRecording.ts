@@ -26,7 +26,7 @@ export interface CreateSummaryRecordingInput {
   lang?: string
 }
 
-export function createSummaryRecordingId(): string {
+function createSummaryRecordingId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 }
 
@@ -46,7 +46,7 @@ export function toSummaryRecording(input: CreateSummaryRecordingInput): SummaryR
 }
 
 /** Title made on save: first spoken line, short — never the whole transcript. */
-export function deriveRecordingTitle(transcript: string): string {
+function deriveRecordingTitle(transcript: string): string {
   const firstLine = transcript
     .split('\n')
     .map((l) => l.trim())

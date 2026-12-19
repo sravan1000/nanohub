@@ -154,7 +154,7 @@ export function kindOf(project: Pick<VideoProject, 'kind'>): ExportKind {
 /** Where an old (pre-kanban) save belongs: ready → ready; failed during
  *  scripting (no scenes yet) → scripting, failed later → generation;
  *  still rendering → generation; still writing → scripting. */
-export function deriveKanbanStage(project: Pick<VideoProject, 'status' | 'stage' | 'scenes'>): KanbanStage {
+function deriveKanbanStage(project: Pick<VideoProject, 'status' | 'stage' | 'scenes'>): KanbanStage {
   if (project.status === 'ready') return 'ready'
   if (project.status === 'awaiting-approval') return 'approval'
   if (project.status === 'failed') return project.scenes.length > 0 ? 'generation' : 'scripting'
@@ -284,7 +284,7 @@ export const VIDEO_STYLES: Array<{ id: VideoStyle; label: string; desc: string }
 
 /** User-facing stage words (lowercase, no jargon) for the saved rows,
  *  detail banner, and step toasts. */
-export const VIDEO_STAGE_LABELS: Record<VideoStage, string> = {
+const VIDEO_STAGE_LABELS: Record<VideoStage, string> = {
   story: 'writing your story from your notes',
   scenes: 'turning the story into scenes',
   render: 'rendering your video',
@@ -319,7 +319,7 @@ export function formatOf(id: VideoFormatId): VideoFormat {
   return VIDEO_FORMATS.find((f) => f.id === id) ?? VIDEO_FORMATS[0]!
 }
 
-export function createVideoProjectId(): string {
+function createVideoProjectId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 }
 
@@ -360,7 +360,7 @@ export function deriveVideoTitle(noteTitles: string[]): string {
 
 const SCENE_DURATIONS: Record<SceneKind, number> = { hook: 3, point: 3.2, outro: 2.6 }
 
-export const MAX_VIDEO_SCENES = 7
+const MAX_VIDEO_SCENES = 7
 
 function sceneId(): string {
   return Math.random().toString(36).slice(2, 8)
@@ -373,11 +373,11 @@ function clip(text: string): string {
   return text.trim().replace(/\s+/g, ' ')
 }
 
-export const MAX_STORY_CHAPTERS = 6
+const MAX_STORY_CHAPTERS = 6
 
 /** Sentences of a note's own words (links stripped) — the story is
  *  woven from what the user actually wrote, never from its summary. */
-export function storySentences(content: string): string[] {
+function storySentences(content: string): string[] {
   const cleaned = content.replace(/https?:\/\/\S+/g, ' ').replace(/www\.\S+/gi, ' ')
   const sentences = cleaned.match(/[^.!?\n]+[.!?]+/g)?.map((x) => x.trim()).filter(Boolean) ?? []
   if (sentences.length > 0) return sentences
@@ -634,7 +634,7 @@ export function podcastScriptMarkdown(project: Pick<VideoProject, 'title' | 'sce
 }
 
 /** Slide outline for a ppt export — the readable twin of the .pptx. */
-export function pptScriptMarkdown(project: Pick<VideoProject, 'title' | 'scenes' | 'noteTitles' | 'story' | 'speakerNotes'>): string {
+function pptScriptMarkdown(project: Pick<VideoProject, 'title' | 'scenes' | 'noteTitles' | 'story' | 'speakerNotes'>): string {
   const lines = [`# ${project.title}`, '']
   lines.push(`Made from: ${project.noteTitles.join(', ') || 'your notes'}`, '')
   if (project.story?.logline) lines.push(`_${project.story.logline}_`, '')
@@ -695,7 +695,7 @@ export function podcastNarrationLines(project: Pick<VideoProject, 'title' | 'sce
 
 /** Readable plain-text script for export (Markdown shown to the user):
  *  the story the scenes were made from, then the scenes themselves. */
-export function videoScriptMarkdown(project: Pick<VideoProject, 'title' | 'formatId' | 'width' | 'height' | 'scenes' | 'noteTitles' | 'story'>): string {
+function videoScriptMarkdown(project: Pick<VideoProject, 'title' | 'formatId' | 'width' | 'height' | 'scenes' | 'noteTitles' | 'story'>): string {
   const lines = [`# ${project.title}`, '']
   lines.push(`Made from: ${project.noteTitles.join(', ') || 'your notes'}`)
   lines.push(`Size: ${formatOf(project.formatId).label} · ${project.width} × ${project.height}`, '')
