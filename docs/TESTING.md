@@ -5,7 +5,7 @@ touched; ship only when all three are green.
 
 ## 1. Unit / service / component tests — `bun test`
 
-551 tests across 48 files (Bun's built-in runner + happy-dom). Coverage by
+554 tests across 48 files (Bun's built-in runner + happy-dom). Coverage by
 layer:
 
 - **Domain services** (`src/domain/services/__tests__/`): CRUD verbs per
@@ -40,7 +40,7 @@ Four projects, one spec suite with per-engine expectations:
 | `firefox` | Firefox desktop | Firefox recommendation note; built-in probe fails honestly (selects nothing); offline basics passes and lifts the gate |
 | `webkit` | WebKit (Safari engine) | Safari recommendation note; offline basics passes and lifts the gate |
 
-Plus an all-engines smoke: home renders, Explore lists the apps, and with
+Plus an all-engines smoke test: home renders, Explore lists the apps, and with
 offline basics seeded a note can be created, found by search, deleted, and
 restored via the toast's Undo — through the real UI, no mocks on the app side.
 
@@ -64,7 +64,7 @@ Notes:
 every app's create → edit → delete → undo, export downloads, settings
 persistence across reload, and legacy-hash aliases against a running dev
 server, with `LanguageModel` and `SpeechRecognition` stubbed. It predates
-Playwright and remains the deepest single-browser regression; the Playwright
+Playwright and remains the deepest single-browser regression suite; the Playwright
 suite is the cross-browser gate.
 
 ```bash

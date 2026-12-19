@@ -7,7 +7,7 @@ Append-only. Never delete, uncheck, regenerate, or renumber.
   - Solution: compact density toggle (or a default two-line card) and sort by recency with pinned-first.
   - User impact: Medium. Priority: Medium.
   - Validation: 20 chats fit a scroll viewport without per-card repetition.
-  - Status: Verified. Added a persisted (`nano-hub:chat:density`) full/compact toggle next to New chat: compact cards hide the preview line and tighten padding (two-line cards) while keeping open/rename/delete reachable; the list sorts active-first then by recency. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `/Users/apple/conductor/workspaces/autopost/tel-aviv/.context/verify-chat-ux001.mjs` (local preview build): full shows all previews, compact hides them on all 8 cards, density persists across reload — 3/3 checks passed with screenshot `.context/chat-ux001-compact.png` read back. Committed and pushed.
+  - Status: Verified. Added a persisted (`nano-hub:chat:density`) full/compact toggle next to New chat: compact cards hide the preview line and tighten padding (two-line cards) while keeping open/rename/delete reachable; the list sorts active-first then by recency. Verified: `bun test` (56 pass) + `typecheck` + `build` green, plus `.context/verify-chat-ux001.mjs` (local preview build): full shows all previews, compact hides them on all 8 cards, density persists across reload — 3/3 checks passed with screenshot `.context/chat-ux001-compact.png` read back. Committed and pushed.
 
 - [x] UX-002: Invite follow-up input suggestions after each assistant answer ("ask a follow-up about…") instead of only the three static starters.
   - Problem: starters exist only on the empty state; once chatting, the composer is a blank box.

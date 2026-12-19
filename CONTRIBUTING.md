@@ -8,8 +8,8 @@ full product/architecture contract and wins on any conflict.
 ## Setup
 
 ```bash
-git clone https://github.com/sravan1000/autopost.git
-cd autopost
+git clone https://github.com/sravan1000/nanohub.git
+cd nanohub
 bun install --frozen-lockfile
 bun run dev            # http://127.0.0.1:5173
 ```
